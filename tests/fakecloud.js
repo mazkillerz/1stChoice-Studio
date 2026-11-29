@@ -108,6 +108,7 @@ C.addIdeaNote=async o=>{ gate(); const d=db(), id=uid(); let p=null; if(o.audio)
 const flag=(n,id,p)=>{ gate(); const d=db(), r=t(d,n).find(x=>x.id===id); if(!r) throw new Error('Not found'); Object.assign(r,p); put(d); return r; };
 C.archiveIdeaNote=async(id,by)=>flag('idea_notes',id,{deleted_at:now(),deleted_by:by||null});
 C.restoreIdeaNote=async id=>flag('idea_notes',id,{deleted_at:null,deleted_by:null});
+C.linkIdea=async(id,designId)=>{ const d=db(), r=t(d,'ideas').find(x=>x.id===id); if(!r||(r.design_id&&r.design_id!==designId)) return null; r.design_id=designId; if(['idea','planned','inbox'].includes(r.stage)) r.stage='progress'; r.updated_at=now(); put(d); return r; };
 C.archiveIdea=async(id,by)=>flag('ideas',id,{deleted_at:now(),deleted_by:by||null});
 C.restoreIdea=async id=>flag('ideas',id,{deleted_at:null,deleted_by:null});
 C.deleteIdea=async(id,by)=>C.archiveIdea(id,by);

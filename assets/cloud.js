@@ -352,6 +352,10 @@ async function saveIdea(o){
 }
 async function updateIdea(id,patch){ const c=await client(); const {data,error}=await c.from('ideas').update({...patch,updated_at:new Date().toISOString()}).eq('id',id).select().single(); fail(error,'Idea'); return data; }
 /* the discussion on an idea: text and voice replies (table idea_notes). Archived ones (deleted_at) are hidden, never removed. */
+/* 2.43.0: a design made from an idea links back: the idea gets the design (unless it already has another) and moves from Idea/Planned to In progress */
+async function linkIdea(id,designId){ const c=await client(); const {data:cur,error:e0}=await c.from('ideas').select('id,title,stage,design_id').eq('id',id).maybeSingle(); fail(e0,'Idea');
+  if(!cur||(cur.design_id&&cur.design_id!==designId)) return null; const patch={design_id:designId}; if(cur.stage==='idea'||cur.stage==='planned'||cur.stage==='inbox') patch.stage='progress';
+  return updateIdea(id,patch); }
 async function ideaNotes(brand){ const c=await client(); return rows(c.from('idea_notes').select('*').eq('brand',brand).is('deleted_at',null).order('created_at'),'Replies'); }
 async function addIdeaNote(o){
   const c=await client(); const id=uid(); let path=null;
@@ -388,5 +392,5 @@ async function setFormat(id,format){ const c=await client(); const {error}=await
 window.StudioCloud={client,designsNamed,session,sessionState,signedInHere,netErr,user,isMember,checkMember,sendCode,verifyCode,signInTeam,signOut,onAuth,teamEmail:CFG.teamEmail,members,addMember,removeMember,
   collections,ensureCollections,renameCollection,deleteCollection,setDesignCollections,
   designs,getDesign,saveDesign,renameDesign,touchUsed,deleteDesign,duplicateDesign,fileUrl,fileUrls,download,
-  versions,restoreVersion,setThumb,setReview,setCaption,calendar,saveCalendarItem,deleteCalendarItem,comments,addComment,resolveComment,phrases,suggestPhrase,setPhraseStatus,campaigns,saveCampaign,deleteCampaign,setCampaign,teamAssetsReady,teamAssets,saveTeamAsset,updateTeamAsset,removeTeamAsset,ideas,saveIdea,updateIdea,deleteIdea,ideaNotes,addIdeaNote,archiveIdeaNote,restoreIdeaNote,archivedIdeas,archiveIdea,restoreIdea,markIdeaSeen,archiveIdeaVoice,kpiMonths,saveKpiMonth,setFormat};
+  versions,restoreVersion,setThumb,setReview,setCaption,calendar,saveCalendarItem,deleteCalendarItem,comments,addComment,resolveComment,phrases,suggestPhrase,setPhraseStatus,campaigns,saveCampaign,deleteCampaign,setCampaign,teamAssetsReady,teamAssets,saveTeamAsset,updateTeamAsset,removeTeamAsset,ideas,saveIdea,updateIdea,linkIdea,deleteIdea,ideaNotes,addIdeaNote,archiveIdeaNote,restoreIdeaNote,archivedIdeas,archiveIdea,restoreIdea,markIdeaSeen,archiveIdeaVoice,kpiMonths,saveKpiMonth,setFormat};
 })();

@@ -586,6 +586,7 @@ async function teamSave1(o){ o=o||{};
   for(const im of imgs){ if(!st.blobs.has(im)){ const b=await blobOf(im); if(b) st.blobs.set(im,b); } }
   { const dk=st.draftKey||(S.id?DKEY():null); if(dk) L.removeDraft(dk); st.draftKey=null; } S.id=null; st.dirty=false;   // the draft is gone even if it was never written yet (no copy left in Continue editing)
   st.design={id,name,kind:kindOut,collections:cols}; st.designAt=fresh.updated_at||null; altMode=null; markSaved(); history.replaceState(null,'',location.pathname+'?design='+id); syncSaved();
+  if(kindOut!=='template') Studio.ideaBack(id,C,toast);   // 2.43.0: made from an idea
   return {id,name,kind:kindOut}; }
 const curJson=()=>{ const d=JSON.parse(BD.docJson()); delete d.name; return JSON.stringify(d); };
 function markSaved(){ st.base=curJson(); }

@@ -13,7 +13,7 @@ const PHOTO_MAX_PX=12e6; // a photo is kept at full quality up to 12 megapixels 
 const LS_OK=(()=>{ try{ return 'letterSpacing' in document.createElement('canvas').getContext('2d'); }catch(_){ return false; } })();
 const PIN=new Path2D("M128 16a88.1 88.1 0 0 0-88 88c0 75.3 80 132.17 83.41 134.55a8 8 0 0 0 9.18 0C136 236.17 216 179.3 216 104a88.1 88.1 0 0 0-88-88Zm0 56a32 32 0 1 1-32 32a32 32 0 0 1 32-32Z");
 /* Studio's version: semantic (fix = 0.1.1, feature = 0.2.0). The What's New page (whats-new.html) shows the notes from studio-notes/changelog.md. */
-const VERSION='2.42.0';
+const VERSION='2.43.0';
 const ROOT=(document.currentScript&&document.currentScript.src)?document.currentScript.src.replace(/assets\/studio\.js.*$/,''):'../';
 const BRANDS={};
 /* installable app: the service worker caches the app shell (never Supabase calls) */
@@ -550,6 +550,17 @@ async function planDesign(o){ o=o||{};
       format:o.format==='post'||o.format==='square'||o.format==='cover'?'post':o.format==='reel'?'reel':o.format?'story':null,caption:o.caption||'',title:o.title||'',day:o.day||null});
   }catch(err){ (o.toast||planToast)('Could not open the calendar: '+(err&&err.message||err)); return null; }
 }
+/* ---------- 2.43.0: Make the design from an idea. A maker opened with ?idea=<id> remembers the idea for this tab (the page soon
+   rewrites its own address); the first team save links the new design to the idea and moves the idea to In progress.
+   A fresh visit without ?idea forgets it, a reload or Back keeps it (so a draft continued after a reload still links). ---------- */
+const IDEA_KEY='studio:idea:'+location.pathname;
+try{ const q=new URLSearchParams(location.search).get('idea'), nav=(performance.getEntriesByType&&performance.getEntriesByType('navigation')[0]||{}).type;
+  if(q&&/^[\w-]{1,64}$/.test(q)) sessionStorage.setItem(IDEA_KEY,q); else if(nav!=='reload'&&nav!=='back_forward') sessionStorage.removeItem(IDEA_KEY); }catch(_){}
+const ideaPending=()=>{ try{ return sessionStorage.getItem(IDEA_KEY); }catch(_){ return null; } };
+async function ideaBack(designId,C,toast){ const id=ideaPending(); if(!id||!designId||!C||!C.linkIdea) return null;
+  try{ sessionStorage.removeItem(IDEA_KEY); }catch(_){}
+  try{ const r=await C.linkIdea(id,designId); if(r) (toast||planToast)('Linked to the idea “'+(String(r.title||'').trim()||'Idea')+'”.'); return r; }
+  catch(_){ try{ sessionStorage.setItem(IDEA_KEY,id); }catch(_){} return null; } }   // offline: try again on the next save
 async function ensureMember(reason){
   const C=await cloud();
   if(await C.session()){ if(await C.isMember()) return true; }
@@ -1745,6 +1756,7 @@ async function tool(cfg){
     design={id,name,kind:kindOut,collections:colMiss.length?(fresh.collectionNames||[]):cols}; altMode=null; designLost=false; store(LAST_COLS,cols); teamCols=null;   // r3-save: the list is asked again (a new collection is now real)
     designAt=fresh.updated_at||null; showDesignBar(); clearDraft(); markSaved();
     await capSave(C,id,asNew);   // captions (mega)
+    ideaBack(id,C);   // 2.43.0: made from an idea
     history.replaceState(null,'',location.pathname+'?design='+id);
     if(colMiss.length){ const e=new Error('Saved to the team, but not added to '+colMiss.map(n=>'“'+n+'”').join(', ')+'. Check the connection and tap Save again.'); e.partial=true; throw e; }
     return {name,cols:cols.map(n=>String(n).trim()).filter(Boolean)};
@@ -3213,7 +3225,7 @@ async function home(){
     designs:async()=>{ if(!loaded) await loadSaved(); return all; }, shapeOf,
     thumbs:async ps=>{ ps=[...new Set((ps||[]).filter(Boolean))]; const need=ps.filter(p=>!urls[p]); if(need.length){ try{ const c=await getCloud(); Object.assign(urls,await c.fileUrls(need)); }catch(_){} } const o={}; ps.forEach(p=>{ if(urls[p]) o[p]=urls[p]; }); return o; },
     pickDesign:async o2=>{ const Cal=await lazy('calendar',{css:1}); const c=await getCloud(); if(!loaded) await loadSaved(); return Cal.pick({brand:B.id,cloud:c,dialog,esc,icons:ICON,designs:all,urls,...(o2||{})}); },
-    plan:o2=>planDesign(o2), designHref:d=>toolPage(d.tool)+'?design='+encodeURIComponent(d.id), newDesignHref:toolPage('create'), toolName});
+    plan:o2=>planDesign(o2), makeHref:(t,qs)=>TOOLS[t]?toolPage(t)+'?'+qs:null, designHref:d=>toolPage(d.tool)+'?design='+encodeURIComponent(d.id), toolName});
   let ideasApi=null, goalsApi=null;
   async function ideasLib(){ lazyCss('calendar'); const I=await lazy('ideas',{css:1}); if(!ideasApi) ideasApi=I.init(planCtx('ideas')); return ideasApi; }
   async function goalsLib(){ lazyCss('calendar'); const K=await lazy('kpis',{css:1}); if(!goalsApi) goalsApi=K.init(planCtx('goals')); return goalsApi; }
@@ -3994,5 +4006,5 @@ async function home(){
 const lab={goBack,leaveTo,coverFlat,healCover,sameNameCheck,ROOT,assetPrevUrl,recentColours,addRecentColour,loadFile,isPhotoFile,isHeic,dialog,store,idb,esc,canvasBlob,stepDown,MORE_FONTS,ensureFont,brandFonts,brandAssets,brandTextFills,listedAssets,assetUrl,SHAPES,
   cloud,ensureMember,shareFiles,draftBase,listDrafts,removeDraft,DRAFT_CAP,devWord,TOOLS,toolPage,ICON,brandPalette,haptic,celebrate,fresh,lockScroll,getPins,setPin,movePin,
   brand:()=>BRAND, logo:()=>LOGO, unlocked:()=>store('studio:lab')==='1', lock:()=>store('studio:lab',null)};
-window.Studio={goBack,leaveTo,shapeOf,fmtFromSize,planDesign,nav:NAV,lazy,loadScript,campaignRecipe,campaignStamp,version:VERSION,phrasesApproved,tool,home,registerBrand,registerPack,packSeason,useBrand,tokens,flags,lab,normText,normMap,groundField,brandList:window.Studio&&window.Studio.brandList||[],W,H};
+window.Studio={goBack,leaveTo,ideaBack,ideaPending,shapeOf,fmtFromSize,planDesign,nav:NAV,lazy,loadScript,campaignRecipe,campaignStamp,version:VERSION,phrasesApproved,tool,home,registerBrand,registerPack,packSeason,useBrand,tokens,flags,lab,normText,normMap,groundField,brandList:window.Studio&&window.Studio.brandList||[],W,H};
 })();
