@@ -51,6 +51,8 @@ for(const scheme of ['light','dark']){
   ok(T+'2 press-hold-drag swaps day + time of the two planned posts',after.p1===before.p3&&after.p3===before.p1&&after.p2===before.p2,{before,after});
   ok(T+'2 a toast says it swapped',await pg.waitForFunction(()=>/Swapped/.test((document.getElementById('hubToast')||{}).textContent||''),null,{timeout:3000}).then(()=>true).catch(()=>false));
   await pg.waitForTimeout(500); const o1=await order(pg); ok(T+'2 the grid re-ordered (p3 first now)',o1==='p3,p2,p1,q1',o1);
+  await pg.tap('#hubToast .toast-btn'); await pg.waitForFunction(at=>JSON.parse(localStorage.getItem('fakecloud')).calendar.find(x=>x.id==='p1').at===at,'09:00',{timeout:6000}).catch(()=>{});
+  ok(T+'2 Undo in the toast swaps them back (2.46.0)',JSON.stringify(await cal(pg))===JSON.stringify(before),await cal(pg)); await pg.waitForTimeout(500);
   /* quick swipe without hold */
   const b2=await cal(pg); await touchDrag(pg,'p2','p1',{hold:30,steps:6}); await pg.waitForTimeout(600);
   ok(T+'3 a quick swipe without a hold moves nothing',JSON.stringify(await cal(pg))===JSON.stringify(b2));

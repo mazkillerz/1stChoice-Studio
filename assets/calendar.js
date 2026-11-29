@@ -295,12 +295,12 @@ function make(o){
   const keep=it=>({id:it.id,brand:o.brand,day:it.day,at:it.at||null,status:it.status,format:it.format||null,title:it.title||'',caption:it.caption||'',hashtags:it.hashtags||[],design_ids:it.design_ids||[],campaign_id:it.campaign_id||null,author:it.author||null});
   async function persist(it,msg){ try{ await C.saveCalendarItem(keep(it)); if(msg) o.toast(msg); }catch(err){ o.toast('Could not save: '+(err.message||err)); } await load(); }
   async function move(id,day){ const it=items.find(x=>x.id===id); if(!it||it.legacy||it.day===day) return; const was=it.day; it.day=day; draw(); fillThumbs();
-    try{ await C.saveCalendarItem(keep(it)); o.toast('Moved to '+L(parse(day),{weekday:'short',day:'numeric',month:'short'})+'.'); }catch(err){ it.day=was; o.toast('Could not move it: '+(err.message||err)); }
+    try{ await C.saveCalendarItem(keep(it)); o.toast('Moved to '+L(parse(day),{weekday:'short',day:'numeric',month:'short'})+'.',()=>move(id,was)); }   /* 2.46.0: Undo moves it back */catch(err){ it.day=was; o.toast('Could not move it: '+(err.message||err)); }
     await load(); }
   /* 2.44.0 Feed: drop a planned post on another planned post and the two swap their day and time (one undo-free step; drag back to undo) */
   async function swap(a,b){ const x=items.find(i=>i.id===a), y=items.find(i=>i.id===b); if(!x||!y||x===y||x.legacy||y.legacy||x.status==='posted'||y.status==='posted') return;
     const was=[x.day,x.at,y.day,y.at]; [x.day,y.day]=[y.day,x.day]; [x.at,y.at]=[y.at,x.at]; draw(); fillThumbs();
-    try{ await Promise.all([C.saveCalendarItem(keep(x)),C.saveCalendarItem(keep(y))]); hap('success'); o.toast('Swapped. “'+titleFor(x).slice(0,40)+'” is now on '+L(parse(x.day),{weekday:'short',day:'numeric',month:'short'})+'.'); }
+    try{ await Promise.all([C.saveCalendarItem(keep(x)),C.saveCalendarItem(keep(y))]); hap('success'); o.toast('Swapped. “'+titleFor(x).slice(0,40)+'” is now on '+L(parse(x.day),{weekday:'short',day:'numeric',month:'short'})+'.',()=>swap(a,b)); }   /* 2.46.0: Undo swaps them back */
     catch(err){ [x.day,x.at,y.day,y.at]=was; draw(); fillThumbs(); o.toast('Could not move it: '+(err.message||err)); }
     await load(); }
   async function whoOnce(){ if(authorName()||rd('studio:calWhoAsked')||navigator.webdriver||!o.who||!o.who.ask) return; wr('studio:calWhoAsked',1); try{ await o.who.ask({user:true,brand:o.brand}); }catch(_){} }
@@ -481,9 +481,34 @@ function make(o){
     if(Math.abs(dx)>80&&Math.abs(dy)<45&&Math.abs(dx)>Math.abs(dy)*2&&ms<700&&state==='ok') go(dx<0?1:-1); },{passive:true}); }
   /* drag to move (computers): items are draggable; every day (week row or month cell) takes a drop */
   root.addEventListener('dragstart',e=>{ const el=e.target.closest&&e.target.closest('[data-id][draggable="true"]'); if(!el){ return; } dragId=el.dataset.id; el.classList.add('dragging'); try{ e.dataTransfer.setData('text/plain',dragId); e.dataTransfer.effectAllowed='move'; }catch(_){} });
-  root.addEventListener('dragend',e=>{ dragId=null; root.querySelectorAll('.dragging,.drop').forEach(x=>x.classList.remove('dragging','drop')); });
-  root.addEventListener('dragover',e=>{ const day=e.target.closest&&e.target.closest('[data-day]'); if(!day||!dragId) return; e.preventDefault(); root.querySelectorAll('.drop').forEach(x=>x!==day&&x.classList.remove('drop')); day.classList.add('drop'); });
-  root.addEventListener('drop',e=>{ const day=e.target.closest&&e.target.closest('[data-day]'); if(!day||!dragId) return; e.preventDefault(); const id=dragId; dragId=null; root.querySelectorAll('.drop').forEach(x=>x.classList.remove('drop')); move(id,day.dataset.day); });
+  root.addEventListener('dragend',e=>{ dragId=null; root.querySelectorAll('.dragging,.cal-drop').forEach(x=>x.classList.remove('dragging','cal-drop')); });
+  root.addEventListener('dragover',e=>{ const day=e.target.closest&&e.target.closest('[data-day]'); if(!day||!dragId) return; e.preventDefault(); root.querySelectorAll('.cal-drop').forEach(x=>x!==day&&x.classList.remove('cal-drop')); day.classList.add('cal-drop'); });
+  root.addEventListener('drop',e=>{ const day=e.target.closest&&e.target.closest('[data-day]'); if(!day||!dragId) return; e.preventDefault(); const id=dragId; dragId=null; root.querySelectorAll('.cal-drop').forEach(x=>x.classList.remove('cal-drop')); move(id,day.dataset.day); });
+  /* 2.46.0: move on a phone. Press and hold a post in Week or Month (320 ms) to lift it, slide to another day and let go.
+     The list scrolls by itself near the top or bottom edge; page scroll and the tab swipe are held only while a post is lifted.
+     A mouse keeps the computer's own drag and drop above. */
+  { let src=null, ghost=null, tgtDay=null, sx=0, sy0=0, hold=0, on=false, pid=null, eat=false, lastY=0, raf=0;
+    const scroller=()=>sh?root:document.scrollingElement;
+    const clear=()=>{ clearTimeout(hold); hold=0; cancelAnimationFrame(raf); raf=0; if(src) src.classList.remove('dragging'); if(ghost) ghost.remove(); root.querySelectorAll('.cal-drop').forEach(x=>x.classList.remove('cal-drop')); root.classList.remove('cal-holding'); src=ghost=tgtDay=null; on=false; pid=null; };
+    const lift=()=>{ if(!src) return; on=true; hap('tick'); const r=src.getBoundingClientRect(); ghost=src.cloneNode(true); ghost.removeAttribute('data-id'); ghost.querySelectorAll('[id]').forEach(x=>x.removeAttribute('id'));
+      ghost.className+=' cal-ghost'; Object.assign(ghost.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px'}); ghost.dataset.y=r.top; ghost.dataset.x=r.left; document.body.appendChild(ghost); src.classList.add('dragging'); root.classList.add('cal-holding'); };
+    const edge=()=>{ raf=0; if(!on) return; const sc=scroller(), top=sh?root.getBoundingClientRect().top:0, bar=document.querySelector('.hubbar'), bt=bar&&bar.getClientRects().length?bar.getBoundingClientRect().top:innerHeight, bot=Math.min(sh?root.getBoundingClientRect().bottom:innerHeight,bt), z=64;   /* above the bottom bar */
+      const v=lastY<top+z?-Math.ceil((top+z-lastY)/6):lastY>bot-z?Math.ceil((lastY-(bot-z))/6):0; if(v){ sc.scrollTop+=v; pick(); } raf=requestAnimationFrame(edge); };
+    let lastX=0; const pick=()=>{ if(ghost) ghost.style.visibility='hidden'; const el=document.elementFromPoint(lastX,lastY); if(ghost) ghost.style.visibility='';
+      let d=el&&el.closest&&el.closest('[data-day]'); if(d&&!root.contains(d)) d=null;
+      if(!d&&mode==='week'&&el&&root.contains(el)){ let best=1e9; root.querySelectorAll('.cal-day').forEach(x=>{ const r=x.getBoundingClientRect(), dist=lastY<r.top?r.top-lastY:lastY>r.bottom?lastY-r.bottom:0; if(dist<best){ best=dist; d=x; } }); if(best>120) d=null; }   /* a drop in a gap goes to the nearest day */
+      const n=d; if(n!==tgtDay){ if(tgtDay) tgtDay.classList.remove('cal-drop'); tgtDay=n; if(n){ n.classList.add('cal-drop'); hap('tick'); } } };
+    root.addEventListener('touchmove',e=>{ if(on) e.preventDefault(); },{passive:false});
+    root.addEventListener('pointerdown',e=>{ if(e.pointerType==='mouse'||src||mode==='feed'||state!=='ok') return; const el=e.target.closest&&e.target.closest('.cal-item[data-id],.cal-pill[data-id]'); if(!el||el.classList.contains('ro')||e.target.closest('.ci-more,.ci-copy,img[data-design]')) return;
+      src=el; sx=lastX=e.clientX; sy0=lastY=e.clientY; pid=e.pointerId; hold=setTimeout(lift,320); });
+    root.addEventListener('pointermove',e=>{ if(!src||e.pointerId!==pid) return; lastX=e.clientX; lastY=e.clientY;
+      if(!on){ if(Math.hypot(e.clientX-sx,e.clientY-sy0)>8) clear(); return; }
+      ghost.style.transform='translate('+(e.clientX-sx)+'px,'+(e.clientY-sy0)+'px) scale(1.03)'; pick(); if(!raf) raf=requestAnimationFrame(edge); });
+    const end=e=>{ if(!src||(e&&e.pointerId!==pid)) return; const id=src.dataset.id, day=tgtDay&&tgtDay.dataset.day, was=on; clear();
+      if(was){ eat=true; setTimeout(()=>{ eat=false; },450); if(day) move(id,day); } };
+    root.addEventListener('pointerup',end); root.addEventListener('pointercancel',e=>{ if(on) end(e); else clear(); });
+    root.addEventListener('click',e=>{ if(eat){ e.stopPropagation(); e.preventDefault(); eat=false; } },true);
+    root.addEventListener('contextmenu',e=>{ if(e.target.closest&&e.target.closest('.cal-item[data-id],.cal-pill[data-id]')) e.preventDefault(); }); }
   root.addEventListener('keydown',e=>{ if(e.key==='ArrowLeft'&&e.target.closest('.cal-nav')) go(-1); else if(e.key==='ArrowRight'&&e.target.closest('.cal-nav')) go(1); });
 
   return {
