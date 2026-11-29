@@ -65,7 +65,7 @@ const HD=/brands\/1stchoice\/assets\/[^/]+\.png$/;
   /* 4: recent colour */
   const cp=pg.locator('#sh-style .pal [data-cpick]').first();
   const had=await cp.count();
-  if(had){ await cp.fill('#12ab34'); await pg.waitForTimeout(300); }
+  if(had){ await pg.evaluate(()=>{ const m=document.querySelector('#sh-style .pal [data-palmore]'); if(m) m.click(); });   /* 2.50.0: custom colour is behind More colours */ await cp.fill('#12ab34'); await pg.waitForTimeout(300); }
   ok('Style sheet has a custom colour input',had>0);
   ok('recent colour saved to localStorage',await pg.evaluate(()=>(localStorage.getItem('studio:recent-colours:1stchoice')||'').toUpperCase().includes('#12AB34')),await pg.evaluate(()=>localStorage.getItem('studio:recent-colours:1stchoice')));
   await pg.reload(); await pg.waitForTimeout(1500);
@@ -115,7 +115,7 @@ const HD=/brands\/1stchoice\/assets\/[^/]+\.png$/;
 { const ctx=await mk(); const pg=await ctx.newPage(); watch(pg,'crc');
   await pg.goto(BASE+'tools/new-place.html'); await pg.waitForTimeout(1200);
   await pg.tap('#bar [data-open="style"]'); await pg.waitForTimeout(500);
-  await pg.locator('#sh-style .pal [data-cpick]').first().fill('#12ab34'); await pg.waitForTimeout(300);
+  await pg.evaluate(()=>{ const m=document.querySelector('#sh-style .pal [data-palmore]'); if(m) m.click(); });   /* 2.50.0: custom colour is behind More colours */ await pg.locator('#sh-style .pal [data-cpick]').first().fill('#12ab34'); await pg.waitForTimeout(300);
   await pg.goto(BASE+'tools/create.html?size=story'); await crReady(pg);
   await pg.evaluate(()=>CR.addElement('bio')); await pg.waitForTimeout(500);
   await pg.tap('#crCtx [data-x="color"]'); await pg.waitForTimeout(500);

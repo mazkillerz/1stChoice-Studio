@@ -54,6 +54,7 @@ for(const [w,h] of [[390,844],[360,740]]){ const N=w+': ';
     const order=await pg.$$eval('#sh-style [data-fields="style"] > .field',l=>l.filter(x=>!x.hidden).map(x=>x.dataset.fw));
     ok(N+'Collage: it sits right under Border',order.indexOf('bcol')===order.indexOf('border')+1,order);
     await slider(pg,'border',10,'change'); ok(N+'Collage: and stays after the slider is let go',await shown(pg,'bcol'));
+    await pg.$eval('#sh-style [data-pal="f:bcol"] [data-palmore]',e=>e.click()).catch(()=>{});   // 2.50.0
     await pg.locator('#sh-style [data-pal="f:bcol"] [data-chex]').fill('#ff0000'); await pg.waitForTimeout(150);
     ok(N+'Collage: the picked border colour is kept',await pg.evaluate(()=>String(Studio.debug.S.values.bcol).toLowerCase())==='#ff0000');
     await slider(pg,'border',0); await slider(pg,'border',0,'change');
