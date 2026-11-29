@@ -223,3 +223,8 @@ body.kb-open .cr-sheet.tool{bottom:var(--kb,0px)}
 /* 2.52.0 Page colours: the colour being changed, small, in the sentence */
 .cr-pc-from{display:flex;align-items:center;gap:8px}
 .cr-pc-from .cr-sw{width:24px;height:24px;flex:none;cursor:default}
+/* 2.54.0 Page fonts: one row per font, its name drawn in it */
+.cr-pf .act-row{display:flex;align-items:center;gap:12px;min-height:48px}
+.cr-pf .act-row small{margin-inline-start:auto;color:var(--muted)}
+.cr-pf-aa{width:32px;flex:none;font-size:20px;line-height:1;text-align:center}
+.cr-pf .act-row[aria-pressed="true"]{color:var(--accent)}

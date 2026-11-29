@@ -13,6 +13,14 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 2.54.0 · 29 Nov 2026
+Swap a font everywhere on a page at once.
+
+### Page fonts in Create
+type: feature
+Under Colours on this page, Create's Page sheet now lists Fonts on this page: each font the words use, written in that font, with how many texts use it. Tap one and pick another font: every text in it changes together and keeps its weight and box, in one step that Undo takes back. Good for trying a different headline font across a whole page.
+![after](assets/whatsnew/2.54.0-pagefonts-after.jpg)
+
 ## 2.53.0 · 29 Nov 2026
 Search finds older designs by the words inside them.
 
