@@ -44,7 +44,19 @@ for(const dark of [false,true]){
       else { await pg.tap('#frameBtn'); await pg.waitForTimeout(200); }
       ok('a second tap turns it off',await pg.$eval('#igFrame',e=>e.hidden)&&await pg.evaluate(()=>localStorage.getItem('studio:igframe')===null));
       await open(pg,'tools/photo-story.html'); ok('Photo story has it too',!!(await pg.$('#frameBtn')));
-      await open(pg,'tools/carousel.html'); ok('Carousel (a post) has none',!(await pg.$('#frameBtn'))&&!(await pg.$('#igFrame')));
+      /* 2.55.0: Carousel and Highlight use the same button for their own preview guide (feed grid, circle crop) */
+      await open(pg,'tools/carousel.html');
+      const cb=await pg.$eval('#frameBtn',e=>({l:e.getAttribute('aria-label'),p:e.getAttribute('aria-pressed')})).catch(()=>null);
+      ok('Carousel: the button is the Feed-grid guide (off), no story frame',cb&&cb.l==='Feed-grid guide'&&cb.p==='false'&&!(await pg.$('#igFrame')),cb);
+      ok('Carousel: the guide is no longer a row in the Style sheet',!(await pg.$('[data-toggle="grid"]')));
+      await pg.tap('#frameBtn'); await pg.waitForTimeout(250);
+      ok('Carousel: a tap turns the guide on (preview only)',await pg.evaluate(()=>Studio.debug.S.values.grid===true&&document.getElementById('frameBtn').getAttribute('aria-pressed')==='true'));
+      await open(pg,'tools/highlight.html');
+      const hb=await pg.$eval('#frameBtn',e=>({l:e.getAttribute('aria-label'),p:e.getAttribute('aria-pressed')})).catch(()=>null);
+      ok('Highlight: the button is the Circle crop, on by default',hb&&hb.l==='Circle crop'&&hb.p==='true',hb);
+      ok('Highlight: no circle-crop row in the Style sheet',!(await pg.$('[data-toggle="guide"]')));
+      await pg.tap('#frameBtn'); await pg.waitForTimeout(250);
+      ok('Highlight: a tap turns it off on every cover',await pg.evaluate(()=>Studio.debug.S.P.every(p=>p.values.guide===false)&&!document.getElementById('igFrame').getClientRects().length));
     }
     await ctx.close();
   }

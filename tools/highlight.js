@@ -70,7 +70,7 @@ const mLines=(h,str,o)=>{ const L=String(str||'').split('\n'); if(L.length<2) re
   const size=Math.min(...L.map(t=>h.measure(t||' ',o).size)), ms=L.map(t=>h.measure(t||' ',{...o,size}));
   return {w:Math.max(...ms.map(m=>m.w)),h:Math.round(Math.max(...ms.map(m=>m.h))+(L.length-1)*size*1.2),size}; };
 Studio.tool({
-  id:'highlight', title:'Highlight covers', fileName:'highlight',
+  id:'highlight', title:'Highlight covers', fileName:'highlight', frameLabel:'Circle crop', frameTip:'Circle crop: what Instagram shows of a cover',
   safe:{top:0,bottom:0},
   pages:{min:1,max:12,start:4}, pageNoun:{one:'cover',many:'covers',set:'set of covers'},
   photos:{count:1}, sampleNote:'A photo cover fills the whole circle. Keep the important part in the middle.',
@@ -86,7 +86,7 @@ Studio.tool({
     {id:'weight',type:'seg',in:'style',label:'Line weight',options:[{v:'1.3',l:'Thin'},{v:'1.8',l:'Regular'},{v:'2.4',l:'Bold'}],default:'1.8',global:true},
     {id:'bg',type:'color',in:'style',label:'Background colour',default:null,auto:'Style colour',global:true},
     {id:'ink',type:'color',in:'style',label:'Icon and word colour',default:null,auto:'Style colour',global:true},
-    {id:'guide',type:'toggle',in:'style',label:'Show the circle Instagram crops to (preview only)',default:true,global:true},
+    {id:'guide',type:'toggle',in:'style',label:'Show the circle Instagram crops to (preview only)',default:true,global:true,frame:true},   // 2.55.0: switched by the top bar's frame button
     {id:'gThis',type:'note',in:'style',lead:true,label:'This cover'},
     {id:'kind',type:'seg',in:'style',lead:true,label:'Cover type',options:b=>[{v:'icon',l:'Icon'},{v:'word',l:'Word'},{v:'photo',l:'Photo'},...(hlProducts(b).length?[{v:'product',l:'Product'}]:[]),...(HL_EMO.length?[{v:'emoji',l:'Emoji'}]:[])],default:'icon'},
     /* 1.38.0: size and height of the product in the circle; 100 % and Middle draw it exactly as before */

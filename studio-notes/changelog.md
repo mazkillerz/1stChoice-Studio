@@ -13,6 +13,21 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 2.55.0 · 29 Nov 2026
+Simplify: sliders on one row, guides on one button.
+
+### Sliders take one row
+type: improve
+Gap, Border, Corner radius, Edge space and Shade now sit on one line each: the name and its value on the left, the slider on the right. Collage's Style sheet is 953px tall instead of 1063 (four sliders), Photo story's 821 instead of 849. The sliders are just as wide and easy to drag.
+![before](assets/whatsnew/2.55.0-sliders-before.jpg)
+![after](assets/whatsnew/2.55.0-sliders-after.jpg)
+
+### One button for how Instagram shows it
+type: improve
+The phone button in the top bar (Story frame since 2.49.0) now does the same job in every tool: in Highlight covers it switches the circle Instagram crops to (on as before), in Carousel the feed-grid guide. Both were a tick box at the bottom of the Style sheet; those rows are gone, so the sheets are a row shorter. The guides still never show in the saved picture.
+![before](assets/whatsnew/2.55.0-guide-before.jpg)
+![after](assets/whatsnew/2.55.0-guide-after.jpg)
+
 ## 2.54.0 · 29 Nov 2026
 Swap a font everywhere on a page at once.
 

@@ -1725,3 +1725,8 @@ body.on-plan{padding-bottom:0;overflow:hidden;overscroll-behavior:none}
 .pal-fold:not(.open) .sw-x:not([aria-pressed="true"]),.pal-fold:not(.open) .sw-recent:not([aria-pressed="true"]),.pal-fold:not(.open) .sw-sep,.pal-fold:not(.open) .sw-custom:not([aria-pressed="true"]),.pal-fold:not(.open) .hex{display:none}
 .pal-fold.open .sw-more{display:none}
 .pal .sw-more{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer;padding:0}
+/* 2.55.0 (Simplify): a slider field is one row: its name and value on the left, the slider on the right (was two rows) */
+.field.f-range{display:grid;grid-template-columns:minmax(104px,max-content) 1fr;align-items:center;column-gap:16px}
+.field.f-range .lbl{margin:0;display:flex;flex-direction:column;gap:2px;line-height:1.25}
+.field.f-range .lbl output{font-weight:400;color:var(--muted);font-variant-numeric:tabular-nums}
+.field.f-range input[type=range]{min-width:0}

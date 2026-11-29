@@ -13,7 +13,7 @@ const PHOTO_MAX_PX=12e6; // a photo is kept at full quality up to 12 megapixels 
 const LS_OK=(()=>{ try{ return 'letterSpacing' in document.createElement('canvas').getContext('2d'); }catch(_){ return false; } })();
 const PIN=new Path2D("M128 16a88.1 88.1 0 0 0-88 88c0 75.3 80 132.17 83.41 134.55a8 8 0 0 0 9.18 0C136 236.17 216 179.3 216 104a88.1 88.1 0 0 0-88-88Zm0 56a32 32 0 1 1-32 32a32 32 0 0 1 32-32Z");
 /* Studio's version: semantic (fix = 0.1.1, feature = 0.2.0). The What's New page (whats-new.html) shows the notes from studio-notes/changelog.md. */
-const VERSION='2.54.0';
+const VERSION='2.55.0';
 const ROOT=(document.currentScript&&document.currentScript.src)?document.currentScript.src.replace(/assets\/studio\.js.*$/,''):'../';
 const BRANDS={};
 /* installable app: the service worker caches the app shell (never Supabase calls) */
@@ -1116,13 +1116,15 @@ async function tool(cfg){
   /* ---- page ----
      Phone: the preview fills the screen, one bottom bar (Photo, Words, Style, Layers, Save) opens bottom sheets over it.
      Desktop: the same sheets show as cards beside the preview. One DOM, the CSS decides. */
-  const wordFields=fields.filter(f=>f.in!=='style'), styleFields=fields.filter(f=>f.in==='style');
+  /* 2.55.0 (Simplify): a preview-only guide (frame:true, a toggle) is not a row in a sheet: the top bar's frame button switches it */
+  const frameF=fields.find(f=>f.frame&&f.type==='toggle')||null;
+  const wordFields=fields.filter(f=>f.in!=='style'&&!f.frame), styleFields=fields.filter(f=>f.in==='style'&&!f.frame);
   const hasStyle=!!(cfg.styles||styleFields.length), hasWords=!!wordFields.length;
   const sheetHead=(id,title,n,done)=>`<header class="sheet-head"><span class="grab" aria-hidden="true"></span><h2 id="h-${id}">${n?`<span class="num">${n}</span>`:''}${esc(title)}</h2>${done!==false?`<button type="button" class="done" data-close="${id}">Done</button>`:''}</header>`;
   let step=1;
   const nav=document.querySelector('nav.top');
   if(nav){ nav.classList.add('tool-top');
-    nav.insertAdjacentHTML('beforeend',`<span class="ttl" aria-hidden="true">${esc(cfg.title)}</span><div class="top-actions"><button type="button" class="icon-btn snap-btn" id="snapBtn" aria-pressed="false" aria-label="Snap to guides" title="Snap to guides">${ICON.magnet}<span aria-hidden="true">Snap</span></button>${H===1920?`<button type="button" class="icon-btn frame-btn" id="frameBtn" aria-pressed="false" aria-label="Story frame" title="Story frame: see what Instagram covers">${ICON.igframe}</button>`:''}<button type="button" class="icon-btn" id="undo" aria-label="Undo" title="Undo" disabled>${ICON.undo}</button><button type="button" class="icon-btn" id="redo" aria-label="Redo" title="Redo" disabled>${ICON.redo}</button></div>`); }
+    nav.insertAdjacentHTML('beforeend',`<span class="ttl" aria-hidden="true">${esc(cfg.title)}</span><div class="top-actions"><button type="button" class="icon-btn snap-btn" id="snapBtn" aria-pressed="false" aria-label="Snap to guides" title="Snap to guides">${ICON.magnet}<span aria-hidden="true">Snap</span></button>${H===1920||(cfg.fields||[]).some(f=>f.frame)?`<button type="button" class="icon-btn frame-btn" id="frameBtn" aria-pressed="false" aria-label="${esc(cfg.frameLabel||'Story frame')}" title="${esc(cfg.frameTip||'Story frame: see what Instagram covers')}">${ICON.igframe}</button>`:''}<button type="button" class="icon-btn" id="undo" aria-label="Undo" title="Undo" disabled>${ICON.undo}</button><button type="button" class="icon-btn" id="redo" aria-label="Redo" title="Redo" disabled>${ICON.redo}</button></div>`); }
   let html=`<h1 class="page-title">${esc(cfg.title)}</h1>
   <div class="stage" id="stage">
     <div class="banner slim-bar queue-bar" id="queueBar" role="region" aria-label="Photos still waiting" hidden><span class="slim-txt" id="queueTxt">Photos still waiting</span><span class="banner-btns"><button type="button" class="mini solid" id="queueGo">Continue</button><button type="button" class="icon-btn" id="queueClear" aria-label="Clear the waiting photos" title="Clear the waiting photos">${ICON.close}</button></span></div><div class="banner slim-bar resume-bar" id="resumeBar" role="region" aria-label="Unsaved changes" hidden><span class="slim-txt" id="resumeTxt" dir="auto">Your unsaved changes are back</span><span class="banner-btns"><button type="button" class="mini" id="resumeSaved">Saved version</button><button type="button" class="icon-btn" id="resumeX" aria-label="Close" title="Close">${ICON.close}</button></span></div><div class="banner slim-bar" id="draftBar" role="region" aria-label="Unfinished story" hidden><span class="slim-txt" id="draftTxt">Unfinished story here</span><span class="banner-btns"><button type="button" class="mini solid" id="draftGo">Continue</button><button type="button" class="icon-btn" id="draftFresh" aria-label="Start fresh" title="Start fresh">${ICON.close}</button></span></div><div class="banner slim-bar last-bar" id="lastBar" role="region" aria-label="Your last layout" hidden><span class="slim-txt" id="lastTxt">Same layout as last time?</span><span class="banner-btns"><button type="button" class="mini solid" id="lastGo">Use it</button><button type="button" class="icon-btn" id="lastNo" aria-label="Not now" title="Not now">${ICON.close}</button></span></div>
@@ -1365,7 +1367,7 @@ async function tool(cfg){
       else if(f.type==='range') inner=`<label class="lbl" for="r_${f.id}">${esc(f.label)} <output data-rout="${f.id}"></output></label><input type="range" id="r_${f.id}" data-range="${f.id}" min="${f.min??0}" max="${f.max??100}" step="${f.step??1}">`;
       else if(f.type==='color') inner=`<span class="lbl">${esc(f.label)}</span>`+palettePicker('f:'+f.id,null,{auto:f.auto||'Auto',fold:true});
       else inner=(f.toggle?`<label class="check"><input type="checkbox" data-on="${f.id}"> ${esc(f.label)}</label>`:`<label class="lbl" for="t_${f.id}">${esc(f.label)}</label>`)+`<input type="text" dir="${B.dir||'ltr'}" id="t_${f.id}" data-text="${f.id}" placeholder="${esc(opts(f.placeholder)||'')}" ${f.toggle?`aria-label="${esc(f.label)}"`:''}>`;
-      return `<div class="field" data-fw="${f.id}">${inner}</div>`;
+      return `<div class="field${f.type==='range'?' f-range':''}" data-fw="${f.id}">${inner}</div>`;   // 2.55.0: a slider sits on one row with its name
     }).join('');
     box.addEventListener('click',e=>{
       const more=e.target.closest('[data-more]'); if(more){ const g=more.parentNode, open=g.classList.toggle('open'); more.setAttribute('aria-expanded',String(open)); more.textContent=open?'Less':'More…'; return; }
@@ -1519,7 +1521,7 @@ async function tool(cfg){
         document.querySelectorAll(`[data-f="${f.id}"] .chip`).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.own?v.pick==='__own':b.dataset.none?v.pick==='__none':v.pick===b.dataset.v)));
         const inp=document.querySelector(`[data-ownfor="${f.id}"]`); inp.hidden=v.pick!=='__own'; if(inp.value!==v.own&&document.activeElement!==inp) inp.value=v.own;
       } else if(f.type==='seg'){ document.querySelectorAll(`[data-seg="${f.id}"] .seg`).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===(v===undefined&&f.default!=null?f.default:v)))); if(f.fold) segUnfold(f.id); }   /* r3-backgrounds: an older design without the value shows its default */
-      else if(f.type==='toggle') document.querySelector(`[data-toggle="${f.id}"]`).checked=!!v;
+      else if(f.type==='toggle'){ const tg=document.querySelector(`[data-toggle="${f.id}"]`); if(tg) tg.checked=!!v; else if(f.frame&&$('frameBtn')) $('frameBtn').setAttribute('aria-pressed',String(!!v)); }
       else if(f.type==='multi') document.querySelectorAll(`[data-mf="${f.id}"] .chip`).forEach(b=>b.setAttribute('aria-pressed',String(v.picks.includes(b.dataset.v))));
       else if(f.type==='tiles') paintTiles(f);
       else if(f.type==='note'){}
@@ -2100,7 +2102,9 @@ async function tool(cfg){
   const syncSnap=()=>{ $('snapBtn').setAttribute('aria-pressed',String(snapOn)); $('snapBtn').title=snapOn?'Snap to guides: on':'Snap to guides: off'; };
   /* 2.49.0: Story frame. Instagram's top bar (progress, name) and reply bar laid over a story's preview, per device
      (studio:igframe). A page overlay only: never drawn into a saved picture. Same heights as the safe-zone guides (SAFE). */
-  if($('frameBtn')){ let fr=store('studio:igframe')===1;
+  if($('frameBtn')&&frameF){ $('frameBtn').setAttribute('aria-pressed',String(!!S.values[frameF.id]));
+    $('frameBtn').addEventListener('click',()=>{ const v=!S.values[frameF.id]; S.values[frameF.id]=v; syncUI(); remember(); render(); status((cfg.frameLabel||'Guide')+': '+(v?'on':'off')+'. Only in the preview, never saved.',2000); }); }
+  else if($('frameBtn')){ let fr=store('studio:igframe')===1;
     const syncFrame=()=>{ $('frameBtn').setAttribute('aria-pressed',String(fr)); $('igFrame').hidden=!fr; };
     syncFrame(); $('frameBtn').addEventListener('click',()=>{ fr=!fr; store('studio:igframe',fr?1:null); syncFrame(); status(fr?'Story frame: on. The shaded parts sit under Instagram’s bars.':'Story frame: off',2200); }); }
   syncSnap(); $('snapBtn').addEventListener('click',()=>{ snapOn=!snapOn; store('studio:snap',snapOn?1:null); syncSnap(); status(snapOn?'Snap to guides: on':'Snap to guides: off',1500); });
