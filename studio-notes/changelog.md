@@ -13,6 +13,14 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 2.52.0 · 29 Nov 2026
+Change a colour everywhere on a page at once.
+
+### Page colours in Create
+type: feature
+In Create, tap the empty canvas, then Page: a new row, Colours on this page, shows every colour the page uses (background, shapes, outlines, words), most used first. Tap one and pick a new colour: every part that had it changes together, in one step that Undo takes back. Handy for turning a White design into the Cream look, or trying another accent, without selecting each piece. Photos, emoji and textures are left alone.
+![after](assets/whatsnew/2.52.0-pagecolours-after.jpg)
+
 ## 2.51.0 · 29 Nov 2026
 Weekly posts in one tap.
 

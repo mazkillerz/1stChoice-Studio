@@ -302,8 +302,10 @@ function openPage(){ const f=BD.activeFrame(); if(!f) return; reopen=null; const
     <div class="cr-seg">${SIZES.filter(x=>!x.pages).map(x=>`<button type="button" data-rs="${x.id}" aria-pressed="${x.w===s.w&&x.h===s.h&&!!x.round===!!f.getAttr('round')}">${esc(x.label)}</button>`).join('')}</div>
     <span class="lbl">Resize to… (as a new page)</span><div class="cr-seg" id="pRz">${['story','post','square','highlight'].filter(x=>x!==rzCur(f)).map(x=>`<button type="button" data-rz="${x}">${({story:'Story',post:'Post',square:'Square',highlight:'Highlight'})[x]}</button>`).join('')}</div>
     <span class="lbl">Pages</span><div class="cr-seg"><button type="button" data-pg="add">${I.plus} Add a page</button><button type="button" data-pg="dup">${I.dup} Duplicate</button>${i>0?`<button type="button" data-pg="left">Move earlier</button>`:''}${i<fs.length-1?`<button type="button" data-pg="right">Move later</button>`:''}${fs.length>1?`<button type="button" data-pg="del" class="danger">Delete page</button>`:''}</div>
+    ${pageColors(f).length?`<span class="lbl">Colours on this page</span><div class="cr-sws" id="pCols">${pageColors(f).slice(0,14).map(c=>`<button type="button" class="cr-sw" style="--c:${c.hex}" data-pc="${c.hex}" aria-label="Change ${c.hex} (${c.n} ${c.n===1?'part':'parts'})" title="${c.hex} · ${c.n} ${c.n===1?'part':'parts'}"></button>`).join('')}</div>`:''}
     <div class="cr-row"><label class="check"><input type="checkbox" id="pSafe" ${BD.showSafe?'checked':''}> Show the story safe zones</label></div>`,{tool:true});
   body.addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; const d=b.dataset;
+    if(d.pc){ openPageCol(f,d.pc); return; }
     if(d.rs){ resizePage(f,sizeOf(d.rs)); openPage(); }
     if(d.rz) rzRun(f,d.rz);
     if(d.pg==='add'){ closeSheet(); addPage(); }
@@ -311,6 +313,22 @@ function openPage(){ const f=BD.activeFrame(); if(!f) return; reopen=null; const
     if(d.pg==='left'||d.pg==='right'){ d.pg==='left'?f.moveDown():f.moveUp(); BD.changed(); BD.emitDoc(); paintPages(); openPage(); }
     if(d.pg==='del'){ if(!b.dataset.armed){ b.dataset.armed='1'; b.textContent='Tap again to delete'; return; } const next=fs[i+1]||fs[i-1]; f.destroy(); BD.showPage(next); BD.changed(); BD.emitDoc(); paintPages(); closeSheet(); } });
   body.querySelector('#pSafe').onchange=e=>{ BD.showSafe=e.target.checked; BD.paintUI(); }; }
+/* 2.52.0: Page colours. Every solid colour used on a page (background, fills, outlines, words; not photos, textures or emoji),
+   most used first; tap one, pick a new colour, and every part of the page that had it changes at once (one undo step).
+   Handy to turn a White design into the Cream look, or to try another accent. */
+const cnorm=(()=>{ const x=document.createElement('canvas').getContext('2d'); return v=>{ if(typeof v!=='string'||!v.trim()) return null; x.fillStyle='#010203'; x.fillStyle=v; const o=x.fillStyle; return /^#[0-9a-f]{6}$/i.test(o)&&!(o==='#010203'&&v.toLowerCase()!=='#010203')?o.toUpperCase():null; }; })();
+function colorSpots(f){ const out=[]; const bg=U.frameBg(f); if(bg) out.push({n:bg,p:'fill'});
+  f.find(n=>n!==bg&&!n.getAttr('locked')).forEach(n=>{ const cl=n.getClassName(); if(cl==='Group'||cl==='Image'||CR.isEmoji&&CR.isEmoji(n)) return;
+    if(typeof n.fill==='function'&&!(n.fillPriority&&n.fillPriority()!=='color')) out.push({n,p:'fill'});
+    if(typeof n.stroke==='function'&&(n.strokeWidth?n.strokeWidth()>0:true)) out.push({n,p:'stroke'}); });
+  return out.map(x=>({...x,c:cnorm(x.n[x.p]())})).filter(x=>x.c); }
+function pageColors(f){ const m=new Map(); colorSpots(f).forEach(x=>m.set(x.c,(m.get(x.c)||0)+1)); return [...m].map(([hex,n])=>({hex,n})).sort((a,b)=>b.n-a.n); }
+function openPageCol(f,hex){ let cur=hex; const spots=colorSpots(f).filter(x=>x.c===hex);
+  const body=openSheet('pagecol','Change this colour',`<p class="small cr-pc-from"><span class="cr-sw" style="--c:${hex}" aria-hidden="true"></span> ${spots.length} ${spots.length===1?'part':'parts'} of this page use it. Pick the new colour:</p>${swatches(0,hex)}`,{tool:true,onClose:()=>openPage()});
+  const set=v=>{ const nv=cnorm(v); if(!nv||nv===cur) return; spots.forEach(x=>{ x.n[x.p](nv); if(x.p==='fill'&&kind(x.n)==='text'&&BD.prepText) BD.prepText(x.n); }); cur=nv; BD.main.batchDraw(); };
+  body.addEventListener('click',e=>{ const b=e.target.closest('.cr-sw[data-c]'); if(!b||!b.dataset.c) return; set(b.dataset.c); BD.changed(); body.querySelectorAll('.cr-sw[data-c]').forEach(x=>x.setAttribute('aria-pressed',String(x===b))); });
+  body.addEventListener('input',e=>{ if(e.target.type==='color') set(e.target.value); });
+  body.addEventListener('change',e=>{ if(e.target.type==='color'){ if(L.addRecentColour) L.addRecentColour(e.target.value); BD.changed(); } }); }
 /* one-tap resize (w2-resize): tools/create-resize.js, loaded when first used */
 const rzCur=f=>f.getAttr('round')?'highlight':fsize(f).h>=1900?'story':fsize(f).h>=1300?'post':'square';
 async function rzRun(f,id){ try{ if(!(BD.resize&&BD.resize.resizeTo)) await Studio.loadScript('create-resize.js');

@@ -47,7 +47,7 @@ const MAP=[
   [/assets\/components\.js|tools\/create-lib\.js/,['components','goldens']],
   [/brands\/[\w-]+\/packs\/|tests\/kit\.mjs/,['packs','nd-templates','got-talent','gta6','goldens','templates']],
   [/tools\/create-import/,['create-import']],[/tools\/create-motion/,['create-motion']],[/tools\/create-resize/,['create-resize']],
-  [/tools\/create\.js|tools\/create-core\.js/,['create-import','create-motion','create-resize','rules']],
+  [/tools\/create\.js|tools\/create-core\.js|tools\/create\.css/,['create-import','create-motion','create-resize','rules','create-colors']],
   [/assets\/cloud\.js|tests\/fakecloud\.js/,['calendar','review','captions','phrasebook']],
   [/^lab\/(board|lab)\.css$/,['fixes54']],
   [/^assets\/fonts\/|^assets\/studio\.css$|^brands\/[\w-]+\/fonts\/|^brands\/[\w-]+\/brand\.js$|^lab\/board\.html$/,['fonts-local']],
