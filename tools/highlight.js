@@ -70,7 +70,7 @@ const mLines=(h,str,o)=>{ const L=String(str||'').split('\n'); if(L.length<2) re
   const size=Math.min(...L.map(t=>h.measure(t||' ',o).size)), ms=L.map(t=>h.measure(t||' ',{...o,size}));
   return {w:Math.max(...ms.map(m=>m.w)),h:Math.round(Math.max(...ms.map(m=>m.h))+(L.length-1)*size*1.2),size}; };
 Studio.tool({
-  id:'highlight', title:'Highlight covers', fileName:'highlight', frameLabel:'Circle crop', frameTip:'Circle crop: what Instagram shows of a cover',
+  id:'highlight', title:'Highlight covers', fileName:'highlight', frameLabel:'Circle crop', frameTip:'Circle crop: what Instagram shows of a cover', seeAll:'circles',
   safe:{top:0,bottom:0},
   pages:{min:1,max:12,start:4}, pageNoun:{one:'cover',many:'covers',set:'set of covers'},
   photos:{count:1}, sampleNote:'A photo cover fills the whole circle. Keep the important part in the middle.',

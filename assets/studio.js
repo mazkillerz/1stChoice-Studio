@@ -13,7 +13,7 @@ const PHOTO_MAX_PX=12e6; // a photo is kept at full quality up to 12 megapixels 
 const LS_OK=(()=>{ try{ return 'letterSpacing' in document.createElement('canvas').getContext('2d'); }catch(_){ return false; } })();
 const PIN=new Path2D("M128 16a88.1 88.1 0 0 0-88 88c0 75.3 80 132.17 83.41 134.55a8 8 0 0 0 9.18 0C136 236.17 216 179.3 216 104a88.1 88.1 0 0 0-88-88Zm0 56a32 32 0 1 1-32 32a32 32 0 0 1 32-32Z");
 /* Studio's version: semantic (fix = 0.1.1, feature = 0.2.0). The What's New page (whats-new.html) shows the notes from studio-notes/changelog.md. */
-const VERSION='2.56.0';
+const VERSION='2.57.0';
 const ROOT=(document.currentScript&&document.currentScript.src)?document.currentScript.src.replace(/assets\/studio\.js.*$/,''):'../';
 const BRANDS={};
 /* installable app: the service worker caches the app shell (never Supabase calls) */
@@ -2733,8 +2733,20 @@ async function tool(cfg){
     d.addEventListener('click',e=>{ const b=e.target.closest('[data-a]'); if(!b||b.disabled) return; d.close(); const a=b.dataset.a;
       if(a==='open') goPage(i); else if(a==='dup') dupPage(i); else if(a==='left') movePage(i,i-1); else if(a==='right') movePage(i,i+1); else if(a==='del') deletePage(i); });
   }
-  function seeAll(){
-    const d=dialog(`<div class="dlg-body see-all"><h3>All ${PN.many}</h3><p class="small">How the ${PN.set} flows. Tap a ${PN.one} to open it.</p><div class="sa-row">${S.P.map((_,i)=>`<button type="button" class="sa-slide" data-i="${i}" aria-label="Open ${PN.one} ${i+1}"><canvas width="${Math.round(W/4)}" height="${Math.round(H/4)}"></canvas><span>${i+1}</span></button>`).join('')}</div><button type="button" class="btn slim" data-x="1">Close</button></div>`,'wide');
+  /* 2.57.0: a tool with seeAll:'circles' (Highlight covers) shows its set as a profile would: a mock profile header and each page
+     cropped to the circle Instagram shows (centre, diameter = the width). Tap a circle to open that page. */
+  function seeCircles(){
+    const n=S.P.length, d=dialog(`<div class="dlg-body sa-dlg sc-prof"><h3>On your profile</h3><p class="small">How the ${PN.set} looks on Instagram. Tap a ${PN.one} to open it.</p>
+      <div class="sc-head" aria-hidden="true"><i class="sc-av"></i><i class="sc-stats"><b></b><b></b><b></b></i></div><i class="sc-bio" aria-hidden="true"><b></b><b></b></i>
+      <div class="sc-row">${S.P.map((_,i)=>`<button type="button" class="sc-hl" data-i="${i}" aria-label="Open ${PN.one} ${i+1}"><span class="sc-ring"><canvas width="160" height="160"></canvas></span><span class="sc-n"><bdi>${i+1}</bdi></span></button>`).join('')}</div>
+      <button type="button" class="link" data-x>Close</button></div>`);
+    d.querySelectorAll('.sc-hl canvas').forEach((c,i)=>{ const x=c.getContext('2d'), k=c.width/W; x.fillStyle='#000'; x.fillRect(0,0,c.width,c.height); x.save(); x.beginPath(); x.arc(c.width/2,c.height/2,c.width/2,0,Math.PI*2); x.clip(); x.translate(0,-(H-W)/2*k);
+      const keep=S.sel; S.sel=null; withPage(i,()=>draw(x,true,k,true)); S.sel=keep; x.restore(); });
+    d.addEventListener('click',e=>{ if(e.target.closest('[data-x]')) return d.close(); const b=e.target.closest('[data-i]'); if(b){ d.close(); goPage(+b.dataset.i); } });
+    return n;
+  }
+  function seeAll(){ if(cfg.seeAll==='circles') return seeCircles();
+    const d=dialog(`<div class="dlg-body sa-dlg"><h3>All ${PN.many}</h3><p class="small">How the ${PN.set} flows. Tap a ${PN.one} to open it.</p><div class="sa-row">${S.P.map((_,i)=>`<button type="button" class="sa-slide" data-i="${i}" aria-label="Open ${PN.one} ${i+1}"><canvas width="${Math.round(W/4)}" height="${Math.round(H/4)}"></canvas><span>${i+1}</span></button>`).join('')}</div><button type="button" class="btn slim" data-x="1">Close</button></div>`,'wide');
     d.querySelectorAll('.sa-slide canvas').forEach((c,i)=>drawThumb(i,c));
     d.addEventListener('click',e=>{ if(e.target.closest('[data-x]')) return d.close(); const b=e.target.closest('[data-i]'); if(b){ d.close(); goPage(+b.dataset.i); } });
   }

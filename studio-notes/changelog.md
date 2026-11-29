@@ -13,6 +13,21 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 2.57.0 · 29 Nov 2026
+See your highlight covers the way your profile shows them.
+
+### Highlight covers on your profile
+type: feature
+In Highlight covers, the See all button (the squares next to the covers) now opens On your profile: your covers as the round highlights under a profile header, each cropped to the circle Instagram shows. You see the whole set at once, the way followers will. Tap a circle to open that cover.
+![before](assets/whatsnew/2.57.0-profile-before.jpg)
+![after](assets/whatsnew/2.57.0-profile-after.jpg)
+
+### All slides shows properly again
+type: fix
+In Carousel (and every tool with several pages), See all opened a pop-up with no title and slides cut off at the edge, because it borrowed the look of Home's See all link. It now has its title and note, and the slides stay inside it.
+![before](assets/whatsnew/2.57.0-slides-before.jpg)
+![after](assets/whatsnew/2.57.0-slides-after.jpg)
+
 ## 2.56.0 · 29 Nov 2026
 Plan a post, then make its design straight from the calendar.
 
