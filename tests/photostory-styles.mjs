@@ -117,6 +117,7 @@ const shot=async s=>{ if(!SHOTS) return; fs.mkdirSync(SHOTS,{recursive:true}); c
   await pickStyle('full'); const before=await look(pg,'full',{});
   await pg.tap('#sh-style [data-seg="hsize"] [data-v="l"]'); await pg.waitForTimeout(300);
   await pg.evaluate(()=>{ const r=document.querySelector('[data-range="fade"]'); r.value=40; r.dispatchEvent(new Event('input',{bubbles:true})); });
+  await pg.$eval('#sh-style [data-pal="f:tcol"] [data-palmore]',e=>e.click()).catch(()=>{});   // 2.50.0: colours past the fifth are folded
   await pg.tap('#sh-style [data-pal="f:tcol"] .sw-btn[data-c="#D6B078"]'); await pg.waitForTimeout(300);
   await pg.locator('#sh-style [data-toggle="logo"]').uncheck({force:true}); await pg.waitForTimeout(450);
   const st=await pg.evaluate(()=>({...Studio.debug.S.values,style:Studio.debug.S.style})), after=await look(pg,'full',{});

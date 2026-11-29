@@ -1721,3 +1721,7 @@ body.on-plan{padding-bottom:0;overflow:hidden;overscroll-behavior:none}
 .igf-ic+.igf-ic{border-radius:1cqw;transform:rotate(45deg) scale(.8)}
 .igf-safe{position:absolute;left:0;right:0;top:13.0208%;bottom:15.625%;border-top:1px dashed rgba(255,255,255,.75);border-bottom:1px dashed rgba(255,255,255,.75)}
 .icon-btn.frame-btn[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 13%,var(--surface));color:var(--accent)}
+/* 2.50.0 (Simplify): folded colour lists in the sheets: one row (Auto, five colours, More colours); a chosen colour further down stays */
+.pal-fold:not(.open) .sw-x:not([aria-pressed="true"]),.pal-fold:not(.open) .sw-recent:not([aria-pressed="true"]),.pal-fold:not(.open) .sw-sep,.pal-fold:not(.open) .sw-custom:not([aria-pressed="true"]),.pal-fold:not(.open) .hex{display:none}
+.pal-fold.open .sw-more{display:none}
+.pal .sw-more{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer;padding:0}

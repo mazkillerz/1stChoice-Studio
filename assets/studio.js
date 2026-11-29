@@ -5,7 +5,7 @@
    Everything brand-specific (logo, fonts, colours, wording, example photos) comes from the active brand kit. */
 (function(){
 let W=1080,H=1920;      // story size; a tool can ask for another (cfg.size), e.g. 1080×1350 for a feed carousel
-const MANY=8;          // word lists longer than this show a "More…" button
+const MANY=5;          // word lists longer than this show a "More…" button (8 until 2.50.0: three rows of phrases became two)
 const EXPORT_SCALE=2;   // saved stories are 2160×3840 so they stay sharp when zoomed; Instagram scales them down cleanly
 const PHOTO_MAX_PX=12e6; // a photo is kept at full quality up to 12 megapixels (every iPhone/Android main camera photo);
                          // bigger ones (48/50/200 MP modes) are shrunk once, carefully, so phones never run out of memory
@@ -13,7 +13,7 @@ const PHOTO_MAX_PX=12e6; // a photo is kept at full quality up to 12 megapixels 
 const LS_OK=(()=>{ try{ return 'letterSpacing' in document.createElement('canvas').getContext('2d'); }catch(_){ return false; } })();
 const PIN=new Path2D("M128 16a88.1 88.1 0 0 0-88 88c0 75.3 80 132.17 83.41 134.55a8 8 0 0 0 9.18 0C136 236.17 216 179.3 216 104a88.1 88.1 0 0 0-88-88Zm0 56a32 32 0 1 1-32 32a32 32 0 0 1 32-32Z");
 /* Studio's version: semantic (fix = 0.1.1, feature = 0.2.0). The What's New page (whats-new.html) shows the notes from studio-notes/changelog.md. */
-const VERSION='2.49.0';
+const VERSION='2.50.0';
 const ROOT=(document.currentScript&&document.currentScript.src)?document.currentScript.src.replace(/assets\/studio\.js.*$/,''):'../';
 const BRANDS={};
 /* installable app: the service worker caches the app shell (never Supabase calls) */
@@ -1037,18 +1037,24 @@ const RECENT_N=6;
 function recentColours(){ const pal=brandPalette().map(p=>p.hex.toUpperCase()); return (store('studio:recent-colours:'+(BRAND&&BRAND.id))||[]).filter(h=>!pal.includes(h)).slice(0,RECENT_N); }
 function addRecentColour(hex){ hex=normHex(hex); if(!hex||hex==='none'||!BRAND) return; if(brandPalette().some(p=>p.hex.toUpperCase()===hex)) return;
   const k='studio:recent-colours:'+BRAND.id; store(k,[hex,...(store(k)||[]).filter(h=>h!==hex)].slice(0,RECENT_N)); }
+const PAL_FOLD=5;
 function palettePicker(key,cur,opt){
   opt=opt||{}; cur=cur==null?'':String(cur); const pal=brandPalette(), up=cur.toUpperCase(), custom=cur&&cur!=='none'&&!pal.some(p=>p.hex.toUpperCase()===up);
-  const b=(v,name,bg,inner)=>`<button type="button" class="sw-btn" data-c="${esc(v)}" aria-pressed="${String(v===''?cur==='':v==='none'?cur==='none':!custom&&v.toUpperCase()===up)}" aria-label="${esc(name)}" title="${esc(name)}"${bg?` style="background:${bg}"`:''}>${inner||''}</button>`;
+  /* 2.50.0 (Simplify): opt.fold (the sheets' colour fields) shows Auto + the first PAL_FOLD colours + More colours on one row;
+     the rest (and recent, custom, #hex) open with it. A chosen colour further down always stays visible. */
+  const fold=!!opt.fold&&pal.length>PAL_FOLD; let n=0;
+  const b=(v,name,bg,inner,x)=>`<button type="button" class="sw-btn${x?' sw-x':''}" data-c="${esc(v)}" aria-pressed="${String(v===''?cur==='':v==='none'?cur==='none':!custom&&v.toUpperCase()===up)}" aria-label="${esc(name)}" title="${esc(name)}"${bg?` style="background:${bg}"`:''}>${inner||''}</button>`;
   const rec=recentColours(), recHit=custom&&rec.includes(up);
-  return `<div class="pal" data-pal="${esc(key)}" role="group">${opt.auto?b('',opt.auto,'','A'):''}${opt.none?b('none','None','','<i class="sw-none" aria-hidden="true"></i>'):''}${pal.map(p=>b(p.hex,p.name,p.hex)).join('')}`
+  return `<div class="pal${fold?' pal-fold':''}" data-pal="${esc(key)}" role="group">${opt.auto?b('',opt.auto,'','A'):''}${opt.none?b('none','None','','<i class="sw-none" aria-hidden="true"></i>'):''}${pal.map((p,i)=>b(p.hex,p.name,p.hex,'',fold&&i>=PAL_FOLD)).join('')}`
+    +(fold?`<button type="button" class="sw-btn sw-more" data-palmore aria-expanded="false" aria-label="More colours" title="More colours"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>`:'')
     +(rec.length?`<span class="sw-sep" aria-hidden="true"></span>`+rec.map(h=>`<button type="button" class="sw-btn sw-recent" data-c="${h}" aria-pressed="${String(recHit&&h===up)}" aria-label="Recent colour ${h}" title="Recent ${h}" style="background:${h}"></button>`).join(''):'')
     +`<label class="sw-btn sw-custom" title="Custom colour" aria-pressed="${custom}"${custom?` style="background:${esc(cur)}"`:''}><span class="sr-only">Custom colour</span><input type="color" data-cpick value="${custom?esc(cur):'#888888'}"></label>`
     +`<input type="text" class="hex" dir="ltr" data-chex maxlength="7" placeholder="#hex" aria-label="Custom colour (hex)" value="${custom?esc(cur):''}" spellcheck="false" autocomplete="off"></div>`;
 }
 /* one listener for every palette on the page: onPick(key,value) with value '' | 'none' | #HEX */
 function wirePalettes(root,onPick){
-  root.addEventListener('click',e=>{ const b=e.target.closest('[data-pal] [data-c]'); if(!b) return; onPick(b.closest('[data-pal]').dataset.pal,b.dataset.c); });
+  root.addEventListener('click',e=>{ const m=e.target.closest('[data-pal] [data-palmore]'); if(m){ const p=m.closest('[data-pal]'); p.classList.add('open'); m.setAttribute('aria-expanded','true'); const nx=p.querySelector('.sw-x'); if(nx) nx.focus({preventScroll:true}); return; }
+    const b=e.target.closest('[data-pal] [data-c]'); if(!b) return; onPick(b.closest('[data-pal]').dataset.pal,b.dataset.c); });
   root.addEventListener('input',e=>{ const t=e.target, pal=t.closest&&t.closest('[data-pal]'); if(!pal) return;
     if(t.matches('[data-cpick]')){ const v=normHex(t.value); pal.querySelector('[data-chex]').value=v; onPick(pal.dataset.pal,v); }
     else if(t.matches('[data-chex]')){ const v=normHex(t.value); if(v&&v!=='none'){ pal.querySelector('[data-cpick]').value=v; onPick(pal.dataset.pal,v); } } });
@@ -1356,7 +1362,7 @@ async function tool(cfg){
       else if(f.type==='dates') inner=`<label class="check"><input type="checkbox" data-don="${f.id}"> ${esc(f.label)}</label><div class="row dates-ed"><label class="field"><span class="lbl">From</span><input type="date" data-date="${f.id}:from"></label><label class="field"><span class="lbl">To</span><input type="date" data-date="${f.id}:to"></label></div>`;
       else if(f.type==='note') inner=`<h3 class="fgroup">${esc(f.label)}</h3>`;
       else if(f.type==='range') inner=`<label class="lbl" for="r_${f.id}">${esc(f.label)} <output data-rout="${f.id}"></output></label><input type="range" id="r_${f.id}" data-range="${f.id}" min="${f.min??0}" max="${f.max??100}" step="${f.step??1}">`;
-      else if(f.type==='color') inner=`<span class="lbl">${esc(f.label)}</span>`+palettePicker('f:'+f.id,null,{auto:f.auto||'Auto'});
+      else if(f.type==='color') inner=`<span class="lbl">${esc(f.label)}</span>`+palettePicker('f:'+f.id,null,{auto:f.auto||'Auto',fold:true});
       else inner=(f.toggle?`<label class="check"><input type="checkbox" data-on="${f.id}"> ${esc(f.label)}</label>`:`<label class="lbl" for="t_${f.id}">${esc(f.label)}</label>`)+`<input type="text" dir="${B.dir||'ltr'}" id="t_${f.id}" data-text="${f.id}" placeholder="${esc(opts(f.placeholder)||'')}" ${f.toggle?`aria-label="${esc(f.label)}"`:''}>`;
       return `<div class="field" data-fw="${f.id}">${inner}</div>`;
     }).join('');

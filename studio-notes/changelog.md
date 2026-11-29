@@ -13,6 +13,21 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 2.50.0 · 29 Nov 2026
+Simplify: shorter Style and Words sheets in every tool.
+
+### Colours fold to one row
+type: improve
+Every colour choice in a Style sheet now shows one row: Auto, the first five brand colours and a ⋯ button that opens the rest, your recent colours and #hex. The colour you picked always stays in view, even when it is one of the folded ones. Highlight's Style sheet is 1017px tall instead of 1125 (two colour lists), Restock's 692 instead of 800, Photo story's 849 instead of 903.
+![before](assets/whatsnew/2.50.0-colours-before.jpg)
+![after](assets/whatsnew/2.50.0-colours-after.jpg)
+
+### Five phrases first
+type: improve
+Headline and small-line choices in the Words sheet show the first five phrases, then More… and Write my own: two rows instead of three. A phrase you chose from further down stays in view. Offer's Words sheet is 855px tall instead of 959, Restock's 598 instead of 650, Carousel's 387 instead of 543.
+![before](assets/whatsnew/2.50.0-words-before.jpg)
+![after](assets/whatsnew/2.50.0-words-after.jpg)
+
 ## 2.49.0 · 29 Nov 2026
 See what Instagram covers before you save a story.
 
