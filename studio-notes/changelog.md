@@ -13,6 +13,19 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 2.45.0 · 29 Nov 2026
+Simplify: shorter Style sheets, with the long lists folded away.
+
+### Long lists of choices fold away
+type: improve
+Highlight covers and Collage showed every choice at once, so their Style sheets went on and on. Now each long list shows its first rows with More icons, More pictures, More emoji or More layouts under them. Highlight's Style sheet is 1125px tall instead of 1357, Collage's 1117 instead of 1247, and a Product cover no longer lists all 213 brand pictures (over 7000px): the cans come first and the rest are behind More pictures (they load only when shown). If the one you chose is further down, the whole list opens by itself.
+![before](assets/whatsnew/2.45.0-fold-before.jpg)
+![after](assets/whatsnew/2.45.0-fold-after.jpg)
+
+### Two checks fixed after the GTA VI posts
+type: fix
+The Most wanted and Mission passed headlines now sit fully inside the page with their outline and shadow, so moving and resizing them behaves like every other text. Nothing changes in how they look.
+
 ## 2.44.0 · 29 Nov 2026
 Plan your profile by moving posts in the Feed.
 

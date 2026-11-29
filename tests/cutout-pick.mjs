@@ -42,7 +42,7 @@ for(const scheme of ['light','dark']){
   await pg.goto(BASE+'tools/restock.html'); await pg.waitForFunction(()=>window.Studio&&Studio.debug,null,{timeout:20000}); await pg.waitForTimeout(700);
   await pg.setInputFiles('#pick',[new URL('../brands/1stchoice/samples/pair.jpg',import.meta.url).pathname]); await pg.waitForTimeout(800);
   await pg.tap('#bar [data-open="layers"]'); await pg.waitForTimeout(300); await pg.tap('#addAsset'); await pg.waitForSelector('#assetTeam [data-team-browse]',{timeout:8000});
-  await pg.tap('#assetTeam [data-team-browse]'); await pg.waitForSelector('.ta-dlg [data-add]',{timeout:8000});
+  await pg.tap('#assetTeam [data-team-browse]'); await pg.waitForSelector('.ta-dlg [data-add]:not([hidden])',{timeout:8000});   /* the bar's Add is hidden in pick mode; wait for the visible one */
   await pg.setInputFiles('#taFile',[f]); await pg.waitForSelector('#taNext:not([disabled])',{timeout:20000});
   const T=scheme+': ';
   const opaque=async()=>pg.evaluate(()=>{ const c=document.querySelector('#taPrev'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data; let o=0; for(let i=3;i<d.length;i+=4) if(d[i]>200) o++; return {o,n:c.width*c.height,w:c.width,h:c.height}; });
