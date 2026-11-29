@@ -14,7 +14,7 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
 ## 2.43.0 · 28 Nov 2026
-Explainer drawings polished, 8 November stories and 10 stories with full hand-drawn scenes, all with the National Day logo.
+Explainer drawings polished, 8 November stories and 10 stories inside detailed hand-drawn scenes, all with the National Day logo.
 
 ### Explainer drawings polished
 type: fix
@@ -22,11 +22,10 @@ Step 1: the coffee bag is tipped toward the jar and the grounds pour only from i
 
 ### 8 November stories
 type: feature
-In Saved → November · Omani cat: relax tonight, good morning, craving it (poll), it takes its time, hot today (poll), your pick (poll), really good, and where to find us. The Omani cat with the drawn cans, the hand-drawn doodles and the National Day logo. Add asset → Hand-drawn doodles has the moon, sun, thermometer, map pin, five stars and heart.
-
-### 10 stories with hand-drawn scenes
+In Saved → November · Omani cat: relax tonight, good morning, craving it (poll), it takes its time, hot today (poll), your pick (poll), really good, and where to find us. The Omani cat with the drawn cans, the hand-drawn doodles and the National Day logo. Add asset → Hand-drawn doodles has the moon, sun, thermometer, map pin, five stars and he### 10 stories with hand-drawn scenes
 type: feature
-In Saved → November · Omani cat: the Omani cat inside full hand-drawn scenes instead of a plain blob, all at one consistent size, with the can drawn at a believable size next to him: office, kitchen, living room, majlis, front door, bedroom, picnic, desert camp, corniche and shop. Add asset → Hand-drawn scenes has the ten empty scenes to build your own, plus three detailed scenes (living room, majlis, kitchen) with lamps, shelves, plants and soft light, used by three more stories.
+In Saved → November · Omani cat: the Omani cat inside detailed hand-drawn scenes (pen lines that taper and overshoot, coloured-pencil shading, paper texture), all at one consistent size, with the can drawn at a believable size next to him: living room, majlis, kitchen, office, front door, bedroom, picnic, desert camp, corniche and shop. Add asset → Hand-drawn scenes has all ten empty scenes to build your own.
+ries.
 
 ## 2.42.0 · 28 Nov 2026
 Explainer drawings fixed, and three more hand-drawn designs.
