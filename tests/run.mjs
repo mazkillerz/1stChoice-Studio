@@ -30,7 +30,7 @@ const MAP=[
   /* r6: linked drafts (Continue / resume) */
   [/assets\/studio\.js|tools\/create\.(js|html)/,['r6-resume']],
   [/assets\/studio\.js|tools\/create\.js|tools\/video\.js|assets\/ideas\./,['idea-draft','cal-make']],
-  [/tools\/(carousel|highlight|collage|photo-story)\.js/,['igframe','simplify250','simplify255','hl-profile']],
+  [/tools\/(carousel|highlight|collage|photo-story)\.js/,['igframe','simplify245','simplify250','simplify255','hl-profile']],
   /* 2.5.3 same-name guard */
   [/assets\/cloud\.js|tests\/fakecloud\.js|assets\/studio\.js|assets\/search\.js/,['saved-words','search-plan','old-words']],
   [/assets\/cloud\.js|tests\/fakecloud\.js|tools\/create\.js|assets\/studio\.js/,['same-name']],
