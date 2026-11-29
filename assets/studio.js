@@ -13,7 +13,7 @@ const PHOTO_MAX_PX=12e6; // a photo is kept at full quality up to 12 megapixels 
 const LS_OK=(()=>{ try{ return 'letterSpacing' in document.createElement('canvas').getContext('2d'); }catch(_){ return false; } })();
 const PIN=new Path2D("M128 16a88.1 88.1 0 0 0-88 88c0 75.3 80 132.17 83.41 134.55a8 8 0 0 0 9.18 0C136 236.17 216 179.3 216 104a88.1 88.1 0 0 0-88-88Zm0 56a32 32 0 1 1-32 32a32 32 0 0 1 32-32Z");
 /* Studio's version: semantic (fix = 0.1.1, feature = 0.2.0). The What's New page (whats-new.html) shows the notes from studio-notes/changelog.md. */
-const VERSION='2.47.0';
+const VERSION='2.48.0';
 const ROOT=(document.currentScript&&document.currentScript.src)?document.currentScript.src.replace(/assets\/studio\.js.*$/,''):'../';
 const BRANDS={};
 /* installable app: the service worker caches the app shell (never Supabase calls) */
@@ -557,6 +557,9 @@ const IDEA_KEY='studio:idea:'+location.pathname;
 try{ const q=new URLSearchParams(location.search).get('idea'), nav=(performance.getEntriesByType&&performance.getEntriesByType('navigation')[0]||{}).type;
   if(q&&/^[\w-]{1,64}$/.test(q)) sessionStorage.setItem(IDEA_KEY,q); else if(nav!=='reload'&&nav!=='back_forward') sessionStorage.removeItem(IDEA_KEY); }catch(_){}
 const ideaPending=()=>{ try{ return sessionStorage.getItem(IDEA_KEY); }catch(_){ return null; } };
+/* 2.48.0: a draft keeps the idea it was made for (record field `idea`), so a design continued later from Continue editing,
+   after the tab was closed, still links back. Opening such a draft puts the idea back for this tab (never over another one). */
+const ideaKeep=id=>{ try{ if(id&&/^[\w-]{1,64}$/.test(id)&&!sessionStorage.getItem(IDEA_KEY)) sessionStorage.setItem(IDEA_KEY,id); }catch(_){} };
 async function ideaBack(designId,C,toast){ const id=ideaPending(); if(!id||!designId||!C||!C.linkIdea) return null;
   try{ sessionStorage.removeItem(IDEA_KEY); }catch(_){}
   try{ const r=await C.linkIdea(id,designId); if(r) (toast||planToast)('Linked to the idea “'+(String(r.title||'').trim()||'Idea')+'”.'); return r; }
@@ -1672,7 +1675,8 @@ async function tool(cfg){
     const key=DKEY(), pfx=draftPfx||key, ph=S.photos.slice(), keys=ph.map(p=>p.img&&!p.sample&&p.key?p.key:null), paths=ph.map(p=>p.path||null);
     const link=design?{id:design.id,name:design.name,kind:design.kind,collections:design.collections||[],at:designAt}:linkMeta;   // r6-resume
     const record=()=>{ const old=store(key), thumb=draftThumb(); if(thumb) idb.put(key+':thumb',thumb);
-      if(store(key,{json:s.json,keys,at:Date.now(),pfx,...(link?{link,paths}:{})})===null){ toast('This '+devWord()+' is out of room for drafts. Remove old ones in Continue editing.',6000); return; }
+      const idea=design?null:ideaPending();
+      if(store(key,{json:s.json,keys,at:Date.now(),pfx,...(link?{link,paths}:{}),...(idea?{idea}:{})})===null){ toast('This '+devWord()+' is out of room for drafts. Remove old ones in Continue editing.',6000); return; }
       if(old&&old.keys) old.keys.forEach(k=>{ if(k&&!keys.includes(k)) idb.del(pfx+':'+k); }); };
     if(now) record();
     for(const p of ph){ if(p.img&&!p.sample&&p.key&&p.draftSaved!==pfx){ const blob=await photoBlob(p); if(blob){ await idb.put(pfx+':'+p.key,blob); p.draftSaved=pfx; } } }
@@ -1688,7 +1692,7 @@ async function tool(cfg){
     const d=x.d, pfx=d.pfx||x.key, slots=[];
     for(let i=0;i<(d.keys||[]).length;i++){ const k=d.keys[i]; if(!k) continue; const blob=await idb.get(pfx+':'+k); if(blob){ slots[i]=await photoFromBlob(blob,k,true); slots[i].draftSaved=pfx; if(design&&d.paths&&d.paths[i]){ slots[i].path=d.paths[i]; slots[i].changed=false; } } }   // r6-resume: a photo that is already in the team keeps its file
     const r=JSON.parse(d.json); await fontsOf(r); applyRecipe(r,slots);
-    draftId=x.id; draftPfx=pfx; dirty=true; if(!design) linkMeta=d.link||null;
+    draftId=x.id; draftPfx=pfx; dirty=true; if(!design) linkMeta=d.link||null; if(!design&&d.idea) ideaKeep(d.idea);
     if(!design&&!d.link&&new URLSearchParams(location.search).get('draft')!==x.id) history.replaceState(null,'',location.pathname+'?draft='+x.id);
   }
   async function photoFromBlob(blob,key,draftSaved){
@@ -3332,7 +3336,9 @@ async function home(){
   /* r6-resume: a draft of a saved design / template is titled with its name and opens through the design; a Create draft shows the name it was given */
   const draftTitle=x=>x.d.link&&x.d.link.name?String(x.d.link.name):(x.tool==='video'||x.tool==='create')&&x.d.name?String(x.d.name):TOOLS[x.tool].title;
   const draftHref=x=>x.d.link&&x.d.link.id?toolPage(x.tool)+'?design='+encodeURIComponent(x.d.link.id):toolPage(x.tool)+'?draft='+encodeURIComponent(x.id);
-  const draftSub=x=>(x.d.link?'Unsaved changes · ':'')+'<bdi>'+ago(x.d.at)+'</bdi>';
+  /* 2.48.0: a draft made for an idea says which one (title from the Ideas page's last data on this device) */
+  const ideaTitleOf=id=>{ if(!id) return ''; try{ const pi=store('studio:plan:ideas:'+B.id), x=((pi&&pi.items)||[]).find(i=>i&&i.id===id&&!i.deleted_at); return x?String(x.title||String(x.note||'').split('\n')[0]||'').trim():''; }catch(_){ return ''; } };
+  const draftSub=x=>{ const it=!x.d.link&&ideaTitleOf(x.d.idea); return (x.d.link?'Unsaved changes · ':'')+(it?'For “'+esc(it.length>28?it.slice(0,27)+'…':it)+'” · ':'')+'<bdi>'+ago(x.d.at)+'</bdi>'; };
   function paintCont(){
     const list=cont.filter(x=>!x.gone);
     $('continueSec').hidden=!list.length;
@@ -4011,5 +4017,5 @@ async function home(){
 const lab={goBack,leaveTo,coverFlat,healCover,sameNameCheck,ROOT,assetPrevUrl,recentColours,addRecentColour,loadFile,isPhotoFile,isHeic,dialog,store,idb,esc,canvasBlob,stepDown,MORE_FONTS,ensureFont,brandFonts,brandAssets,brandTextFills,listedAssets,assetUrl,SHAPES,
   cloud,ensureMember,shareFiles,draftBase,listDrafts,removeDraft,DRAFT_CAP,devWord,TOOLS,toolPage,ICON,brandPalette,haptic,celebrate,fresh,lockScroll,getPins,setPin,movePin,
   brand:()=>BRAND, logo:()=>LOGO, unlocked:()=>store('studio:lab')==='1', lock:()=>store('studio:lab',null)};
-window.Studio={goBack,leaveTo,ideaBack,ideaPending,shapeOf,fmtFromSize,planDesign,nav:NAV,lazy,loadScript,campaignRecipe,campaignStamp,version:VERSION,phrasesApproved,tool,home,registerBrand,registerPack,packSeason,useBrand,tokens,flags,lab,normText,normMap,groundField,brandList:window.Studio&&window.Studio.brandList||[],W,H};
+window.Studio={goBack,leaveTo,ideaBack,ideaPending,ideaKeep,shapeOf,fmtFromSize,planDesign,nav:NAV,lazy,loadScript,campaignRecipe,campaignStamp,version:VERSION,phrasesApproved,tool,home,registerBrand,registerPack,packSeason,useBrand,tokens,flags,lab,normText,normMap,groundField,brandList:window.Studio&&window.Studio.brandList||[],W,H};
 })();
