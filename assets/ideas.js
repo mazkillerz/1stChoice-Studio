@@ -574,9 +574,9 @@ function make(o){
   root.addEventListener('input',e=>{ if(e.target.id==='idQ'){ q=e.target.value; drawBody(); } });
   root.addEventListener('keydown',e=>{ if(e.key==='Escape'&&searchOpen&&e.target.id==='idQ'){ e.preventDefault(); e.stopPropagation(); closeSearch(); } });
   root.addEventListener('dragstart',e=>{ const el=e.target.closest&&e.target.closest('.id-card[draggable="true"]'); if(!el) return; dragId=el.dataset.id; el.classList.add('dragging'); try{ e.dataTransfer.setData('text/plain',dragId); e.dataTransfer.effectAllowed='move'; }catch(_){} });
-  root.addEventListener('dragend',()=>{ dragId=null; root.querySelectorAll('.dragging,.drop').forEach(x=>x.classList.remove('dragging','drop')); });
-  root.addEventListener('dragover',e=>{ const c=e.target.closest&&e.target.closest('.id-col'); if(!c||!dragId) return; e.preventDefault(); root.querySelectorAll('.drop').forEach(x=>x!==c&&x.classList.remove('drop')); c.classList.add('drop'); });
-  root.addEventListener('drop',e=>{ const c=e.target.closest&&e.target.closest('.id-col'); if(!c||!dragId) return; e.preventDefault(); const id=dragId; dragId=null; root.querySelectorAll('.drop').forEach(x=>x.classList.remove('drop')); moveTo(id,c.dataset.stage); });
+  root.addEventListener('dragend',()=>{ dragId=null; root.querySelectorAll('.dragging,.id-drop').forEach(x=>x.classList.remove('dragging','id-drop')); });
+  root.addEventListener('dragover',e=>{ const c=e.target.closest&&e.target.closest('.id-col'); if(!c||!dragId) return; e.preventDefault(); root.querySelectorAll('.id-drop').forEach(x=>x!==c&&x.classList.remove('id-drop')); c.classList.add('id-drop'); });
+  root.addEventListener('drop',e=>{ const c=e.target.closest&&e.target.closest('.id-col'); if(!c||!dragId) return; e.preventDefault(); const id=dragId; dragId=null; root.querySelectorAll('.id-drop').forEach(x=>x.classList.remove('id-drop')); moveTo(id,c.dataset.stage); });
   matchMedia('(min-width:821px)').addEventListener('change',()=>{ if(wide()!==wasWide){ wasWide=wide(); if(built&&state==='ok') drawBody(); } });
 
   return {

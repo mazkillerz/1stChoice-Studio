@@ -13,6 +13,23 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 2.46.0 · 29 Nov 2026
+Move posts between days on your phone, with Undo.
+
+### Move a post to another day on your phone
+type: feature
+In Calendar → Week, press and hold a post, then slide it to another day and let go. The list scrolls by itself when you hold it near the top or bottom, and a drop in the gap between days goes to the nearest day. A quick swipe still scrolls and a tap still opens the post, as before. On a computer you drag as before.
+![before](assets/whatsnew/2.46.0-calmove-before.jpg)
+![after](assets/whatsnew/2.46.0-calmove-after.jpg)
+
+### Undo after moving or swapping
+type: improve
+Moving a post to another day, or swapping two posts in the Feed, now shows Undo in the note at the bottom: one tap puts them back.
+
+### Dragging on a computer looks right again
+type: fix
+Dragging a post over a day in the Calendar, or an idea over a column on the Ideas board, covered the page with a grey box instead of outlining the day or column. The outline is back.
+
 ## 2.45.0 · 29 Nov 2026
 Simplify: shorter Style sheets, with the long lists folded away.
 
