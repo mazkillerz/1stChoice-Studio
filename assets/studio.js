@@ -13,7 +13,7 @@ const PHOTO_MAX_PX=12e6; // a photo is kept at full quality up to 12 megapixels 
 const LS_OK=(()=>{ try{ return 'letterSpacing' in document.createElement('canvas').getContext('2d'); }catch(_){ return false; } })();
 const PIN=new Path2D("M128 16a88.1 88.1 0 0 0-88 88c0 75.3 80 132.17 83.41 134.55a8 8 0 0 0 9.18 0C136 236.17 216 179.3 216 104a88.1 88.1 0 0 0-88-88Zm0 56a32 32 0 1 1-32 32a32 32 0 0 1 32-32Z");
 /* Studio's version: semantic (fix = 0.1.1, feature = 0.2.0). The What's New page (whats-new.html) shows the notes from studio-notes/changelog.md. */
-const VERSION='2.48.0';
+const VERSION='2.49.0';
 const ROOT=(document.currentScript&&document.currentScript.src)?document.currentScript.src.replace(/assets\/studio\.js.*$/,''):'../';
 const BRANDS={};
 /* installable app: the service worker caches the app shell (never Supabase calls) */
@@ -292,6 +292,7 @@ const ICON={
   font:svg('<path d="M4 20 10 4h1l6 16"/><path d="M6.5 14h8"/><path d="M17 20h4"/>',20),
   grid:svg('<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',20),
   more:svg('<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',20),
+  igframe:svg('<rect x="5" y="2" width="14" height="20" rx="2.5"/><path d="M5 6.5h14"/><path d="M8 18h6"/><circle cx="8" cy="4.3" r=".6" fill="currentColor"/>'),
   magnet:svg('<path d="m6 15-4-4 6.75-6.77a7.79 7.79 0 0 1 11 11L13 22l-4-4 6.39-6.36a2.14 2.14 0 0 0-3-3L6 15"/><path d="m5 8 4 4"/><path d="m12 15 4 4"/>',18),
   plus:svg('<path d="M12 5v14M5 12h14"/>'),
   shapes:svg('<circle cx="7.5" cy="7.5" r="4.5"/><rect x="12" y="12" width="9" height="9" rx="2"/>',20),
@@ -1114,11 +1115,11 @@ async function tool(cfg){
   let step=1;
   const nav=document.querySelector('nav.top');
   if(nav){ nav.classList.add('tool-top');
-    nav.insertAdjacentHTML('beforeend',`<span class="ttl" aria-hidden="true">${esc(cfg.title)}</span><div class="top-actions"><button type="button" class="icon-btn snap-btn" id="snapBtn" aria-pressed="false" aria-label="Snap to guides" title="Snap to guides">${ICON.magnet}<span aria-hidden="true">Snap</span></button><button type="button" class="icon-btn" id="undo" aria-label="Undo" title="Undo" disabled>${ICON.undo}</button><button type="button" class="icon-btn" id="redo" aria-label="Redo" title="Redo" disabled>${ICON.redo}</button></div>`); }
+    nav.insertAdjacentHTML('beforeend',`<span class="ttl" aria-hidden="true">${esc(cfg.title)}</span><div class="top-actions"><button type="button" class="icon-btn snap-btn" id="snapBtn" aria-pressed="false" aria-label="Snap to guides" title="Snap to guides">${ICON.magnet}<span aria-hidden="true">Snap</span></button>${H===1920?`<button type="button" class="icon-btn frame-btn" id="frameBtn" aria-pressed="false" aria-label="Story frame" title="Story frame: see what Instagram covers">${ICON.igframe}</button>`:''}<button type="button" class="icon-btn" id="undo" aria-label="Undo" title="Undo" disabled>${ICON.undo}</button><button type="button" class="icon-btn" id="redo" aria-label="Redo" title="Redo" disabled>${ICON.redo}</button></div>`); }
   let html=`<h1 class="page-title">${esc(cfg.title)}</h1>
   <div class="stage" id="stage">
     <div class="banner slim-bar queue-bar" id="queueBar" role="region" aria-label="Photos still waiting" hidden><span class="slim-txt" id="queueTxt">Photos still waiting</span><span class="banner-btns"><button type="button" class="mini solid" id="queueGo">Continue</button><button type="button" class="icon-btn" id="queueClear" aria-label="Clear the waiting photos" title="Clear the waiting photos">${ICON.close}</button></span></div><div class="banner slim-bar resume-bar" id="resumeBar" role="region" aria-label="Unsaved changes" hidden><span class="slim-txt" id="resumeTxt" dir="auto">Your unsaved changes are back</span><span class="banner-btns"><button type="button" class="mini" id="resumeSaved">Saved version</button><button type="button" class="icon-btn" id="resumeX" aria-label="Close" title="Close">${ICON.close}</button></span></div><div class="banner slim-bar" id="draftBar" role="region" aria-label="Unfinished story" hidden><span class="slim-txt" id="draftTxt">Unfinished story here</span><span class="banner-btns"><button type="button" class="mini solid" id="draftGo">Continue</button><button type="button" class="icon-btn" id="draftFresh" aria-label="Start fresh" title="Start fresh">${ICON.close}</button></span></div><div class="banner slim-bar last-bar" id="lastBar" role="region" aria-label="Your last layout" hidden><span class="slim-txt" id="lastTxt">Same layout as last time?</span><span class="banner-btns"><button type="button" class="mini solid" id="lastGo">Use it</button><button type="button" class="icon-btn" id="lastNo" aria-label="Not now" title="Not now">${ICON.close}</button></span></div>
-    <div class="phone" id="phone" style="--ar:${W}/${H};--arn:${(W/H).toFixed(4)}"><canvas class="view" id="view" width="${W}" height="${H}" tabindex="0" aria-label="Preview. Drag text or photos to move them; tap text to edit it."></canvas><div class="drop" id="drop" hidden>Drop the photo here</div><div class="ready-pop" id="readyBar" role="status" hidden><span class="rp-ic" aria-hidden="true">${ICON.check}</span><span class="rp-txt"><b id="readyTxt">Your photo is in</b><span id="readySub">Tap Save when it looks good</span></span><button type="button" class="rp-skip" id="readySkip" hidden>Skip</button></div></div>
+    <div class="phone" id="phone" style="--ar:${W}/${H};--arn:${(W/H).toFixed(4)}"><canvas class="view" id="view" width="${W}" height="${H}" tabindex="0" aria-label="Preview. Drag text or photos to move them; tap text to edit it."></canvas><div class="drop" id="drop" hidden>Drop the photo here</div>${H===1920?`<div class="ig-frame" id="igFrame" hidden aria-hidden="true"><div class="igf-top"><i class="igf-bars"><b></b><b></b><b></b></i><i class="igf-who"><b class="igf-av"></b><b class="igf-nm"></b><b class="igf-x"></b></i></div><div class="igf-bot"><i class="igf-msg">Send message</i><b class="igf-ic"></b><b class="igf-ic"></b></div><i class="igf-safe"></i></div>`:''}<div class="ready-pop" id="readyBar" role="status" hidden><span class="rp-ic" aria-hidden="true">${ICON.check}</span><span class="rp-txt"><b id="readyTxt">Your photo is in</b><span id="readySub">Tap Save when it looks good</span></span><button type="button" class="rp-skip" id="readySkip" hidden>Skip</button></div></div>
     <button type="button" class="cta-photo" id="ctaPhoto" hidden>${ICON.plus}<span>Add your photo</span></button>
     <div class="pager" id="pager" hidden></div>
     <div class="hint" id="hint">${esc(cfg.sampleNote||'Example photos. Add yours in Photo.')}</div>
@@ -2090,6 +2091,11 @@ async function tool(cfg){
     if(fam){ status('Loading font…'); await ensureFont(fam); status(''); } l.font=fam; render(); });
   let snapOn=!!store('studio:snap');   // off unless you turn it on; remembered on this phone
   const syncSnap=()=>{ $('snapBtn').setAttribute('aria-pressed',String(snapOn)); $('snapBtn').title=snapOn?'Snap to guides: on':'Snap to guides: off'; };
+  /* 2.49.0: Story frame. Instagram's top bar (progress, name) and reply bar laid over a story's preview, per device
+     (studio:igframe). A page overlay only: never drawn into a saved picture. Same heights as the safe-zone guides (SAFE). */
+  if($('frameBtn')){ let fr=store('studio:igframe')===1;
+    const syncFrame=()=>{ $('frameBtn').setAttribute('aria-pressed',String(fr)); $('igFrame').hidden=!fr; };
+    syncFrame(); $('frameBtn').addEventListener('click',()=>{ fr=!fr; store('studio:igframe',fr?1:null); syncFrame(); status(fr?'Story frame: on. The shaded parts sit under Instagram’s bars.':'Story frame: off',2200); }); }
   syncSnap(); $('snapBtn').addEventListener('click',()=>{ snapOn=!snapOn; store('studio:snap',snapOn?1:null); syncSnap(); status(snapOn?'Snap to guides: on':'Snap to guides: off',1500); });
   $('undo').addEventListener('click',undo); $('redo').addEventListener('click',redo);
   document.addEventListener('keydown',e=>{ if(!(e.ctrlKey||e.metaKey)||e.altKey) return; const t=e.target; if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT')) return;

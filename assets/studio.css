@@ -1703,3 +1703,21 @@ body.on-plan{padding-bottom:0;overflow:hidden;overscroll-behavior:none}
 .cal-nav .cal-arrow:first-child{margin-inline-start:calc(-1 * (var(--tap) - 22px) / 2)}
 .cal-nav .cal-arrow:last-child{margin-inline-end:calc(-1 * (var(--tap) - 22px) / 2)}
 /* /r6-align */
+/* 2.49.0 Story frame: Instagram's bars over a story preview (tool pages). Heights = the story safe zones (250 / 300 of 1920). */
+.phone .ig-frame{position:absolute;inset:0;pointer-events:none;z-index:2;border-radius:inherit;overflow:hidden;container-type:inline-size}
+.ig-frame[hidden]{display:none}
+.ig-frame i,.ig-frame b{font-style:normal;display:block}
+.igf-top{position:absolute;left:0;right:0;top:0;height:13.0208%;background:linear-gradient(rgba(0,0,0,.5),rgba(0,0,0,.18))}
+.igf-bars{position:absolute;left:3%;right:3%;top:4.8cqw;display:flex!important;gap:1.2cqw}
+.igf-bars b{flex:1;height:.75cqw;min-height:2px;border-radius:2px;background:rgba(255,255,255,.55)}
+.igf-bars b:first-child{background:#fff}
+.igf-who{position:absolute;left:3.5%;right:3.5%;top:9cqw;display:flex!important;align-items:center;gap:2.6cqw}
+.igf-av{width:8.5cqw;height:8.5cqw;border-radius:50%;background:rgba(255,255,255,.9);box-shadow:0 0 0 .5cqw rgba(255,255,255,.35)}
+.igf-nm{width:26cqw;height:2.6cqw;border-radius:2cqw;background:rgba(255,255,255,.9)}
+.igf-x{margin-inline-start:auto;width:5cqw;height:5cqw;background:linear-gradient(45deg,transparent 44%,#fff 44%,#fff 56%,transparent 56%),linear-gradient(-45deg,transparent 44%,#fff 44%,#fff 56%,transparent 56%)}
+.igf-bot{position:absolute;left:0;right:0;bottom:0;height:15.625%;background:linear-gradient(rgba(0,0,0,.18),rgba(0,0,0,.5));display:flex;align-items:center;gap:3cqw;padding:0 3.5%;box-sizing:border-box}
+.igf-msg{flex:1;height:11cqw;border:.4cqw solid rgba(255,255,255,.85);border-radius:6cqw;color:#fff;font:400 3.6cqw/11cqw var(--sans);padding-inline-start:4.5cqw;white-space:nowrap;overflow:hidden;text-shadow:0 1px 2px rgba(0,0,0,.4)}
+.igf-ic{width:7cqw;height:7cqw;border:.5cqw solid #fff;border-radius:50%}
+.igf-ic+.igf-ic{border-radius:1cqw;transform:rotate(45deg) scale(.8)}
+.igf-safe{position:absolute;left:0;right:0;top:13.0208%;bottom:15.625%;border-top:1px dashed rgba(255,255,255,.75);border-bottom:1px dashed rgba(255,255,255,.75)}
+.icon-btn.frame-btn[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 13%,var(--surface));color:var(--accent)}

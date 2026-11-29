@@ -13,6 +13,15 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 2.49.0 · 29 Nov 2026
+See what Instagram covers before you save a story.
+
+### Story frame
+type: feature
+Story tools (Restock, Photo story, Collage and the other 1080×1920 tools) have a new phone button in the top bar, next to Snap. Tap it to lay Instagram's top bar (the progress lines, your name, ✕) and the Send message bar over the preview: anything under the shaded parts will be hidden on the phone. It stays on until you tap it again, and it is never part of the saved picture.
+![before](assets/whatsnew/2.49.0-frame-before.jpg)
+![after](assets/whatsnew/2.49.0-frame-after.jpg)
+
 ## 2.48.0 · 29 Nov 2026
 An unfinished design remembers the idea it was made for.
 
