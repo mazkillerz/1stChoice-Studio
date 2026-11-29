@@ -101,7 +101,12 @@ Studio.registerPack({
     {"id": "dec26-d5-majlis", "label": "Scene · majlis at night", "file": "packs/dec26/assets/d5-majlis.webp", "prev": "packs/dec26/prev/d5-majlis.webp", "group": "Hand-drawn scenes", "noFlip": true},
     {"id": "dec26-d5-kitchen", "label": "Scene · kitchen, open fridge", "file": "packs/dec26/assets/d5-kitchen.webp", "prev": "packs/dec26/prev/d5-kitchen.webp", "group": "Hand-drawn scenes", "noFlip": true},
     {"id": "dec26-d5-corniche", "label": "Scene · corniche at sunset", "file": "packs/dec26/assets/d5-corniche.webp", "prev": "packs/dec26/prev/d5-corniche.webp", "group": "Hand-drawn scenes", "noFlip": true},
-    {"id": "dec26-d5-shop", "label": "Scene · shop with drinks fridge", "file": "packs/dec26/assets/d5-shop.webp", "prev": "packs/dec26/prev/d5-shop.webp", "group": "Hand-drawn scenes", "noFlip": true}
+    {"id": "dec26-d5-shop", "label": "Scene · shop with drinks fridge", "file": "packs/dec26/assets/d5-shop.webp", "prev": "packs/dec26/prev/d5-shop.webp", "group": "Hand-drawn scenes", "noFlip": true},
+    {"id": "dec26-d5-living", "label": "Scene · living room", "file": "packs/dec26/assets/d5-living.webp", "prev": "packs/dec26/prev/d5-living.webp", "group": "Hand-drawn scenes", "noFlip": true},
+    {"id": "dec26-d5-desert", "label": "Scene · desert camp", "file": "packs/dec26/assets/d5-desert.webp", "prev": "packs/dec26/prev/d5-desert.webp", "group": "Hand-drawn scenes", "noFlip": true},
+    {"id": "dec26-d5-picnic", "label": "Scene · picnic in the park", "file": "packs/dec26/assets/d5-picnic.webp", "prev": "packs/dec26/prev/d5-picnic.webp", "group": "Hand-drawn scenes", "noFlip": true},
+    {"id": "dec26-d5-door", "label": "Scene · front door", "file": "packs/dec26/assets/d5-door.webp", "prev": "packs/dec26/prev/d5-door.webp", "group": "Hand-drawn scenes", "noFlip": true},
+    {"id": "dec26-d5-bedroom", "label": "Scene · bedroom, morning", "file": "packs/dec26/assets/d5-bedroom.webp", "prev": "packs/dec26/prev/d5-bedroom.webp", "group": "Hand-drawn scenes", "noFlip": true},
   ],
   templates:[],
   reels:[],
