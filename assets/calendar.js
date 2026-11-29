@@ -286,6 +286,7 @@ function make(o){
     if(dir!==undefined&&!calm()&&el.animate&&live){ try{ el.getAnimations().forEach(x=>x.cancel());
       el.animate(dir?[{opacity:0,transform:'translateX('+(12*dir)+'px)'},{opacity:1,transform:'none'}]:[{opacity:0},{opacity:1}],{duration:dir?180:160,easing:'cubic-bezier(.2,.8,.2,1)'}); }catch(_){} }
     ringIt();
+    if(live&&mode==='feed'&&window.StudioFeed&&StudioFeed.drag) StudioFeed.drag(root,{swap,haptic:hap});   /* 2.44.0 */
   }
   function go(n){ if(mode==='feed') return; /* 2.9.0 feed */ const was=anchor.getTime(); if(n===0) anchor=new Date(); else if(mode==='month') anchor=new Date(anchor.getFullYear(),anchor.getMonth()+n,1); else anchor=addDays(anchor,7*n); hap('tick'); view(n||(anchor.getTime()>was?1:anchor.getTime()<was?-1:0)); }
   function setMode(m,day){ if(m===mode&&!day) return; if(day) anchor=parse(day); mode=m; wr('studio:calMode',m); hap('tick'); view(0); }
@@ -295,6 +296,12 @@ function make(o){
   async function persist(it,msg){ try{ await C.saveCalendarItem(keep(it)); if(msg) o.toast(msg); }catch(err){ o.toast('Could not save: '+(err.message||err)); } await load(); }
   async function move(id,day){ const it=items.find(x=>x.id===id); if(!it||it.legacy||it.day===day) return; const was=it.day; it.day=day; draw(); fillThumbs();
     try{ await C.saveCalendarItem(keep(it)); o.toast('Moved to '+L(parse(day),{weekday:'short',day:'numeric',month:'short'})+'.'); }catch(err){ it.day=was; o.toast('Could not move it: '+(err.message||err)); }
+    await load(); }
+  /* 2.44.0 Feed: drop a planned post on another planned post and the two swap their day and time (one undo-free step; drag back to undo) */
+  async function swap(a,b){ const x=items.find(i=>i.id===a), y=items.find(i=>i.id===b); if(!x||!y||x===y||x.legacy||y.legacy||x.status==='posted'||y.status==='posted') return;
+    const was=[x.day,x.at,y.day,y.at]; [x.day,y.day]=[y.day,x.day]; [x.at,y.at]=[y.at,x.at]; draw(); fillThumbs();
+    try{ await Promise.all([C.saveCalendarItem(keep(x)),C.saveCalendarItem(keep(y))]); hap('success'); o.toast('Swapped. “'+titleFor(x).slice(0,40)+'” is now on '+L(parse(x.day),{weekday:'short',day:'numeric',month:'short'})+'.'); }
+    catch(err){ [x.day,x.at,y.day,y.at]=was; draw(); fillThumbs(); o.toast('Could not move it: '+(err.message||err)); }
     await load(); }
   async function whoOnce(){ if(authorName()||rd('studio:calWhoAsked')||navigator.webdriver||!o.who||!o.who.ask) return; wr('studio:calWhoAsked',1); try{ await o.who.ask({user:true,brand:o.brand}); }catch(_){} }
 

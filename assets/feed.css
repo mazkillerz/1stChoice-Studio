@@ -14,3 +14,9 @@
 .feed-empty b{font:600 var(--fs-l) var(--sans)}
 .feed-empty p{margin:0;color:var(--muted,var(--fg))}
 .feed-empty .btn svg{width:18px;height:18px}
+.feed-hint{margin:0 0 var(--sp-2);color:var(--muted,var(--fg));font:400 var(--fs-s) var(--sans);text-align:center}
+.feed-tile.planned{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.feed-tile.ft-lift{z-index:3;box-shadow:0 12px 28px rgba(0,0,0,.28);transition:box-shadow .15s;cursor:grabbing}
+.feed-tile.ft-drop::after{box-shadow:inset 0 0 0 3px var(--accent)}
+.feed-dragging .feed-tile:not(.planned){opacity:.55}
+@media (prefers-reduced-motion:reduce){.feed-tile.ft-lift{transition:none}}
