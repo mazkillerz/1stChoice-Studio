@@ -13,6 +13,15 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 2.44.0 · 29 Nov 2026
+Plan your profile by moving posts in the Feed.
+
+### Move planned posts in the Feed
+type: feature
+In Calendar → Feed (the profile preview), press and hold a planned post, then drag it onto another planned post: the two swap their days and times, and the grid shows the new order at once. On a computer just drag. Posted tiles stay where they are, and a quick swipe still scrolls. A one-line hint above the grid says how, once there are two planned posts.
+![before](assets/whatsnew/2.44.0-feed-before.jpg)
+![after](assets/whatsnew/2.44.0-feed-after.jpg)
+
 ## 2.43.0 · 29 Nov 2026
 Turn an idea into a design in one tap.
 
