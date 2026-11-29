@@ -56,6 +56,7 @@ window.StudioCloud={
   async setCaption(id,caption,hashtags){ const d=db(), x=d.designs[id]; if(!x) return; x.caption=caption==null?null:String(caption); x.hashtags=hashtags||null; put(d); },
   /* ---- calendar, comments, phrases, campaigns ---- */
   async calendar(brand,r){ r=r||{}; return tbl(db(),'calendar').filter(x=>x.brand===brand&&(!r.from||x.day>=r.from)&&(!r.to||x.day<=r.to)).sort((a,b)=>(a.day+(a.at||'')).localeCompare(b.day+(b.at||''))); },
+  async linkPost(id,designId){ const d=db(); const it=(d.calendar||[]).find(x=>x.id===id); if(!it||((it.design_ids||[]).length&&!it.design_ids.includes(designId))) return null; it.design_ids=[designId]; it.updated_at=new Date().toISOString(); put(d); return {...it}; },
   async saveCalendarItem(item){ const d=db(); const row=upsertRow(d,'calendar',{status:'draft',hashtags:[],design_ids:[],...item,id:item.id||uid()}); put(d); return row; },
   async deleteCalendarItem(id){ const d=db(); d.calendar=tbl(d,'calendar').filter(x=>x.id!==id); put(d); },
   async comments(id){ return tbl(db(),'comments').filter(c=>c.design_id===id); },

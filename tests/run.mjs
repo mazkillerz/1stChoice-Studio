@@ -29,7 +29,7 @@ const MAP=[
   [/assets\/back\.js|assets\/templates\.js|assets\/whatsnew\.js|tools\/[^/]+\.html|whats-new\.html|lab\/(index|board)\.html/,['r6-nav']],
   /* r6: linked drafts (Continue / resume) */
   [/assets\/studio\.js|tools\/create\.(js|html)/,['r6-resume']],
-  [/assets\/studio\.js|tools\/create\.js|tools\/video\.js|assets\/ideas\./,['idea-draft']],
+  [/assets\/studio\.js|tools\/create\.js|tools\/video\.js|assets\/ideas\./,['idea-draft','cal-make']],
   [/tools\/(carousel|highlight|collage|photo-story)\.js/,['igframe','simplify250','simplify255']],
   /* 2.5.3 same-name guard */
   [/assets\/cloud\.js|tests\/fakecloud\.js|assets\/studio\.js|assets\/search\.js/,['saved-words','search-plan','old-words']],
@@ -42,7 +42,7 @@ const MAP=[
   [/tools\/create\.js|tools\/video\.js|tools\/video-ui\.js|lab\/board-ui\.js|assets\/search\.js|assets\/welcome\.js/,['nav','saveflow']],
   /* mega round, Wave 2-3 (1.55.0) */
   [/assets\/cutout|assets\/vendor\/cutout/,['cutout']],
-  [/assets\/calendar\.|assets\/captions\./,['calendar','calspeed','captions','post-now','feed','feed-move','cal-move','cal-copy','instantplan']],
+  [/assets\/calendar\.|assets\/captions\./,['calendar','calspeed','captions','post-now','feed','feed-move','cal-move','cal-copy','cal-make','instantplan']],
   [/assets\/feed\./,['feed','feed-move','calendar','calspeed']],
   [/assets\/review\./,['review']],[/assets\/rules\./,['rules','captions']],[/assets\/phrasebook\./,['phrasebook']],
   [/assets\/components\.js|tools\/create-lib\.js/,['components','goldens']],

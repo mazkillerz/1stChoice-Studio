@@ -13,7 +13,7 @@ const PHOTO_MAX_PX=12e6; // a photo is kept at full quality up to 12 megapixels 
 const LS_OK=(()=>{ try{ return 'letterSpacing' in document.createElement('canvas').getContext('2d'); }catch(_){ return false; } })();
 const PIN=new Path2D("M128 16a88.1 88.1 0 0 0-88 88c0 75.3 80 132.17 83.41 134.55a8 8 0 0 0 9.18 0C136 236.17 216 179.3 216 104a88.1 88.1 0 0 0-88-88Zm0 56a32 32 0 1 1-32 32a32 32 0 0 1 32-32Z");
 /* Studio's version: semantic (fix = 0.1.1, feature = 0.2.0). The What's New page (whats-new.html) shows the notes from studio-notes/changelog.md. */
-const VERSION='2.55.0';
+const VERSION='2.56.0';
 const ROOT=(document.currentScript&&document.currentScript.src)?document.currentScript.src.replace(/assets\/studio\.js.*$/,''):'../';
 const BRANDS={};
 /* installable app: the service worker caches the app shell (never Supabase calls) */
@@ -562,7 +562,18 @@ const ideaPending=()=>{ try{ return sessionStorage.getItem(IDEA_KEY); }catch(_){
 /* 2.48.0: a draft keeps the idea it was made for (record field `idea`), so a design continued later from Continue editing,
    after the tab was closed, still links back. Opening such a draft puts the idea back for this tab (never over another one). */
 const ideaKeep=id=>{ try{ if(id&&/^[\w-]{1,64}$/.test(id)&&!sessionStorage.getItem(IDEA_KEY)) sessionStorage.setItem(IDEA_KEY,id); }catch(_){} };
-async function ideaBack(designId,C,toast){ const id=ideaPending(); if(!id||!designId||!C||!C.linkIdea) return null;
+/* 2.56.0: Make the design from a planned post: the same per-tab memory with ?post=<calendar item id>; the first team save puts
+   the new design on the post (never over another design). Drafts keep it like the idea (record field `post`). */
+const POST_KEY='studio:post:'+location.pathname;
+try{ const q=new URLSearchParams(location.search).get('post'), nav=(performance.getEntriesByType&&performance.getEntriesByType('navigation')[0]||{}).type;
+  if(q&&/^[\w-]{1,64}$/.test(q)) sessionStorage.setItem(POST_KEY,q); else if(nav!=='reload'&&nav!=='back_forward') sessionStorage.removeItem(POST_KEY); }catch(_){}
+const postPending=()=>{ try{ return sessionStorage.getItem(POST_KEY); }catch(_){ return null; } };
+const postKeep=id=>{ try{ if(id&&/^[\w-]{1,64}$/.test(id)&&!sessionStorage.getItem(POST_KEY)) sessionStorage.setItem(POST_KEY,id); }catch(_){} };
+async function postBack(designId,C,toast){ const id=postPending(); if(!id||!designId||!C||!C.linkPost) return null;
+  try{ sessionStorage.removeItem(POST_KEY); }catch(_){}
+  try{ const r=await C.linkPost(id,designId); if(r) (toast||planToast)('Added to the planned post'+(r.day?' on '+new Date(r.day+'T12:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}):'')+'.'); return r; }
+  catch(_){ try{ sessionStorage.setItem(POST_KEY,id); }catch(_){} return null; } }
+async function ideaBack(designId,C,toast){ postBack(designId,C,toast); const id=ideaPending(); if(!id||!designId||!C||!C.linkIdea) return null;
   try{ sessionStorage.removeItem(IDEA_KEY); }catch(_){}
   try{ const r=await C.linkIdea(id,designId); if(r) (toast||planToast)('Linked to the idea “'+(String(r.title||'').trim()||'Idea')+'”.'); return r; }
   catch(_){ try{ sessionStorage.setItem(IDEA_KEY,id); }catch(_){} return null; } }   // offline: try again on the next save
@@ -1685,8 +1696,8 @@ async function tool(cfg){
     const key=DKEY(), pfx=draftPfx||key, ph=S.photos.slice(), keys=ph.map(p=>p.img&&!p.sample&&p.key?p.key:null), paths=ph.map(p=>p.path||null);
     const link=design?{id:design.id,name:design.name,kind:design.kind,collections:design.collections||[],at:designAt}:linkMeta;   // r6-resume
     const record=()=>{ const old=store(key), thumb=draftThumb(); if(thumb) idb.put(key+':thumb',thumb);
-      const idea=design?null:ideaPending();
-      if(store(key,{json:s.json,keys,at:Date.now(),pfx,...(link?{link,paths}:{}),...(idea?{idea}:{})})===null){ toast('This '+devWord()+' is out of room for drafts. Remove old ones in Continue editing.',6000); return; }
+      const idea=design?null:ideaPending(), post=design?null:postPending();
+      if(store(key,{json:s.json,keys,at:Date.now(),pfx,...(link?{link,paths}:{}),...(idea?{idea}:{}),...(post?{post}:{})})===null){ toast('This '+devWord()+' is out of room for drafts. Remove old ones in Continue editing.',6000); return; }
       if(old&&old.keys) old.keys.forEach(k=>{ if(k&&!keys.includes(k)) idb.del(pfx+':'+k); }); };
     if(now) record();
     for(const p of ph){ if(p.img&&!p.sample&&p.key&&p.draftSaved!==pfx){ const blob=await photoBlob(p); if(blob){ await idb.put(pfx+':'+p.key,blob); p.draftSaved=pfx; } } }
@@ -1702,7 +1713,7 @@ async function tool(cfg){
     const d=x.d, pfx=d.pfx||x.key, slots=[];
     for(let i=0;i<(d.keys||[]).length;i++){ const k=d.keys[i]; if(!k) continue; const blob=await idb.get(pfx+':'+k); if(blob){ slots[i]=await photoFromBlob(blob,k,true); slots[i].draftSaved=pfx; if(design&&d.paths&&d.paths[i]){ slots[i].path=d.paths[i]; slots[i].changed=false; } } }   // r6-resume: a photo that is already in the team keeps its file
     const r=JSON.parse(d.json); await fontsOf(r); applyRecipe(r,slots);
-    draftId=x.id; draftPfx=pfx; dirty=true; if(!design) linkMeta=d.link||null; if(!design&&d.idea) ideaKeep(d.idea);
+    draftId=x.id; draftPfx=pfx; dirty=true; if(!design) linkMeta=d.link||null; if(!design&&d.idea) ideaKeep(d.idea); if(!design&&d.post) postKeep(d.post);
     if(!design&&!d.link&&new URLSearchParams(location.search).get('draft')!==x.id) history.replaceState(null,'',location.pathname+'?draft='+x.id);
   }
   async function photoFromBlob(blob,key,draftSaved){
@@ -3165,7 +3176,7 @@ async function home(){
   /* the calendar module, started once (the calendar page and Home's Post button share it) */
   async function calLib(){
     const Cal=await lazy('calendar',{css:1}), root=$('calendarView');
-    if(!calApi) calApi=Cal.init({root,brand:B.id,tabs:'',shell:true,esc,haptic,store,icons:ICON,dialog,toast:hubToast,onBack:()=>goHome(),onPosted:()=>{ calHome(); },
+    if(!calApi) calApi=Cal.init({root,brand:B.id,tabs:'',shell:true,esc,haptic,store,icons:ICON,dialog,toast:hubToast,onBack:()=>goHome(),onPosted:()=>{ calHome(); },makeHref:(t,qs)=>TOOLS[t]?toolPage(t)+'?'+qs:null,
         cloud:getCloud, member:async()=>{ if(!loaded||!member){ await loadSaved(); } return member; }, signIn:async()=>{ const ok=await ensureMember(); if(ok) loadSaved(true); return ok; },
         netDown:e=>netDown(e), who:{author:()=>window.StudioWho?StudioWho.author():(whoRead().name||'').trim()||null,ask:   /* who.js may still be loading: read the stored name meanwhile, or a fast save lost its author */ async o2=>(await whoLib()).ask(o2)}});
     if(window.StudioWho===undefined) whoLib().catch(()=>{});
@@ -4046,5 +4057,5 @@ async function home(){
 const lab={goBack,leaveTo,coverFlat,healCover,sameNameCheck,ROOT,assetPrevUrl,recentColours,addRecentColour,loadFile,isPhotoFile,isHeic,dialog,store,idb,esc,canvasBlob,stepDown,MORE_FONTS,ensureFont,brandFonts,brandAssets,brandTextFills,listedAssets,assetUrl,SHAPES,
   cloud,ensureMember,shareFiles,draftBase,listDrafts,removeDraft,DRAFT_CAP,devWord,TOOLS,toolPage,ICON,brandPalette,haptic,celebrate,fresh,lockScroll,getPins,setPin,movePin,
   brand:()=>BRAND, logo:()=>LOGO, unlocked:()=>store('studio:lab')==='1', lock:()=>store('studio:lab',null)};
-window.Studio={goBack,leaveTo,ideaBack,ideaPending,ideaKeep,shapeOf,fmtFromSize,planDesign,nav:NAV,lazy,loadScript,campaignRecipe,campaignStamp,version:VERSION,phrasesApproved,tool,home,registerBrand,registerPack,packSeason,useBrand,tokens,flags,lab,normText,normMap,groundField,brandList:window.Studio&&window.Studio.brandList||[],W,H};
+window.Studio={goBack,leaveTo,ideaBack,ideaPending,ideaKeep,postPending,postKeep,shapeOf,fmtFromSize,planDesign,nav:NAV,lazy,loadScript,campaignRecipe,campaignStamp,version:VERSION,phrasesApproved,tool,home,registerBrand,registerPack,packSeason,useBrand,tokens,flags,lab,normText,normMap,groundField,brandList:window.Studio&&window.Studio.brandList||[],W,H};
 })();

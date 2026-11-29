@@ -560,8 +560,8 @@ function touch(){ if(!st.ready||RENDER) return; st.dirty=true; st.imgSaved=false
 BD.onSaved=d=>{ if(!S.id||!st.dirty) return; const key=DKEY(); st.draftKey=key;
   if(st.design&&!designDirty()){ L.removeDraft(key); st.draftKey=null; S.id=null; st.dirty=false; return; }   // r6-resume: edited back to the saved version: nothing to keep
   const link=st.design?{id:st.design.id,name:st.design.name,kind:st.design.kind,collections:st.design.collections||[],at:st.designAt}:st.linkMeta;
-  const idea=st.design?null:Studio.ideaPending();   // 2.48.0: the idea it was made for
-  if(L.store(key,{board:S.id,at:Date.now(),imgs:d.imgs||[],name:S.name,pages:frames().length,...(link?{link}:{}),...(idea?{idea}:{})})===null){ toast('This phone is out of room for drafts. Remove old ones in Continue editing.',6000); return; }
+  const idea=st.design?null:Studio.ideaPending(), post=st.design?null:Studio.postPending();   // 2.48.0 / 2.56.0: the idea or planned post it was made for
+  if(L.store(key,{board:S.id,at:Date.now(),imgs:d.imgs||[],name:S.name,pages:frames().length,...(link?{link}:{}),...(idea?{idea}:{}),...(post?{post}:{})})===null){ toast('This phone is out of room for drafts. Remove old ones in Continue editing.',6000); return; }
   clearTimeout(st.thumbT); st.thumbT=setTimeout(draftThumb,1200); };
 function draftThumb(){ const f=frames()[0]; if(!f||!st.draftKey) return; try{ const s=fsize(f), c=BD.renderFrame(f,Math.min(1,400/s.h)); L.idb.put(st.draftKey+':thumb',c.toDataURL('image/jpeg',.72)); c.width=c.height=0; }catch(_){} }
 function syncUndo(){ $('crUndo').disabled=!BD.canUndo(); $('crRedo').disabled=!BD.canRedo(); }
@@ -864,7 +864,7 @@ async function openMotion(){ if(!motionOn()) return; const f=BD.activeFrame(); i
   if(RENDER){ await startRender(draft,design); return; }
   /* r6-resume: a draft that belongs to a saved design opens through the design, so it stays linked and Save says Update */
   const dx=draft&&L.listDrafts(B.id,TOOL).find(d=>d.id===draft), dsg=design||(dx&&dx.d.link&&dx.d.link.id)||null;
-  if(draft&&!(dsg&&!design)){ if(dx&&dx.d.board&&await BD.openStored(dx.d.board)){ st.dirty=true; st.draftKey=dx.key; if(dx.d.idea) Studio.ideaKeep(dx.d.idea); } else toast('That unfinished design is no longer on this '+L.devWord()+'.'); }
+  if(draft&&!(dsg&&!design)){ if(dx&&dx.d.board&&await BD.openStored(dx.d.board)){ st.dirty=true; st.draftKey=dx.key; if(dx.d.idea) Studio.ideaKeep(dx.d.idea); if(dx.d.post) Studio.postKeep(dx.d.post); } else toast('That unfinished design is no longer on this '+L.devWord()+'.'); }
   if(!S.id&&dsg){ const r=await openDesign(dsg,q.get('go')==='1'&&!!design); if(r==='away') return;
     if(q.get('saved')==='1') history.replaceState(null,'',location.pathname+'?design='+encodeURIComponent(dsg));
     else if(r===true&&!(q.get('go')==='1')) await resumeDesign(dsg);

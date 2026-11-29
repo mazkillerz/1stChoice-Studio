@@ -319,7 +319,7 @@ function make(o){
     const d=o.dialog(`<form class="dlg-body cal-sheet" action="#" novalidate>
       <div class="cs-head"><h3 id="calEH">${(isNew?'Plan a ':'Edit ')+(FNAME[it.format]||'Post').toLowerCase()}</h3><button type="button" class="cs-x" id="calCancel" aria-label="Close">${ic('close')}</button></div>
       <div class="field"><span class="lbl" id="calFL">Format</span><div class="cal-fmt" role="group" aria-labelledby="calFL">${FMTS.map(([k,l])=>`<button type="button" class="cf-btn" data-fmt="${k}" aria-pressed="${fmt===k}">${ICF[k]}<span>${l}</span></button>`).join('')}</div></div>
-      <div class="field"><span class="lbl">Design</span><button type="button" class="cal-tile" id="calPick" aria-haspopup="dialog"></button><div class="cal-dlinks"><a class="link" id="calOpenD" hidden>Open design</a><button type="button" class="link" id="calSkip" hidden>Remove design</button></div></div>
+      <div class="field"><span class="lbl">Design</span><button type="button" class="cal-tile" id="calPick" aria-haspopup="dialog"></button><div class="cal-dlinks"><a class="link" id="calOpenD" hidden>Open design</a><button type="button" class="link" id="calSkip" hidden>Remove design</button><button type="button" class="link" id="calMake" hidden>Make the design</button></div></div>
       <div class="field"><span class="lbl">Day and time</span><div class="cal-when"><label class="cal-daypill" for="calDay"><span id="calDayTxt"></span><input type="date" id="calDay" required value="${esc(it.day)}" aria-label="Day"></label>
         <div class="chips cal-times" role="group" aria-label="Time">${TIMES.map(([v,l])=>`<button type="button" class="chip" data-at="${v}" aria-pressed="${it.at===v}">${l.replace(' ','&nbsp;')}</button>`).join('')}<button type="button" class="chip" data-at="other" aria-pressed="${other}">Other</button></div>
         <input type="time" id="calAt" aria-label="Time" value="${esc(other?it.at:'')}"${other?'':' hidden'}></div></div>
@@ -329,7 +329,7 @@ function make(o){
       <div class="cal-foot"><button type="submit" class="btn" id="calSave">Save</button>${isNew?'':'<button type="button" class="link danger-link" id="calDel">Delete this post</button>'}</div></form>`,'cal-dlg cal-edit');
     d.setAttribute('aria-labelledby','calEH'); const $=s=>d.querySelector(s), st=t=>{ $('#calSt').textContent=t; };
     const dayTxt=()=>{ const v=$('#calDay').value; $('#calDayTxt').innerHTML=/^\d{4}-\d{2}-\d{2}$/.test(v)?'<bdi>'+esc(L(parse(v),{weekday:'short',day:'numeric',month:'short'}))+'</bdi>':'Pick a day'; };
-    const paintTile=()=>{ $('#calPick').innerHTML=tileHtml(it); $('#calSkip').hidden=!it.design_ids.length; { const g=it.design_ids.map(designOf).find(Boolean), a=$('#calOpenD'); a.hidden=!(g&&g.tool); if(g&&g.tool) a.href=designHref(g.id,g.tool); } fillThumbsIn(d); };
+    const paintTile=()=>{ $('#calPick').innerHTML=tileHtml(it); $('#calSkip').hidden=!it.design_ids.length; { const g=it.design_ids.map(designOf).find(Boolean), a=$('#calOpenD'); a.hidden=!(g&&g.tool); if(g&&g.tool) a.href=designHref(g.id,g.tool); } $('#calMake').hidden=!canMake(isNew?null:{...it,format:fmt}); fillThumbsIn(d); };
     const count=()=>{ const n=$('#calCap').value.length; const c=$('#calCount'); c.innerHTML=`<bdi>${n.toLocaleString('en')}</bdi> / ${MAXCAP.toLocaleString('en')}`; c.classList.toggle('over',n>MAXCAP); };
     const grow=()=>{ const t=$('#calCap'); t.style.height='auto'; t.style.height=Math.min(t.scrollHeight+2,Math.round(parseFloat(getComputedStyle(t).lineHeight||24)*8+24))+'px'; };
     dayTxt(); paintTile(); count(); setTimeout(grow,0);
@@ -346,6 +346,7 @@ function make(o){
       if(g&&!$('#calCap').value.trim()&&String(g.caption||'').trim()){ $('#calCap').value=g.caption+((g.hashtags||[]).length?'\n\n'+g.hashtags.join(' '):''); count(); grow(); }
       paintTile(); });
     $('#calSkip').onclick=()=>{ it.design_ids=[]; paintTile(); };
+    $('#calMake').onclick=()=>{ d.close(); makeSheet({...src,format:fmt||fmtOf(src)}); };
     $('#calCancel').onclick=()=>d.close();
     const del=$('#calDel'); if(del) del.onclick=()=>{ d.close(); confirmDelete(src); };
     d.querySelector('form').addEventListener('submit',async e=>{ e.preventDefault();
@@ -373,6 +374,17 @@ function make(o){
       try{ await C.deleteCalendarItem(it.id); d.close(); o.toast('Deleted.'); }catch(err){ d.close(); o.toast('Could not delete: '+(err.message||err)); } await load(); };
   }
 
+  /* 2.56.0: Make the design from a planned post that has none: the makers that fit its format (as Make the design on an idea);
+     the link carries post=<id> and the first team save puts the new design on this post (Studio.ideaBack → postBack). */
+  const MAKE={story:[['restock','','Restock story'],['photo-story','','Photo story'],['create','size=story','New story']],
+    post:[['create','size=post','New post'],['create','size=carousel','Carousel'],['create','','From a template']],
+    reel:[['video','','Video editor'],['create','size=story','New story']]};
+  const canMake=it=>!!it&&!!o.makeHref&&!it.legacy&&!(it.design_ids||[]).length&&it.status!=='posted';
+  function makeSheet(it){
+    const list=(MAKE[it.format||fmtOf(it)]||MAKE.post).map(([t,qs,l])=>{ const h=o.makeHref(t,(qs?qs+'&':'')+'post='+encodeURIComponent(it.id)); return h?`<a class="act-row" href="${esc(h)}">${ic(t==='video'?'play':'pencil')}<span>${l}</span></a>`:''; }).join('');
+    const d=o.dialog(`<div class="dlg-body cal-menu"><h3 id="calMkH">Make the design</h3><p class="small" dir="auto">${esc(it.title||'Untitled')} · <bdi>${esc(L(parse(it.day),{weekday:'short',day:'numeric',month:'short'}))}</bdi></p>
+      <div class="act-list">${list}</div><p class="small">Save it to the team and it goes on this post.</p><button type="button" class="link" data-x>Close</button></div>`,'cal-dlg');
+    d.setAttribute('aria-labelledby','calMkH'); d.querySelector('[data-x]').onclick=()=>d.close(); }
   /* ---------- the item menu (the ⋯ button, right-click on a computer) ---------- */
   /* 2.51.0: Copy to next week. The same post (design, caption, time, format) seven days later, for weekly posts such as a
      restock; a posted one comes back as Ready. Undo in the toast removes the copy. */
@@ -387,13 +399,14 @@ function make(o){
     if(!it||it.legacy||document.querySelector('dialog[open]')) return;
     const row=(a,icn,l,cls)=>`<button type="button" class="act-row${cls?' '+cls:''}" data-a="${a}">${icn}<span>${l}</span></button>`, posted=it.status==='posted';
     const d=o.dialog(`<div class="dlg-body cal-menu"><h3 id="calMH" dir="auto">${esc(it.title||'Untitled')}</h3><p class="small"><bdi>${esc(L(parse(it.day),{weekday:'long',day:'numeric',month:'long'}))}</bdi>${it.at?' · <bdi>'+esc(fmtTime(it.at))+'</bdi>':''} · ${esc(SLABEL[it.status]||it.status)}</p>
-      <div class="act-list">${!posted&&((it.design_ids||[]).length||capOf(it))?row('post',ic('share'),'Post now'):''}${row('mark',ic('check'),posted?'Mark as ready':'Mark as posted')}${capOf(it)?row('copy',ic('copy'),'Copy caption'):''}${row('tomorrow',ic('move'),'Move to tomorrow')}${row('week',ic('repeat'),'Copy to next week')}${row('del',ic('trash'),'Delete','danger')}</div>
+      <div class="act-list">${!posted&&((it.design_ids||[]).length||capOf(it))?row('post',ic('share'),'Post now'):''}${row('mark',ic('check'),posted?'Mark as ready':'Mark as posted')}${capOf(it)?row('copy',ic('copy'),'Copy caption'):''}${canMake(it)?row('make',ic('pencil'),'Make the design'):''}${row('tomorrow',ic('move'),'Move to tomorrow')}${row('week',ic('repeat'),'Copy to next week')}${row('del',ic('trash'),'Delete','danger')}</div>
       <button type="button" class="link" id="calMX">Close</button></div>`,'cal-dlg');
     d.setAttribute('aria-labelledby','calMH'); d.querySelector('#calMX').onclick=()=>d.close();
     d.querySelector('.act-list').addEventListener('click',e=>{ const b=e.target.closest('[data-a]'); if(!b) return; const a=b.dataset.a; d.close();
       if(a==='del') return confirmDelete(it); if(a==='copy') return copyCap(it); if(a==='post') return postSheet(it);
       if(a==='tomorrow') return move(it.id,iso(addDays(parse(it.day),1)));
       if(a==='week') return copyWeek(it);
+      if(a==='make') return makeSheet(it);
       if(a==='mark'){ it.status=posted?'approved':'posted'; persist(it,'Marked '+SLABEL[it.status].toLowerCase()+'.'); } });
   }
 
