@@ -96,7 +96,12 @@ Studio.registerPack({
     {"id": "dec26-d4-thermo", "label": "Doodle · thermometer", "file": "packs/dec26/assets/d4-thermo.webp", "prev": "packs/dec26/prev/d4-thermo.webp", "group": "Hand-drawn doodles", "noFlip": true},
     {"id": "dec26-d4-pin", "label": "Doodle · map pin", "file": "packs/dec26/assets/d4-pin.webp", "prev": "packs/dec26/prev/d4-pin.webp", "group": "Hand-drawn doodles", "noFlip": true},
     {"id": "dec26-d4-review", "label": "Doodle · five stars", "file": "packs/dec26/assets/d4-review.webp", "prev": "packs/dec26/prev/d4-review.webp", "group": "Hand-drawn doodles", "noFlip": true},
-    {"id": "dec26-d4-heart", "label": "Doodle · heart", "file": "packs/dec26/assets/d4-heart.webp", "prev": "packs/dec26/prev/d4-heart.webp", "group": "Hand-drawn doodles", "noFlip": true}
+    {"id": "dec26-d4-heart", "label": "Doodle · heart", "file": "packs/dec26/assets/d4-heart.webp", "prev": "packs/dec26/prev/d4-heart.webp", "group": "Hand-drawn doodles", "noFlip": true},
+    {"id": "dec26-d5-office", "label": "Scene · office", "file": "packs/dec26/assets/d5-office.webp", "prev": "packs/dec26/prev/d5-office.webp", "group": "Hand-drawn scenes", "noFlip": true},
+    {"id": "dec26-d5-majlis", "label": "Scene · majlis at night", "file": "packs/dec26/assets/d5-majlis.webp", "prev": "packs/dec26/prev/d5-majlis.webp", "group": "Hand-drawn scenes", "noFlip": true},
+    {"id": "dec26-d5-kitchen", "label": "Scene · kitchen, open fridge", "file": "packs/dec26/assets/d5-kitchen.webp", "prev": "packs/dec26/prev/d5-kitchen.webp", "group": "Hand-drawn scenes", "noFlip": true},
+    {"id": "dec26-d5-corniche", "label": "Scene · corniche at sunset", "file": "packs/dec26/assets/d5-corniche.webp", "prev": "packs/dec26/prev/d5-corniche.webp", "group": "Hand-drawn scenes", "noFlip": true},
+    {"id": "dec26-d5-shop", "label": "Scene · shop with drinks fridge", "file": "packs/dec26/assets/d5-shop.webp", "prev": "packs/dec26/prev/d5-shop.webp", "group": "Hand-drawn scenes", "noFlip": true}
   ],
   templates:[],
   reels:[],
