@@ -13,6 +13,15 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 2.43.0 · 29 Nov 2026
+Turn an idea into a design in one tap.
+
+### Make the design from an idea
+type: feature
+Open an idea and tap Make the design: Studio offers the makers that fit it (a story idea: Restock story, Photo story or a new story; a post: a new post, a carousel or a template; a reel: the Video editor), or Link a saved design. Save it to the team and the design is linked to the idea by itself, and the idea moves to In progress. The Edit form's old "Make a design" link opens the same choices.
+![before](assets/whatsnew/2.43.0-make-before.jpg)
+![after](assets/whatsnew/2.43.0-make-after.jpg)
+
 ## 2.42.0 · 28 Nov 2026
 Explainer drawings fixed, and three more hand-drawn designs.
 

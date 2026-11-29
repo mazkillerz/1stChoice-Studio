@@ -439,6 +439,7 @@ async function teamSave(o){
   const name=nameNow(), recipe=clone(st.R); recipe.v=2; recipe.kind='video'; recipe.brand=st.B.id;
   const id=await C.saveDesign({id:st.design?st.design.id:null,brand:st.B.id,tool:TOOL,name,kind:'design',recipe,photos:[],thumb:await thumbBlob(),collections:cols,format:'story'});
   st.design={id,name,collections:cols}; st.base=cur(); history.replaceState(null,'',location.pathname+'?design='+id); syncStatus(); if(st.draftId) writeDraft(true);
+  Studio.ideaBack(id,C);   // 2.43.0: made from an idea
   return id;
 }
 V.teamSave=teamSave;

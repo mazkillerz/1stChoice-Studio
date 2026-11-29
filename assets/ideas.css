@@ -275,3 +275,5 @@ a.id-lnk{min-height:44px;margin-block:-6px}
 .ideas-view .id-search input,.ideas-view .id-search input:focus{outline:0;box-shadow:none;border:0;background:none;border-radius:0}
 .id-search input::-webkit-search-cancel-button,.id-search input::-webkit-search-decoration{display:none;-webkit-appearance:none}
 /* /r6-ideas */
+.id-make{margin-top:var(--sp-3)}
+.id-mknote{margin:var(--sp-3) 0 0;color:var(--muted)}

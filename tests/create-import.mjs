@@ -17,7 +17,8 @@ const OUT=fs.mkdtempSync('/tmp/cimport-');
 const MIN=+(process.env.SIM_MIN||0.95);
 import { loadKit } from './kit.mjs';
 const BRAND=loadKit(ROOT,'1stchoice');
-const defs=BRAND.create.templates.filter(d=>d.layout==='doc');
+/* the GTA VI posts (2.36.0) were never Claude Design boards: each is one full-page scene picture, which the import rightly reads as a photo, so the layer counts cannot match */
+const defs=BRAND.create.templates.filter(d=>d.layout==='doc'&&!/packs\/gta6\//.test(d.doc));
 const only=process.env.ONLY?process.env.ONLY.split(','):null;
 const b=await chromium.launch(); const errs=[]; let fails=0; const scores=[];
 const ok=(n,c,i)=>{ if(!c) fails++; console.log((c?'PASS ':'FAIL ')+n+(i!==undefined&&!c?' '+JSON.stringify(i).slice(0,500):'')); };
