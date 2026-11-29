@@ -27,8 +27,14 @@ for(const [w,h] of [[390,844],[360,740]]) for(const dark of [false,true]){ const
     /* Product (every brand picture: cans first) and Emoji fold too */
     await openStyle(pg);
     await pg.tap('#sh-style [data-seg="kind"] [data-v="product"]'); await pg.waitForTimeout(300); g=await grid(pg,'product');
-    ok(N+'Highlight Product: 9 pictures shown (cans first), "More pictures"',g&&g.folded&&g.vis===9&&/^More pictures \(\d+\)$/.test(g.more)&&g.sel,g);
+    ok(N+'Highlight Product: 6 pictures shown (the cans), "More pictures"',g&&g.folded&&g.vis===6&&/^More pictures \(\d+\)$/.test(g.more)&&g.sel,g);
     const ph=await sheetH(pg); ok(N+'Highlight Product: Style sheet under 1700px (was 7000+ with every picture)',ph<1700,ph);
+    const secs=async()=>pg.$$eval('#sh-style [data-seg="product"] .seg-sec',e=>e.filter(x=>x.offsetParent).map(x=>x.textContent.trim()));
+    let sc=await secs(); ok(N+'2.47.0 Product: one heading while folded, the first kit group',sc.length===1&&/^Cans/.test(sc[0]),sc);
+    await pg.evaluate(()=>document.querySelector('[data-segmore="product"]').click()); await pg.waitForTimeout(200); sc=await secs();
+    ok(N+'2.47.0 Product: More shows every kit group under its own heading',sc.length>=6&&new Set(sc).size===sc.length,sc);
+    const hd=await pg.$eval('#sh-style [data-seg="product"] .seg-sec',e=>{ const g=e.parentElement.getBoundingClientRect(), r=e.getBoundingClientRect(); return {w:Math.round(r.width),gw:Math.round(g.width),l:Math.round(r.left-g.left)}; });
+    ok(N+'2.47.0 Product: a heading spans the grid and starts at its edge',hd.l===0&&hd.w>=hd.gw-1,hd);
     ok(N+'Highlight Product: folded pictures are not loaded',await pg.evaluate(()=>[...document.querySelectorAll('#sh-style [data-seg="product"] .xtra img')].every(i=>i.loading==='lazy')));
     await pg.tap('#sh-style [data-seg="kind"] [data-v="emoji"]'); await pg.waitForTimeout(300); g=await grid(pg,'emoji');
     ok(N+'Highlight Emoji: 8 shown, "More emoji (16)"',g&&g.folded&&g.vis===8&&g.more==='More emoji (16)',g);

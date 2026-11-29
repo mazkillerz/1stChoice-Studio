@@ -444,7 +444,9 @@ html{scroll-padding-top:8px}
 .seg[aria-pressed="true"] .seg-ic{color:var(--fg)}
 [data-seg] .seg.has-ic{flex:1 1 84px}
 .row.seg-grid{display:grid;grid-template-columns:repeat(var(--c,3),minmax(0,1fr))}
-.row.seg-grid.folded>.seg.xtra{display:none}
+.row.seg-grid.folded>.xtra{display:none}
+.row.seg-grid>.seg-sec{grid-column:1/-1;margin:var(--sp-2,8px) 0 0;font:500 var(--fs-s,13px) var(--sans);color:var(--muted)}
+.row.seg-grid>.seg-sec:first-child{margin-top:0}
 .seg-more{display:block;margin-top:var(--sp-2,8px)}
 .row.seg-grid .seg{min-width:0}
 .row.seg-grid.seg-32{grid-template-columns:repeat(6,minmax(0,1fr))}
