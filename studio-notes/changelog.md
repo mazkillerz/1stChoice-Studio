@@ -13,6 +13,13 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 2.48.0 · 29 Nov 2026
+An unfinished design remembers the idea it was made for.
+
+### Drafts remember their idea
+type: improve
+A story, Create design or video you started from an idea with Make the design now remembers that idea in its draft. Close the tab, come back later through Continue editing (it says For “the idea's title” under the card), and the first save to the team still links the design to the idea and moves it to In progress. Before, the link was lost once the tab was closed.
+
 ## 2.47.0 · 29 Nov 2026
 Product covers: every brand picture, sorted under its own heading.
 
