@@ -34,7 +34,7 @@ const SC={
   6:[[.26,.17,.47,.3,-4],[.74,.17,.47,.3,3],[.26,.5,.47,.3,3],[.74,.5,.47,.3,-3],[.26,.83,.47,.3,-3],[.74,.83,.47,.3,4]]
 };
 const scIc={2:lic([4,6,22,15,-4],[4,25,22,15,4]),3:lic([4,4,22,10,-4],[4,17,22,10,4],[4,30,22,10,-3]),4:lic([3,6,12,14,-5],[15,8,12,14,4],[3,25,12,14,4],[15,24,12,14,-4]),5:lic([3,5,12,10,-5],[15,5,12,10,4],[8,18,14,10,-3],[3,31,12,10,4],[15,31,12,10,-4]),6:lic([3,4,12,10,-5],[15,4,12,10,4],[3,18,12,10,4],[15,18,12,10,-4],[3,32,12,10,-4],[15,32,12,10,5])};
-const lay=(n,whole)=>({id:'lay'+n,type:'seg',cols:3,when:{count:n},in:'style',label:'Layout',options:[...whole,...GR[n].map(g=>({v:g.v,l:g.l,ic:gridIc(g)})),...(scIc[n]?[{v:'scatter',l:'Scattered prints',ic:scIc[n]}]:[])]});
+const lay=(n,whole)=>({id:'lay'+n,type:'seg',cols:3,when:{count:n},in:'style',label:'Layout',fold:6,foldNoun:'layouts',options:[...whole,...GR[n].map(g=>({v:g.v,l:g.l,ic:gridIc(g)})),...(scIc[n]?[{v:'scatter',l:'Scattered prints',ic:scIc[n]}]:[])]});
 Studio.tool({
   id:'collage', title:'Collage', fileName:'collage',
   photos:{min:2,max:9}, sampleNote:'Drag a photo onto another to swap them; pinch to zoom.',

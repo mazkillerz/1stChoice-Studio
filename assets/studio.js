@@ -1342,7 +1342,8 @@ async function tool(cfg){
       else if(f.type==='seg'&&f.options.some(o=>o.g)){ const sb=o=>`<button type="button" class="seg has-ic" data-v="${o.v}" aria-pressed="false"><span class="seg-ic" aria-hidden="true">${o.ic}</span>${esc(o.l)}</button>`, grp=[...new Set(f.options.filter(o=>o.g).map(o=>o.g))];   /* r3-backgrounds: choices in labelled sideways rows, the first (no group) alone */
         /* 2.10.0 (Simplify): one sideways row (Plain, then each group after its small label) instead of four rows: the Style sheet is ~230px shorter */
         inner=`<span class="lbl">${esc(f.label)}</span><div class="gsegs" role="group" aria-label="${esc(f.label)}" data-seg="${f.id}"><div class="grow">${f.options.filter(o=>!o.g).map(sb).join('')}${grp.map(gn=>`<span class="gl" aria-hidden="true">${esc(gn)}</span>${f.options.filter(o=>o.g===gn).map(sb).join('')}`).join('')}</div></div>`; }
-      else if(f.type==='seg') inner=`<span class="lbl">${esc(f.label)}</span><div class="row seg-grid${segOdd(f.options,f.cols)}" style="--c:${f.cols||segCols(f.options)}" role="group" aria-label="${esc(f.label)}" data-seg="${f.id}">${f.options.map(o=>`<button type="button" class="seg${o.ic?' has-ic':''}" data-v="${o.v}" aria-pressed="false">${o.ic?`<span class="seg-ic" aria-hidden="true">${o.ic}</span>`:''}${esc(o.l)}</button>`).join('')}</div>`;
+      else if(f.type==='seg'){ const fold=f.fold&&f.options.length>f.fold+1?f.fold:0;   /* 2.45.0 Simplify: fold:N shows the first N choices and "More …" (opens by itself when the chosen one is further down) */
+        inner=`<span class="lbl">${esc(f.label)}</span><div class="row seg-grid${segOdd(f.options,f.cols)}${fold?' folded':''}" style="--c:${f.cols||segCols(f.options)}" role="group" aria-label="${esc(f.label)}" data-seg="${f.id}">${f.options.map((o,i)=>`<button type="button" class="seg${o.ic?' has-ic':''}${fold&&i>=fold?' xtra':''}" data-v="${o.v}" aria-pressed="false">${o.ic?`<span class="seg-ic" aria-hidden="true">${o.ic}</span>`:''}${esc(o.l)}</button>`).join('')}</div>${fold?`<button type="button" class="link seg-more" data-segmore="${f.id}">More ${esc(f.foldNoun||'choices')} (${f.options.length-fold})</button>`:''}`; }
       else if(f.type==='toggle') inner=`<label class="check"><input type="checkbox" data-toggle="${f.id}"> ${esc(f.label)}</label>`;
       else if(f.type==='multi') inner=`<span class="lbl">${esc(f.label)}</span><div class="chips" role="group" aria-label="${esc(f.label)}" data-mf="${f.id}">${f.options.map(o=>`<button type="button" class="chip" data-v="${esc(o.v)}" aria-pressed="false" dir="auto">${esc(o.l)}</button>`).join('')}</div>`;
       else if(f.type==='tiles') inner=`<span class="lbl">${esc(f.label)}</span><div class="tiles-ed" data-tiles="${f.id}"></div><button type="button" class="mini" data-addtile="${f.id}">${ICON.plus} ${esc(f.addLabel||'Add one')}</button>${f.hint?`<span class="small">${esc(f.hint)}</span>`:''}`;
@@ -1362,6 +1363,7 @@ async function tool(cfg){
         else if(b.dataset.none) v.pick='__none'; else v.pick=b.dataset.v;
         if(S.layers[id]) S.layers[id].hidden=false;
         syncUI(); remember(); render(); return; }
+      const sm=e.target.closest('[data-segmore]'); if(sm){ segUnfold(sm.dataset.segmore,true); return; }
       const s=e.target.closest('[data-seg] .seg'); if(s){ S.values[s.closest('[data-seg]').dataset.seg]=s.dataset.v; syncUI(); remember(); render(); return; }
       const pp=e.target.closest('[data-place] .pp'); if(pp){ S.values[pp.parentNode.dataset.place]=pp.dataset.v; syncUI(); remember(); render(); return; }
       const m=e.target.closest('[data-mf] .chip'); if(m){ const id=m.parentNode.dataset.mf, v=S.values[id], k=v.picks.indexOf(m.dataset.v); if(k>=0) v.picks.splice(k,1); else v.picks.push(m.dataset.v); if(S.layers[id]) S.layers[id].hidden=false; syncUI(); remember(); render(); return; }
@@ -1494,6 +1496,9 @@ async function tool(cfg){
   document.addEventListener('drop',e=>{e.preventDefault();dd=0;$('drop').hidden=true;const fs=[...(e.dataTransfer?.files||[])].filter(isPhotoFile);const t=slotTargets(nextEmpty());fs.slice(0,t.length).forEach((f,k)=>setPhoto(t[k],f));});
 
   /* ---- syncing the controls with the state ---- */
+  /* 2.45.0: open a folded choice grid (fold:N) for good: on "More …", or when the chosen choice sits in the folded part */
+  function segUnfold(id,force){ document.querySelectorAll(`[data-seg="${id}"].folded`).forEach(g=>{ if(!force&&!g.querySelector('.xtra[aria-pressed="true"]')) return; g.classList.remove('folded'); const m=g.parentElement&&g.parentElement.querySelector(`[data-segmore="${id}"]`); if(m) m.hidden=true;
+    if(force){ const x=g.querySelector('.xtra'); if(x) try{ x.focus({preventScroll:true}); }catch(_){} } }); }
   function syncUI(){
     document.querySelectorAll('[data-style]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.style===S.style)));
     document.querySelectorAll('[data-count]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.count===S.count)));
@@ -1502,7 +1507,7 @@ async function tool(cfg){
       if(f.type==='chips'){
         document.querySelectorAll(`[data-f="${f.id}"] .chip`).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.own?v.pick==='__own':b.dataset.none?v.pick==='__none':v.pick===b.dataset.v)));
         const inp=document.querySelector(`[data-ownfor="${f.id}"]`); inp.hidden=v.pick!=='__own'; if(inp.value!==v.own&&document.activeElement!==inp) inp.value=v.own;
-      } else if(f.type==='seg') document.querySelectorAll(`[data-seg="${f.id}"] .seg`).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===(v===undefined&&f.default!=null?f.default:v))));   /* r3-backgrounds: an older design without the value shows its default */
+      } else if(f.type==='seg'){ document.querySelectorAll(`[data-seg="${f.id}"] .seg`).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===(v===undefined&&f.default!=null?f.default:v)))); if(f.fold) segUnfold(f.id); }   /* r3-backgrounds: an older design without the value shows its default */
       else if(f.type==='toggle') document.querySelector(`[data-toggle="${f.id}"]`).checked=!!v;
       else if(f.type==='multi') document.querySelectorAll(`[data-mf="${f.id}"] .chip`).forEach(b=>b.setAttribute('aria-pressed',String(v.picks.includes(b.dataset.v))));
       else if(f.type==='tiles') paintTiles(f);
@@ -2792,7 +2797,7 @@ async function tool(cfg){
   if(q.get('render')==='1') Studio.renderer={ok:design?design.kind!=='template':!!draftId,missing:cfg.allowSamples?[]:missingPhotos(),pages:pageCount(),W,H,
     async page(pg,max){ await assetsHD(); await saveFonts();   // the same waits as Save
       for(const K of [EXPORT_SCALE,1.5,1]){ if(max&&K>max) continue; const blob=await renderPage(pg,K,true); if(blob) return {blob,K}; } return null; }};   // the same steps down as Save
-  Studio.debug={S,reg:()=>reg,recipe,render,draftId:()=>draftId,rulesDesign:a=>rulesDesign(a||[]),teamSave:o=>teamSave(o)};   /* r3-save: teamSave for the engine-guard test */   // used by the automated tests
+  Studio.debug={S,reg:()=>reg,recipe,render,syncUI:()=>syncUI(),draftId:()=>draftId,rulesDesign:a=>rulesDesign(a||[]),teamSave:o=>teamSave(o)};   /* r3-save: teamSave for the engine-guard test */   // used by the automated tests
   // web fonts can finish after the first drawing: draw again so the preview uses the right font
   if(document.fonts&&document.fonts.addEventListener) document.fonts.addEventListener('loadingdone',()=>render());
 }

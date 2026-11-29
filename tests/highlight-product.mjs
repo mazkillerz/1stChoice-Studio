@@ -22,6 +22,7 @@ async function productCover(pg,pickLast){
   await pg.tap('[data-pg="1"]'); await pg.waitForTimeout(300);
   await pg.tap('#bar [data-open="style"]'); await pg.waitForTimeout(400);
   await pg.tap('[data-seg="kind"] [data-v="product"]'); await pg.waitForTimeout(400);
+  await pg.evaluate(id=>{ const m=document.querySelector(`[data-segmore="${id}"]`); if(m&&!m.hidden) m.click(); },'product'); /* 2.45.0: the grid folds to 9; open it */
   const ids=await pg.$$eval('[data-seg="product"] .seg',els=>els.map(e=>e.dataset.v)), pick=pickLast?ids[ids.length-1]:ids[0];
   await pg.tap('[data-seg="product"] [data-v="'+pick+'"]'); await pg.waitForTimeout(1500);
   return {ids,pick};
@@ -50,6 +51,7 @@ for(const scheme of ['light','dark']){
   ok(T+'asset picker shows',await pg.isVisible('[data-seg="product"]'));
   const tile=await pg.$eval('[data-seg="product"] .seg',e=>{const r=e.getBoundingClientRect(); return Math.min(r.width,r.height);});
   ok(T+'asset buttons >= 48px',tile>=48,Math.round(tile)+'px');
+  await pg.evaluate(id=>{ const m=document.querySelector(`[data-segmore="${id}"]`); if(m&&!m.hidden) m.click(); },'product'); /* 2.45.0: the grid folds to 9; open it */
   const ids=await pg.$$eval('[data-seg="product"] .seg',els=>els.map(e=>e.dataset.v));
   ok(T+'picker lists brand assets, not the logo',ids.length>=2&&!ids.includes('logo'),ids.join(','));
   const pick=ids[ids.length-1];

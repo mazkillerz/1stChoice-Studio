@@ -48,6 +48,7 @@ for(const vp of [{name:'phone',width:390,height:844,touch:true},{name:'desktop',
 
     /* 2. the grid */
     await tap('[data-seg="kind"] [data-v="emoji"]'); await pg.waitForTimeout(400);
+    await pg.evaluate(id=>{ const m=document.querySelector(`[data-segmore="${id}"]`); if(m&&!m.hidden) m.click(); },'emoji'); /* 2.45.0: the grid folds to 8; open it */
     const k0=await val('kind'); await pg.locator('[data-seg="emoji"]').scrollIntoViewIfNeeded();
     const gr=await pg.evaluate(()=>{ const g=document.querySelector('[data-seg="emoji"]'), bs=[...g.querySelectorAll('.seg')];
       const lum=c=>{ const m=c.match(/\d+(\.\d+)?/g).map(Number).slice(0,3).map(v=>{ v/=255; return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4); }); return .2126*m[0]+.7152*m[1]+.0722*m[2]; };

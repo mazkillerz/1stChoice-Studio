@@ -91,9 +91,9 @@ Studio.tool({
     /* 1.38.0: size and height of the product in the circle; 100 % and Middle draw it exactly as before */
     {id:'psize',type:'range',in:'style',lead:true,label:'Size',min:60,max:130,step:5,default:100,unit:'%',when:{field:'kind',is:'product'}},
     {id:'ppos',type:'seg',in:'style',lead:true,label:'Position',options:[{v:'up',l:'Higher'},{v:'mid',l:'Middle'},{v:'down',l:'Lower'}],default:'mid',when:{field:'kind',is:'product'}},
-    {id:'product',type:'seg',in:'style',lead:true,label:'Product',cols:3,options:b=>{ const l=hlProducts(b); return l.length?l.map(a=>({v:a.id,l:a.label,ic:`<img alt="" src="${b.base+(a.prev||a.file)}" style="width:44px;height:44px;object-fit:contain">`})):[{v:'',l:''}]; },default:b=>(hlProducts(b)[0]||{}).id||'',when:{field:'kind',is:'product'}},
-    {id:'icon',type:'seg',in:'style',lead:true,label:'Icon',cols:4,options:HL_ICONS.map(([v,l])=>({v,l,ic:hlIc(v)})),pageDefault:pg=>HL_ICONS[pg%HL_ICONS.length][0],when:{field:'kind',is:'icon'}},
-    {id:'emoji',type:'seg',in:'style',lead:true,label:'Emoji',cols:4,options:HL_EMO.length?HL_EMO.map(e=>({v:e[0],l:e[2],ic:hlEmoSvg(e)})):[{v:'',l:''}],pageDefault:pg=>(HL_EMO[pg%Math.max(1,HL_EMO.length)]||[''])[0],when:{field:'kind',is:'emoji'}},
+    {id:'product',type:'seg',in:'style',lead:true,label:'Product',cols:3,fold:9,foldNoun:'pictures',options:b=>{ const l=hlProducts(b); return l.length?l.map(a=>({v:a.id,l:a.label,ic:`<img alt="" loading="lazy" decoding="async" src="${b.base+(a.prev||a.file)}" style="width:44px;height:44px;object-fit:contain">`})):[{v:'',l:''}]; },default:b=>(hlProducts(b)[0]||{}).id||'',when:{field:'kind',is:'product'}},
+    {id:'icon',type:'seg',in:'style',lead:true,label:'Icon',cols:4,fold:8,foldNoun:'icons',options:HL_ICONS.map(([v,l])=>({v,l,ic:hlIc(v)})),pageDefault:pg=>HL_ICONS[pg%HL_ICONS.length][0],when:{field:'kind',is:'icon'}},
+    {id:'emoji',type:'seg',in:'style',lead:true,label:'Emoji',cols:4,fold:8,foldNoun:'emoji',options:HL_EMO.length?HL_EMO.map(e=>({v:e[0],l:e[2],ic:hlEmoSvg(e)})):[{v:'',l:''}],pageDefault:pg=>(HL_EMO[pg%Math.max(1,HL_EMO.length)]||[''])[0],when:{field:'kind',is:'emoji'}},
     {id:'word',type:'text',label:'Word on the cover',placeholder:b=>(b.phrases&&b.phrases.write)||'',when:{field:'kind',is:'word'}},
     {id:'sub',type:'text',label:'Small word under the icon',toggle:true,on:false,placeholder:b=>(b.phrases&&b.phrases.write)||'',when:{field:'kind',is:'icon'}}
   ],
