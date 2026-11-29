@@ -5,6 +5,16 @@ What worked, what failed, and process tweaks. Newest session first.
 ## Scoreboard (self-score at the end of every session; see the skill's Reflect step)
 | Session | Version | Quality (1–5) | Speed (1–5) | Owner-reported issues after the previous release | Taste checks | Do better next time |
 |---|---|---|---|---|---|---|
+| round 8 | 2.57.0 | 4 (`hl-profile` 17/0; a phone shot showed the new pop-up broken by Home's `.see-all` class, which had also broken All slides since it was built) | 5 | 0 | pass | Prefix every new class with its module; grep studio.css for a class name before using it |
+| round 8 | 2.56.0 | 5 (`cal-make` 29/0, reuses the idea mechanism: per-tab key, draft field, link on the first team save) | 5 | 0 | pass | Generalise a working mechanism (ideas → posts) instead of building a second one |
+| round 8 | 2.55.0 (Simplify) | 4 (`simplify255` 15/0, `igframe` 32/0; full sweep run on the round head) | 4 | 0 | pass | Measure sheets again after each Simplify: sliders were the next biggest rows |
+| round 8 | 2.54.0 | 5 (`create-fonts` 14/0 first try) | 5 | 0 | pass | Pair features that share a UI (Page colours → Page fonts) in back-to-back sessions |
+| round 8 | 2.53.0 | 5 (`old-words` 12/0 first try; read-only, cached by updated_at) | 5 | 0 | pass | Prefer a client-side, read-only backfill over a migration when the data can be derived |
+| round 8 | 2.52.0 | 5 (`create-colors` 19/0, independent census of colours in the test) | 5 | 0 | pass | Count the expected state independently in the test, not with the app's own function |
+| round 8 | 2.51.0 | 5 (`cal-copy` 22/0 first try; `calendar` updated for the new menu row) | 5 | 0 | pass | Grep suites for exact menu-row lists before adding a row |
+| round 8 | 2.50.0 (Simplify) | 4 (`simplify250` 16/0; the full sweep found 3 suites typing into the now-folded #hex: test-side fixes) | 4 | 0 | pass | When a control gets folded, grep suites for `.fill(` on it, not only for taps |
+| round 8 | 2.49.0 | 5 (`igframe` 27/0; phone shots at 390 light + 360 dark before the suite) | 5 | 0 | pass | Shoot 360 dark early when adding a top-bar button |
+| round 8 | 2.48.0 | 5 (`idea-draft` 20/0; `--changed` 117 suites green) | 4 (each `--changed` run took ~21 min: merged in batches after that) | 0 | pass | Batch merges: one `--changed`/`--all` run on the newest head covers several versions |
 | round 7 | 2.47.0 | 4 (`simplify245` 61/0 with heading checks; `--changed` run at release) | 4 (an idea (Carousel panorama) was dropped on reading the code: it already existed) | 0 | pass | Grep a tool for the feature before planning it |
 | round 7 | 2.46.0 | 5 (`cal-move` 23/0; `--changed` 21 suites green; a phone shot caught the old `.drop` clash that no suite saw) | 4 (two debug loops: fixed `bar.offsetParent` is null, a drop below the last day) | 0 | pass | Never use a bare one-word class (`.drop`) for a state: prefix it with the module (`cal-drop`) |
 | round 7 | 2.45.0 (Simplify) | 5 (full sweep 168 suites: 167 then 168 after a test-side fix in `cutout-pick`, red on main; contrast + tapscan clean) | 4 (one engine option, `fold:N`, shortened three sheets; three older suites needed "tap More first") | 0 | pass | Grep every suite for taps on the choices a change hides before the targeted run |
@@ -39,6 +49,13 @@ What worked, what failed, and process tweaks. Newest session first.
 
 
 
+
+## Round 8 (29 Nov 2026, 10 sessions 2.48.0–2.57.0; owner: "Improve studio 10 sessions")
+- Ten sessions in one go: a release run (`--changed` ~21 min, `--all` ~45 min) per version would have been 4+ hours of waiting. Each version still got its own commit, changelog entry, suite and shots, but the merges to `main` were batched: 2.48.0 alone, then one full sweep on the newest head covering 2.49–2.57. Run the sweep in `/home/user/studio-int` (:8090) so the main checkout stays free for the next session.
+- The full sweep is where folded/hidden controls bite: three old suites typed into the #hex input that 2.50.0 moved behind More colours. Grep suites for `.fill(` and taps on anything a Simplify hides.
+- `.see-all` (Home's See all link: inline-flex, accent colour) also styled the tool pages' All slides pop-up, which used the same class: title hidden, slides cut off, unnoticed since it was built. Only a phone shot of the new profile pop-up showed it. Same lesson as `.drop` in round 7: never reuse a bare one-word class.
+- Two Create features sharing one entry point (Page sheet → Colours / Fonts on this page) were each ~20 minutes: a sheet with a list + a second sheet that returns to it via `onClose`.
+- A read-only, device-side backfill (words of old designs, cached by `updated_at`) solved a data gap without a migration or the owner's approval.
 
 ## Round 7 (29 Nov 2026, 5 sessions 2.43.0–2.47.0; owner: "Improve studio 5 sessions")
 - Owner-directed content sessions (2.36–2.42) merged with `create` and `create-import` red: the GTA VI headlines were 1080 wide with stroke + shadow (outside the page), and the import suite compared GTA VI posts that were never Claude Design boards. Fixed at their cause (narrower box, centred text looks the same) and by scoping the import suite with a reason. `cutout-pick` was red too (waited for a hidden `[data-add]`, the 2.33 lesson again).

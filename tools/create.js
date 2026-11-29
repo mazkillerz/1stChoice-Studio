@@ -302,8 +302,12 @@ function openPage(){ const f=BD.activeFrame(); if(!f) return; reopen=null; const
     <div class="cr-seg">${SIZES.filter(x=>!x.pages).map(x=>`<button type="button" data-rs="${x.id}" aria-pressed="${x.w===s.w&&x.h===s.h&&!!x.round===!!f.getAttr('round')}">${esc(x.label)}</button>`).join('')}</div>
     <span class="lbl">Resize to… (as a new page)</span><div class="cr-seg" id="pRz">${['story','post','square','highlight'].filter(x=>x!==rzCur(f)).map(x=>`<button type="button" data-rz="${x}">${({story:'Story',post:'Post',square:'Square',highlight:'Highlight'})[x]}</button>`).join('')}</div>
     <span class="lbl">Pages</span><div class="cr-seg"><button type="button" data-pg="add">${I.plus} Add a page</button><button type="button" data-pg="dup">${I.dup} Duplicate</button>${i>0?`<button type="button" data-pg="left">Move earlier</button>`:''}${i<fs.length-1?`<button type="button" data-pg="right">Move later</button>`:''}${fs.length>1?`<button type="button" data-pg="del" class="danger">Delete page</button>`:''}</div>
+    ${pageColors(f).length?`<span class="lbl">Colours on this page</span><div class="cr-sws" id="pCols">${pageColors(f).slice(0,14).map(c=>`<button type="button" class="cr-sw" style="--c:${c.hex}" data-pc="${c.hex}" aria-label="Change ${c.hex} (${c.n} ${c.n===1?'part':'parts'})" title="${c.hex} · ${c.n} ${c.n===1?'part':'parts'}"></button>`).join('')}</div>`:''}
+    ${pageFonts(f).length?`<span class="lbl">Fonts on this page</span><div class="act-list cr-pf" id="pFonts">${pageFonts(f).map(x=>`<button type="button" class="act-row" data-pf="${esc(x.fam)}"><span class="cr-pf-aa" style="font-family:'${esc(x.fam)}'" aria-hidden="true">Aa</span><span>${esc(x.fam)}</span><small>${x.n} ${x.n===1?'text':'texts'}</small></button>`).join('')}</div>`:''}
     <div class="cr-row"><label class="check"><input type="checkbox" id="pSafe" ${BD.showSafe?'checked':''}> Show the story safe zones</label></div>`,{tool:true});
   body.addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; const d=b.dataset;
+    if(d.pc){ openPageCol(f,d.pc); return; }
+    if(d.pf){ openPageFont(f,d.pf); return; }
     if(d.rs){ resizePage(f,sizeOf(d.rs)); openPage(); }
     if(d.rz) rzRun(f,d.rz);
     if(d.pg==='add'){ closeSheet(); addPage(); }
@@ -311,6 +315,32 @@ function openPage(){ const f=BD.activeFrame(); if(!f) return; reopen=null; const
     if(d.pg==='left'||d.pg==='right'){ d.pg==='left'?f.moveDown():f.moveUp(); BD.changed(); BD.emitDoc(); paintPages(); openPage(); }
     if(d.pg==='del'){ if(!b.dataset.armed){ b.dataset.armed='1'; b.textContent='Tap again to delete'; return; } const next=fs[i+1]||fs[i-1]; f.destroy(); BD.showPage(next); BD.changed(); BD.emitDoc(); paintPages(); closeSheet(); } });
   body.querySelector('#pSafe').onchange=e=>{ BD.showSafe=e.target.checked; BD.paintUI(); }; }
+/* 2.52.0: Page colours. Every solid colour used on a page (background, fills, outlines, words; not photos, textures or emoji),
+   most used first; tap one, pick a new colour, and every part of the page that had it changes at once (one undo step).
+   Handy to turn a White design into the Cream look, or to try another accent. */
+const cnorm=(()=>{ const x=document.createElement('canvas').getContext('2d'); return v=>{ if(typeof v!=='string'||!v.trim()) return null; x.fillStyle='#010203'; x.fillStyle=v; const o=x.fillStyle; return /^#[0-9a-f]{6}$/i.test(o)&&!(o==='#010203'&&v.toLowerCase()!=='#010203')?o.toUpperCase():null; }; })();
+function colorSpots(f){ const out=[]; const bg=U.frameBg(f); if(bg) out.push({n:bg,p:'fill'});
+  f.find(n=>n!==bg&&!n.getAttr('locked')).forEach(n=>{ const cl=n.getClassName(); if(cl==='Group'||cl==='Image'||CR.isEmoji&&CR.isEmoji(n)) return;
+    if(typeof n.fill==='function'&&!(n.fillPriority&&n.fillPriority()!=='color')) out.push({n,p:'fill'});
+    if(typeof n.stroke==='function'&&(n.strokeWidth?n.strokeWidth()>0:true)) out.push({n,p:'stroke'}); });
+  return out.map(x=>({...x,c:cnorm(x.n[x.p]())})).filter(x=>x.c); }
+function pageColors(f){ const m=new Map(); colorSpots(f).forEach(x=>m.set(x.c,(m.get(x.c)||0)+1)); return [...m].map(([hex,n])=>({hex,n})).sort((a,b)=>b.n-a.n); }
+function openPageCol(f,hex){ let cur=hex; const spots=colorSpots(f).filter(x=>x.c===hex);
+  const body=openSheet('pagecol','Change this colour',`<p class="small cr-pc-from"><span class="cr-sw" style="--c:${hex}" aria-hidden="true"></span> ${spots.length} ${spots.length===1?'part':'parts'} of this page use it. Pick the new colour:</p>${swatches(0,hex)}`,{tool:true,onClose:()=>openPage()});
+  const set=v=>{ const nv=cnorm(v); if(!nv||nv===cur) return; spots.forEach(x=>{ x.n[x.p](nv); if(x.p==='fill'&&kind(x.n)==='text'&&BD.prepText) BD.prepText(x.n); }); cur=nv; BD.main.batchDraw(); };
+  body.addEventListener('click',e=>{ const b=e.target.closest('.cr-sw[data-c]'); if(!b||!b.dataset.c) return; set(b.dataset.c); BD.changed(); body.querySelectorAll('.cr-sw[data-c]').forEach(x=>x.setAttribute('aria-pressed',String(x===b))); });
+  body.addEventListener('input',e=>{ if(e.target.type==='color') set(e.target.value); });
+  body.addEventListener('change',e=>{ if(e.target.type==='color'){ if(L.addRecentColour) L.addRecentColour(e.target.value); BD.changed(); } }); }
+/* 2.54.0: Page fonts. Each font used by the words on a page (in groups too), most used first; tap one and pick another:
+   every text in that font changes at once, weights kept (one undo step). */
+const pageTexts=f=>f.find(n=>kind(n)==='text'&&!n.getAttr('locked'));
+function pageFonts(f){ const m=new Map(); pageTexts(f).forEach(t=>{ const k=t.fontFamily(); if(k) m.set(k,(m.get(k)||0)+1); }); return [...m].map(([fam,n])=>({fam,n})).sort((a,b)=>b.n-a.n); }
+function openPageFont(f,fam){ let cur=fam; const ts=pageTexts(f).filter(t=>t.fontFamily()===fam);
+  const fams=[...L.brandFonts().map(x=>x.family),...MORE].filter((v,i,a)=>a.indexOf(v)===i); if(!fams.includes(fam)) fams.unshift(fam);
+  const body=openSheet('pagefont','Change this font',`<p class="small">${ts.length} ${ts.length===1?'text uses':'texts use'} <b>${esc(fam)}</b> on this page. Pick the new font:</p><div class="act-list cr-pf" id="pfList">${fams.map(x=>`<button type="button" class="act-row" data-fam="${esc(x)}" aria-pressed="${x===fam}"><span class="cr-pf-aa" style="font-family:'${esc(x)}'" aria-hidden="true">Aa</span><span>${esc(x)}</span></button>`).join('')}</div>`,{tool:true,onClose:()=>openPage()});
+  body.addEventListener('click',async e=>{ const b=e.target.closest('[data-fam]'); if(!b) return; const nf=b.dataset.fam; if(nf===cur) return;
+    body.querySelectorAll('[data-fam]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+    await Promise.all(ts.map(t=>BD.ensureFont(nf,t.fontStyle()))); const r0=ts.map(textBox); ts.forEach((t,i)=>{ t.fontFamily(nf); BD.prepText(t); if(t.getAttr('autoW')) t.width(undefined); fitText(t,r0[i]); CR.relayoutAround(t); }); cur=nf; after(); BD.changed(); }); }   // the same box keeping as the Font sheet
 /* one-tap resize (w2-resize): tools/create-resize.js, loaded when first used */
 const rzCur=f=>f.getAttr('round')?'highlight':fsize(f).h>=1900?'story':fsize(f).h>=1300?'post':'square';
 async function rzRun(f,id){ try{ if(!(BD.resize&&BD.resize.resizeTo)) await Studio.loadScript('create-resize.js');
@@ -530,8 +560,8 @@ function touch(){ if(!st.ready||RENDER) return; st.dirty=true; st.imgSaved=false
 BD.onSaved=d=>{ if(!S.id||!st.dirty) return; const key=DKEY(); st.draftKey=key;
   if(st.design&&!designDirty()){ L.removeDraft(key); st.draftKey=null; S.id=null; st.dirty=false; return; }   // r6-resume: edited back to the saved version: nothing to keep
   const link=st.design?{id:st.design.id,name:st.design.name,kind:st.design.kind,collections:st.design.collections||[],at:st.designAt}:st.linkMeta;
-  const idea=st.design?null:Studio.ideaPending();   // 2.48.0: the idea it was made for
-  if(L.store(key,{board:S.id,at:Date.now(),imgs:d.imgs||[],name:S.name,pages:frames().length,...(link?{link}:{}),...(idea?{idea}:{})})===null){ toast('This phone is out of room for drafts. Remove old ones in Continue editing.',6000); return; }
+  const idea=st.design?null:Studio.ideaPending(), post=st.design?null:Studio.postPending();   // 2.48.0 / 2.56.0: the idea or planned post it was made for
+  if(L.store(key,{board:S.id,at:Date.now(),imgs:d.imgs||[],name:S.name,pages:frames().length,...(link?{link}:{}),...(idea?{idea}:{}),...(post?{post}:{})})===null){ toast('This phone is out of room for drafts. Remove old ones in Continue editing.',6000); return; }
   clearTimeout(st.thumbT); st.thumbT=setTimeout(draftThumb,1200); };
 function draftThumb(){ const f=frames()[0]; if(!f||!st.draftKey) return; try{ const s=fsize(f), c=BD.renderFrame(f,Math.min(1,400/s.h)); L.idb.put(st.draftKey+':thumb',c.toDataURL('image/jpeg',.72)); c.width=c.height=0; }catch(_){} }
 function syncUndo(){ $('crUndo').disabled=!BD.canUndo(); $('crRedo').disabled=!BD.canRedo(); }
@@ -834,7 +864,7 @@ async function openMotion(){ if(!motionOn()) return; const f=BD.activeFrame(); i
   if(RENDER){ await startRender(draft,design); return; }
   /* r6-resume: a draft that belongs to a saved design opens through the design, so it stays linked and Save says Update */
   const dx=draft&&L.listDrafts(B.id,TOOL).find(d=>d.id===draft), dsg=design||(dx&&dx.d.link&&dx.d.link.id)||null;
-  if(draft&&!(dsg&&!design)){ if(dx&&dx.d.board&&await BD.openStored(dx.d.board)){ st.dirty=true; st.draftKey=dx.key; if(dx.d.idea) Studio.ideaKeep(dx.d.idea); } else toast('That unfinished design is no longer on this '+L.devWord()+'.'); }
+  if(draft&&!(dsg&&!design)){ if(dx&&dx.d.board&&await BD.openStored(dx.d.board)){ st.dirty=true; st.draftKey=dx.key; if(dx.d.idea) Studio.ideaKeep(dx.d.idea); if(dx.d.post) Studio.postKeep(dx.d.post); } else toast('That unfinished design is no longer on this '+L.devWord()+'.'); }
   if(!S.id&&dsg){ const r=await openDesign(dsg,q.get('go')==='1'&&!!design); if(r==='away') return;
     if(q.get('saved')==='1') history.replaceState(null,'',location.pathname+'?design='+encodeURIComponent(dsg));
     else if(r===true&&!(q.get('go')==='1')) await resumeDesign(dsg);

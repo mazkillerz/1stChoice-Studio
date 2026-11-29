@@ -2,7 +2,7 @@
 
 Ranked ideas and bugs. Score = team impact + Mazoon impact + wow − effort (each 1–5). Highest first.
 
-**Last session:** round 7 (29 Nov 2026, 5 sessions 2.43.0–2.47.0: Make the design from an idea, Feed drag, Simplify 2.45.0 (folded choice grids), calendar drag on a phone, and 2.47.0). Before that: round 5 (15 Nov 2026, 15 sessions 2.18.0–2.30.0, plan `studio-notes/round5.md`): owner's six (Plan tabs, calendar speed, Ideas thread + archive, voice quality, Home + New Home preview, What's New one level), then instant Plan, Ideas discussion-first + unread, search of ideas/posts, Simplify 2.25.0, Today refresh, faster start, voice player, Coming up, Simplify 2.30.0. Next: 2.31.0, a **team** session; next Simplify 2.35.0.
+**Last session:** round 8 (29 Nov 2026, 10 sessions 2.48.0–2.57.0: drafts remember their idea, Story frame, Simplify 2.50.0 (folded colours, five phrases), Copy to next week, Page colours, old designs' words in search, Page fonts, Simplify 2.55.0 (one-row sliders, guides on the frame button), Make the design from a planned post, Highlight profile preview + All slides fix). Next: 2.58.0, a **team** session; next Simplify 2.60.0. Before that: round 7 (29 Nov 2026, 2.43.0–2.47.0).
 **Simplify session:** every 5th minor version. The next one is 2.5.0 (2.0.0 ran the pattern review and a Simplify pass over the round).
 
 ## Next up
@@ -157,3 +157,14 @@ _Video editor follow-ups (30 Oct 2026): the owner saw a blank white preview on t
 | 79 | Undo in the hub toast for a Feed swap or a calendar move (today: drag back) | 2 | 2 | 1 | 1 | 4 | |
 | 80 | ~~done in 2.47.0 (kit group headings, folded to the cans)~~ Highlight Product lists every brand picture (213 since the crayon packs); a "Cans only / All pictures" switch or groups by kit group | 2 | 3 | 2 | 2 | 5 | 2.45.0 folds it to the first 9 (the cans). |
 | 81 | Owner sessions that add templates or suites should run `--changed` before merging: 2.36.0's GTA VI posts left `create` and `create-import` red on main until 2.43.0 | 1 | 1 | 1 | 1 | 2 | Process note. |
+
+## From round 8 (2.48.0–2.57.0, 29 Nov 2026)
+| # | Idea | Team | Mazoon | Wow | Effort | Score | Notes |
+|---|------|-----:|-------:|----:|-------:|------:|-------|
+| 82 | Story frame in Create's story pages (Instagram bars as a Konva overlay next to the safe zones) | 1 | 3 | 2 | 2 | 4 | 2.49.0 covers the tool pages only. |
+| 83 | Page colours / fonts for every page at once ("all pages" switch) | 1 | 3 | 2 | 1 | 5 | 2.52.0 / 2.54.0 change the open page only. |
+| 84 | Highlight profile preview: the cover names under the circles (typed once, kept per design, never drawn) | 1 | 3 | 2 | 2 | 4 | 2.57.0 shows numbers. |
+| 85 | Make the design from a new (not yet saved) planned post: save the post first, then open the maker | 3 | 2 | 2 | 1 | 6 | 2.56.0 offers it once the post exists. |
+| 86 | Folded colour lists in the inspector's colour tab too (layers), if the owner likes the sheets' fold | 2 | 2 | 1 | 1 | 4 | 2.50.0 folds the sheets only; tests that tap inspector swatches need a More tap. |
+| 87 | Words of old designs: owners with 120+ old designs fill them over several visits (120 per load); measure the recipe download size on mobile data | 2 | 1 | 1 | 1 | 3 | 2.53.0. |
+

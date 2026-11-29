@@ -13,6 +13,97 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 2.57.0 · 29 Nov 2026
+See your highlight covers the way your profile shows them.
+
+### Highlight covers on your profile
+type: feature
+In Highlight covers, the See all button (the squares next to the covers) now opens On your profile: your covers as the round highlights under a profile header, each cropped to the circle Instagram shows. You see the whole set at once, the way followers will. Tap a circle to open that cover.
+![before](assets/whatsnew/2.57.0-profile-before.jpg)
+![after](assets/whatsnew/2.57.0-profile-after.jpg)
+
+### All slides shows properly again
+type: fix
+In Carousel (and every tool with several pages), See all opened a pop-up with no title and slides cut off at the edge, because it borrowed the look of Home's See all link. It now has its title and note, and the slides stay inside it.
+![before](assets/whatsnew/2.57.0-slides-before.jpg)
+![after](assets/whatsnew/2.57.0-slides-after.jpg)
+
+## 2.56.0 · 29 Nov 2026
+Plan a post, then make its design straight from the calendar.
+
+### Make the design from a planned post
+type: feature
+A planned post with no design now has Make the design, in its ⋯ menu and in its edit sheet. It offers the makers that fit the post: Restock story, Photo story or New story for a story; New post, Carousel or a template for a post; the Video editor for a reel. Save the design to the team and it goes straight onto that post, keeping its day, time and caption. It works like Make the design on an idea, and an unfinished draft remembers the post too.
+
+## 2.55.0 · 29 Nov 2026
+Simplify: sliders on one row, guides on one button.
+
+### Sliders take one row
+type: improve
+Gap, Border, Corner radius, Edge space and Shade now sit on one line each: the name and its value on the left, the slider on the right. Collage's Style sheet is 953px tall instead of 1063 (four sliders), Photo story's 821 instead of 849. The sliders are just as wide and easy to drag.
+![before](assets/whatsnew/2.55.0-sliders-before.jpg)
+![after](assets/whatsnew/2.55.0-sliders-after.jpg)
+
+### One button for how Instagram shows it
+type: improve
+The phone button in the top bar (Story frame since 2.49.0) now does the same job in every tool: in Highlight covers it switches the circle Instagram crops to (on as before), in Carousel the feed-grid guide. Both were a tick box at the bottom of the Style sheet; those rows are gone, so the sheets are a row shorter. The guides still never show in the saved picture.
+![before](assets/whatsnew/2.55.0-guide-before.jpg)
+![after](assets/whatsnew/2.55.0-guide-after.jpg)
+
+## 2.54.0 · 29 Nov 2026
+Swap a font everywhere on a page at once.
+
+### Page fonts in Create
+type: feature
+Under Colours on this page, Create's Page sheet now lists Fonts on this page: each font the words use, written in that font, with how many texts use it. Tap one and pick another font: every text in it changes together and keeps its weight and box, in one step that Undo takes back. Good for trying a different headline font across a whole page.
+![after](assets/whatsnew/2.54.0-pagefonts-after.jpg)
+
+## 2.53.0 · 29 Nov 2026
+Search finds older designs by the words inside them.
+
+### Older designs are found by their words
+type: improve
+Since 2.16.0, searching Saved (and the search at the top of Home) finds a design by the words in it, but only for designs saved after that update. Now older designs are found too: the first time you open Saved, your phone reads their words in the background and keeps them, so the next visits are instant. Nothing in your saved designs changes.
+
+## 2.52.0 · 29 Nov 2026
+Change a colour everywhere on a page at once.
+
+### Page colours in Create
+type: feature
+In Create, tap the empty canvas, then Page: a new row, Colours on this page, shows every colour the page uses (background, shapes, outlines, words), most used first. Tap one and pick a new colour: every part that had it changes together, in one step that Undo takes back. Handy for turning a White design into the Cream look, or trying another accent, without selecting each piece. Photos, emoji and textures are left alone.
+![after](assets/whatsnew/2.52.0-pagecolours-after.jpg)
+
+## 2.51.0 · 29 Nov 2026
+Weekly posts in one tap.
+
+### Copy a post to next week
+type: feature
+In Calendar, a post's ⋯ menu has Copy to next week: the same design, caption, time and format land seven days later, ready for a weekly post such as a restock. A post that was already posted comes back as Ready. Changed your mind? Undo in the note at the bottom removes the copy.
+
+## 2.50.0 · 29 Nov 2026
+Simplify: shorter Style and Words sheets in every tool.
+
+### Colours fold to one row
+type: improve
+Every colour choice in a Style sheet now shows one row: Auto, the first five brand colours and a ⋯ button that opens the rest, your recent colours and #hex. The colour you picked always stays in view, even when it is one of the folded ones. Highlight's Style sheet is 1017px tall instead of 1125 (two colour lists), Restock's 692 instead of 800, Photo story's 849 instead of 903.
+![before](assets/whatsnew/2.50.0-colours-before.jpg)
+![after](assets/whatsnew/2.50.0-colours-after.jpg)
+
+### Five phrases first
+type: improve
+Headline and small-line choices in the Words sheet show the first five phrases, then More… and Write my own: two rows instead of three. A phrase you chose from further down stays in view. Offer's Words sheet is 855px tall instead of 959, Restock's 598 instead of 650, Carousel's 387 instead of 543.
+![before](assets/whatsnew/2.50.0-words-before.jpg)
+![after](assets/whatsnew/2.50.0-words-after.jpg)
+
+## 2.49.0 · 29 Nov 2026
+See what Instagram covers before you save a story.
+
+### Story frame
+type: feature
+Story tools (Restock, Photo story, Collage and the other 1080×1920 tools) have a new phone button in the top bar, next to Snap. Tap it to lay Instagram's top bar (the progress lines, your name, ✕) and the Send message bar over the preview: anything under the shaded parts will be hidden on the phone. It stays on until you tap it again, and it is never part of the saved picture.
+![before](assets/whatsnew/2.49.0-frame-before.jpg)
+![after](assets/whatsnew/2.49.0-frame-after.jpg)
+
 ## 2.48.0 · 29 Nov 2026
 An unfinished design remembers the idea it was made for.
 

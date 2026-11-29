@@ -194,6 +194,7 @@ for(const st of ['white','cream','photo']){
   ok('Headline size Small and Large change the picture',sm.h!==base.h&&lg.h!==base.h&&sm.h!==lg.h);
   await pg.tap('[data-seg="hsize"] .seg[data-v="medium"]'); await settle(pg);
   const sw=await pg.evaluate(()=>document.querySelectorAll('#sh-style [data-pal="f:btn"] [data-c]').length);
+  await pg.$eval('#sh-style [data-pal="f:btn"] [data-palmore]',e=>e.click()).catch(()=>{});   // 2.50.0: colours past the fifth are folded
   await pg.tap('#sh-style [data-pal="f:btn"] [data-c="#F6C040"]'); const bc=await settle(pg);
   ok('Button colour: tapping a colour in the Style sheet changes the picture',bc.h!==base.h&&await pg.evaluate(()=>Studio.debug.S.values.btn)==='#F6C040',sw+' swatches');
   await set(pg,null,{btn:null}); await pg.tap('#sh-style .done'); await pg.waitForTimeout(350);
