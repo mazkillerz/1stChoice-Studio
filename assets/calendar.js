@@ -374,17 +374,26 @@ function make(o){
   }
 
   /* ---------- the item menu (the ⋯ button, right-click on a computer) ---------- */
+  /* 2.51.0: Copy to next week. The same post (design, caption, time, format) seven days later, for weekly posts such as a
+     restock; a posted one comes back as Ready. Undo in the toast removes the copy. */
+  async function copyWeek(it){
+    const row=keep(it); delete row.id; row.day=iso(addDays(parse(it.day),7)); if(row.status==='posted') row.status='approved';
+    try{ const n=await C.saveCalendarItem(row); hap('success'); await load();
+      o.toast('Copied to '+L(parse(row.day),{weekday:'short',day:'numeric',month:'short'})+'.',async()=>{ try{ await C.deleteCalendarItem(n.id); }catch(_){} await load(); }); }
+    catch(err){ o.toast('Could not copy it: '+(err.message||err)); }
+  }
   const copyCap=async it=>{ const t=capOf(it); if(!t) return; o.toast((await copyText(t))?'Caption copied':'Could not copy the caption.'); };
   function menu(it){
     if(!it||it.legacy||document.querySelector('dialog[open]')) return;
     const row=(a,icn,l,cls)=>`<button type="button" class="act-row${cls?' '+cls:''}" data-a="${a}">${icn}<span>${l}</span></button>`, posted=it.status==='posted';
     const d=o.dialog(`<div class="dlg-body cal-menu"><h3 id="calMH" dir="auto">${esc(it.title||'Untitled')}</h3><p class="small"><bdi>${esc(L(parse(it.day),{weekday:'long',day:'numeric',month:'long'}))}</bdi>${it.at?' · <bdi>'+esc(fmtTime(it.at))+'</bdi>':''} · ${esc(SLABEL[it.status]||it.status)}</p>
-      <div class="act-list">${!posted&&((it.design_ids||[]).length||capOf(it))?row('post',ic('share'),'Post now'):''}${row('mark',ic('check'),posted?'Mark as ready':'Mark as posted')}${capOf(it)?row('copy',ic('copy'),'Copy caption'):''}${row('tomorrow',ic('move'),'Move to tomorrow')}${row('del',ic('trash'),'Delete','danger')}</div>
+      <div class="act-list">${!posted&&((it.design_ids||[]).length||capOf(it))?row('post',ic('share'),'Post now'):''}${row('mark',ic('check'),posted?'Mark as ready':'Mark as posted')}${capOf(it)?row('copy',ic('copy'),'Copy caption'):''}${row('tomorrow',ic('move'),'Move to tomorrow')}${row('week',ic('repeat'),'Copy to next week')}${row('del',ic('trash'),'Delete','danger')}</div>
       <button type="button" class="link" id="calMX">Close</button></div>`,'cal-dlg');
     d.setAttribute('aria-labelledby','calMH'); d.querySelector('#calMX').onclick=()=>d.close();
     d.querySelector('.act-list').addEventListener('click',e=>{ const b=e.target.closest('[data-a]'); if(!b) return; const a=b.dataset.a; d.close();
       if(a==='del') return confirmDelete(it); if(a==='copy') return copyCap(it); if(a==='post') return postSheet(it);
       if(a==='tomorrow') return move(it.id,iso(addDays(parse(it.day),1)));
+      if(a==='week') return copyWeek(it);
       if(a==='mark'){ it.status=posted?'approved':'posted'; persist(it,'Marked '+SLABEL[it.status].toLowerCase()+'.'); } });
   }
 

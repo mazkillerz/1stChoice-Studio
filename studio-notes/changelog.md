@@ -13,6 +13,13 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 2.51.0 · 29 Nov 2026
+Weekly posts in one tap.
+
+### Copy a post to next week
+type: feature
+In Calendar, a post's ⋯ menu has Copy to next week: the same design, caption, time and format land seven days later, ready for a weekly post such as a restock. A post that was already posted comes back as Ready. Changed your mind? Undo in the note at the bottom removes the copy.
+
 ## 2.50.0 · 29 Nov 2026
 Simplify: shorter Style and Words sheets in every tool.
 
