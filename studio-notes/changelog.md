@@ -13,6 +13,15 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 2.47.0 · 29 Nov 2026
+Product covers: every brand picture, sorted under its own heading.
+
+### Product pictures in groups
+type: improve
+In Highlight covers → Style → Product, the pictures now sit under the brand kit's own headings: Cans (HD cut-outs) first, then the can icons, the type, and each pack (winter camp cat, National Day, Got Talent, November and December cats, GTA VI, the cold brew explainer). Folded, the list shows only the cans; More pictures opens the rest, each group under its name, so a cat or a crayon drawing is easy to find without scrolling through 200 pictures.
+![before](assets/whatsnew/2.47.0-products-before.jpg)
+![after](assets/whatsnew/2.47.0-products-after.jpg)
+
 ## 2.46.0 · 29 Nov 2026
 Move posts between days on your phone, with Undo.
 

@@ -5,6 +5,8 @@ What worked, what failed, and process tweaks. Newest session first.
 ## Scoreboard (self-score at the end of every session; see the skill's Reflect step)
 | Session | Version | Quality (1–5) | Speed (1–5) | Owner-reported issues after the previous release | Taste checks | Do better next time |
 |---|---|---|---|---|---|---|
+| round 7 | 2.47.0 | 4 (`simplify245` 61/0 with heading checks; `--changed` run at release) | 4 (an idea (Carousel panorama) was dropped on reading the code: it already existed) | 0 | pass | Grep a tool for the feature before planning it |
+| round 7 | 2.46.0 | 5 (`cal-move` 23/0; `--changed` 21 suites green; a phone shot caught the old `.drop` clash that no suite saw) | 4 (two debug loops: fixed `bar.offsetParent` is null, a drop below the last day) | 0 | pass | Never use a bare one-word class (`.drop`) for a state: prefix it with the module (`cal-drop`) |
 | round 7 | 2.45.0 (Simplify) | 5 (full sweep 168 suites: 167 then 168 after a test-side fix in `cutout-pick`, red on main; contrast + tapscan clean) | 4 (one engine option, `fold:N`, shortened three sheets; three older suites needed "tap More first") | 0 | pass | Grep every suite for taps on the choices a change hides before the targeted run |
 | round 7 | 2.44.0 | 5 (`feed-move` 27/0 first try; `--changed` 14 suites green) | 5 (drafted while the 2.43 run was going, applied in one step) | 0 | pass | Draft the next session's patch as a script while a long run holds the tree |
 | round 7 | 2.43.0 | 4 (`idea-make` 32/0; `--changed` 123 suites: two red were red on main since 2.36.0 and were fixed) | 4 (cloud.js in the diff pulled in 123 suites, 21 min) | 0 | pass | Check main's own red suites at the start of a round |
@@ -42,6 +44,8 @@ What worked, what failed, and process tweaks. Newest session first.
 - Owner-directed content sessions (2.36–2.42) merged with `create` and `create-import` red: the GTA VI headlines were 1080 wide with stroke + shadow (outside the page), and the import suite compared GTA VI posts that were never Claude Design boards. Fixed at their cause (narrower box, centred text looks the same) and by scoping the import suite with a reason. `cutout-pick` was red too (waited for a hidden `[data-add]`, the 2.33 lesson again).
 - A change to `assets/cloud.js` maps to ~120 suites (21 min at JOBS=4): fine once per release, but draft the next session meanwhile instead of idling, and never edit served files during the run.
 - Hold-to-drag on touch worked first try with one pattern (Feed, then the calendar): pointer events + a 320 ms hold + a non-passive `touchmove` that only prevents while lifted + eat the next click. CDP touch events drive it in tests.
+- A global `.drop` (the photo drop zone, `position:absolute;inset:0`) matched the calendar's and the Ideas board's drop state since they were built: desktop drag covered the page with a grey box. Only a screenshot showed it. State classes are module-prefixed now (`cal-drop`, `id-drop`).
+- `offsetParent` is null for a `position:fixed` element: use `getClientRects().length` to ask "is it shown".
 - Simplify by measurement again: sheet heights at 390 pointed at Highlight (1357) and a Product grid of 213 brand pictures (7000+ px) that grew silently as the owner's packs added assets. A generic engine option (`fold:N`) fixed all four grids; the long-term fix is grouping (#80).
 
 ## 2.7.0 (14 Nov 2026, Mazoon session: Same layout for paged tools, slim offers)

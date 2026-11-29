@@ -155,5 +155,5 @@ _Video editor follow-ups (30 Oct 2026): the owner saw a blank white preview on t
 | # | Idea | Team | Mazoon | Wow | Effort | Score | Notes |
 |---|------|-----:|-------:|----:|-------:|------:|-------|
 | 79 | Undo in the hub toast for a Feed swap or a calendar move (today: drag back) | 2 | 2 | 1 | 1 | 4 | |
-| 80 | Highlight Product lists every brand picture (213 since the crayon packs); a "Cans only / All pictures" switch or groups by kit group | 2 | 3 | 2 | 2 | 5 | 2.45.0 folds it to the first 9 (the cans). |
+| 80 | ~~done in 2.47.0 (kit group headings, folded to the cans)~~ Highlight Product lists every brand picture (213 since the crayon packs); a "Cans only / All pictures" switch or groups by kit group | 2 | 3 | 2 | 2 | 5 | 2.45.0 folds it to the first 9 (the cans). |
 | 81 | Owner sessions that add templates or suites should run `--changed` before merging: 2.36.0's GTA VI posts left `create` and `create-import` red on main until 2.43.0 | 1 | 1 | 1 | 1 | 2 | Process note. |
