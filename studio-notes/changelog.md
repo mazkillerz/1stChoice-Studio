@@ -26,7 +26,7 @@ In Saved → November · Omani cat: relax tonight, good morning, craving it (pol
 
 ### 10 stories with hand-drawn scenes
 type: feature
-In Saved → November · Omani cat: the Omani cat inside full hand-drawn scenes instead of a plain blob, all at one consistent size, with the can drawn at a believable size next to him: office, kitchen, living room, majlis, front door, bedroom, picnic, desert camp, corniche and shop. Add asset → Hand-drawn scenes has the ten empty scenes to build your own.
+In Saved → November · Omani cat: the Omani cat inside full hand-drawn scenes instead of a plain blob, all at one consistent size, with the can drawn at a believable size next to him: office, kitchen, living room, majlis, front door, bedroom, picnic, desert camp, corniche and shop. Add asset → Hand-drawn scenes has the ten empty scenes to build your own, plus three detailed scenes (living room, majlis, kitchen) with lamps, shelves, plants and soft light, used by three more stories.
 
 ## 2.42.0 · 28 Nov 2026
 Explainer drawings fixed, and three more hand-drawn designs.
