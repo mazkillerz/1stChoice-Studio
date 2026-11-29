@@ -124,6 +124,11 @@ function recipeWords(r){ const out=new Set(); const skip={photoPaths:1,imgs:1,me
   const walk=(n,d)=>{ if(!n||typeof n!=='object'||d>14) return; if(Array.isArray(n)){ n.forEach(x=>walk(x,d+1)); return; } if(n.on===false) return;
     for(const k in n){ const v=n[k]; if(skip[k]) continue; if((k==='text'||k==='value')&&typeof v==='string'){ const t=v.replace(/\s+/g,' ').trim(); if(t) out.add(t); } else walk(v,d+1); } };
   walk(r,0); return [...out].join(' ').slice(0,400).trim(); }
+/* 2.53.0: the words of designs saved before 2.16.0 (no recipe.words yet), worked out on this device from their recipe;
+   read-only, nothing is written back. Up to 20 ids per call; a missing design or an error gives {}. */
+async function designWords(ids){ ids=(ids||[]).slice(0,20); if(!ids.length) return {}; const c=await client();
+  const r=await c.from('designs').select('id,recipe').in('id',ids); if(r.error) return {};
+  const o={}; (r.data||[]).forEach(d=>{ o[d.id]=(d.recipe&&(d.recipe.words||recipeWords(d.recipe)))||''; }); return o; }
 async function designs(brand){
   const c=await client();
   let r=await c.from('designs').select(DESIGN_COLS+',words:recipe->>words,author,review,review_by,review_at,caption,hashtags,campaign_id,format,design_collections(collection_id)').eq('brand',brand).order('updated_at',{ascending:false});
@@ -392,5 +397,5 @@ async function setFormat(id,format){ const c=await client(); const {error}=await
 window.StudioCloud={client,designsNamed,session,sessionState,signedInHere,netErr,user,isMember,checkMember,sendCode,verifyCode,signInTeam,signOut,onAuth,teamEmail:CFG.teamEmail,members,addMember,removeMember,
   collections,ensureCollections,renameCollection,deleteCollection,setDesignCollections,
   designs,getDesign,saveDesign,renameDesign,touchUsed,deleteDesign,duplicateDesign,fileUrl,fileUrls,download,
-  versions,restoreVersion,setThumb,setReview,setCaption,calendar,saveCalendarItem,deleteCalendarItem,comments,addComment,resolveComment,phrases,suggestPhrase,setPhraseStatus,campaigns,saveCampaign,deleteCampaign,setCampaign,teamAssetsReady,teamAssets,saveTeamAsset,updateTeamAsset,removeTeamAsset,ideas,saveIdea,updateIdea,linkIdea,deleteIdea,ideaNotes,addIdeaNote,archiveIdeaNote,restoreIdeaNote,archivedIdeas,archiveIdea,restoreIdea,markIdeaSeen,archiveIdeaVoice,kpiMonths,saveKpiMonth,setFormat};
+  designWords,versions,restoreVersion,setThumb,setReview,setCaption,calendar,saveCalendarItem,deleteCalendarItem,comments,addComment,resolveComment,phrases,suggestPhrase,setPhraseStatus,campaigns,saveCampaign,deleteCampaign,setCampaign,teamAssetsReady,teamAssets,saveTeamAsset,updateTeamAsset,removeTeamAsset,ideas,saveIdea,updateIdea,linkIdea,deleteIdea,ideaNotes,addIdeaNote,archiveIdeaNote,restoreIdeaNote,archivedIdeas,archiveIdea,restoreIdea,markIdeaSeen,archiveIdeaVoice,kpiMonths,saveKpiMonth,setFormat};
 })();

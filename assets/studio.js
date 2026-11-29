@@ -13,7 +13,7 @@ const PHOTO_MAX_PX=12e6; // a photo is kept at full quality up to 12 megapixels 
 const LS_OK=(()=>{ try{ return 'letterSpacing' in document.createElement('canvas').getContext('2d'); }catch(_){ return false; } })();
 const PIN=new Path2D("M128 16a88.1 88.1 0 0 0-88 88c0 75.3 80 132.17 83.41 134.55a8 8 0 0 0 9.18 0C136 236.17 216 179.3 216 104a88.1 88.1 0 0 0-88-88Zm0 56a32 32 0 1 1-32 32a32 32 0 0 1 32-32Z");
 /* Studio's version: semantic (fix = 0.1.1, feature = 0.2.0). The What's New page (whats-new.html) shows the notes from studio-notes/changelog.md. */
-const VERSION='2.52.0';
+const VERSION='2.53.0';
 const ROOT=(document.currentScript&&document.currentScript.src)?document.currentScript.src.replace(/assets\/studio\.js.*$/,''):'../';
 const BRANDS={};
 /* installable app: the service worker caches the app shell (never Supabase calls) */
@@ -3577,6 +3577,7 @@ async function home(){
       calHome();   // 2.5.0: the Plan row loads next to the designs, not after them
       const got=await Promise.all([C.designs(B.id),C.collections(B.id)]); if(run!==loadRun) return;   // a newer load (Try again) took over
       [all,cols]=got; cloudNote=''; loaded=true; paint(); keepSaved();
+      fillWords(run);   // 2.53.0
     }catch(err){ if(run!==loadRun) return;
       const net=netDown(err), slow=net&&/slow/i.test(err.message||'');
       if(showing()){ hubToast(net?(slow?'The connection is slow. These are your designs from before.':'You’re offline. These are your designs from before.'):'Could not refresh the saved designs: '+(err.message||err)); return; }
@@ -3681,6 +3682,17 @@ async function home(){
   function onDay(d,k){ const t=lastUse(d), day=new Date(); day.setHours(0,0,0,0);
     const back=n=>{ const x=new Date(day); x.setDate(x.getDate()-n); return +x; };
     return k==='today'?t>=+day:k==='yesterday'?t>=back(1)&&t<+day:t>=back(6); }
+  /* 2.53.0: designs saved before 2.16.0 have no words in the list; this device works them out from their recipes in the background
+     (20 at a time, up to 120 per load), keeps them in studio:words:<brand> by updated_at, and Saved / hub search then find them by
+     the words inside. Read-only: nothing goes back to the cloud. */
+  async function fillWords(run){ if(!C||!C.designWords) return; const WK='studio:words:'+B.id, cache=store(WK)||{}; let hit=false;
+    const fresh=d=>cache[d.id]&&cache[d.id].u===d.updated_at;
+    all.forEach(d=>{ if(!d.words&&fresh(d)){ d.words=cache[d.id].w; hit=true; } });
+    const need=all.filter(d=>!d.words&&!fresh(d)).map(d=>d.id).slice(0,120);
+    for(let i=0;i<need.length;i+=20){ if(run!==loadRun) return; let got; try{ got=await C.designWords(need.slice(i,i+20)); }catch(_){ break; } if(run!==loadRun) return;
+      all.forEach(d=>{ if(d.id in got){ cache[d.id]={u:d.updated_at,w:got[d.id]}; if(got[d.id]){ d.words=got[d.id]; hit=true; } } }); }
+    const ids=new Set(all.map(d=>d.id)); Object.keys(cache).forEach(k=>{ if(!ids.has(k)) delete cache[k]; }); store(WK,cache);
+    if(hit){ keepSaved(); if(window.StudioSearch) StudioSearch.refresh(); if(findQ.trim()) paintPage(); } }
   function findHit(d){ if(!findQ.trim()) return true;
     const hay=normText([d.name,toolName(d.tool),...d.collections.map(colName),...(d.author?[d.author]:[]),d.words||''].join(' '));
     let q=' '+normText(findQ)+' ';

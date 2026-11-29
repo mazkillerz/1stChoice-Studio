@@ -13,6 +13,13 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 2.53.0 · 29 Nov 2026
+Search finds older designs by the words inside them.
+
+### Older designs are found by their words
+type: improve
+Since 2.16.0, searching Saved (and the search at the top of Home) finds a design by the words in it, but only for designs saved after that update. Now older designs are found too: the first time you open Saved, your phone reads their words in the background and keeps them, so the next visits are instant. Nothing in your saved designs changes.
+
 ## 2.52.0 · 29 Nov 2026
 Change a colour everywhere on a page at once.
 

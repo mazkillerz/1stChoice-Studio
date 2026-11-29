@@ -31,7 +31,7 @@ const MAP=[
   [/assets\/studio\.js|tools\/create\.(js|html)/,['r6-resume']],
   [/assets\/studio\.js|tools\/create\.js|tools\/video\.js|assets\/ideas\./,['idea-draft']],
   /* 2.5.3 same-name guard */
-  [/assets\/cloud\.js|tests\/fakecloud\.js|assets\/studio\.js|assets\/search\.js/,['saved-words','search-plan']],
+  [/assets\/cloud\.js|tests\/fakecloud\.js|assets\/studio\.js|assets\/search\.js/,['saved-words','search-plan','old-words']],
   [/assets\/cloud\.js|tests\/fakecloud\.js|tools\/create\.js|assets\/studio\.js/,['same-name']],
   [/assets\/studio\.js|assets\/calendar\./,['post-now']],
   /* 2.11.0 reminders */
