@@ -220,3 +220,11 @@ body.kb-open .cr-sheet.tool{bottom:var(--kb,0px)}
 /* r6-saved: template names take two lines */
 .cr-tpl .nm{text-overflow:clip;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 /* /r6-saved */
+/* 2.52.0 Page colours: the colour being changed, small, in the sentence */
+.cr-pc-from{display:flex;align-items:center;gap:8px}
+.cr-pc-from .cr-sw{width:24px;height:24px;flex:none;cursor:default}
+/* 2.54.0 Page fonts: one row per font, its name drawn in it */
+.cr-pf .act-row{display:flex;align-items:center;gap:12px;min-height:48px}
+.cr-pf .act-row small{margin-inline-start:auto;color:var(--muted)}
+.cr-pf-aa{width:32px;flex:none;font-size:20px;line-height:1;text-align:center}
+.cr-pf .act-row[aria-pressed="true"]{color:var(--accent)}

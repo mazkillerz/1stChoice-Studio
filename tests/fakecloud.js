@@ -32,6 +32,9 @@ window.StudioCloud={
     (o.collections||[]).forEach(n=>{ d.cols[n]={id:n,name:n,brand:o.brand}; }); put(d); return id; },
   async designsNamed(brand,tool,name){ const n=String(name||'').trim(); return Object.values(db().designs).filter(d=>d.brand===brand&&d.tool===tool&&d.kind!=='template'&&String(d.name).trim()===n).sort((a,b)=>String(b.updated_at).localeCompare(String(a.updated_at))).map(d=>({id:d.id,name:d.name,kind:d.kind,updated_at:d.updated_at})); },
   async getDesign(id){ const x=db().designs[id]; if(!x) throw new Error('not found'); return {...x,collectionNames:x.cols}; },
+  async designWords(ids){ const all=db().designs, o={}; const walk=(n,out,d)=>{ if(!n||typeof n!=='object'||d>14) return; if(Array.isArray(n)){ n.forEach(x=>walk(x,out,d+1)); return; } if(n.on===false) return; for(const k in n){ const v=n[k]; if({photoPaths:1,imgs:1,media:1,docSite:1}[k]) continue; if((k==='text'||k==='value')&&typeof v==='string'){ const t=v.replace(/\s+/g,' ').trim(); if(t) out.add(t); } else walk(v,out,d+1); } };
+    if(localStorage.getItem('fakecloud-wordcalls')!==null) localStorage.setItem('fakecloud-wordcalls',String(+localStorage.getItem('fakecloud-wordcalls')+1));
+    (ids||[]).slice(0,20).forEach(id=>{ const d=all[id]; if(!d) return; const out=new Set(); walk(d.recipe,out,0); o[id]=(d.recipe&&d.recipe.words)||[...out].join(' ').slice(0,400).trim(); }); return o; },
   async designs(brand){ return Object.values(db().designs).filter(d=>d.brand===brand).map(d=>({...d,words:(d.recipe&&d.recipe.words)||'',collections:[...(d.cols||[])]})); },
   async download(path){ return toBlob(db().files[path]); },
   async fileUrl(p){ return db().files[p]||null; }, async fileUrls(ps){ const f=db().files, o={}; ps.forEach(p=>{ if(f[p]) o[p]=f[p]; }); return o; },
@@ -53,6 +56,7 @@ window.StudioCloud={
   async setCaption(id,caption,hashtags){ const d=db(), x=d.designs[id]; if(!x) return; x.caption=caption==null?null:String(caption); x.hashtags=hashtags||null; put(d); },
   /* ---- calendar, comments, phrases, campaigns ---- */
   async calendar(brand,r){ r=r||{}; return tbl(db(),'calendar').filter(x=>x.brand===brand&&(!r.from||x.day>=r.from)&&(!r.to||x.day<=r.to)).sort((a,b)=>(a.day+(a.at||'')).localeCompare(b.day+(b.at||''))); },
+  async linkPost(id,designId){ const d=db(); const it=(d.calendar||[]).find(x=>x.id===id); if(!it||((it.design_ids||[]).length&&!it.design_ids.includes(designId))) return null; it.design_ids=[designId]; it.updated_at=new Date().toISOString(); put(d); return {...it}; },
   async saveCalendarItem(item){ const d=db(); const row=upsertRow(d,'calendar',{status:'draft',hashtags:[],design_ids:[],...item,id:item.id||uid()}); put(d); return row; },
   async deleteCalendarItem(id){ const d=db(); d.calendar=tbl(d,'calendar').filter(x=>x.id!==id); put(d); },
   async comments(id){ return tbl(db(),'comments').filter(c=>c.design_id===id); },
@@ -108,6 +112,7 @@ C.addIdeaNote=async o=>{ gate(); const d=db(), id=uid(); let p=null; if(o.audio)
 const flag=(n,id,p)=>{ gate(); const d=db(), r=t(d,n).find(x=>x.id===id); if(!r) throw new Error('Not found'); Object.assign(r,p); put(d); return r; };
 C.archiveIdeaNote=async(id,by)=>flag('idea_notes',id,{deleted_at:now(),deleted_by:by||null});
 C.restoreIdeaNote=async id=>flag('idea_notes',id,{deleted_at:null,deleted_by:null});
+C.linkIdea=async(id,designId)=>{ const d=db(), r=t(d,'ideas').find(x=>x.id===id); if(!r||(r.design_id&&r.design_id!==designId)) return null; r.design_id=designId; if(['idea','planned','inbox'].includes(r.stage)) r.stage='progress'; r.updated_at=now(); put(d); return r; };
 C.archiveIdea=async(id,by)=>flag('ideas',id,{deleted_at:now(),deleted_by:by||null});
 C.restoreIdea=async id=>flag('ideas',id,{deleted_at:null,deleted_by:null});
 C.deleteIdea=async(id,by)=>C.archiveIdea(id,by);

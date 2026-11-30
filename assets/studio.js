@@ -5,7 +5,7 @@
    Everything brand-specific (logo, fonts, colours, wording, example photos) comes from the active brand kit. */
 (function(){
 let W=1080,H=1920;      // story size; a tool can ask for another (cfg.size), e.g. 1080×1350 for a feed carousel
-const MANY=8;          // word lists longer than this show a "More…" button
+const MANY=5;          // word lists longer than this show a "More…" button (8 until 2.50.0: three rows of phrases became two)
 const EXPORT_SCALE=2;   // saved stories are 2160×3840 so they stay sharp when zoomed; Instagram scales them down cleanly
 const PHOTO_MAX_PX=12e6; // a photo is kept at full quality up to 12 megapixels (every iPhone/Android main camera photo);
                          // bigger ones (48/50/200 MP modes) are shrunk once, carefully, so phones never run out of memory
@@ -13,7 +13,7 @@ const PHOTO_MAX_PX=12e6; // a photo is kept at full quality up to 12 megapixels 
 const LS_OK=(()=>{ try{ return 'letterSpacing' in document.createElement('canvas').getContext('2d'); }catch(_){ return false; } })();
 const PIN=new Path2D("M128 16a88.1 88.1 0 0 0-88 88c0 75.3 80 132.17 83.41 134.55a8 8 0 0 0 9.18 0C136 236.17 216 179.3 216 104a88.1 88.1 0 0 0-88-88Zm0 56a32 32 0 1 1-32 32a32 32 0 0 1 32-32Z");
 /* Studio's version: semantic (fix = 0.1.1, feature = 0.2.0). The What's New page (whats-new.html) shows the notes from studio-notes/changelog.md. */
-const VERSION='2.43.0';
+const VERSION='2.58.0';
 const ROOT=(document.currentScript&&document.currentScript.src)?document.currentScript.src.replace(/assets\/studio\.js.*$/,''):'../';
 const BRANDS={};
 /* installable app: the service worker caches the app shell (never Supabase calls) */
@@ -292,6 +292,8 @@ const ICON={
   font:svg('<path d="M4 20 10 4h1l6 16"/><path d="M6.5 14h8"/><path d="M17 20h4"/>',20),
   grid:svg('<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',20),
   more:svg('<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',20),
+  igframe:svg('<rect x="5" y="2" width="14" height="20" rx="2.5"/><path d="M5 6.5h14"/><path d="M8 18h6"/><circle cx="8" cy="4.3" r=".6" fill="currentColor"/>'),
+  repeat:svg('<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>'),
   magnet:svg('<path d="m6 15-4-4 6.75-6.77a7.79 7.79 0 0 1 11 11L13 22l-4-4 6.39-6.36a2.14 2.14 0 0 0-3-3L6 15"/><path d="m5 8 4 4"/><path d="m12 15 4 4"/>',18),
   plus:svg('<path d="M12 5v14M5 12h14"/>'),
   shapes:svg('<circle cx="7.5" cy="7.5" r="4.5"/><rect x="12" y="12" width="9" height="9" rx="2"/>',20),
@@ -550,6 +552,31 @@ async function planDesign(o){ o=o||{};
       format:o.format==='post'||o.format==='square'||o.format==='cover'?'post':o.format==='reel'?'reel':o.format?'story':null,caption:o.caption||'',title:o.title||'',day:o.day||null});
   }catch(err){ (o.toast||planToast)('Could not open the calendar: '+(err&&err.message||err)); return null; }
 }
+/* ---------- 2.43.0: Make the design from an idea. A maker opened with ?idea=<id> remembers the idea for this tab (the page soon
+   rewrites its own address); the first team save links the new design to the idea and moves the idea to In progress.
+   A fresh visit without ?idea forgets it, a reload or Back keeps it (so a draft continued after a reload still links). ---------- */
+const IDEA_KEY='studio:idea:'+location.pathname;
+try{ const q=new URLSearchParams(location.search).get('idea'), nav=(performance.getEntriesByType&&performance.getEntriesByType('navigation')[0]||{}).type;
+  if(q&&/^[\w-]{1,64}$/.test(q)) sessionStorage.setItem(IDEA_KEY,q); else if(nav!=='reload'&&nav!=='back_forward') sessionStorage.removeItem(IDEA_KEY); }catch(_){}
+const ideaPending=()=>{ try{ return sessionStorage.getItem(IDEA_KEY); }catch(_){ return null; } };
+/* 2.48.0: a draft keeps the idea it was made for (record field `idea`), so a design continued later from Continue editing,
+   after the tab was closed, still links back. Opening such a draft puts the idea back for this tab (never over another one). */
+const ideaKeep=id=>{ try{ if(id&&/^[\w-]{1,64}$/.test(id)&&!sessionStorage.getItem(IDEA_KEY)) sessionStorage.setItem(IDEA_KEY,id); }catch(_){} };
+/* 2.56.0: Make the design from a planned post: the same per-tab memory with ?post=<calendar item id>; the first team save puts
+   the new design on the post (never over another design). Drafts keep it like the idea (record field `post`). */
+const POST_KEY='studio:post:'+location.pathname;
+try{ const q=new URLSearchParams(location.search).get('post'), nav=(performance.getEntriesByType&&performance.getEntriesByType('navigation')[0]||{}).type;
+  if(q&&/^[\w-]{1,64}$/.test(q)) sessionStorage.setItem(POST_KEY,q); else if(nav!=='reload'&&nav!=='back_forward') sessionStorage.removeItem(POST_KEY); }catch(_){}
+const postPending=()=>{ try{ return sessionStorage.getItem(POST_KEY); }catch(_){ return null; } };
+const postKeep=id=>{ try{ if(id&&/^[\w-]{1,64}$/.test(id)&&!sessionStorage.getItem(POST_KEY)) sessionStorage.setItem(POST_KEY,id); }catch(_){} };
+async function postBack(designId,C,toast){ const id=postPending(); if(!id||!designId||!C||!C.linkPost) return null;
+  try{ sessionStorage.removeItem(POST_KEY); }catch(_){}
+  try{ const r=await C.linkPost(id,designId); if(r) (toast||planToast)('Added to the planned post'+(r.day?' on '+new Date(r.day+'T12:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}):'')+'.'); return r; }
+  catch(_){ try{ sessionStorage.setItem(POST_KEY,id); }catch(_){} return null; } }
+async function ideaBack(designId,C,toast){ postBack(designId,C,toast); const id=ideaPending(); if(!id||!designId||!C||!C.linkIdea) return null;
+  try{ sessionStorage.removeItem(IDEA_KEY); }catch(_){}
+  try{ const r=await C.linkIdea(id,designId); if(r) (toast||planToast)('Linked to the idea “'+(String(r.title||'').trim()||'Idea')+'”.'); return r; }
+  catch(_){ try{ sessionStorage.setItem(IDEA_KEY,id); }catch(_){} return null; } }   // offline: try again on the next save
 async function ensureMember(reason){
   const C=await cloud();
   if(await C.session()){ if(await C.isMember()) return true; }
@@ -1022,18 +1049,24 @@ const RECENT_N=6;
 function recentColours(){ const pal=brandPalette().map(p=>p.hex.toUpperCase()); return (store('studio:recent-colours:'+(BRAND&&BRAND.id))||[]).filter(h=>!pal.includes(h)).slice(0,RECENT_N); }
 function addRecentColour(hex){ hex=normHex(hex); if(!hex||hex==='none'||!BRAND) return; if(brandPalette().some(p=>p.hex.toUpperCase()===hex)) return;
   const k='studio:recent-colours:'+BRAND.id; store(k,[hex,...(store(k)||[]).filter(h=>h!==hex)].slice(0,RECENT_N)); }
+const PAL_FOLD=5;
 function palettePicker(key,cur,opt){
   opt=opt||{}; cur=cur==null?'':String(cur); const pal=brandPalette(), up=cur.toUpperCase(), custom=cur&&cur!=='none'&&!pal.some(p=>p.hex.toUpperCase()===up);
-  const b=(v,name,bg,inner)=>`<button type="button" class="sw-btn" data-c="${esc(v)}" aria-pressed="${String(v===''?cur==='':v==='none'?cur==='none':!custom&&v.toUpperCase()===up)}" aria-label="${esc(name)}" title="${esc(name)}"${bg?` style="background:${bg}"`:''}>${inner||''}</button>`;
+  /* 2.50.0 (Simplify): opt.fold (the sheets' colour fields) shows Auto + the first PAL_FOLD colours + More colours on one row;
+     the rest (and recent, custom, #hex) open with it. A chosen colour further down always stays visible. */
+  const fold=!!opt.fold&&pal.length>PAL_FOLD; let n=0;
+  const b=(v,name,bg,inner,x)=>`<button type="button" class="sw-btn${x?' sw-x':''}" data-c="${esc(v)}" aria-pressed="${String(v===''?cur==='':v==='none'?cur==='none':!custom&&v.toUpperCase()===up)}" aria-label="${esc(name)}" title="${esc(name)}"${bg?` style="background:${bg}"`:''}>${inner||''}</button>`;
   const rec=recentColours(), recHit=custom&&rec.includes(up);
-  return `<div class="pal" data-pal="${esc(key)}" role="group">${opt.auto?b('',opt.auto,'','A'):''}${opt.none?b('none','None','','<i class="sw-none" aria-hidden="true"></i>'):''}${pal.map(p=>b(p.hex,p.name,p.hex)).join('')}`
+  return `<div class="pal${fold?' pal-fold':''}" data-pal="${esc(key)}" role="group">${opt.auto?b('',opt.auto,'','A'):''}${opt.none?b('none','None','','<i class="sw-none" aria-hidden="true"></i>'):''}${pal.map((p,i)=>b(p.hex,p.name,p.hex,'',fold&&i>=PAL_FOLD)).join('')}`
+    +(fold?`<button type="button" class="sw-btn sw-more" data-palmore aria-expanded="false" aria-label="More colours" title="More colours"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>`:'')
     +(rec.length?`<span class="sw-sep" aria-hidden="true"></span>`+rec.map(h=>`<button type="button" class="sw-btn sw-recent" data-c="${h}" aria-pressed="${String(recHit&&h===up)}" aria-label="Recent colour ${h}" title="Recent ${h}" style="background:${h}"></button>`).join(''):'')
     +`<label class="sw-btn sw-custom" title="Custom colour" aria-pressed="${custom}"${custom?` style="background:${esc(cur)}"`:''}><span class="sr-only">Custom colour</span><input type="color" data-cpick value="${custom?esc(cur):'#888888'}"></label>`
     +`<input type="text" class="hex" dir="ltr" data-chex maxlength="7" placeholder="#hex" aria-label="Custom colour (hex)" value="${custom?esc(cur):''}" spellcheck="false" autocomplete="off"></div>`;
 }
 /* one listener for every palette on the page: onPick(key,value) with value '' | 'none' | #HEX */
 function wirePalettes(root,onPick){
-  root.addEventListener('click',e=>{ const b=e.target.closest('[data-pal] [data-c]'); if(!b) return; onPick(b.closest('[data-pal]').dataset.pal,b.dataset.c); });
+  root.addEventListener('click',e=>{ const m=e.target.closest('[data-pal] [data-palmore]'); if(m){ const p=m.closest('[data-pal]'); p.classList.add('open'); m.setAttribute('aria-expanded','true'); const nx=p.querySelector('.sw-x'); if(nx) nx.focus({preventScroll:true}); return; }
+    const b=e.target.closest('[data-pal] [data-c]'); if(!b) return; onPick(b.closest('[data-pal]').dataset.pal,b.dataset.c); });
   root.addEventListener('input',e=>{ const t=e.target, pal=t.closest&&t.closest('[data-pal]'); if(!pal) return;
     if(t.matches('[data-cpick]')){ const v=normHex(t.value); pal.querySelector('[data-chex]').value=v; onPick(pal.dataset.pal,v); }
     else if(t.matches('[data-chex]')){ const v=normHex(t.value); if(v&&v!=='none'){ pal.querySelector('[data-cpick]').value=v; onPick(pal.dataset.pal,v); } } });
@@ -1094,17 +1127,19 @@ async function tool(cfg){
   /* ---- page ----
      Phone: the preview fills the screen, one bottom bar (Photo, Words, Style, Layers, Save) opens bottom sheets over it.
      Desktop: the same sheets show as cards beside the preview. One DOM, the CSS decides. */
-  const wordFields=fields.filter(f=>f.in!=='style'), styleFields=fields.filter(f=>f.in==='style');
+  /* 2.55.0 (Simplify): a preview-only guide (frame:true, a toggle) is not a row in a sheet: the top bar's frame button switches it */
+  const frameF=fields.find(f=>f.frame&&f.type==='toggle')||null;
+  const wordFields=fields.filter(f=>f.in!=='style'&&!f.frame), styleFields=fields.filter(f=>f.in==='style'&&!f.frame);
   const hasStyle=!!(cfg.styles||styleFields.length), hasWords=!!wordFields.length;
   const sheetHead=(id,title,n,done)=>`<header class="sheet-head"><span class="grab" aria-hidden="true"></span><h2 id="h-${id}">${n?`<span class="num">${n}</span>`:''}${esc(title)}</h2>${done!==false?`<button type="button" class="done" data-close="${id}">Done</button>`:''}</header>`;
   let step=1;
   const nav=document.querySelector('nav.top');
   if(nav){ nav.classList.add('tool-top');
-    nav.insertAdjacentHTML('beforeend',`<span class="ttl" aria-hidden="true">${esc(cfg.title)}</span><div class="top-actions"><button type="button" class="icon-btn snap-btn" id="snapBtn" aria-pressed="false" aria-label="Snap to guides" title="Snap to guides">${ICON.magnet}<span aria-hidden="true">Snap</span></button><button type="button" class="icon-btn" id="undo" aria-label="Undo" title="Undo" disabled>${ICON.undo}</button><button type="button" class="icon-btn" id="redo" aria-label="Redo" title="Redo" disabled>${ICON.redo}</button></div>`); }
+    nav.insertAdjacentHTML('beforeend',`<span class="ttl" aria-hidden="true">${esc(cfg.title)}</span><div class="top-actions"><button type="button" class="icon-btn snap-btn" id="snapBtn" aria-pressed="false" aria-label="Snap to guides" title="Snap to guides">${ICON.magnet}<span aria-hidden="true">Snap</span></button>${H===1920||(cfg.fields||[]).some(f=>f.frame)?`<button type="button" class="icon-btn frame-btn" id="frameBtn" aria-pressed="false" aria-label="${esc(cfg.frameLabel||'Story frame')}" title="${esc(cfg.frameTip||'Story frame: see what Instagram covers')}">${ICON.igframe}</button>`:''}<button type="button" class="icon-btn" id="undo" aria-label="Undo" title="Undo" disabled>${ICON.undo}</button><button type="button" class="icon-btn" id="redo" aria-label="Redo" title="Redo" disabled>${ICON.redo}</button></div>`); }
   let html=`<h1 class="page-title">${esc(cfg.title)}</h1>
   <div class="stage" id="stage">
     <div class="banner slim-bar queue-bar" id="queueBar" role="region" aria-label="Photos still waiting" hidden><span class="slim-txt" id="queueTxt">Photos still waiting</span><span class="banner-btns"><button type="button" class="mini solid" id="queueGo">Continue</button><button type="button" class="icon-btn" id="queueClear" aria-label="Clear the waiting photos" title="Clear the waiting photos">${ICON.close}</button></span></div><div class="banner slim-bar resume-bar" id="resumeBar" role="region" aria-label="Unsaved changes" hidden><span class="slim-txt" id="resumeTxt" dir="auto">Your unsaved changes are back</span><span class="banner-btns"><button type="button" class="mini" id="resumeSaved">Saved version</button><button type="button" class="icon-btn" id="resumeX" aria-label="Close" title="Close">${ICON.close}</button></span></div><div class="banner slim-bar" id="draftBar" role="region" aria-label="Unfinished story" hidden><span class="slim-txt" id="draftTxt">Unfinished story here</span><span class="banner-btns"><button type="button" class="mini solid" id="draftGo">Continue</button><button type="button" class="icon-btn" id="draftFresh" aria-label="Start fresh" title="Start fresh">${ICON.close}</button></span></div><div class="banner slim-bar last-bar" id="lastBar" role="region" aria-label="Your last layout" hidden><span class="slim-txt" id="lastTxt">Same layout as last time?</span><span class="banner-btns"><button type="button" class="mini solid" id="lastGo">Use it</button><button type="button" class="icon-btn" id="lastNo" aria-label="Not now" title="Not now">${ICON.close}</button></span></div>
-    <div class="phone" id="phone" style="--ar:${W}/${H};--arn:${(W/H).toFixed(4)}"><canvas class="view" id="view" width="${W}" height="${H}" tabindex="0" aria-label="Preview. Drag text or photos to move them; tap text to edit it."></canvas><div class="drop" id="drop" hidden>Drop the photo here</div><div class="ready-pop" id="readyBar" role="status" hidden><span class="rp-ic" aria-hidden="true">${ICON.check}</span><span class="rp-txt"><b id="readyTxt">Your photo is in</b><span id="readySub">Tap Save when it looks good</span></span><button type="button" class="rp-skip" id="readySkip" hidden>Skip</button></div></div>
+    <div class="phone" id="phone" style="--ar:${W}/${H};--arn:${(W/H).toFixed(4)}"><canvas class="view" id="view" width="${W}" height="${H}" tabindex="0" aria-label="Preview. Drag text or photos to move them; tap text to edit it."></canvas><div class="drop" id="drop" hidden>Drop the photo here</div>${H===1920?`<div class="ig-frame" id="igFrame" hidden aria-hidden="true"><div class="igf-top"><i class="igf-bars"><b></b><b></b><b></b></i><i class="igf-who"><b class="igf-av"></b><b class="igf-nm"></b><b class="igf-x"></b></i></div><div class="igf-bot"><i class="igf-msg">Send message</i><b class="igf-ic"></b><b class="igf-ic"></b></div><i class="igf-safe"></i></div>`:''}<div class="ready-pop" id="readyBar" role="status" hidden><span class="rp-ic" aria-hidden="true">${ICON.check}</span><span class="rp-txt"><b id="readyTxt">Your photo is in</b><span id="readySub">Tap Save when it looks good</span></span><button type="button" class="rp-skip" id="readySkip" hidden>Skip</button></div></div>
     <button type="button" class="cta-photo" id="ctaPhoto" hidden>${ICON.plus}<span>Add your photo</span></button>
     <div class="pager" id="pager" hidden></div>
     <div class="hint" id="hint">${esc(cfg.sampleNote||'Example photos. Add yours in Photo.')}</div>
@@ -1331,7 +1366,8 @@ async function tool(cfg){
       else if(f.type==='seg'&&f.options.some(o=>o.g)){ const sb=o=>`<button type="button" class="seg has-ic" data-v="${o.v}" aria-pressed="false"><span class="seg-ic" aria-hidden="true">${o.ic}</span>${esc(o.l)}</button>`, grp=[...new Set(f.options.filter(o=>o.g).map(o=>o.g))];   /* r3-backgrounds: choices in labelled sideways rows, the first (no group) alone */
         /* 2.10.0 (Simplify): one sideways row (Plain, then each group after its small label) instead of four rows: the Style sheet is ~230px shorter */
         inner=`<span class="lbl">${esc(f.label)}</span><div class="gsegs" role="group" aria-label="${esc(f.label)}" data-seg="${f.id}"><div class="grow">${f.options.filter(o=>!o.g).map(sb).join('')}${grp.map(gn=>`<span class="gl" aria-hidden="true">${esc(gn)}</span>${f.options.filter(o=>o.g===gn).map(sb).join('')}`).join('')}</div></div>`; }
-      else if(f.type==='seg') inner=`<span class="lbl">${esc(f.label)}</span><div class="row seg-grid${segOdd(f.options,f.cols)}" style="--c:${f.cols||segCols(f.options)}" role="group" aria-label="${esc(f.label)}" data-seg="${f.id}">${f.options.map(o=>`<button type="button" class="seg${o.ic?' has-ic':''}" data-v="${o.v}" aria-pressed="false">${o.ic?`<span class="seg-ic" aria-hidden="true">${o.ic}</span>`:''}${esc(o.l)}</button>`).join('')}</div>`;
+      else if(f.type==='seg'){ const fold=f.fold&&f.options.length>f.fold+1?f.fold:0;   /* 2.45.0 Simplify: fold:N shows the first N choices and "More …" (opens by itself when the chosen one is further down); 2.47.0: an option's sec names its section, a small heading across the grid */
+        inner=`<span class="lbl">${esc(f.label)}</span><div class="row seg-grid${segOdd(f.options,f.cols)}${fold?' folded':''}" style="--c:${f.cols||segCols(f.options)}" role="group" aria-label="${esc(f.label)}" data-seg="${f.id}">${f.options.map((o,i)=>`${o.sec&&(!i||f.options[i-1].sec!==o.sec)?`<span class="seg-sec${fold&&i>=fold?' xtra':''}" aria-hidden="true">${esc(o.sec)}</span>`:''}<button type="button" class="seg${o.ic?' has-ic':''}${fold&&i>=fold?' xtra':''}" data-v="${o.v}" aria-pressed="false">${o.ic?`<span class="seg-ic" aria-hidden="true">${o.ic}</span>`:''}${esc(o.l)}</button>`).join('')}</div>${fold?`<button type="button" class="link seg-more" data-segmore="${f.id}">More ${esc(f.foldNoun||'choices')} (${f.options.length-fold})</button>`:''}`; }
       else if(f.type==='toggle') inner=`<label class="check"><input type="checkbox" data-toggle="${f.id}"> ${esc(f.label)}</label>`;
       else if(f.type==='multi') inner=`<span class="lbl">${esc(f.label)}</span><div class="chips" role="group" aria-label="${esc(f.label)}" data-mf="${f.id}">${f.options.map(o=>`<button type="button" class="chip" data-v="${esc(o.v)}" aria-pressed="false" dir="auto">${esc(o.l)}</button>`).join('')}</div>`;
       else if(f.type==='tiles') inner=`<span class="lbl">${esc(f.label)}</span><div class="tiles-ed" data-tiles="${f.id}"></div><button type="button" class="mini" data-addtile="${f.id}">${ICON.plus} ${esc(f.addLabel||'Add one')}</button>${f.hint?`<span class="small">${esc(f.hint)}</span>`:''}`;
@@ -1340,9 +1376,9 @@ async function tool(cfg){
       else if(f.type==='dates') inner=`<label class="check"><input type="checkbox" data-don="${f.id}"> ${esc(f.label)}</label><div class="row dates-ed"><label class="field"><span class="lbl">From</span><input type="date" data-date="${f.id}:from"></label><label class="field"><span class="lbl">To</span><input type="date" data-date="${f.id}:to"></label></div>`;
       else if(f.type==='note') inner=`<h3 class="fgroup">${esc(f.label)}</h3>`;
       else if(f.type==='range') inner=`<label class="lbl" for="r_${f.id}">${esc(f.label)} <output data-rout="${f.id}"></output></label><input type="range" id="r_${f.id}" data-range="${f.id}" min="${f.min??0}" max="${f.max??100}" step="${f.step??1}">`;
-      else if(f.type==='color') inner=`<span class="lbl">${esc(f.label)}</span>`+palettePicker('f:'+f.id,null,{auto:f.auto||'Auto'});
+      else if(f.type==='color') inner=`<span class="lbl">${esc(f.label)}</span>`+palettePicker('f:'+f.id,null,{auto:f.auto||'Auto',fold:true});
       else inner=(f.toggle?`<label class="check"><input type="checkbox" data-on="${f.id}"> ${esc(f.label)}</label>`:`<label class="lbl" for="t_${f.id}">${esc(f.label)}</label>`)+`<input type="text" dir="${B.dir||'ltr'}" id="t_${f.id}" data-text="${f.id}" placeholder="${esc(opts(f.placeholder)||'')}" ${f.toggle?`aria-label="${esc(f.label)}"`:''}>`;
-      return `<div class="field" data-fw="${f.id}">${inner}</div>`;
+      return `<div class="field${f.type==='range'?' f-range':''}" data-fw="${f.id}">${inner}</div>`;   // 2.55.0: a slider sits on one row with its name
     }).join('');
     box.addEventListener('click',e=>{
       const more=e.target.closest('[data-more]'); if(more){ const g=more.parentNode, open=g.classList.toggle('open'); more.setAttribute('aria-expanded',String(open)); more.textContent=open?'Less':'More…'; return; }
@@ -1351,6 +1387,7 @@ async function tool(cfg){
         else if(b.dataset.none) v.pick='__none'; else v.pick=b.dataset.v;
         if(S.layers[id]) S.layers[id].hidden=false;
         syncUI(); remember(); render(); return; }
+      const sm=e.target.closest('[data-segmore]'); if(sm){ segUnfold(sm.dataset.segmore,true); return; }
       const s=e.target.closest('[data-seg] .seg'); if(s){ S.values[s.closest('[data-seg]').dataset.seg]=s.dataset.v; syncUI(); remember(); render(); return; }
       const pp=e.target.closest('[data-place] .pp'); if(pp){ S.values[pp.parentNode.dataset.place]=pp.dataset.v; syncUI(); remember(); render(); return; }
       const m=e.target.closest('[data-mf] .chip'); if(m){ const id=m.parentNode.dataset.mf, v=S.values[id], k=v.picks.indexOf(m.dataset.v); if(k>=0) v.picks.splice(k,1); else v.picks.push(m.dataset.v); if(S.layers[id]) S.layers[id].hidden=false; syncUI(); remember(); render(); return; }
@@ -1483,6 +1520,9 @@ async function tool(cfg){
   document.addEventListener('drop',e=>{e.preventDefault();dd=0;$('drop').hidden=true;const fs=[...(e.dataTransfer?.files||[])].filter(isPhotoFile);const t=slotTargets(nextEmpty());fs.slice(0,t.length).forEach((f,k)=>setPhoto(t[k],f));});
 
   /* ---- syncing the controls with the state ---- */
+  /* 2.45.0: open a folded choice grid (fold:N) for good: on "More …", or when the chosen choice sits in the folded part */
+  function segUnfold(id,force){ document.querySelectorAll(`[data-seg="${id}"].folded`).forEach(g=>{ if(!force&&!g.querySelector('.xtra[aria-pressed="true"]')) return; g.classList.remove('folded'); const m=g.parentElement&&g.parentElement.querySelector(`[data-segmore="${id}"]`); if(m) m.hidden=true;
+    if(force){ const x=g.querySelector('.xtra'); if(x) try{ x.focus({preventScroll:true}); }catch(_){} } }); }
   function syncUI(){
     document.querySelectorAll('[data-style]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.style===S.style)));
     document.querySelectorAll('[data-count]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.count===S.count)));
@@ -1491,8 +1531,8 @@ async function tool(cfg){
       if(f.type==='chips'){
         document.querySelectorAll(`[data-f="${f.id}"] .chip`).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.own?v.pick==='__own':b.dataset.none?v.pick==='__none':v.pick===b.dataset.v)));
         const inp=document.querySelector(`[data-ownfor="${f.id}"]`); inp.hidden=v.pick!=='__own'; if(inp.value!==v.own&&document.activeElement!==inp) inp.value=v.own;
-      } else if(f.type==='seg') document.querySelectorAll(`[data-seg="${f.id}"] .seg`).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===(v===undefined&&f.default!=null?f.default:v))));   /* r3-backgrounds: an older design without the value shows its default */
-      else if(f.type==='toggle') document.querySelector(`[data-toggle="${f.id}"]`).checked=!!v;
+      } else if(f.type==='seg'){ document.querySelectorAll(`[data-seg="${f.id}"] .seg`).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===(v===undefined&&f.default!=null?f.default:v)))); if(f.fold) segUnfold(f.id); }   /* r3-backgrounds: an older design without the value shows its default */
+      else if(f.type==='toggle'){ const tg=document.querySelector(`[data-toggle="${f.id}"]`); if(tg) tg.checked=!!v; else if(f.frame&&$('frameBtn')) $('frameBtn').setAttribute('aria-pressed',String(!!v)); }
       else if(f.type==='multi') document.querySelectorAll(`[data-mf="${f.id}"] .chip`).forEach(b=>b.setAttribute('aria-pressed',String(v.picks.includes(b.dataset.v))));
       else if(f.type==='tiles') paintTiles(f);
       else if(f.type==='note'){}
@@ -1656,7 +1696,8 @@ async function tool(cfg){
     const key=DKEY(), pfx=draftPfx||key, ph=S.photos.slice(), keys=ph.map(p=>p.img&&!p.sample&&p.key?p.key:null), paths=ph.map(p=>p.path||null);
     const link=design?{id:design.id,name:design.name,kind:design.kind,collections:design.collections||[],at:designAt}:linkMeta;   // r6-resume
     const record=()=>{ const old=store(key), thumb=draftThumb(); if(thumb) idb.put(key+':thumb',thumb);
-      if(store(key,{json:s.json,keys,at:Date.now(),pfx,...(link?{link,paths}:{})})===null){ toast('This '+devWord()+' is out of room for drafts. Remove old ones in Continue editing.',6000); return; }
+      const idea=design?null:ideaPending(), post=design?null:postPending();
+      if(store(key,{json:s.json,keys,at:Date.now(),pfx,...(link?{link,paths}:{}),...(idea?{idea}:{}),...(post?{post}:{})})===null){ toast('This '+devWord()+' is out of room for drafts. Remove old ones in Continue editing.',6000); return; }
       if(old&&old.keys) old.keys.forEach(k=>{ if(k&&!keys.includes(k)) idb.del(pfx+':'+k); }); };
     if(now) record();
     for(const p of ph){ if(p.img&&!p.sample&&p.key&&p.draftSaved!==pfx){ const blob=await photoBlob(p); if(blob){ await idb.put(pfx+':'+p.key,blob); p.draftSaved=pfx; } } }
@@ -1672,7 +1713,7 @@ async function tool(cfg){
     const d=x.d, pfx=d.pfx||x.key, slots=[];
     for(let i=0;i<(d.keys||[]).length;i++){ const k=d.keys[i]; if(!k) continue; const blob=await idb.get(pfx+':'+k); if(blob){ slots[i]=await photoFromBlob(blob,k,true); slots[i].draftSaved=pfx; if(design&&d.paths&&d.paths[i]){ slots[i].path=d.paths[i]; slots[i].changed=false; } } }   // r6-resume: a photo that is already in the team keeps its file
     const r=JSON.parse(d.json); await fontsOf(r); applyRecipe(r,slots);
-    draftId=x.id; draftPfx=pfx; dirty=true; if(!design) linkMeta=d.link||null;
+    draftId=x.id; draftPfx=pfx; dirty=true; if(!design) linkMeta=d.link||null; if(!design&&d.idea) ideaKeep(d.idea); if(!design&&d.post) postKeep(d.post);
     if(!design&&!d.link&&new URLSearchParams(location.search).get('draft')!==x.id) history.replaceState(null,'',location.pathname+'?draft='+x.id);
   }
   async function photoFromBlob(blob,key,draftSaved){
@@ -1745,6 +1786,7 @@ async function tool(cfg){
     design={id,name,kind:kindOut,collections:colMiss.length?(fresh.collectionNames||[]):cols}; altMode=null; designLost=false; store(LAST_COLS,cols); teamCols=null;   // r3-save: the list is asked again (a new collection is now real)
     designAt=fresh.updated_at||null; showDesignBar(); clearDraft(); markSaved();
     await capSave(C,id,asNew);   // captions (mega)
+    ideaBack(id,C);   // 2.43.0: made from an idea
     history.replaceState(null,'',location.pathname+'?design='+id);
     if(colMiss.length){ const e=new Error('Saved to the team, but not added to '+colMiss.map(n=>'“'+n+'”').join(', ')+'. Check the connection and tap Save again.'); e.partial=true; throw e; }
     return {name,cols:cols.map(n=>String(n).trim()).filter(Boolean)};
@@ -2069,6 +2111,13 @@ async function tool(cfg){
     if(fam){ status('Loading font…'); await ensureFont(fam); status(''); } l.font=fam; render(); });
   let snapOn=!!store('studio:snap');   // off unless you turn it on; remembered on this phone
   const syncSnap=()=>{ $('snapBtn').setAttribute('aria-pressed',String(snapOn)); $('snapBtn').title=snapOn?'Snap to guides: on':'Snap to guides: off'; };
+  /* 2.49.0: Story frame. Instagram's top bar (progress, name) and reply bar laid over a story's preview, per device
+     (studio:igframe). A page overlay only: never drawn into a saved picture. Same heights as the safe-zone guides (SAFE). */
+  if($('frameBtn')&&frameF){ $('frameBtn').setAttribute('aria-pressed',String(!!S.values[frameF.id]));
+    $('frameBtn').addEventListener('click',()=>{ const v=!S.values[frameF.id]; S.values[frameF.id]=v; syncUI(); remember(); render(); status((cfg.frameLabel||'Guide')+': '+(v?'on':'off')+'. Only in the preview, never saved.',2000); }); }
+  else if($('frameBtn')){ let fr=store('studio:igframe')===1;
+    const syncFrame=()=>{ $('frameBtn').setAttribute('aria-pressed',String(fr)); $('igFrame').hidden=!fr; };
+    syncFrame(); $('frameBtn').addEventListener('click',()=>{ fr=!fr; store('studio:igframe',fr?1:null); syncFrame(); status(fr?'Story frame: on. The shaded parts sit under Instagram’s bars.':'Story frame: off',2200); }); }
   syncSnap(); $('snapBtn').addEventListener('click',()=>{ snapOn=!snapOn; store('studio:snap',snapOn?1:null); syncSnap(); status(snapOn?'Snap to guides: on':'Snap to guides: off',1500); });
   $('undo').addEventListener('click',undo); $('redo').addEventListener('click',redo);
   document.addEventListener('keydown',e=>{ if(!(e.ctrlKey||e.metaKey)||e.altKey) return; const t=e.target; if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT')) return;
@@ -2684,8 +2733,20 @@ async function tool(cfg){
     d.addEventListener('click',e=>{ const b=e.target.closest('[data-a]'); if(!b||b.disabled) return; d.close(); const a=b.dataset.a;
       if(a==='open') goPage(i); else if(a==='dup') dupPage(i); else if(a==='left') movePage(i,i-1); else if(a==='right') movePage(i,i+1); else if(a==='del') deletePage(i); });
   }
-  function seeAll(){
-    const d=dialog(`<div class="dlg-body see-all"><h3>All ${PN.many}</h3><p class="small">How the ${PN.set} flows. Tap a ${PN.one} to open it.</p><div class="sa-row">${S.P.map((_,i)=>`<button type="button" class="sa-slide" data-i="${i}" aria-label="Open ${PN.one} ${i+1}"><canvas width="${Math.round(W/4)}" height="${Math.round(H/4)}"></canvas><span>${i+1}</span></button>`).join('')}</div><button type="button" class="btn slim" data-x="1">Close</button></div>`,'wide');
+  /* 2.57.0: a tool with seeAll:'circles' (Highlight covers) shows its set as a profile would: a mock profile header and each page
+     cropped to the circle Instagram shows (centre, diameter = the width). Tap a circle to open that page. */
+  function seeCircles(){
+    const n=S.P.length, d=dialog(`<div class="dlg-body sa-dlg sc-prof"><h3>On your profile</h3><p class="small">How the ${PN.set} looks on Instagram. Tap a ${PN.one} to open it.</p>
+      <div class="sc-head" aria-hidden="true"><i class="sc-av"></i><i class="sc-stats"><b></b><b></b><b></b></i></div><i class="sc-bio" aria-hidden="true"><b></b><b></b></i>
+      <div class="sc-row">${S.P.map((_,i)=>`<button type="button" class="sc-hl" data-i="${i}" aria-label="Open ${PN.one} ${i+1}"><span class="sc-ring"><canvas width="160" height="160"></canvas></span><span class="sc-n"><bdi>${i+1}</bdi></span></button>`).join('')}</div>
+      <button type="button" class="link" data-x>Close</button></div>`);
+    d.querySelectorAll('.sc-hl canvas').forEach((c,i)=>{ const x=c.getContext('2d'), k=c.width/W; x.fillStyle='#000'; x.fillRect(0,0,c.width,c.height); x.save(); x.beginPath(); x.arc(c.width/2,c.height/2,c.width/2,0,Math.PI*2); x.clip(); x.translate(0,-(H-W)/2*k);
+      const keep=S.sel; S.sel=null; withPage(i,()=>draw(x,true,k,true)); S.sel=keep; x.restore(); });
+    d.addEventListener('click',e=>{ if(e.target.closest('[data-x]')) return d.close(); const b=e.target.closest('[data-i]'); if(b){ d.close(); goPage(+b.dataset.i); } });
+    return n;
+  }
+  function seeAll(){ if(cfg.seeAll==='circles') return seeCircles();
+    const d=dialog(`<div class="dlg-body sa-dlg"><h3>All ${PN.many}</h3><p class="small">How the ${PN.set} flows. Tap a ${PN.one} to open it.</p><div class="sa-row">${S.P.map((_,i)=>`<button type="button" class="sa-slide" data-i="${i}" aria-label="Open ${PN.one} ${i+1}"><canvas width="${Math.round(W/4)}" height="${Math.round(H/4)}"></canvas><span>${i+1}</span></button>`).join('')}</div><button type="button" class="btn slim" data-x="1">Close</button></div>`,'wide');
     d.querySelectorAll('.sa-slide canvas').forEach((c,i)=>drawThumb(i,c));
     d.addEventListener('click',e=>{ if(e.target.closest('[data-x]')) return d.close(); const b=e.target.closest('[data-i]'); if(b){ d.close(); goPage(+b.dataset.i); } });
   }
@@ -2780,7 +2841,7 @@ async function tool(cfg){
   if(q.get('render')==='1') Studio.renderer={ok:design?design.kind!=='template':!!draftId,missing:cfg.allowSamples?[]:missingPhotos(),pages:pageCount(),W,H,
     async page(pg,max){ await assetsHD(); await saveFonts();   // the same waits as Save
       for(const K of [EXPORT_SCALE,1.5,1]){ if(max&&K>max) continue; const blob=await renderPage(pg,K,true); if(blob) return {blob,K}; } return null; }};   // the same steps down as Save
-  Studio.debug={S,reg:()=>reg,recipe,render,draftId:()=>draftId,rulesDesign:a=>rulesDesign(a||[]),teamSave:o=>teamSave(o)};   /* r3-save: teamSave for the engine-guard test */   // used by the automated tests
+  Studio.debug={S,reg:()=>reg,recipe,render,syncUI:()=>syncUI(),draftId:()=>draftId,rulesDesign:a=>rulesDesign(a||[]),teamSave:o=>teamSave(o)};   /* r3-save: teamSave for the engine-guard test */   // used by the automated tests
   // web fonts can finish after the first drawing: draw again so the preview uses the right font
   if(document.fonts&&document.fonts.addEventListener) document.fonts.addEventListener('loadingdone',()=>render());
 }
@@ -3127,7 +3188,7 @@ async function home(){
   /* the calendar module, started once (the calendar page and Home's Post button share it) */
   async function calLib(){
     const Cal=await lazy('calendar',{css:1}), root=$('calendarView');
-    if(!calApi) calApi=Cal.init({root,brand:B.id,tabs:'',shell:true,esc,haptic,store,icons:ICON,dialog,toast:hubToast,onBack:()=>goHome(),onPosted:()=>{ calHome(); },
+    if(!calApi) calApi=Cal.init({root,brand:B.id,tabs:'',shell:true,esc,haptic,store,icons:ICON,dialog,toast:hubToast,onBack:()=>goHome(),onPosted:()=>{ calHome(); },makeHref:(t,qs)=>TOOLS[t]?toolPage(t)+'?'+qs:null,
         cloud:getCloud, member:async()=>{ if(!loaded||!member){ await loadSaved(); } return member; }, signIn:async()=>{ const ok=await ensureMember(); if(ok) loadSaved(true); return ok; },
         netDown:e=>netDown(e), who:{author:()=>window.StudioWho?StudioWho.author():(whoRead().name||'').trim()||null,ask:   /* who.js may still be loading: read the stored name meanwhile, or a fast save lost its author */ async o2=>(await whoLib()).ask(o2)}});
     if(window.StudioWho===undefined) whoLib().catch(()=>{});
@@ -3213,7 +3274,7 @@ async function home(){
     designs:async()=>{ if(!loaded) await loadSaved(); return all; }, shapeOf,
     thumbs:async ps=>{ ps=[...new Set((ps||[]).filter(Boolean))]; const need=ps.filter(p=>!urls[p]); if(need.length){ try{ const c=await getCloud(); Object.assign(urls,await c.fileUrls(need)); }catch(_){} } const o={}; ps.forEach(p=>{ if(urls[p]) o[p]=urls[p]; }); return o; },
     pickDesign:async o2=>{ const Cal=await lazy('calendar',{css:1}); const c=await getCloud(); if(!loaded) await loadSaved(); return Cal.pick({brand:B.id,cloud:c,dialog,esc,icons:ICON,designs:all,urls,...(o2||{})}); },
-    plan:o2=>planDesign(o2), designHref:d=>toolPage(d.tool)+'?design='+encodeURIComponent(d.id), newDesignHref:toolPage('create'), toolName});
+    plan:o2=>planDesign(o2), makeHref:(t,qs)=>TOOLS[t]?toolPage(t)+'?'+qs:null, designHref:d=>toolPage(d.tool)+'?design='+encodeURIComponent(d.id), toolName});
   let ideasApi=null, goalsApi=null;
   async function ideasLib(){ lazyCss('calendar'); const I=await lazy('ideas',{css:1}); if(!ideasApi) ideasApi=I.init(planCtx('ideas')); return ideasApi; }
   async function goalsLib(){ lazyCss('calendar'); const K=await lazy('kpis',{css:1}); if(!goalsApi) goalsApi=K.init(planCtx('goals')); return goalsApi; }
@@ -3315,7 +3376,9 @@ async function home(){
   /* r6-resume: a draft of a saved design / template is titled with its name and opens through the design; a Create draft shows the name it was given */
   const draftTitle=x=>x.d.link&&x.d.link.name?String(x.d.link.name):(x.tool==='video'||x.tool==='create')&&x.d.name?String(x.d.name):TOOLS[x.tool].title;
   const draftHref=x=>x.d.link&&x.d.link.id?toolPage(x.tool)+'?design='+encodeURIComponent(x.d.link.id):toolPage(x.tool)+'?draft='+encodeURIComponent(x.id);
-  const draftSub=x=>(x.d.link?'Unsaved changes · ':'')+'<bdi>'+ago(x.d.at)+'</bdi>';
+  /* 2.48.0: a draft made for an idea says which one (title from the Ideas page's last data on this device) */
+  const ideaTitleOf=id=>{ if(!id) return ''; try{ const pi=store('studio:plan:ideas:'+B.id), x=((pi&&pi.items)||[]).find(i=>i&&i.id===id&&!i.deleted_at); return x?String(x.title||String(x.note||'').split('\n')[0]||'').trim():''; }catch(_){ return ''; } };
+  const draftSub=x=>{ const it=!x.d.link&&ideaTitleOf(x.d.idea); return (x.d.link?'Unsaved changes · ':'')+(it?'For “'+esc(it.length>28?it.slice(0,27)+'…':it)+'” · ':'')+'<bdi>'+ago(x.d.at)+'</bdi>'; };
   function paintCont(){
     const list=cont.filter(x=>!x.gone);
     $('continueSec').hidden=!list.length;
@@ -3541,6 +3604,7 @@ async function home(){
       calHome();   // 2.5.0: the Plan row loads next to the designs, not after them
       const got=await Promise.all([C.designs(B.id),C.collections(B.id)]); if(run!==loadRun) return;   // a newer load (Try again) took over
       [all,cols]=got; cloudNote=''; loaded=true; paint(); keepSaved();
+      fillWords(run);   // 2.53.0
     }catch(err){ if(run!==loadRun) return;
       const net=netDown(err), slow=net&&/slow/i.test(err.message||'');
       if(showing()){ hubToast(net?(slow?'The connection is slow. These are your designs from before.':'You’re offline. These are your designs from before.'):'Could not refresh the saved designs: '+(err.message||err)); return; }
@@ -3645,6 +3709,17 @@ async function home(){
   function onDay(d,k){ const t=lastUse(d), day=new Date(); day.setHours(0,0,0,0);
     const back=n=>{ const x=new Date(day); x.setDate(x.getDate()-n); return +x; };
     return k==='today'?t>=+day:k==='yesterday'?t>=back(1)&&t<+day:t>=back(6); }
+  /* 2.53.0: designs saved before 2.16.0 have no words in the list; this device works them out from their recipes in the background
+     (20 at a time, up to 120 per load), keeps them in studio:words:<brand> by updated_at, and Saved / hub search then find them by
+     the words inside. Read-only: nothing goes back to the cloud. */
+  async function fillWords(run){ if(!C||!C.designWords) return; const WK='studio:words:'+B.id, cache=store(WK)||{}; let hit=false;
+    const fresh=d=>cache[d.id]&&cache[d.id].u===d.updated_at;
+    all.forEach(d=>{ if(!d.words&&fresh(d)){ d.words=cache[d.id].w; hit=true; } });
+    const need=all.filter(d=>!d.words&&!fresh(d)).map(d=>d.id).slice(0,120);
+    for(let i=0;i<need.length;i+=20){ if(run!==loadRun) return; let got; try{ got=await C.designWords(need.slice(i,i+20)); }catch(_){ break; } if(run!==loadRun) return;
+      all.forEach(d=>{ if(d.id in got){ cache[d.id]={u:d.updated_at,w:got[d.id]}; if(got[d.id]){ d.words=got[d.id]; hit=true; } } }); }
+    const ids=new Set(all.map(d=>d.id)); Object.keys(cache).forEach(k=>{ if(!ids.has(k)) delete cache[k]; }); store(WK,cache);
+    if(hit){ keepSaved(); if(window.StudioSearch) StudioSearch.refresh(); if(findQ.trim()) paintPage(); } }
   function findHit(d){ if(!findQ.trim()) return true;
     const hay=normText([d.name,toolName(d.tool),...d.collections.map(colName),...(d.author?[d.author]:[]),d.words||''].join(' '));
     let q=' '+normText(findQ)+' ';
@@ -3994,5 +4069,5 @@ async function home(){
 const lab={goBack,leaveTo,coverFlat,healCover,sameNameCheck,ROOT,assetPrevUrl,recentColours,addRecentColour,loadFile,isPhotoFile,isHeic,dialog,store,idb,esc,canvasBlob,stepDown,MORE_FONTS,ensureFont,brandFonts,brandAssets,brandTextFills,listedAssets,assetUrl,SHAPES,
   cloud,ensureMember,shareFiles,draftBase,listDrafts,removeDraft,DRAFT_CAP,devWord,TOOLS,toolPage,ICON,brandPalette,haptic,celebrate,fresh,lockScroll,getPins,setPin,movePin,
   brand:()=>BRAND, logo:()=>LOGO, unlocked:()=>store('studio:lab')==='1', lock:()=>store('studio:lab',null)};
-window.Studio={goBack,leaveTo,shapeOf,fmtFromSize,planDesign,nav:NAV,lazy,loadScript,campaignRecipe,campaignStamp,version:VERSION,phrasesApproved,tool,home,registerBrand,registerPack,packSeason,useBrand,tokens,flags,lab,normText,normMap,groundField,brandList:window.Studio&&window.Studio.brandList||[],W,H};
+window.Studio={goBack,leaveTo,ideaBack,ideaPending,ideaKeep,postPending,postKeep,shapeOf,fmtFromSize,planDesign,nav:NAV,lazy,loadScript,campaignRecipe,campaignStamp,version:VERSION,phrasesApproved,tool,home,registerBrand,registerPack,packSeason,useBrand,tokens,flags,lab,normText,normMap,groundField,brandList:window.Studio&&window.Studio.brandList||[],W,H};
 })();

@@ -46,11 +46,11 @@ const openCollage=async(ctx,tag)=>{
 /* ---- doing things the way a person does: bottom bar -> sheet -> tap ---- */
 const openSheet=async(pg,n)=>{ if(!await pg.evaluate(n=>document.getElementById('sh-'+n).classList.contains('open'),n)){ await pg.tap(`#bar [data-open="${n}"]`); await pg.waitForTimeout(320); } };
 const setCount=async(pg,n)=>{ await openSheet(pg,'photo'); await pg.locator(`#sh-photo [data-count="${n}"]`).tap(); await pg.waitForTimeout(120); };
-const setLay=async(pg,n,v)=>{ await openSheet(pg,'style'); await pg.locator(`#sh-style [data-seg="lay${n}"] [data-v="${v}"]`).tap(); await pg.waitForTimeout(120); };
+const setLay=async(pg,n,v)=>{ await openSheet(pg,'style'); await pg.evaluate(n=>{ const m=document.querySelector(`[data-segmore="lay${n}"]`); if(m&&!m.hidden) m.click(); },n); /* 2.45.0: layouts fold to 6 */ await pg.locator(`#sh-style [data-seg="lay${n}"] [data-v="${v}"]`).tap(); await pg.waitForTimeout(120); };
 const setStyle=async(pg,id)=>{ await openSheet(pg,'style'); await pg.locator(`#sh-style [data-style="${id}"]`).tap(); await pg.waitForTimeout(120); };
 const setRange=async(pg,id,v)=>{ await openSheet(pg,'style'); await pg.evaluate(([id,v])=>{ const r=document.querySelector(`[data-range="${id}"]`); r.value=v; r.dispatchEvent(new Event('input',{bubbles:true})); },[id,v]); await pg.waitForTimeout(80); };
 const setToggle=async(pg,id,on)=>{ await openSheet(pg,'style'); const c=pg.locator(`#sh-style [data-toggle="${id}"]`); if(await c.isChecked()!==on){ await c.evaluate(e=>e.click()); } await pg.waitForTimeout(80); };
-const setHex=async(pg,id,hex)=>{ await openSheet(pg,'style'); await pg.locator(`#sh-style [data-pal="f:${id}"] [data-chex]`).fill(hex); await pg.waitForTimeout(80); };
+const setHex=async(pg,id,hex)=>{ await openSheet(pg,'style'); await pg.$eval(`#sh-style [data-pal="f:${id}"] [data-palmore]`,e=>e.click()).catch(()=>{});   /* 2.50.0: #hex is behind More colours */ await pg.locator(`#sh-style [data-pal="f:${id}"] [data-chex]`).fill(hex); await pg.waitForTimeout(80); };
 const setAuto=async(pg,id)=>{ await openSheet(pg,'style'); await pg.locator(`#sh-style [data-pal="f:${id}"] [data-c=""]`).tap(); await pg.waitForTimeout(80); };
 const settle=pg=>pg.evaluate(()=>new Promise(r=>{ Studio.debug.render(); requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(r,60))); }));
 /* a fingerprint of the preview pixels: 12 horizontal bands, so a mismatch says where */

@@ -286,6 +286,7 @@ function make(o){
     if(dir!==undefined&&!calm()&&el.animate&&live){ try{ el.getAnimations().forEach(x=>x.cancel());
       el.animate(dir?[{opacity:0,transform:'translateX('+(12*dir)+'px)'},{opacity:1,transform:'none'}]:[{opacity:0},{opacity:1}],{duration:dir?180:160,easing:'cubic-bezier(.2,.8,.2,1)'}); }catch(_){} }
     ringIt();
+    if(live&&mode==='feed'&&window.StudioFeed&&StudioFeed.drag) StudioFeed.drag(root,{swap,haptic:hap});   /* 2.44.0 */
   }
   function go(n){ if(mode==='feed') return; /* 2.9.0 feed */ const was=anchor.getTime(); if(n===0) anchor=new Date(); else if(mode==='month') anchor=new Date(anchor.getFullYear(),anchor.getMonth()+n,1); else anchor=addDays(anchor,7*n); hap('tick'); view(n||(anchor.getTime()>was?1:anchor.getTime()<was?-1:0)); }
   function setMode(m,day){ if(m===mode&&!day) return; if(day) anchor=parse(day); mode=m; wr('studio:calMode',m); hap('tick'); view(0); }
@@ -294,7 +295,13 @@ function make(o){
   const keep=it=>({id:it.id,brand:o.brand,day:it.day,at:it.at||null,status:it.status,format:it.format||null,title:it.title||'',caption:it.caption||'',hashtags:it.hashtags||[],design_ids:it.design_ids||[],campaign_id:it.campaign_id||null,author:it.author||null});
   async function persist(it,msg){ try{ await C.saveCalendarItem(keep(it)); if(msg) o.toast(msg); }catch(err){ o.toast('Could not save: '+(err.message||err)); } await load(); }
   async function move(id,day){ const it=items.find(x=>x.id===id); if(!it||it.legacy||it.day===day) return; const was=it.day; it.day=day; draw(); fillThumbs();
-    try{ await C.saveCalendarItem(keep(it)); o.toast('Moved to '+L(parse(day),{weekday:'short',day:'numeric',month:'short'})+'.'); }catch(err){ it.day=was; o.toast('Could not move it: '+(err.message||err)); }
+    try{ await C.saveCalendarItem(keep(it)); o.toast('Moved to '+L(parse(day),{weekday:'short',day:'numeric',month:'short'})+'.',()=>move(id,was)); }   /* 2.46.0: Undo moves it back */catch(err){ it.day=was; o.toast('Could not move it: '+(err.message||err)); }
+    await load(); }
+  /* 2.44.0 Feed: drop a planned post on another planned post and the two swap their day and time (one undo-free step; drag back to undo) */
+  async function swap(a,b){ const x=items.find(i=>i.id===a), y=items.find(i=>i.id===b); if(!x||!y||x===y||x.legacy||y.legacy||x.status==='posted'||y.status==='posted') return;
+    const was=[x.day,x.at,y.day,y.at]; [x.day,y.day]=[y.day,x.day]; [x.at,y.at]=[y.at,x.at]; draw(); fillThumbs();
+    try{ await Promise.all([C.saveCalendarItem(keep(x)),C.saveCalendarItem(keep(y))]); hap('success'); o.toast('Swapped. “'+titleFor(x).slice(0,40)+'” is now on '+L(parse(x.day),{weekday:'short',day:'numeric',month:'short'})+'.',()=>swap(a,b)); }   /* 2.46.0: Undo swaps them back */
+    catch(err){ [x.day,x.at,y.day,y.at]=was; draw(); fillThumbs(); o.toast('Could not move it: '+(err.message||err)); }
     await load(); }
   async function whoOnce(){ if(authorName()||rd('studio:calWhoAsked')||navigator.webdriver||!o.who||!o.who.ask) return; wr('studio:calWhoAsked',1); try{ await o.who.ask({user:true,brand:o.brand}); }catch(_){} }
 
@@ -312,7 +319,7 @@ function make(o){
     const d=o.dialog(`<form class="dlg-body cal-sheet" action="#" novalidate>
       <div class="cs-head"><h3 id="calEH">${(isNew?'Plan a ':'Edit ')+(FNAME[it.format]||'Post').toLowerCase()}</h3><button type="button" class="cs-x" id="calCancel" aria-label="Close">${ic('close')}</button></div>
       <div class="field"><span class="lbl" id="calFL">Format</span><div class="cal-fmt" role="group" aria-labelledby="calFL">${FMTS.map(([k,l])=>`<button type="button" class="cf-btn" data-fmt="${k}" aria-pressed="${fmt===k}">${ICF[k]}<span>${l}</span></button>`).join('')}</div></div>
-      <div class="field"><span class="lbl">Design</span><button type="button" class="cal-tile" id="calPick" aria-haspopup="dialog"></button><div class="cal-dlinks"><a class="link" id="calOpenD" hidden>Open design</a><button type="button" class="link" id="calSkip" hidden>Remove design</button></div></div>
+      <div class="field"><span class="lbl">Design</span><button type="button" class="cal-tile" id="calPick" aria-haspopup="dialog"></button><div class="cal-dlinks"><a class="link" id="calOpenD" hidden>Open design</a><button type="button" class="link" id="calSkip" hidden>Remove design</button><button type="button" class="link" id="calMake" hidden>Make the design</button></div></div>
       <div class="field"><span class="lbl">Day and time</span><div class="cal-when"><label class="cal-daypill" for="calDay"><span id="calDayTxt"></span><input type="date" id="calDay" required value="${esc(it.day)}" aria-label="Day"></label>
         <div class="chips cal-times" role="group" aria-label="Time">${TIMES.map(([v,l])=>`<button type="button" class="chip" data-at="${v}" aria-pressed="${it.at===v}">${l.replace(' ','&nbsp;')}</button>`).join('')}<button type="button" class="chip" data-at="other" aria-pressed="${other}">Other</button></div>
         <input type="time" id="calAt" aria-label="Time" value="${esc(other?it.at:'')}"${other?'':' hidden'}></div></div>
@@ -322,7 +329,7 @@ function make(o){
       <div class="cal-foot"><button type="submit" class="btn" id="calSave">Save</button>${isNew?'':'<button type="button" class="link danger-link" id="calDel">Delete this post</button>'}</div></form>`,'cal-dlg cal-edit');
     d.setAttribute('aria-labelledby','calEH'); const $=s=>d.querySelector(s), st=t=>{ $('#calSt').textContent=t; };
     const dayTxt=()=>{ const v=$('#calDay').value; $('#calDayTxt').innerHTML=/^\d{4}-\d{2}-\d{2}$/.test(v)?'<bdi>'+esc(L(parse(v),{weekday:'short',day:'numeric',month:'short'}))+'</bdi>':'Pick a day'; };
-    const paintTile=()=>{ $('#calPick').innerHTML=tileHtml(it); $('#calSkip').hidden=!it.design_ids.length; { const g=it.design_ids.map(designOf).find(Boolean), a=$('#calOpenD'); a.hidden=!(g&&g.tool); if(g&&g.tool) a.href=designHref(g.id,g.tool); } fillThumbsIn(d); };
+    const paintTile=()=>{ $('#calPick').innerHTML=tileHtml(it); $('#calSkip').hidden=!it.design_ids.length; { const g=it.design_ids.map(designOf).find(Boolean), a=$('#calOpenD'); a.hidden=!(g&&g.tool); if(g&&g.tool) a.href=designHref(g.id,g.tool); } $('#calMake').hidden=!canMake(isNew?null:{...it,format:fmt}); fillThumbsIn(d); };
     const count=()=>{ const n=$('#calCap').value.length; const c=$('#calCount'); c.innerHTML=`<bdi>${n.toLocaleString('en')}</bdi> / ${MAXCAP.toLocaleString('en')}`; c.classList.toggle('over',n>MAXCAP); };
     const grow=()=>{ const t=$('#calCap'); t.style.height='auto'; t.style.height=Math.min(t.scrollHeight+2,Math.round(parseFloat(getComputedStyle(t).lineHeight||24)*8+24))+'px'; };
     dayTxt(); paintTile(); count(); setTimeout(grow,0);
@@ -339,6 +346,7 @@ function make(o){
       if(g&&!$('#calCap').value.trim()&&String(g.caption||'').trim()){ $('#calCap').value=g.caption+((g.hashtags||[]).length?'\n\n'+g.hashtags.join(' '):''); count(); grow(); }
       paintTile(); });
     $('#calSkip').onclick=()=>{ it.design_ids=[]; paintTile(); };
+    $('#calMake').onclick=()=>{ d.close(); makeSheet({...src,format:fmt||fmtOf(src)}); };
     $('#calCancel').onclick=()=>d.close();
     const del=$('#calDel'); if(del) del.onclick=()=>{ d.close(); confirmDelete(src); };
     d.querySelector('form').addEventListener('submit',async e=>{ e.preventDefault();
@@ -366,18 +374,39 @@ function make(o){
       try{ await C.deleteCalendarItem(it.id); d.close(); o.toast('Deleted.'); }catch(err){ d.close(); o.toast('Could not delete: '+(err.message||err)); } await load(); };
   }
 
+  /* 2.56.0: Make the design from a planned post that has none: the makers that fit its format (as Make the design on an idea);
+     the link carries post=<id> and the first team save puts the new design on this post (Studio.ideaBack → postBack). */
+  const MAKE={story:[['restock','','Restock story'],['photo-story','','Photo story'],['create','size=story','New story']],
+    post:[['create','size=post','New post'],['create','size=carousel','Carousel'],['create','','From a template']],
+    reel:[['video','','Video editor'],['create','size=story','New story']]};
+  const canMake=it=>!!it&&!!o.makeHref&&!it.legacy&&!(it.design_ids||[]).length&&it.status!=='posted';
+  function makeSheet(it){
+    const list=(MAKE[it.format||fmtOf(it)]||MAKE.post).map(([t,qs,l])=>{ const h=o.makeHref(t,(qs?qs+'&':'')+'post='+encodeURIComponent(it.id)); return h?`<a class="act-row" href="${esc(h)}">${ic(t==='video'?'play':'pencil')}<span>${l}</span></a>`:''; }).join('');
+    const d=o.dialog(`<div class="dlg-body cal-menu"><h3 id="calMkH">Make the design</h3><p class="small" dir="auto">${esc(it.title||'Untitled')} · <bdi>${esc(L(parse(it.day),{weekday:'short',day:'numeric',month:'short'}))}</bdi></p>
+      <div class="act-list">${list}</div><p class="small">Save it to the team and it goes on this post.</p><button type="button" class="link" data-x>Close</button></div>`,'cal-dlg');
+    d.setAttribute('aria-labelledby','calMkH'); d.querySelector('[data-x]').onclick=()=>d.close(); }
   /* ---------- the item menu (the ⋯ button, right-click on a computer) ---------- */
+  /* 2.51.0: Copy to next week. The same post (design, caption, time, format) seven days later, for weekly posts such as a
+     restock; a posted one comes back as Ready. Undo in the toast removes the copy. */
+  async function copyWeek(it){
+    const row=keep(it); delete row.id; row.day=iso(addDays(parse(it.day),7)); if(row.status==='posted') row.status='approved';
+    try{ const n=await C.saveCalendarItem(row); hap('success'); await load();
+      o.toast('Copied to '+L(parse(row.day),{weekday:'short',day:'numeric',month:'short'})+'.',async()=>{ try{ await C.deleteCalendarItem(n.id); }catch(_){} await load(); }); }
+    catch(err){ o.toast('Could not copy it: '+(err.message||err)); }
+  }
   const copyCap=async it=>{ const t=capOf(it); if(!t) return; o.toast((await copyText(t))?'Caption copied':'Could not copy the caption.'); };
   function menu(it){
     if(!it||it.legacy||document.querySelector('dialog[open]')) return;
     const row=(a,icn,l,cls)=>`<button type="button" class="act-row${cls?' '+cls:''}" data-a="${a}">${icn}<span>${l}</span></button>`, posted=it.status==='posted';
     const d=o.dialog(`<div class="dlg-body cal-menu"><h3 id="calMH" dir="auto">${esc(it.title||'Untitled')}</h3><p class="small"><bdi>${esc(L(parse(it.day),{weekday:'long',day:'numeric',month:'long'}))}</bdi>${it.at?' · <bdi>'+esc(fmtTime(it.at))+'</bdi>':''} · ${esc(SLABEL[it.status]||it.status)}</p>
-      <div class="act-list">${!posted&&((it.design_ids||[]).length||capOf(it))?row('post',ic('share'),'Post now'):''}${row('mark',ic('check'),posted?'Mark as ready':'Mark as posted')}${capOf(it)?row('copy',ic('copy'),'Copy caption'):''}${row('tomorrow',ic('move'),'Move to tomorrow')}${row('del',ic('trash'),'Delete','danger')}</div>
+      <div class="act-list">${!posted&&((it.design_ids||[]).length||capOf(it))?row('post',ic('share'),'Post now'):''}${row('mark',ic('check'),posted?'Mark as ready':'Mark as posted')}${capOf(it)?row('copy',ic('copy'),'Copy caption'):''}${canMake(it)?row('make',ic('pencil'),'Make the design'):''}${row('tomorrow',ic('move'),'Move to tomorrow')}${row('week',ic('repeat'),'Copy to next week')}${row('del',ic('trash'),'Delete','danger')}</div>
       <button type="button" class="link" id="calMX">Close</button></div>`,'cal-dlg');
     d.setAttribute('aria-labelledby','calMH'); d.querySelector('#calMX').onclick=()=>d.close();
     d.querySelector('.act-list').addEventListener('click',e=>{ const b=e.target.closest('[data-a]'); if(!b) return; const a=b.dataset.a; d.close();
       if(a==='del') return confirmDelete(it); if(a==='copy') return copyCap(it); if(a==='post') return postSheet(it);
       if(a==='tomorrow') return move(it.id,iso(addDays(parse(it.day),1)));
+      if(a==='week') return copyWeek(it);
+      if(a==='make') return makeSheet(it);
       if(a==='mark'){ it.status=posted?'approved':'posted'; persist(it,'Marked '+SLABEL[it.status].toLowerCase()+'.'); } });
   }
 
@@ -474,9 +503,34 @@ function make(o){
     if(Math.abs(dx)>80&&Math.abs(dy)<45&&Math.abs(dx)>Math.abs(dy)*2&&ms<700&&state==='ok') go(dx<0?1:-1); },{passive:true}); }
   /* drag to move (computers): items are draggable; every day (week row or month cell) takes a drop */
   root.addEventListener('dragstart',e=>{ const el=e.target.closest&&e.target.closest('[data-id][draggable="true"]'); if(!el){ return; } dragId=el.dataset.id; el.classList.add('dragging'); try{ e.dataTransfer.setData('text/plain',dragId); e.dataTransfer.effectAllowed='move'; }catch(_){} });
-  root.addEventListener('dragend',e=>{ dragId=null; root.querySelectorAll('.dragging,.drop').forEach(x=>x.classList.remove('dragging','drop')); });
-  root.addEventListener('dragover',e=>{ const day=e.target.closest&&e.target.closest('[data-day]'); if(!day||!dragId) return; e.preventDefault(); root.querySelectorAll('.drop').forEach(x=>x!==day&&x.classList.remove('drop')); day.classList.add('drop'); });
-  root.addEventListener('drop',e=>{ const day=e.target.closest&&e.target.closest('[data-day]'); if(!day||!dragId) return; e.preventDefault(); const id=dragId; dragId=null; root.querySelectorAll('.drop').forEach(x=>x.classList.remove('drop')); move(id,day.dataset.day); });
+  root.addEventListener('dragend',e=>{ dragId=null; root.querySelectorAll('.dragging,.cal-drop').forEach(x=>x.classList.remove('dragging','cal-drop')); });
+  root.addEventListener('dragover',e=>{ const day=e.target.closest&&e.target.closest('[data-day]'); if(!day||!dragId) return; e.preventDefault(); root.querySelectorAll('.cal-drop').forEach(x=>x!==day&&x.classList.remove('cal-drop')); day.classList.add('cal-drop'); });
+  root.addEventListener('drop',e=>{ const day=e.target.closest&&e.target.closest('[data-day]'); if(!day||!dragId) return; e.preventDefault(); const id=dragId; dragId=null; root.querySelectorAll('.cal-drop').forEach(x=>x.classList.remove('cal-drop')); move(id,day.dataset.day); });
+  /* 2.46.0: move on a phone. Press and hold a post in Week or Month (320 ms) to lift it, slide to another day and let go.
+     The list scrolls by itself near the top or bottom edge; page scroll and the tab swipe are held only while a post is lifted.
+     A mouse keeps the computer's own drag and drop above. */
+  { let src=null, ghost=null, tgtDay=null, sx=0, sy0=0, hold=0, on=false, pid=null, eat=false, lastY=0, raf=0;
+    const scroller=()=>sh?root:document.scrollingElement;
+    const clear=()=>{ clearTimeout(hold); hold=0; cancelAnimationFrame(raf); raf=0; if(src) src.classList.remove('dragging'); if(ghost) ghost.remove(); root.querySelectorAll('.cal-drop').forEach(x=>x.classList.remove('cal-drop')); root.classList.remove('cal-holding'); src=ghost=tgtDay=null; on=false; pid=null; };
+    const lift=()=>{ if(!src) return; on=true; hap('tick'); const r=src.getBoundingClientRect(); ghost=src.cloneNode(true); ghost.removeAttribute('data-id'); ghost.querySelectorAll('[id]').forEach(x=>x.removeAttribute('id'));
+      ghost.className+=' cal-ghost'; Object.assign(ghost.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px'}); ghost.dataset.y=r.top; ghost.dataset.x=r.left; document.body.appendChild(ghost); src.classList.add('dragging'); root.classList.add('cal-holding'); };
+    const edge=()=>{ raf=0; if(!on) return; const sc=scroller(), top=sh?root.getBoundingClientRect().top:0, bar=document.querySelector('.hubbar'), bt=bar&&bar.getClientRects().length?bar.getBoundingClientRect().top:innerHeight, bot=Math.min(sh?root.getBoundingClientRect().bottom:innerHeight,bt), z=64;   /* above the bottom bar */
+      const v=lastY<top+z?-Math.ceil((top+z-lastY)/6):lastY>bot-z?Math.ceil((lastY-(bot-z))/6):0; if(v){ sc.scrollTop+=v; pick(); } raf=requestAnimationFrame(edge); };
+    let lastX=0; const pick=()=>{ if(ghost) ghost.style.visibility='hidden'; const el=document.elementFromPoint(lastX,lastY); if(ghost) ghost.style.visibility='';
+      let d=el&&el.closest&&el.closest('[data-day]'); if(d&&!root.contains(d)) d=null;
+      if(!d&&mode==='week'&&el&&root.contains(el)){ let best=1e9; root.querySelectorAll('.cal-day').forEach(x=>{ const r=x.getBoundingClientRect(), dist=lastY<r.top?r.top-lastY:lastY>r.bottom?lastY-r.bottom:0; if(dist<best){ best=dist; d=x; } }); if(best>120) d=null; }   /* a drop in a gap goes to the nearest day */
+      const n=d; if(n!==tgtDay){ if(tgtDay) tgtDay.classList.remove('cal-drop'); tgtDay=n; if(n){ n.classList.add('cal-drop'); hap('tick'); } } };
+    root.addEventListener('touchmove',e=>{ if(on) e.preventDefault(); },{passive:false});
+    root.addEventListener('pointerdown',e=>{ if(e.pointerType==='mouse'||src||mode==='feed'||state!=='ok') return; const el=e.target.closest&&e.target.closest('.cal-item[data-id],.cal-pill[data-id]'); if(!el||el.classList.contains('ro')||e.target.closest('.ci-more,.ci-copy,img[data-design]')) return;
+      src=el; sx=lastX=e.clientX; sy0=lastY=e.clientY; pid=e.pointerId; hold=setTimeout(lift,320); });
+    root.addEventListener('pointermove',e=>{ if(!src||e.pointerId!==pid) return; lastX=e.clientX; lastY=e.clientY;
+      if(!on){ if(Math.hypot(e.clientX-sx,e.clientY-sy0)>8) clear(); return; }
+      ghost.style.transform='translate('+(e.clientX-sx)+'px,'+(e.clientY-sy0)+'px) scale(1.03)'; pick(); if(!raf) raf=requestAnimationFrame(edge); });
+    const end=e=>{ if(!src||(e&&e.pointerId!==pid)) return; const id=src.dataset.id, day=tgtDay&&tgtDay.dataset.day, was=on; clear();
+      if(was){ eat=true; setTimeout(()=>{ eat=false; },450); if(day) move(id,day); } };
+    root.addEventListener('pointerup',end); root.addEventListener('pointercancel',e=>{ if(on) end(e); else clear(); });
+    root.addEventListener('click',e=>{ if(eat){ e.stopPropagation(); e.preventDefault(); eat=false; } },true);
+    root.addEventListener('contextmenu',e=>{ if(e.target.closest&&e.target.closest('.cal-item[data-id],.cal-pill[data-id]')) e.preventDefault(); }); }
   root.addEventListener('keydown',e=>{ if(e.key==='ArrowLeft'&&e.target.closest('.cal-nav')) go(-1); else if(e.key==='ArrowRight'&&e.target.closest('.cal-nav')) go(1); });
 
   return {

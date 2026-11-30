@@ -281,6 +281,7 @@ function writeDraft(force){
     st.draftId=Date.now().toString(36)+Math.random().toString(36).slice(2,5); try{ history.replaceState(null,'',location.pathname+'?draft='+st.draftId); }catch(_){} }
   const key=draftKey(st.draftId), rec={video:st.R,name:$('vdName').value.trim(),at:Date.now(),design:st.design?st.design.id:null,pfx:key};
   if(st.design) rec.base=st.base;
+  else { const idea=Studio.ideaPending(), post=Studio.postPending(); if(idea) rec.idea=idea; if(post) rec.post=post; }   // 2.48.0 / 2.56.0: the idea or planned post it was made for
   const th=draftThumb(); if(th) L.idb.put(key+':thumb',th);
   if(L.store(key,rec)===null) V.log('draft','no room'); syncStatus();
 }
@@ -439,6 +440,7 @@ async function teamSave(o){
   const name=nameNow(), recipe=clone(st.R); recipe.v=2; recipe.kind='video'; recipe.brand=st.B.id;
   const id=await C.saveDesign({id:st.design?st.design.id:null,brand:st.B.id,tool:TOOL,name,kind:'design',recipe,photos:[],thumb:await thumbBlob(),collections:cols,format:'story'});
   st.design={id,name,collections:cols}; st.base=cur(); history.replaceState(null,'',location.pathname+'?design='+id); syncStatus(); if(st.draftId) writeDraft(true);
+  Studio.ideaBack(id,C);   // 2.43.0: made from an idea
   return id;
 }
 V.teamSave=teamSave;
@@ -639,7 +641,7 @@ async function start(){
   try{
     st.B=await Studio.useBrand();
     const did=q.get('design'), dr=q.get('draft'); let recipe=null, design=null, rec=null;
-    if(dr&&!did){ rec=L.store(draftKey(dr)); if(rec&&rec.video){ st.draftId=dr; } else { rec=null; try{ history.replaceState(null,'',location.pathname); }catch(_){} } }
+    if(dr&&!did){ rec=L.store(draftKey(dr)); if(rec&&rec.video){ st.draftId=dr; if(rec.idea) Studio.ideaKeep(rec.idea); if(rec.post) Studio.postKeep(rec.post); } else { rec=null; try{ history.replaceState(null,'',location.pathname); }catch(_){} } }
     if(did){
       if(!(await L.ensureMember('This design is saved with the team. Sign in to open it.'))) return showErr('Sign in with the team password to open this saved video.');
       const C=await L.cloud(); const d=await C.getDesign(did);

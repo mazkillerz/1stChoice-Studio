@@ -321,6 +321,23 @@ function make(o){
       if(a==='del') return confirmArchive(it); if(a==='edit') return sheet(it); if(a.startsWith('m:')) moveTo(it.id,a.slice(2)); });
   }
 
+  /* ---------- 2.43.0: Make the design. The makers that fit the idea's type, each opened with ?idea=<id>: the first team save
+     of that design links it back to this idea and moves the idea to In progress (Studio.ideaBack). ---------- */
+  const MAKERS={post:[['create','size=post','post','New post'],['create','size=carousel','carousel','Carousel'],['create','','template','From a template']],
+    story:[['restock','','restock','Restock story'],['photo-story','','story','Photo story'],['create','size=story','plus','New story']],
+    reel:[['video','','play','Video editor'],['create','size=story','plus','New story']],
+    giveaway:[['create','size=post','post','New post'],['create','size=story','story','New story'],['create','','template','From a template']]};
+  const canMake=it=>!!o.makeHref&&!it.design_id&&it.stage!=='posted'&&!pending(it);
+  function makeSheet(it,done){
+    const list=(MAKERS[it.type]||MAKERS.giveaway).map(([t,qs,icn,l])=>{ const h=o.makeHref(t,(qs?qs+'&':'')+'idea='+encodeURIComponent(it.id)); return h?`<a class="act-row" href="${esc(h)}">${ic(icn==='post'?'template':icn)}<span>${l}</span></a>`:''; }).join('');
+    const d=o.dialog(`<div class="dlg-body id-menu"><h3 id="idMkH">Make the design</h3><p class="small" dir="auto">${esc(titleOf(it))}</p>
+      <div class="act-list">${list}<button type="button" class="act-row" data-a="link">${ic('folder')}<span>Link a saved design</span></button></div>
+      <p class="small id-mknote">Save it to the team and it is linked to this idea.</p><button type="button" class="link" data-x>Close</button></div>`,'id-dlg');
+    d.setAttribute('aria-labelledby','idMkH'); d.querySelector('[data-x]').onclick=()=>d.close();
+    d.querySelector('[data-a="link"]').onclick=()=>{ d.close(); o.pickDesign().then(async g=>{ if(!g) return; if(!designs.find(x=>x.id===g.id)) designs.push(g);
+      const p={design_id:g.id}; if(it.stage==='idea'||it.stage==='planned') p.stage='progress'; await patch(it.id,p,'Linked to “'+(g.name||'the design')+'”.'); if(done) done(); }).catch(()=>{}); };
+  }
+
   /* ---------- the Archive: ideas and notes that were moved away, each with Restore ---------- */
   function archiveSheet(){
     if(document.querySelector('dialog.id-archive')) return;
@@ -379,7 +396,7 @@ function make(o){
     const paintDes=()=>{ const g=it.design_id&&designOf(it.design_id), u=g&&g.thumb_path&&urls[g.thumb_path];
       $('#idDes').innerHTML=(it.design_id?`<div class="id-tile">${g&&g.thumb_path?`<img alt="" data-path="${esc(g.thumb_path)}"${u?` src="${u}"`:''}>`:`<span class="id-ph">${IC.design}</span>`}<span class="id-ttxt"><b dir="auto">${esc(g?g.name:'A design')}</b><small>${esc(g&&g.tool?o.toolName(g.tool):'Saved design')}</small></span></div>
         <div class="id-links">${g&&g.tool?`<a class="link" href="${esc(o.designHref(g))}">Open</a>`:''}<button type="button" class="link" data-dchg>Change</button><button type="button" class="link" data-drm>Remove</button></div>`
-        :`<button type="button" class="id-add" data-dchg>${IC.design.replace(/width="16" height="16"/,'width="22" height="22"')}<span>Link a saved design</span></button><div class="id-links"><a class="link" href="${esc(o.newDesignHref)}">Make a design</a></div>`); fillThumbs(d); };
+        :`<button type="button" class="id-add" data-dchg>${IC.design.replace(/width="16" height="16"/,'width="22" height="22"')}<span>Link a saved design</span></button>${canMake(it)?'<div class="id-links"><button type="button" class="link" data-make>Make the design</button></div>':''}`); fillThumbs(d); };
     const paintCal=()=>{ const c=it.calendar_id&&cal[it.calendar_id];
       $('#idCal').innerHTML=it.calendar_id?`<div class="id-calrow"><span class="id-chip id-cal big">${IC.cal}<bdi>${esc(c?parse(c.day).toLocaleDateString('en',{weekday:'long',day:'numeric',month:'long'})+(c.at?' · '+TIMES_AMPM(c.at):''):'On the calendar')}</bdi></span></div>`
         :`<button type="button" class="id-add" data-plan>${IC.cal.replace(/width="16" height="16"/,'width="22" height="22"')}<span>Add to calendar</span></button>`; };
@@ -388,6 +405,7 @@ function make(o){
       $('#idRead').innerHTML=`<div class="id-rtop">${pill(it.type)}${it.author?`<span class="id-by"><bdi>${esc(it.author)}</bdi> · <bdi>${esc(ago(it.created_at))}</bdi></span>`:''}</div>
         <h4 class="id-rtitle" dir="auto">${esc(t)}</h4>${it.note?`<p class="id-rnote" dir="auto">${esc(it.note)}</p>`:''}
         ${hp?`<img class="id-rpic" alt="Picture" decoding="async" data-path="${esc(it.image_path)}"${u?` src="${u}"`:''}>`:''}${chips?`<div class="id-rchips">${chips}</div>`:''}
+        ${canMake(it)?`<button type="button" class="id-add id-make" data-make>${IC.design.replace(/width="16" height="16"/,'width="22" height="22"')}<span>Make the design</span></button>`:''}
         <div class="id-qstage" role="group" aria-label="Stage">${STAGES.map(([k,l])=>`<button type="button" class="id-sg" data-qs="${k}" aria-pressed="${it.stage===k}">${l}</button>`).join('')}</div>`; fillThumbs(d); };
     const setMode=m=>{ mode=m; const ed=m==='edit'; $('.id-sheet').classList.toggle('is-read',!ed); $('.id-form').hidden=!ed; $('#idRead').hidden=ed; $('.id-tw').hidden=ed; $('.id-composer').hidden=ed; $('[data-edit]').hidden=ed;
       $('#idEH').textContent=ed?'Edit idea':'Idea'; $('.id-scroll').scrollTop=0; if(ed){ setTimeout(()=>{ try{ $('#idTitle').focus({preventScroll:true}); }catch(_){} },30); } };
@@ -435,6 +453,7 @@ function make(o){
     d.addEventListener('click',e=>{ const t=e.target; let b;
       if(t.closest('[data-x]')&&t.closest('.id-sh-head')){ d.close(); return; }
       if(t.closest('[data-edit]')){ setMode('edit'); return; }
+      if(t.closest('[data-make]')){ makeSheet(it,()=>{ const s2=items.find(x=>x.id===it.id); if(s2){ it.design_id=s2.design_id; it.stage=s2.stage; Object.assign(src,{design_id:s2.design_id,stage:s2.stage}); } paintRead(); paintDes(); }); return; }
       if(t.closest('#idCancel')){ Object.assign(it,src); img={blob:null,url:null,removed:false}; fillForm(); paintPic(); paintDes(); paintCal(); st(''); setMode('read'); return; }
       if((b=t.closest('[data-qs]'))){ const k=b.dataset.qs; if(it.stage===k) return; it.stage=k; hap('tick'); d.querySelectorAll('[data-qs]').forEach(x=>x.setAttribute('aria-pressed',String(x===b))); d.querySelectorAll('[data-s]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.s===k))); patch(it.id,{stage:k}); return; }
       if(t.closest('[data-csend]')){ send(); return; }
@@ -555,9 +574,9 @@ function make(o){
   root.addEventListener('input',e=>{ if(e.target.id==='idQ'){ q=e.target.value; drawBody(); } });
   root.addEventListener('keydown',e=>{ if(e.key==='Escape'&&searchOpen&&e.target.id==='idQ'){ e.preventDefault(); e.stopPropagation(); closeSearch(); } });
   root.addEventListener('dragstart',e=>{ const el=e.target.closest&&e.target.closest('.id-card[draggable="true"]'); if(!el) return; dragId=el.dataset.id; el.classList.add('dragging'); try{ e.dataTransfer.setData('text/plain',dragId); e.dataTransfer.effectAllowed='move'; }catch(_){} });
-  root.addEventListener('dragend',()=>{ dragId=null; root.querySelectorAll('.dragging,.drop').forEach(x=>x.classList.remove('dragging','drop')); });
-  root.addEventListener('dragover',e=>{ const c=e.target.closest&&e.target.closest('.id-col'); if(!c||!dragId) return; e.preventDefault(); root.querySelectorAll('.drop').forEach(x=>x!==c&&x.classList.remove('drop')); c.classList.add('drop'); });
-  root.addEventListener('drop',e=>{ const c=e.target.closest&&e.target.closest('.id-col'); if(!c||!dragId) return; e.preventDefault(); const id=dragId; dragId=null; root.querySelectorAll('.drop').forEach(x=>x.classList.remove('drop')); moveTo(id,c.dataset.stage); });
+  root.addEventListener('dragend',()=>{ dragId=null; root.querySelectorAll('.dragging,.id-drop').forEach(x=>x.classList.remove('dragging','id-drop')); });
+  root.addEventListener('dragover',e=>{ const c=e.target.closest&&e.target.closest('.id-col'); if(!c||!dragId) return; e.preventDefault(); root.querySelectorAll('.id-drop').forEach(x=>x!==c&&x.classList.remove('id-drop')); c.classList.add('id-drop'); });
+  root.addEventListener('drop',e=>{ const c=e.target.closest&&e.target.closest('.id-col'); if(!c||!dragId) return; e.preventDefault(); const id=dragId; dragId=null; root.querySelectorAll('.id-drop').forEach(x=>x.classList.remove('id-drop')); moveTo(id,c.dataset.stage); });
   matchMedia('(min-width:821px)').addEventListener('change',()=>{ if(wide()!==wasWide){ wasWide=wide(); if(built&&state==='ok') drawBody(); } });
 
   return {

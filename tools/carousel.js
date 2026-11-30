@@ -20,7 +20,7 @@ const mLines=(h,str,o)=>{ const L=String(str||'').split('\n'); if(L.length<2) re
 const mFit=(h,str,o,fits)=>{ const a=h.measure(str,o); if(!String(str||'').includes('\n')) return a; const b=mLines(h,str,o); return fits(a,b)?a:b; };
 Studio.tool({
   id:'carousel', title:'Carousel', fileName:'carousel',
-  size:{w:1080,h:1350}, safe:{top:0,bottom:0},
+  size:{w:1080,h:1350}, frameLabel:'Feed-grid guide', frameTip:'Feed-grid guide: the part the profile grid shows', safe:{top:0,bottom:0},
   pages:{min:2,max:10,start:4},
   photos:{count:2}, quickKind:'photo', sampleNote:'Example photos. Add your photos (pick several at once to fill the slides); keep the important part in the middle (the grid shows 3:4).',
   stylesTitle:'All slides',
@@ -38,7 +38,7 @@ Studio.tool({
     {id:'logo',type:'toggle',in:'style',label:'Logo on every slide',default:false,global:true},
     {id:'dots',type:'seg',in:'style',label:'Slide counter',options:[{v:'dots',l:'Dots'},{v:'num',l:'1 / 5'},{v:'none',l:'None'}],global:true},
     {id:'dotsPos',type:'seg',in:'style',label:'Counter place',options:[{v:'bottom',l:'Bottom'},{v:'top',l:'Top'}],global:true,when:{field:'dots',is:['dots','num']}},
-    {id:'grid',type:'toggle',in:'style',label:'Show the feed-grid guide (preview only)',default:false,global:true},
+    {id:'grid',type:'toggle',in:'style',label:'Show the feed-grid guide (preview only)',default:false,global:true,frame:true},   // 2.55.0: switched by the top bar's frame button
     {id:'bg',type:'color',in:'style',label:'Background colour',default:null,auto:'Style colour',global:true},
     {...Studio.groundField(),global:true},
     {id:'gThis',type:'note',in:'style',lead:true,label:'This slide'},

@@ -13,19 +13,175 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
-## 2.43.0 · 28 Nov 2026
-Explainer drawings polished, 8 November stories and 10 stories inside detailed hand-drawn scenes, all with the National Day logo.
+## 2.58.0 · 30 Nov 2026
+10 November stories inside detailed hand-drawn scenes, the empty scenes to build your own, and polished explainer drawings.
+
+### 10 stories with hand-drawn scenes
+type: feature
+In Saved → November · Omani cat, named by their scene: Living room, Majlis, Kitchen, Office, Front door, Bedroom, Picnic, Desert camp, Corniche and Shop. The Omani cat inside detailed hand-drawn scenes (pen lines that taper and overshoot, coloured-pencil shading, paper texture), all at one size, with the can at a believable size next to him and the National Day logo. Every text, the cat, the can and the scene are separate layers, so you can retype, move or swap any of them.
+
+### Hand-drawn scenes and doodles
+type: feature
+Add asset → Hand-drawn scenes has all ten empty scenes to build your own stories on. Add asset → Hand-drawn doodles has a moon, sun, thermometer, map pin, five stars and a heart.
 
 ### Explainer drawings polished
 type: fix
-Step 1: the coffee bag is tipped toward the jar and the grounds pour only from its open mouth; the water jug keeps its water level when tilted and has ice cubes inside. Step 3: the felt filters have a soft felt look (no lines) and drip into a coffee server. Step 4: that server pours a smooth stream into an open can, with no stray drops. Cans in every drawing now look like our can (lid, coffee showing above and below the label), the fridge lost its black blob, the 8 am lecture card has an alarm clock instead of the pencil, and the spot-the-difference kitchen is roomier.
+In Add asset → Cold brew explainer. Step 1: the coffee bag is tipped toward the jar and the grounds pour only from its open mouth; the water jug keeps its water level when tilted and has ice cubes inside. Step 3: the felt filters have a soft felt look (no lines) and drip into a coffee server. Step 4: that server pours a smooth stream into an open can, with no stray drops. Cans in every drawing now look like our can (lid, coffee showing above and below the label), the fridge lost its black blob, the 8 am lecture card has an alarm clock instead of the pencil, and the spot-the-difference kitchen is roomier.
 
-### 8 November stories
+## 2.57.0 · 29 Nov 2026
+See your highlight covers the way your profile shows them.
+
+### Highlight covers on your profile
 type: feature
-In Saved → November · Omani cat: relax tonight, good morning, craving it (poll), it takes its time, hot today (poll), your pick (poll), really good, and where to find us. The Omani cat with the drawn cans, the hand-drawn doodles and the National Day logo. Add asset → Hand-drawn doodles has the moon, sun, thermometer, map pin, five stars and he### 10 stories with hand-drawn scenes
+In Highlight covers, the See all button (the squares next to the covers) now opens On your profile: your covers as the round highlights under a profile header, each cropped to the circle Instagram shows. You see the whole set at once, the way followers will. Tap a circle to open that cover.
+![before](assets/whatsnew/2.57.0-profile-before.jpg)
+![after](assets/whatsnew/2.57.0-profile-after.jpg)
+
+### All slides shows properly again
+type: fix
+In Carousel (and every tool with several pages), See all opened a pop-up with no title and slides cut off at the edge, because it borrowed the look of Home's See all link. It now has its title and note, and the slides stay inside it.
+![before](assets/whatsnew/2.57.0-slides-before.jpg)
+![after](assets/whatsnew/2.57.0-slides-after.jpg)
+
+## 2.56.0 · 29 Nov 2026
+Plan a post, then make its design straight from the calendar.
+
+### Make the design from a planned post
 type: feature
-In Saved → November · Omani cat: the Omani cat inside detailed hand-drawn scenes (pen lines that taper and overshoot, coloured-pencil shading, paper texture), all at one consistent size, with the can drawn at a believable size next to him: living room, majlis, kitchen, office, front door, bedroom, picnic, desert camp, corniche and shop. Add asset → Hand-drawn scenes has all ten empty scenes to build your own.
-ries.
+A planned post with no design now has Make the design, in its ⋯ menu and in its edit sheet. It offers the makers that fit the post: Restock story, Photo story or New story for a story; New post, Carousel or a template for a post; the Video editor for a reel. Save the design to the team and it goes straight onto that post, keeping its day, time and caption. It works like Make the design on an idea, and an unfinished draft remembers the post too.
+
+## 2.55.0 · 29 Nov 2026
+Simplify: sliders on one row, guides on one button.
+
+### Sliders take one row
+type: improve
+Gap, Border, Corner radius, Edge space and Shade now sit on one line each: the name and its value on the left, the slider on the right. Collage's Style sheet is 953px tall instead of 1063 (four sliders), Photo story's 821 instead of 849. The sliders are just as wide and easy to drag.
+![before](assets/whatsnew/2.55.0-sliders-before.jpg)
+![after](assets/whatsnew/2.55.0-sliders-after.jpg)
+
+### One button for how Instagram shows it
+type: improve
+The phone button in the top bar (Story frame since 2.49.0) now does the same job in every tool: in Highlight covers it switches the circle Instagram crops to (on as before), in Carousel the feed-grid guide. Both were a tick box at the bottom of the Style sheet; those rows are gone, so the sheets are a row shorter. The guides still never show in the saved picture.
+![before](assets/whatsnew/2.55.0-guide-before.jpg)
+![after](assets/whatsnew/2.55.0-guide-after.jpg)
+
+## 2.54.0 · 29 Nov 2026
+Swap a font everywhere on a page at once.
+
+### Page fonts in Create
+type: feature
+Under Colours on this page, Create's Page sheet now lists Fonts on this page: each font the words use, written in that font, with how many texts use it. Tap one and pick another font: every text in it changes together and keeps its weight and box, in one step that Undo takes back. Good for trying a different headline font across a whole page.
+![after](assets/whatsnew/2.54.0-pagefonts-after.jpg)
+
+## 2.53.0 · 29 Nov 2026
+Search finds older designs by the words inside them.
+
+### Older designs are found by their words
+type: improve
+Since 2.16.0, searching Saved (and the search at the top of Home) finds a design by the words in it, but only for designs saved after that update. Now older designs are found too: the first time you open Saved, your phone reads their words in the background and keeps them, so the next visits are instant. Nothing in your saved designs changes.
+
+## 2.52.0 · 29 Nov 2026
+Change a colour everywhere on a page at once.
+
+### Page colours in Create
+type: feature
+In Create, tap the empty canvas, then Page: a new row, Colours on this page, shows every colour the page uses (background, shapes, outlines, words), most used first. Tap one and pick a new colour: every part that had it changes together, in one step that Undo takes back. Handy for turning a White design into the Cream look, or trying another accent, without selecting each piece. Photos, emoji and textures are left alone.
+![after](assets/whatsnew/2.52.0-pagecolours-after.jpg)
+
+## 2.51.0 · 29 Nov 2026
+Weekly posts in one tap.
+
+### Copy a post to next week
+type: feature
+In Calendar, a post's ⋯ menu has Copy to next week: the same design, caption, time and format land seven days later, ready for a weekly post such as a restock. A post that was already posted comes back as Ready. Changed your mind? Undo in the note at the bottom removes the copy.
+
+## 2.50.0 · 29 Nov 2026
+Simplify: shorter Style and Words sheets in every tool.
+
+### Colours fold to one row
+type: improve
+Every colour choice in a Style sheet now shows one row: Auto, the first five brand colours and a ⋯ button that opens the rest, your recent colours and #hex. The colour you picked always stays in view, even when it is one of the folded ones. Highlight's Style sheet is 1017px tall instead of 1125 (two colour lists), Restock's 692 instead of 800, Photo story's 849 instead of 903.
+![before](assets/whatsnew/2.50.0-colours-before.jpg)
+![after](assets/whatsnew/2.50.0-colours-after.jpg)
+
+### Five phrases first
+type: improve
+Headline and small-line choices in the Words sheet show the first five phrases, then More… and Write my own: two rows instead of three. A phrase you chose from further down stays in view. Offer's Words sheet is 855px tall instead of 959, Restock's 598 instead of 650, Carousel's 387 instead of 543.
+![before](assets/whatsnew/2.50.0-words-before.jpg)
+![after](assets/whatsnew/2.50.0-words-after.jpg)
+
+## 2.49.0 · 29 Nov 2026
+See what Instagram covers before you save a story.
+
+### Story frame
+type: feature
+Story tools (Restock, Photo story, Collage and the other 1080×1920 tools) have a new phone button in the top bar, next to Snap. Tap it to lay Instagram's top bar (the progress lines, your name, ✕) and the Send message bar over the preview: anything under the shaded parts will be hidden on the phone. It stays on until you tap it again, and it is never part of the saved picture.
+![before](assets/whatsnew/2.49.0-frame-before.jpg)
+![after](assets/whatsnew/2.49.0-frame-after.jpg)
+
+## 2.48.0 · 29 Nov 2026
+An unfinished design remembers the idea it was made for.
+
+### Drafts remember their idea
+type: improve
+A story, Create design or video you started from an idea with Make the design now remembers that idea in its draft. Close the tab, come back later through Continue editing (it says For “the idea's title” under the card), and the first save to the team still links the design to the idea and moves it to In progress. Before, the link was lost once the tab was closed.
+
+## 2.47.0 · 29 Nov 2026
+Product covers: every brand picture, sorted under its own heading.
+
+### Product pictures in groups
+type: improve
+In Highlight covers → Style → Product, the pictures now sit under the brand kit's own headings: Cans (HD cut-outs) first, then the can icons, the type, and each pack (winter camp cat, National Day, Got Talent, November and December cats, GTA VI, the cold brew explainer). Folded, the list shows only the cans; More pictures opens the rest, each group under its name, so a cat or a crayon drawing is easy to find without scrolling through 200 pictures.
+![before](assets/whatsnew/2.47.0-products-before.jpg)
+![after](assets/whatsnew/2.47.0-products-after.jpg)
+
+## 2.46.0 · 29 Nov 2026
+Move posts between days on your phone, with Undo.
+
+### Move a post to another day on your phone
+type: feature
+In Calendar → Week, press and hold a post, then slide it to another day and let go. The list scrolls by itself when you hold it near the top or bottom, and a drop in the gap between days goes to the nearest day. A quick swipe still scrolls and a tap still opens the post, as before. On a computer you drag as before.
+![before](assets/whatsnew/2.46.0-calmove-before.jpg)
+![after](assets/whatsnew/2.46.0-calmove-after.jpg)
+
+### Undo after moving or swapping
+type: improve
+Moving a post to another day, or swapping two posts in the Feed, now shows Undo in the note at the bottom: one tap puts them back.
+
+### Dragging on a computer looks right again
+type: fix
+Dragging a post over a day in the Calendar, or an idea over a column on the Ideas board, covered the page with a grey box instead of outlining the day or column. The outline is back.
+
+## 2.45.0 · 29 Nov 2026
+Simplify: shorter Style sheets, with the long lists folded away.
+
+### Long lists of choices fold away
+type: improve
+Highlight covers and Collage showed every choice at once, so their Style sheets went on and on. Now each long list shows its first rows with More icons, More pictures, More emoji or More layouts under them. Highlight's Style sheet is 1125px tall instead of 1357, Collage's 1117 instead of 1247, and a Product cover no longer lists all 213 brand pictures (over 7000px): the cans come first and the rest are behind More pictures (they load only when shown). If the one you chose is further down, the whole list opens by itself.
+![before](assets/whatsnew/2.45.0-fold-before.jpg)
+![after](assets/whatsnew/2.45.0-fold-after.jpg)
+
+### Two checks fixed after the GTA VI posts
+type: fix
+The Most wanted and Mission passed headlines now sit fully inside the page with their outline and shadow, so moving and resizing them behaves like every other text. Nothing changes in how they look.
+
+## 2.44.0 · 29 Nov 2026
+Plan your profile by moving posts in the Feed.
+
+### Move planned posts in the Feed
+type: feature
+In Calendar → Feed (the profile preview), press and hold a planned post, then drag it onto another planned post: the two swap their days and times, and the grid shows the new order at once. On a computer just drag. Posted tiles stay where they are, and a quick swipe still scrolls. A one-line hint above the grid says how, once there are two planned posts.
+![before](assets/whatsnew/2.44.0-feed-before.jpg)
+![after](assets/whatsnew/2.44.0-feed-after.jpg)
+
+## 2.43.0 · 29 Nov 2026
+Turn an idea into a design in one tap.
+
+### Make the design from an idea
+type: feature
+Open an idea and tap Make the design: Studio offers the makers that fit it (a story idea: Restock story, Photo story or a new story; a post: a new post, a carousel or a template; a reel: the Video editor), or Link a saved design. Save it to the team and the design is linked to the idea by itself, and the idea moves to In progress. The Edit form's old "Make a design" link opens the same choices.
+![before](assets/whatsnew/2.43.0-make-before.jpg)
+![after](assets/whatsnew/2.43.0-make-after.jpg)
 
 ## 2.42.0 · 28 Nov 2026
 Explainer drawings fixed, and three more hand-drawn designs.

@@ -2,7 +2,7 @@
 
 Ranked ideas and bugs. Score = team impact + Mazoon impact + wow − effort (each 1–5). Highest first.
 
-**Last session:** round 5 (15 Nov 2026, 15 sessions 2.18.0–2.30.0, plan `studio-notes/round5.md`): owner's six (Plan tabs, calendar speed, Ideas thread + archive, voice quality, Home + New Home preview, What's New one level), then instant Plan, Ideas discussion-first + unread, search of ideas/posts, Simplify 2.25.0, Today refresh, faster start, voice player, Coming up, Simplify 2.30.0. Next: 2.31.0, a **team** session; next Simplify 2.35.0.
+**Last session:** round 8 (29 Nov 2026, 10 sessions 2.48.0–2.57.0: drafts remember their idea, Story frame, Simplify 2.50.0 (folded colours, five phrases), Copy to next week, Page colours, old designs' words in search, Page fonts, Simplify 2.55.0 (one-row sliders, guides on the frame button), Make the design from a planned post, Highlight profile preview + All slides fix). Next: 2.58.0, a **team** session; next Simplify 2.60.0. Before that: round 7 (29 Nov 2026, 2.43.0–2.47.0).
 **Simplify session:** every 5th minor version. The next one is 2.5.0 (2.0.0 ran the pattern review and a Simplify pass over the round).
 
 ## Next up
@@ -42,7 +42,7 @@ _Video editor follow-ups (30 Oct 2026): the owner saw a blank white preview on t
 ## From round 4 (15 Nov 2026)
 | # | Idea | Team | Mazoon | Wow | Effort | Score | Notes |
 |---|------|-----:|-------:|----:|-------:|------:|-------|
-| 73 | Feed preview: drag tiles to reorder the planned posts (swaps their days) | 2 | 4 | 4 | 2 | 8 | From 2.9.0. |
+| 73 | ~~done in 2.44.0 (press-hold-drag swaps day + time)~~ Feed preview: drag tiles to reorder the planned posts (swaps their days) | 2 | 4 | 4 | 2 | 8 | From 2.9.0. Left: an Undo in the toast. |
 | 74 | Brand kit editor (#69 next step): edit colours / phrases in the Brand kit page, saved for the owner to approve | 2 | 5 | 5 | 4 | 8 | 2.17.0 shows the kit read-only. Needs a table: owner's OK first. |
 | 75 | Saved words for old designs: a one-off "refresh words" for designs saved before 2.16.0 (open in a render frame, save words only) | 3 | 2 | 1 | 2 | 4 | Today they get words on their next save. |
 | 76 | Board: a team picture is not embedded in a Board file export and shows blank when signed out | 1 | 2 | 1 | 2 | 2 | From 2.14.0. |
@@ -146,7 +146,25 @@ _Video editor follow-ups (30 Oct 2026): the owner saw a blank white preview on t
 |---|------|-----:|-------:|----:|-------:|------:|-------|
 | 73 | Owner's verdict on **New Home** (flag `home2`): make it the default, drop `#calRow` and the flag | 4 | 5 | 4 | 1 | 12 | What's New 2.21.0 has the switch. |
 | 74 | Try voice notes on a real Android and iPhone (48 kHz, NS/AGC on, EC off; Opus 96k / AAC 128k); adjust per phone if one sounds worse | 4 | 3 | 2 | 1 | 8 | Sandbox has no mic. |
-| 75 | Today's "Coming up" only sees this month (calHome fetches the month): fetch 14 days ahead at month end | 2 | 2 | 1 | 1 | 4 | |
+| 75 | ~~closed in 2.43.0: "Coming up" left with the archived New Home preview~~ | | | | | | |
 | 76 | Notify a teammate of a reply on their idea (push needs a server; today: badge + "N new" on open) | 4 | 3 | 4 | 4 | 7 | Owner's OK for a tiny edge function first. |
 | 77 | Calendar: move a post to another day by press-and-drag on a phone (week view), without fighting the tab swipe | 3 | 3 | 3 | 3 | 6 | |
-| 78 | Ideas: turn an idea into a design in one tap ("Make it" → the right tool/template, the design links back when saved) | 3 | 4 | 4 | 3 | 8 | |
+| 78 | ~~done in 2.43.0 (Make the design)~~ Ideas: turn an idea into a design in one tap. Left: a design opened from Continue editing after the tab closed does not link (the idea is kept per tab) | 3 | 4 | 4 | 3 | 8 | |
+
+## From round 7 (2.43.0–2.47.0, 29 Nov 2026)
+| # | Idea | Team | Mazoon | Wow | Effort | Score | Notes |
+|---|------|-----:|-------:|----:|-------:|------:|-------|
+| 79 | Undo in the hub toast for a Feed swap or a calendar move (today: drag back) | 2 | 2 | 1 | 1 | 4 | |
+| 80 | ~~done in 2.47.0 (kit group headings, folded to the cans)~~ Highlight Product lists every brand picture (213 since the crayon packs); a "Cans only / All pictures" switch or groups by kit group | 2 | 3 | 2 | 2 | 5 | 2.45.0 folds it to the first 9 (the cans). |
+| 81 | Owner sessions that add templates or suites should run `--changed` before merging: 2.36.0's GTA VI posts left `create` and `create-import` red on main until 2.43.0 | 1 | 1 | 1 | 1 | 2 | Process note. |
+
+## From round 8 (2.48.0–2.57.0, 29 Nov 2026)
+| # | Idea | Team | Mazoon | Wow | Effort | Score | Notes |
+|---|------|-----:|-------:|----:|-------:|------:|-------|
+| 82 | Story frame in Create's story pages (Instagram bars as a Konva overlay next to the safe zones) | 1 | 3 | 2 | 2 | 4 | 2.49.0 covers the tool pages only. |
+| 83 | Page colours / fonts for every page at once ("all pages" switch) | 1 | 3 | 2 | 1 | 5 | 2.52.0 / 2.54.0 change the open page only. |
+| 84 | Highlight profile preview: the cover names under the circles (typed once, kept per design, never drawn) | 1 | 3 | 2 | 2 | 4 | 2.57.0 shows numbers. |
+| 85 | Make the design from a new (not yet saved) planned post: save the post first, then open the maker | 3 | 2 | 2 | 1 | 6 | 2.56.0 offers it once the post exists. |
+| 86 | Folded colour lists in the inspector's colour tab too (layers), if the owner likes the sheets' fold | 2 | 2 | 1 | 1 | 4 | 2.50.0 folds the sheets only; tests that tap inspector swatches need a More tap. |
+| 87 | Words of old designs: owners with 120+ old designs fill them over several visits (120 per load); measure the recipe download size on mobile data | 2 | 1 | 1 | 1 | 3 | 2.53.0. |
+

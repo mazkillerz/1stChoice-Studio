@@ -37,6 +37,7 @@ const hlIc=id=>`<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stro
 const hsw=(bg,disc)=>`<span class="swatch" style="background:${bg}"><i style="left:6px;right:6px;top:9px;bottom:9px;border-radius:50%;background:${disc}"></i></span>`;
 /* Product cover: a brand asset (picture files of the brand kit, not the tinted logo) inside the circle. No assets in the kit = no Product type. */
 const hlProducts=b=>((b&&b.assets)||[]).filter(a=>a.file&&!a.tint);
+const hlSec=g=>String(g||'').trim()||'More';   // 2.47.0: the brand kit's own group names head the Product grid
 const HL_POS={up:-140,mid:0,down:140};   // Position of a Product cover: px above / below the middle of the circle
 const HL_DIMS=new Map();   // asset id -> width/height of its picture, so it can be fitted to the circle
 function hlDims(b,a){
@@ -69,7 +70,7 @@ const mLines=(h,str,o)=>{ const L=String(str||'').split('\n'); if(L.length<2) re
   const size=Math.min(...L.map(t=>h.measure(t||' ',o).size)), ms=L.map(t=>h.measure(t||' ',{...o,size}));
   return {w:Math.max(...ms.map(m=>m.w)),h:Math.round(Math.max(...ms.map(m=>m.h))+(L.length-1)*size*1.2),size}; };
 Studio.tool({
-  id:'highlight', title:'Highlight covers', fileName:'highlight',
+  id:'highlight', title:'Highlight covers', fileName:'highlight', frameLabel:'Circle crop', frameTip:'Circle crop: what Instagram shows of a cover', seeAll:'circles',
   safe:{top:0,bottom:0},
   pages:{min:1,max:12,start:4}, pageNoun:{one:'cover',many:'covers',set:'set of covers'},
   photos:{count:1}, sampleNote:'A photo cover fills the whole circle. Keep the important part in the middle.',
@@ -85,15 +86,15 @@ Studio.tool({
     {id:'weight',type:'seg',in:'style',label:'Line weight',options:[{v:'1.3',l:'Thin'},{v:'1.8',l:'Regular'},{v:'2.4',l:'Bold'}],default:'1.8',global:true},
     {id:'bg',type:'color',in:'style',label:'Background colour',default:null,auto:'Style colour',global:true},
     {id:'ink',type:'color',in:'style',label:'Icon and word colour',default:null,auto:'Style colour',global:true},
-    {id:'guide',type:'toggle',in:'style',label:'Show the circle Instagram crops to (preview only)',default:true,global:true},
+    {id:'guide',type:'toggle',in:'style',label:'Show the circle Instagram crops to (preview only)',default:true,global:true,frame:true},   // 2.55.0: switched by the top bar's frame button
     {id:'gThis',type:'note',in:'style',lead:true,label:'This cover'},
     {id:'kind',type:'seg',in:'style',lead:true,label:'Cover type',options:b=>[{v:'icon',l:'Icon'},{v:'word',l:'Word'},{v:'photo',l:'Photo'},...(hlProducts(b).length?[{v:'product',l:'Product'}]:[]),...(HL_EMO.length?[{v:'emoji',l:'Emoji'}]:[])],default:'icon'},
     /* 1.38.0: size and height of the product in the circle; 100 % and Middle draw it exactly as before */
     {id:'psize',type:'range',in:'style',lead:true,label:'Size',min:60,max:130,step:5,default:100,unit:'%',when:{field:'kind',is:'product'}},
     {id:'ppos',type:'seg',in:'style',lead:true,label:'Position',options:[{v:'up',l:'Higher'},{v:'mid',l:'Middle'},{v:'down',l:'Lower'}],default:'mid',when:{field:'kind',is:'product'}},
-    {id:'product',type:'seg',in:'style',lead:true,label:'Product',cols:3,options:b=>{ const l=hlProducts(b); return l.length?l.map(a=>({v:a.id,l:a.label,ic:`<img alt="" src="${b.base+(a.prev||a.file)}" style="width:44px;height:44px;object-fit:contain">`})):[{v:'',l:''}]; },default:b=>(hlProducts(b)[0]||{}).id||'',when:{field:'kind',is:'product'}},
-    {id:'icon',type:'seg',in:'style',lead:true,label:'Icon',cols:4,options:HL_ICONS.map(([v,l])=>({v,l,ic:hlIc(v)})),pageDefault:pg=>HL_ICONS[pg%HL_ICONS.length][0],when:{field:'kind',is:'icon'}},
-    {id:'emoji',type:'seg',in:'style',lead:true,label:'Emoji',cols:4,options:HL_EMO.length?HL_EMO.map(e=>({v:e[0],l:e[2],ic:hlEmoSvg(e)})):[{v:'',l:''}],pageDefault:pg=>(HL_EMO[pg%Math.max(1,HL_EMO.length)]||[''])[0],when:{field:'kind',is:'emoji'}},
+    {id:'product',type:'seg',in:'style',lead:true,label:'Product',cols:3,fold:6,foldNoun:'pictures',options:b=>{ const l=hlProducts(b); return l.length?l.map(a=>({v:a.id,l:a.label,sec:hlSec(a.group),ic:`<img alt="" loading="lazy" decoding="async" src="${b.base+(a.prev||a.file)}" style="width:44px;height:44px;object-fit:contain">`})):[{v:'',l:''}]; },default:b=>(hlProducts(b)[0]||{}).id||'',when:{field:'kind',is:'product'}},
+    {id:'icon',type:'seg',in:'style',lead:true,label:'Icon',cols:4,fold:8,foldNoun:'icons',options:HL_ICONS.map(([v,l])=>({v,l,ic:hlIc(v)})),pageDefault:pg=>HL_ICONS[pg%HL_ICONS.length][0],when:{field:'kind',is:'icon'}},
+    {id:'emoji',type:'seg',in:'style',lead:true,label:'Emoji',cols:4,fold:8,foldNoun:'emoji',options:HL_EMO.length?HL_EMO.map(e=>({v:e[0],l:e[2],ic:hlEmoSvg(e)})):[{v:'',l:''}],pageDefault:pg=>(HL_EMO[pg%Math.max(1,HL_EMO.length)]||[''])[0],when:{field:'kind',is:'emoji'}},
     {id:'word',type:'text',label:'Word on the cover',placeholder:b=>(b.phrases&&b.phrases.write)||'',when:{field:'kind',is:'word'}},
     {id:'sub',type:'text',label:'Small word under the icon',toggle:true,on:false,placeholder:b=>(b.phrases&&b.phrases.write)||'',when:{field:'kind',is:'icon'}}
   ],
