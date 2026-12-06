@@ -89,7 +89,7 @@ let names=process.argv.slice(2);
 try{ if(sh0('git rev-parse --is-shallow-repository').trim()==='true') console.log('NOTE: this clone is shallow; suites that read old file versions from git (photostory-styles, draw-edges) fail without history. Run: git fetch --unshallow'); }catch(_){}
 const dry=names.includes('--dry'); names=names.filter(n=>n!=='--dry');
 const why={};
-const SKIP=['run','_quiet','_saveflow-helpers','_supa','kit','shot','shot-stickers','shot-create','tapscan','tplthumbs','reelthumbs','look8','seed'];
+const SKIP=['run','_quiet','_saveflow-helpers','_supa','_shotwait','kit','shot','shot-stickers','shot-create','tapscan','tplthumbs','reelthumbs','look8','seed'];
 const TWINS=['home7','polish71','collage-grids','full','saved-versions','video-timeline','video','backgrounds','create-resize'];   // the whole-file versions of the PART files (home7-hub/-saved/-save, polish71-saved/-search/-bar, collage-grids-compat/-grids, and the SPLIT list below): --all runs the parts instead
 /* a suite that is too slow as one file (> ~120 s) has PART files: --changed/--quick/--all pick the parts, never the whole file; naming it (node tests/run.mjs full) still runs the whole file */
 const SPLIT={full:['full-phone-a','full-phone-b','full-desktop'],'saved-versions':['saved-versions-light','saved-versions-dark','saved-versions-desktop'],'video-timeline':['video-timeline-light','video-timeline-dark','video-timeline-misc'],

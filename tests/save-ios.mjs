@@ -188,6 +188,45 @@ for(const scheme of ['light','dark']){ const N='8. '+scheme+': ';
   ok(N+'a save kept on a tool page is sent from Home on the next visit',home&&api.db.designs.some(d=>d.name==='Second one'),{home,names:api.db.designs.map(d=>d.name)});
   await ctx.close(); }
 
+/* ---- 13. (2.63.0) Home's "waiting to go to the team" bar ---- */
+for(const scheme of ['light','dark']){ const N='13. '+scheme+': ';
+  const ctx=await b.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block',colorScheme:scheme});
+  const api=await supa(ctx); await realCloudPage(ctx,{config:CFG});
+  await ctx.addInitScript(()=>{ navigator.canShare=()=>true; navigator.share=async()=>{}; });
+  const pg=await ctx.newPage(); pg.on('pageerror',e=>errs.push(N+e.message));
+  await pg.goto(BASE+'tools/restock.html'); await pg.waitForFunction(()=>window.Studio&&Studio.debug,null,{polling:100});
+  await pg.setInputFiles('#pick',PHOTO); await pg.waitForFunction(()=>{ const p=Studio.debug.S.photos[0]; return p&&p.img&&!p.sample; },null,{polling:100});
+  await pg.tap('#barSave'); await pg.waitForTimeout(500); await chooseTeam(pg,'Phones'); await pg.fill('#teamName','Waiting one');
+  api.mode.offline=true; await pg.tap('#save');
+  await pg.waitForFunction(()=>document.getElementById('teamStatus').classList.contains('wait'),null,{timeout:30000,polling:100}).catch(()=>{});
+  await pg.waitForTimeout(300);
+  await pg.goto(BASE+'index.html'); await pg.waitForFunction(()=>window.Studio,null,{polling:100}); await pg.waitForTimeout(800);
+  let h=await pg.evaluate(()=>{ const b=document.getElementById('obxBar'); return {shown:!b.hidden,title:document.getElementById('obxTitle').textContent,sub:document.getElementById('obxSub').textContent,
+    go:document.getElementById('obxGo').getBoundingClientRect().height,info:document.getElementById('obxInfo').getBoundingClientRect().height,sw:document.documentElement.scrollWidth}; });
+  ok(N+'Home shows "1 design not sent yet" with Send now',h.shown&&h.title==='1 design not sent yet'&&h.go>=44&&h.info>=44&&h.sw<=390,h);
+  await pg.tap('#obxInfo'); await pg.waitForSelector('dialog[open] .obx-list li',{timeout:5000}).catch(()=>{});
+  await pg.waitForFunction(()=>!document.getAnimations().some(a=>a.playState==='running'),null,{timeout:3000,polling:100}).catch(()=>{});
+  const dl=await pg.evaluate(()=>{ const d=document.querySelector('dialog[open]'); if(!d) return null; const r=d.getBoundingClientRect(); return {r:[r.top,r.bottom,r.left,r.right].map(Math.round),items:[...d.querySelectorAll('.obx-list li')].map(li=>li.querySelector('b').textContent),fits:r.top>=0&&r.bottom<=845&&r.left>=0&&r.right<=391}; });
+  ok(N+'tapping it lists the waiting design in a sheet that fits the screen',dl&&dl.items.join()==='Waiting one'&&dl.fits,dl);
+  if(scheme==='light'){
+    await pg.tap('dialog[open] [data-obxdel]'); await pg.waitForTimeout(400);
+    const conf=await pg.evaluate(()=>{ const ds=[...document.querySelectorAll('dialog[open]')]; return ds.length?ds[ds.length-1].querySelector('h3').textContent:''; });
+    ok(N+'Remove asks first',/Remove “Waiting one”/.test(conf),conf);
+    await pg.evaluate(()=>{ const ds=[...document.querySelectorAll('dialog[open]')]; ds[ds.length-1].querySelector('#obxNo').click(); });
+    await pg.waitForTimeout(300);
+    ok(N+'Keep it keeps it',JSON.parse(await pg.evaluate(()=>localStorage.getItem('studio:outbox:1stchoice')||'[]')).length===1);
+    await pg.evaluate(()=>{ const d=document.querySelector('dialog[open]'); if(d) d.querySelector('#obxClose').click(); }); await pg.waitForTimeout(300);
+  } else { await pg.evaluate(()=>{ const d=document.querySelector('dialog[open]'); if(d) d.querySelector('#obxClose').click(); }); await pg.waitForTimeout(300); }
+  /* Send now, still offline: it stays, in words */
+  await pg.tap('#obxGo'); await pg.waitForTimeout(1500);
+  h=await pg.evaluate(()=>({shown:!document.getElementById('obxBar').hidden,toast:(document.getElementById('planToast')||{}).textContent||''}));
+  ok(N+'Send now with no signal: it stays, and says so',h.shown&&/stays on this phone/.test(h.toast),h);
+  api.mode.offline=false;
+  await pg.tap('#obxGo');
+  const gone=await pg.waitForFunction(()=>document.getElementById('obxBar').hidden,null,{timeout:20000,polling:200}).then(()=>true,()=>false);
+  ok(N+'Send now online: sent, the bar goes, the design is in the team',gone&&api.db.designs.some(d=>d.name==='Waiting one'),{gone,names:api.db.designs.map(d=>d.name)});
+  await ctx.close(); }
+
 ok('no page errors',errs.length===0,errs.slice(0,3));
 await b.close();
 console.log(res.join('\n')); const f=res.filter(x=>x.startsWith('FAIL')).length;

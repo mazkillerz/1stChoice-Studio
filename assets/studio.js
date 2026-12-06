@@ -563,7 +563,7 @@ function outboxFlush(brand,o){ if(obxBusy) return obxBusy; if(!outboxList(brand)
         try{ await C.saveDesign({...x,onProgress:o&&o.onProgress}); outboxDrop(brand,m.id); sent++; if(!(o&&o.quiet)) ((o&&o.toast)||planToast)('“'+(m.name||'Your design')+'” is now saved to the team.'); }
         catch(e){ if(e&&e.offline) break; const l=outboxList(brand); const r=l.find(y=>y.id===m.id); if(r){ r.err=String(e&&e.message||e).slice(0,160); r.tries=(r.tries||0)+1; outboxSetList(brand,l); } } } }
     catch(_){}
-    finally{ obxBusy=null; } return sent; })(); }
+    finally{ obxBusy=null; } if(sent&&o&&o.onSent) try{ o.onSent(sent); }catch(_){} return sent; })(); }
 /* every page calls this once with its brand: sends what is waiting a moment after start, when the connection comes back, and when the app comes back to the front */
 function outboxAuto(brand,o){ if(!brand) return; const go=()=>{ if(outboxList(brand).length&&!document.hidden) outboxFlush(brand,o); };
   setTimeout(go,2500); window.addEventListener('online',()=>setTimeout(go,800)); document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') setTimeout(go,1200); }); }
@@ -2914,7 +2914,32 @@ async function home(){
   const firstRun=!store('studio:welcome')&&!usedBefore();   // a device that never used Studio (checked before anything is stored)
   cloud().catch(()=>{});   /* 2.26.0 faststart: config.js + cloud.js travel while the brand kit loads (the Calendar row waits for them) */
   const B=await useBrand(null,{noFontWait:true}); const $=id=>document.getElementById(id);
-  outboxAuto(B.id);   // 2.62.0: team saves kept on this device go out by themselves
+  outboxAuto(B.id,{onSent:()=>loadSaved(true)});   // 2.62.0: team saves kept on this device go out by themselves
+  /* 2.63.0: Home's "N designs waiting to go to the team" bar (placeholder #obxBar in index.html): Send now, and a sheet with each one */
+  let obxSending=false;
+  function obxPaint(){ const bar=$('obxBar'); if(!bar) return; const l=outboxList(B.id); bar.hidden=!l.length; if(!l.length) return;
+    const n=l.length, bad=l.some(x=>x.err);
+    $('obxTitle').textContent=(n===1?'1 design':n+' designs')+' not sent yet';
+    if(!obxSending) $('obxSub').textContent=bad?'The team has not taken '+(n===1?'it':'one')+'. Tap to see why.':navigator.onLine===false?(n===1?'It goes':'They go')+' to the team when the connection is back.':(n===1?'It goes':'They go')+' to the team by '+(n===1?'itself':'themselves')+', or tap Send now.';
+    $('obxGo').disabled=obxSending; $('obxGo').textContent=obxSending?'Sending…':'Send now'; }
+  async function obxSend(){ if(obxSending) return; obxSending=true; obxPaint(); $('obxSub').textContent='Sending…';
+    const n=await outboxFlush(B.id,{onProgress:x=>{ $('obxSub').textContent=saveWord(x); },onSent:()=>loadSaved(true)});
+    obxSending=false; obxPaint(); const left=outboxList(B.id).length;
+    if(left) planToast(n?n+' sent. '+left+' still waiting.':navigator.onLine===false?'Still no connection. It stays on this '+devWord()+'.':'It could not be sent yet. It stays on this '+devWord()+'.'); haptic&&haptic(left?'warn':'success'); }
+  function obxDetails(){ const l=outboxList(B.id); if(!l.length) return;
+    const when=t=>{ const m=Math.round((Date.now()-t)/60000); return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' d ago'; };
+    const d=dialog(`<div class="dlg-body obx-dlg"><h3>Waiting to go to the team</h3><p class="small">These were saved on this ${devWord()} while the team could not be reached. They go by themselves when the connection is back.</p>
+      <ul class="obx-list">${l.map(x=>`<li data-obx="${esc(x.id)}"><span class="obx-n"><b dir="auto">${esc(x.name||'Untitled')}</b><span class="small">${esc((TOOLS[x.tool]&&TOOLS[x.tool].title)||x.tool||'')} · <bdi>${when(x.at)}</bdi>${x.update?' · update':''}</span>${x.err?`<span class="small obx-err">${esc(x.err)}</span>`:''}</span><button type="button" class="link danger" data-obxdel="${esc(x.id)}">Remove</button></li>`).join('')}</ul>
+      <div class="dlg-actions"><button type="button" class="mini" id="obxClose">Done</button><button type="button" class="btn" id="obxSendAll">Send now</button></div></div>`);
+    d.querySelector('#obxClose').onclick=()=>d.close();
+    d.querySelector('#obxSendAll').onclick=()=>{ d.close(); obxSend(); };
+    d.querySelectorAll('[data-obxdel]').forEach(b=>b.onclick=()=>{ const id=b.dataset.obxdel, it=outboxList(B.id).find(x=>x.id===id); if(!it) return;
+      const c=dialog(`<div class="dlg-body"><h3>Remove “${esc(it.name||'Untitled')}” from this ${devWord()}?</h3><p class="small">It has not reached the team, so the team will not get it. Its draft stays in Continue editing on this ${devWord()}.</p>
+        <div class="dlg-actions"><button type="button" class="mini" id="obxNo">Keep it</button><button type="button" class="btn danger" id="obxYes">Remove</button></div></div>`);
+      c.querySelector('#obxNo').onclick=()=>c.close();
+      c.querySelector('#obxYes').onclick=()=>{ outboxDrop(B.id,id); c.close(); d.close(); if(outboxList(B.id).length) setTimeout(obxDetails,300); }; }); }
+  if($('obxBar')){ obxPaint(); document.addEventListener('studio:outbox',obxPaint); window.addEventListener('online',obxPaint); window.addEventListener('offline',obxPaint);
+    $('obxGo').addEventListener('click',obxSend); $('obxInfo').addEventListener('click',obxDetails); }
   const NX=null;   /* 2.4.0: the New Studio look preview was archived (_archive/next-preview); kept as null so old hooks read as off */
   /* saved designs + account: declared first because the search can read them before the team list has loaded */
   let all=[], cols=[], filter='all', findQ='', me=null, member=false, owner=false, loading=null, loadedFor=undefined, C=null, cloudNote='', loadRun=0, slowT=0;   // cloudNote: the offline / slow note on show (1.46.0)
