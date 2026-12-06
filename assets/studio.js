@@ -13,7 +13,7 @@ const PHOTO_MAX_PX=12e6; // a photo is kept at full quality up to 12 megapixels 
 const LS_OK=(()=>{ try{ return 'letterSpacing' in document.createElement('canvas').getContext('2d'); }catch(_){ return false; } })();
 const PIN=new Path2D("M128 16a88.1 88.1 0 0 0-88 88c0 75.3 80 132.17 83.41 134.55a8 8 0 0 0 9.18 0C136 236.17 216 179.3 216 104a88.1 88.1 0 0 0-88-88Zm0 56a32 32 0 1 1-32 32a32 32 0 0 1 32-32Z");
 /* Studio's version: semantic (fix = 0.1.1, feature = 0.2.0). The What's New page (whats-new.html) shows the notes from studio-notes/changelog.md. */
-const VERSION='2.65.0';
+const VERSION='2.66.0';
 const ROOT=(document.currentScript&&document.currentScript.src)?document.currentScript.src.replace(/assets\/studio\.js.*$/,''):'../';
 const BRANDS={};
 /* installable app: the service worker caches the app shell (never Supabase calls) */
@@ -554,18 +554,37 @@ async function outboxPut(o){ const id=o.id||o.newId; if(!id||!o.brand) return fa
   if(!(await idb.put('outbox:'+id,keep))) return false;
   const l=outboxList(o.brand).filter(x=>x.id!==id); l.unshift({id,tool:o.tool,name:o.name,at:Date.now(),update:!!o.id}); outboxSetList(o.brand,l); return true; }
 function outboxDrop(brand,id){ const l=outboxList(brand); if(!l.some(x=>x.id===id)) return; outboxSetList(brand,l.filter(x=>x.id!==id)); idb.del('outbox:'+id); }
+/* 2.66.0: write-ahead. Every team save is put in the outbox BEFORE it is sent and taken out when the team has it, so a save cut off by
+   leaving the page (closing Safari, the phone killing the tab) is finished by the next page that opens. While a page is sending, it marks
+   its entries with a heartbeat (beat, every 5 s); other pages leave an entry alone while its beat is fresh, so one save is never sent
+   twice at the same time (two saves of one design at once could tidy away each other's photos). */
+const obxLive=new Set(); let obxBeatT=0;
+const obxFresh=x=>!!x&&!!x.beat&&Date.now()-x.beat<15000;
+function obxBeat(brand){ clearInterval(obxBeatT); if(!obxLive.size) return; const tick=()=>{ const l=outboxList(brand); let ch=false; l.forEach(x=>{ if(obxLive.has(x.id)){ x.beat=Date.now(); ch=true; } }); if(ch) try{ localStorage.setItem(OBX(brand),JSON.stringify(l)); }catch(_){} };
+  tick(); obxBeatT=setInterval(tick,5000); }
+/* send one team save with write-ahead; a connection failure leaves it in the outbox and throws {queued:true} with words for the Save sheet */
+async function teamSend(C,args){ const id=args.id||args.newId, brand=args.brand; let ahead=false;
+  if(id){ ahead=!!(await outboxPut(args)); if(ahead){ obxLive.add(id); obxBeat(brand); } }
+  try{ const out=await C.saveDesign(args); outboxDrop(brand,id); if(out&&out!==id) outboxDrop(brand,out); return out; }
+  catch(err){ if(err&&err.offline&&(ahead||await outboxPut(args))){ const e=new Error('No connection right now. It is kept on this '+devWord()+' and goes to the team by itself when the connection is back.'); e.queued=true; e.cause=err; throw e; }
+    if(ahead) outboxDrop(brand,id); throw err; }
+  finally{ if(id){ obxLive.delete(id); const l=outboxList(brand), r=l.find(x=>x.id===id); if(r&&r.beat){ delete r.beat; outboxSetList(brand,l); } obxBeat(brand); } } }
 let obxBusy=null;
 /* send what is waiting; resolves to the number sent. A connection error stops the run (the rest waits); any other error is kept on the row. */
-function outboxFlush(brand,o){ if(obxBusy) return obxBusy; if(!outboxList(brand).length||navigator.onLine===false) return Promise.resolve(0);
+function outboxFlush(brand,o){ if(obxBusy) return obxBusy; if(!outboxWaiting(brand).length||navigator.onLine===false) return Promise.resolve(0);
   return obxBusy=(async()=>{ let sent=0;
     try{ const C=await cloud(); if(!(await C.session())||!(await (C.checkMember||C.isMember)())) return 0;
-      for(const m of outboxList(brand)){ const x=await idb.get('outbox:'+m.id); if(!x){ outboxDrop(brand,m.id); continue; }
+      for(const m of outboxList(brand)){ if(obxLive.has(m.id)||obxFresh(m)) continue;   // being sent by this page, or by another one right now
+        const x=await idb.get('outbox:'+m.id); if(!x){ outboxDrop(brand,m.id); continue; }
         try{ await C.saveDesign({...x,onProgress:o&&o.onProgress}); outboxDrop(brand,m.id); sent++; if(!(o&&o.quiet)) ((o&&o.toast)||planToast)('“'+(m.name||'Your design')+'” is now saved to the team.'); }
         catch(e){ if(e&&e.offline) break; const l=outboxList(brand); const r=l.find(y=>y.id===m.id); if(r){ r.err=String(e&&e.message||e).slice(0,160); r.tries=(r.tries||0)+1; outboxSetList(brand,l); } } } }
     catch(_){}
     finally{ obxBusy=null; } if(sent&&o&&o.onSent) try{ o.onSent(sent); }catch(_){} return sent; })(); }
 /* every page calls this once with its brand: sends what is waiting a moment after start, when the connection comes back, and when the app comes back to the front */
-function outboxAuto(brand,o){ if(!brand) return; const go=()=>{ if(outboxList(brand).length&&!document.hidden) outboxFlush(brand,o); };
+const outboxWaiting=brand=>outboxList(brand).filter(x=>!obxLive.has(x.id)&&!obxFresh(x));   // 2.66.0: what is really waiting (not being sent right now)
+function outboxAuto(brand,o){ if(!brand) return; let again=0;
+  const go=()=>{ clearTimeout(again); if(document.hidden) return; if(outboxWaiting(brand).length) outboxFlush(brand,o);
+    else if(outboxList(brand).some(x=>!obxLive.has(x.id)&&obxFresh(x))) again=setTimeout(go,16000); };   // another page was sending it a moment ago: look again once its beat is old
   setTimeout(go,2500); window.addEventListener('online',()=>setTimeout(go,800)); document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') setTimeout(go,1200); }); }
 function planToast(msg){ let t=document.getElementById('planToast'); if(!t){ t=document.createElement('div'); t.id='planToast'; t.className='toast'; t.setAttribute('role','status'); document.body.appendChild(t); }
   t.textContent=msg; t.classList.add('show'); clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('show'),2600); }
@@ -1821,9 +1840,9 @@ async function tool(cfg){
     /* 2.61.0: a new design keeps the id of a try that did not finish, so tapping Save again updates that row instead of making a copy */
     if(!target&&!retryNew) retryNew=newDesignId();
     const args={id:target,newId:target?undefined:retryNew,brand:B.id,tool:cfg.id,name,kind:kindOut,recipe:campaignStamp(cfg.id,r),photos,thumb,collections:cols,author:whoNow(),format:cfg.id==='highlight'?'cover':fmtFromSize(W,H),onProgress:x=>{ if(o.onProgress) o.onProgress(x); }};
-    let id; try{ id=await C.saveDesign(args); }
-    catch(err){ if(err&&err.offline&&await outboxPut(args)){ markSaved(); queuedId=args.id||args.newId; const e=new Error('No connection right now. It is kept on this '+devWord()+' and goes to the team by itself when the connection is back.'); e.queued=true; throw e; } throw err; }   // 2.62.0: the team outbox
-    retryNew=null; outboxDrop(B.id,id);
+    let id; try{ id=await teamSend(C,args); }   // 2.62.0 outbox, 2.66.0 write-ahead
+    catch(err){ if(err&&err.queued){ markSaved(); queuedId=args.id||args.newId; } throw err; }
+    retryNew=null;
     let fresh=await C.getDesign(id); (fresh.recipe.photoPaths||[]).forEach((p,i)=>{ if(p&&S.photos[i]){ S.photos[i].path=p; S.photos[i].changed=false; } });
     /* the collections are checked on the saved design itself: any that did not go in are tried once more */
     const lacks=()=>{ const have=new Set((fresh.collectionNames||[]).map(n=>String(n).trim())); return cols.map(n=>String(n).trim()).filter(n=>n&&!have.has(n)); };
@@ -2917,7 +2936,7 @@ async function home(){
   outboxAuto(B.id,{onSent:()=>loadSaved(true)});   // 2.62.0: team saves kept on this device go out by themselves
   /* 2.63.0: Home's "N designs waiting to go to the team" bar (placeholder #obxBar in index.html): Send now, and a sheet with each one */
   let obxSending=false;
-  function obxPaint(){ const bar=$('obxBar'); if(!bar) return; const l=outboxList(B.id); bar.hidden=!l.length; if(!l.length) return;
+  function obxPaint(){ const bar=$('obxBar'); if(!bar) return; const l=outboxWaiting(B.id); bar.hidden=!l.length; if(!l.length) return;
     const n=l.length, bad=l.some(x=>x.err);
     $('obxTitle').textContent=(n===1?'1 design':n+' designs')+' not sent yet';
     if(!obxSending) $('obxSub').textContent=bad?'The team has not taken '+(n===1?'it':'one')+'. Tap to see why.':navigator.onLine===false?(n===1?'It goes':'They go')+' to the team when the connection is back.':(n===1?'It goes':'They go')+' to the team by '+(n===1?'itself':'themselves')+', or tap Send now.';
@@ -4144,7 +4163,7 @@ async function home(){
 }
 
 /* helpers shared with the experimental area (lab/) so it reuses the same photo loading, fonts and dialogs */
-const lab={saveWord,outboxPut,outboxDrop,outboxList,outboxFlush,outboxAuto,newDesignId,goBack,leaveTo,coverFlat,healCover,sameNameCheck,ROOT,assetPrevUrl,recentColours,addRecentColour,loadFile,isPhotoFile,isHeic,dialog,store,idb,esc,canvasBlob,stepDown,MORE_FONTS,ensureFont,brandFonts,brandAssets,brandTextFills,listedAssets,assetUrl,SHAPES,
+const lab={saveWord,teamSend,outboxWaiting,outboxPut,outboxDrop,outboxList,outboxFlush,outboxAuto,newDesignId,goBack,leaveTo,coverFlat,healCover,sameNameCheck,ROOT,assetPrevUrl,recentColours,addRecentColour,loadFile,isPhotoFile,isHeic,dialog,store,idb,esc,canvasBlob,stepDown,MORE_FONTS,ensureFont,brandFonts,brandAssets,brandTextFills,listedAssets,assetUrl,SHAPES,
   cloud,ensureMember,shareFiles,draftBase,listDrafts,removeDraft,DRAFT_CAP,devWord,TOOLS,toolPage,ICON,brandPalette,haptic,celebrate,fresh,lockScroll,getPins,setPin,movePin,
   brand:()=>BRAND, logo:()=>LOGO, unlocked:()=>store('studio:lab')==='1', lock:()=>store('studio:lab',null)};
 window.Studio={goBack,leaveTo,ideaBack,ideaPending,ideaKeep,postPending,postKeep,shapeOf,fmtFromSize,planDesign,nav:NAV,lazy,loadScript,campaignRecipe,campaignStamp,version:VERSION,phrasesApproved,tool,home,registerBrand,registerPack,packSeason,useBrand,tokens,flags,lab,normText,normMap,groundField,brandList:window.Studio&&window.Studio.brandList||[],W,H};

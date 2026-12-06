@@ -33,6 +33,8 @@ const real=pg=>pg.evaluate(()=>Studio.debug.S.photos.filter(p=>p.img&&!p.sample)
 const fdb=pg=>pg.evaluate(()=>JSON.parse(localStorage.getItem('fakecloud')));
 const gridNames=(pg,sel='#savedGrid')=>pg.$$eval(sel+' .sv-card .sv-txt b',l=>l.map(x=>x.textContent));
 const fresh=async(pg,url='index.html')=>{ await pg.goto(BASE+'index.html'); await pg.evaluate(()=>localStorage.clear()); await pg.goto(BASE+url); await pg.waitForTimeout(900); };   // clear = seeded again on the next load
+/* 2.61.0: the team save runs side by side with the picture, so it can finish first: wait until the picture's tick and the Save button are back too */
+const afterSave=pg=>pg.waitForFunction(()=>{ const d=document.getElementById('doneBox'), s=document.getElementById('save'); return d&&!d.hidden&&s&&!s.hidden; },null,{timeout:8000}).catch(()=>{});
 const homeShown=pg=>pg.evaluate(()=>{ const v=el=>{ const e=document.getElementById(el); return !!e&&!e.hidden&&e.getClientRects().length>0; }; return {home:v('homeView'),saved:v('saved')}; });
 
 if(part('hub')) for(const vp of [PHONE,DESK]){
@@ -333,7 +335,7 @@ if(part('save')) { const vp=PHONE, N='phone: ', ctx=await mk(vp); const pg=await
   ok(N+'two picked: the button reads "Save to 2 collections"',(await pg.textContent('#saveTxt')).trim()==='Save to 2 collections',await pg.textContent('#saveTxt'));
   await pg.tap('#save');
   for(let i=0;i<60&&!dls.length;i++) await pg.waitForTimeout(300);
-  await pg.waitForFunction(()=>/Saved to the team/.test(document.getElementById('teamStatus').textContent),null,{timeout:20000}).catch(()=>{});
+  await pg.waitForFunction(()=>/Saved to the team/.test(document.getElementById('teamStatus').textContent),null,{timeout:20000}).catch(()=>{}); await afterSave(pg);
   let size=''; if(dls[0]){ const f=os.tmpdir()+'/h7-'+dls[0].suggestedFilename(); await dls[0].saveAs(f); size=pngSize(f); }
   ok(N+'one tap on Save makes the 2× PNG (2160×3840)',dls.length===1&&size==='2160x3840',dls.length+' · '+size);
   ok(N+'the done box says "Saved!"',await pg.isVisible('#doneBox')&&(await pg.textContent('#doneTitle')).trim()==='Saved!',await pg.textContent('#doneTitle'));
@@ -356,13 +358,13 @@ if(part('save')) { const vp=PHONE, N='phone: ', ctx=await mk(vp); const pg=await
   ok(N+'the design\'s own collections are preselected',JSON.stringify(await pg.$$eval('#teamCols .chip[data-col][aria-pressed="true"]',l=>l.map(c=>c.dataset.col).sort()))==='["Restocks","Spring"]');
   const nBefore=Object.keys((await fdb(pg)).designs).length; dls.length=0;
   await pg.tap('#save'); for(let i=0;i<60&&!dls.length;i++) await pg.waitForTimeout(300);
-  await pg.waitForFunction(()=>/Saved to the team/.test(document.getElementById('teamStatus').textContent),null,{timeout:20000}).catch(()=>{});
+  await pg.waitForFunction(()=>/Saved to the team/.test(document.getElementById('teamStatus').textContent),null,{timeout:20000}).catch(()=>{}); await afterSave(pg);
   ok(N+'Save & update changes the same design (no extra one) and makes a picture',Object.keys((await fdb(pg)).designs).length===nBefore&&dls.length===1&&/Saved to the team/.test(await pg.textContent('#teamStatus')||''));
   /* the bar Save, tapped again while the sheet is open, saves */
   await fresh(pg,'tools/restock.html'); await pg.setInputFiles('#pick',[S+'pair.jpg']); await pg.waitForTimeout(1500); dls.length=0;
   await sheetOpen(); await teamReady(); await pg.tap('#teamCols [data-col="Restocks"]');
   await pg.tap('#barSave'); for(let i=0;i<60&&!dls.length;i++) await pg.waitForTimeout(300);
-  await pg.waitForFunction(()=>/Saved to the team/.test(document.getElementById('teamStatus').textContent),null,{timeout:20000}).catch(()=>{});
+  await pg.waitForFunction(()=>/Saved to the team/.test(document.getElementById('teamStatus').textContent),null,{timeout:20000}).catch(()=>{}); await afterSave(pg);
   ok(N+'bar Save again while the sheet is open saves (picture + team)',dls.length===1&&await pg.isVisible('#doneBox')&&/Saved to the team/.test(await pg.textContent('#teamStatus')||''));
   /* "Only save to the team (no picture)" */
   await fresh(pg,'tools/restock.html'); await pg.setInputFiles('#pick',[S+'pair.jpg']); await pg.waitForTimeout(1500); dls.length=0;
@@ -396,7 +398,7 @@ if(part('save')) { const vp=DESK, N='desktop: ', ctx=await mk(vp); const pg=awai
   ok(N+'Phone + Team: name ready, Restocks picked',await pg.isChecked('#teamOn')&&/^Restock – /.test(await pg.inputValue('#teamName'))&&await pg.getAttribute('#teamCols .chip[data-col="Restocks"]','aria-pressed')==='true');
   ok(N+'the button reads Save to “Restocks”',(await pg.textContent('#saveTxt')).trim()==='Save to “Restocks”');
   await pg.click('#save'); for(let i=0;i<60&&!dls.length;i++) await pg.waitForTimeout(300);
-  await pg.waitForFunction(()=>/Saved to the team/.test(document.getElementById('teamStatus').textContent),null,{timeout:20000}).catch(()=>{});
+  await pg.waitForFunction(()=>/Saved to the team/.test(document.getElementById('teamStatus').textContent),null,{timeout:20000}).catch(()=>{}); await afterSave(pg);
   let size=''; if(dls[0]){ const f=os.tmpdir()+'/h7d-'+dls[0].suggestedFilename(); await dls[0].saveAs(f); size=pngSize(f); }
   const fresh1=Object.values((await fdb(pg)).designs).filter(d=>!/^seed\d/.test(d.id));
   ok(N+'one click saves the 2× PNG and the design to the team',dls.length===1&&size==='2160x3840'&&fresh1.length===1&&fresh1[0].cols.includes('Restocks')&&await pg.isVisible('#doneBox'),{n:dls.length,size,cols:fresh1.map(d=>d.cols)});

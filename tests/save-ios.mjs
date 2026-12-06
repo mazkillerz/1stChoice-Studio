@@ -258,6 +258,26 @@ for(const scheme of ['light','dark']){ const N='13. '+scheme+': ';
   ok('15. ...back online: the video edits reach the team by themselves',api.db.designs.length===n0+1&&api.db.designs.some(d=>d.tool==='video'),api.db.designs.map(d=>d.tool));
   await ctx.close(); }
 
+/* ---- 16. (2.66.0) leaving the page mid-save: the next page finishes it ---- */
+{ const N='16. ';
+  const ctx=await b.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+  const api=await supa(ctx); await realCloudPage(ctx,{config:{...CFG,stallMs:60000}});
+  await ctx.addInitScript(()=>{ navigator.canShare=()=>true; navigator.share=async()=>{}; });
+  const pg=await ctx.newPage(); pg.on('pageerror',e=>errs.push(N+e.message));
+  await pg.goto(BASE+'tools/restock.html'); await pg.waitForFunction(()=>window.Studio&&Studio.debug,null,{polling:100});
+  await pg.setInputFiles('#pick',PHOTO); await pg.waitForFunction(()=>{ const p=Studio.debug.S.photos[0]; return p&&p.img&&!p.sample; },null,{polling:100});
+  await pg.tap('#barSave'); await pg.waitForTimeout(500); await chooseTeam(pg,'Phones'); await pg.fill('#teamName','Left mid-save');
+  api.mode.stallUploads=1; await pg.tap('#save');
+  await pg.waitForFunction(()=>/Sending/.test(document.getElementById('teamStatus').textContent),null,{timeout:20000,polling:100}).catch(()=>{});
+  const mid=await pg.evaluate(()=>JSON.parse(localStorage.getItem('studio:outbox:1stchoice')||'[]'));
+  ok(N+'while it sends, the save is already kept on the phone (with a heartbeat)',mid.length===1&&!!mid[0].beat,mid);
+  const t=Date.now(); await pg.goto(BASE+'index.html'); await pg.waitForFunction(()=>window.Studio,null,{polling:100}); await pg.waitForTimeout(600);
+  const bar0=await pg.evaluate(()=>!document.getElementById('obxBar').hidden);
+  ok(N+'Home does not send it while the beat is fresh (no double send)',!bar0&&api.db.designs.length===0,{bar0,rows:api.db.designs.length});
+  const done=await pg.waitForFunction(()=>!localStorage.getItem('studio:outbox:1stchoice'),null,{timeout:45000,polling:500}).then(()=>true,()=>false);
+  ok(N+'...then Home finishes it by itself: one design in the team with its photo',done&&api.db.designs.filter(d=>d.name==='Left mid-save').length===1,{done,s:Math.round((Date.now()-t)/1000),names:api.db.designs.map(d=>d.name)});
+  await ctx.close(); }
+
 ok('no page errors',errs.length===0,errs.slice(0,3));
 await b.close();
 console.log(res.join('\n')); const f=res.filter(x=>x.startsWith('FAIL')).length;

@@ -618,9 +618,9 @@ async function teamSave1(o){ o=o||{};
   /* 2.65.0: a new design keeps the id of a try that did not finish (never a copy); a save with no signal waits in the outbox */
   if(!target&&!crRetry) crRetry=L.newDesignId?L.newDesignId():null;
   const args={id:target,newId:target?undefined:crRetry||undefined,brand:B.id,tool:TOOL,name,kind:kindOut,recipe:Studio.campaignStamp(TOOL,{v:1,kind:'board',doc,imgs}),photos,thumb:await thumbBlob(),collections:cols,author:whoNow(),format:docFormat(doc),onProgress:o.onProgress};
-  let id; try{ id=await C.saveDesign(args); }
-  catch(err){ if(err&&err.offline&&L.outboxPut&&await L.outboxPut(args)){ crQueued=args.id||args.newId; const e=new Error('No connection right now. It is kept on this '+L.devWord()+' and goes to the team by itself when the connection is back.'); e.queued=true; throw e; } throw err; }
-  crRetry=null; if(L.outboxDrop) L.outboxDrop(B.id,id);
+  let id; try{ id=await L.teamSend(C,args); }   // 2.66.0: write-ahead (a save cut off by leaving is finished next time)
+  catch(err){ if(err&&err.queued) crQueued=args.id||args.newId; throw err; }
+  crRetry=null;
   if(tpl&&o.kind==='template'&&!st.design) return {id,name,kind:kindOut};   // a template saved from a draft: keep working on the draft
   const fresh=await C.getDesign(id); (fresh.recipe.photoPaths||[]).forEach((p,i)=>{ if(p&&imgs[i]) st.paths.set(imgs[i],p); });
   for(const im of imgs){ if(!st.blobs.has(im)){ const b=await blobOf(im); if(b) st.blobs.set(im,b); } }

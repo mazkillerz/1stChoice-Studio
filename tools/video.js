@@ -442,9 +442,8 @@ async function teamSave(o){
   const name=nameNow(), recipe=clone(st.R); recipe.v=2; recipe.kind='video'; recipe.brand=st.B.id;
   const target=st.design?st.design.id:null; if(!target&&!st.retryId&&L.newDesignId) st.retryId=L.newDesignId();
   const args={id:target,newId:target?undefined:st.retryId||undefined,brand:st.B.id,tool:TOOL,name,kind:'design',recipe,photos:[],thumb:await thumbBlob(),collections:cols,format:'story',onProgress:o.onProgress};
-  let id; try{ id=await C.saveDesign(args); }
-  catch(err){ if(err&&err.offline&&L.outboxPut&&await L.outboxPut(args)){ const e=new Error('No connection right now. It is kept on this '+L.devWord()+' and goes to the team by itself when the connection is back.'); e.queued=true; throw e; } throw err; }
-  st.retryId=null; if(L.outboxDrop) L.outboxDrop(st.B.id,id);
+  const id=await L.teamSend(C,args);   // 2.66.0: write-ahead + outbox
+  st.retryId=null;
   st.design={id,name,collections:cols}; st.base=cur(); history.replaceState(null,'',location.pathname+'?design='+id); syncStatus(); if(st.draftId) writeDraft(true);
   Studio.ideaBack(id,C);   // 2.43.0: made from an idea
   return id;
