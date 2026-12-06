@@ -13,28 +13,36 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
-## 2.62.0 · 6 Dec 2026
+## 2.64.0 · 6 Dec 2026
+See what has not reached the team yet, and send it.
+
+### Not sent yet? Home tells you
+type: feature
+When a design is waiting on this phone to go to the team, Home shows “1 design not sent yet” at the top, with Send now. Tap the words to see each one: its name, tool and when it was saved, and if the team turned one down, why. From there you can send them all, or remove one from this phone (it asks first, and its draft stays in Continue editing). The bar goes away by itself once everything is in the team.
+![after](assets/whatsnew/2.64.0-waiting-after.jpg)
+
+## 2.63.0 · 6 Dec 2026
 No signal? The design waits on your phone and goes to the team by itself.
 
 ### No signal? Your design waits on the phone
 type: feature
 When a team save cannot reach the team (no signal, far too slow), the design is kept on this phone with its photos, and the Save sheet says so: “No connection right now. It is kept on this phone and goes to the team by itself when the connection is back.” It is sent when the signal comes back, when you open Studio again, or when you come back to the app, and a note says when it is in. Saving the same design again later never makes a copy.
 
-## 2.61.0 · 6 Dec 2026
+## 2.62.0 · 6 Dec 2026
 A cut-off save tries again by itself, and never makes a copy.
 
 ### Saving picks itself up after another app
 type: fix
 If the phone goes to another app or the lock screen while saving to the team, and the connection is cut off, Studio now tries once more by itself when you come back (“The connection was cut off. Trying again…”). A new design gets its place in the team before the first try, so a second try, or tapping Save again, fills the same design. It never makes a copy.
 
-## 2.60.0 · 6 Dec 2026
+## 2.61.0 · 6 Dec 2026
 The team save starts while the share sheet is still open.
 
 ### The team save starts while the share sheet is open
 type: improve
 With Phone + Team, the design now starts going to the team as soon as the picture is made, side by side with the share sheet. It used to wait until the sheet closed, so on an iPhone it often had not started yet when you went on to Instagram. Now it is usually done before you close the sheet. Taps are the same: Save, choose Phone + Team, Save.
 
-## 2.59.0 · 6 Dec 2026
+## 2.60.0 · 6 Dec 2026
 Team saves on iPhone: no more endless spinner.
 
 ### Team saves no longer hang on iPhone
@@ -44,6 +52,12 @@ Saving to the team on an iPhone could spin on “Saving to the team…” and ne
 ### See how far a team save got
 type: improve
 While it saves to the team, the Save sheet now says what it is doing: “Sending the photo · 45%…”, “Sending the cover…”, then “Saved to the team”. Same in Create and the Video editor. If the phone cannot make the picture (out of memory), it says so in words instead of waiting.
+## 2.59.0 · 6 Dec 2026
+Got Talent: November's winners carousel and two stories to warm people up, ready in Saved.
+
+### November's Got Talent winners
+type: feature
+In Saved → Posts: "Got Talent · November winners", all 7 slides in one design: cover, the five winners with their place (المركز الأول to الخامس) under the frame and their @username, and "your photo could be next". Winner 1 posted a video, so their slide uses a landscape frame and holds a still from it; post the video file for that slide. In Saved → Stories: "results coming" and "think you won?" (with room for a poll sticker). Add asset → Got Talent also has the landscape frame for wide videos and photos.
 
 ## 2.58.0 · 30 Nov 2026
 10 November stories inside detailed hand-drawn scenes, the empty scenes to build your own, and polished explainer drawings.
