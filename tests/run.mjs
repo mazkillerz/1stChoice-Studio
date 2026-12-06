@@ -60,6 +60,7 @@ const MAP=[
   [/^tools\/(?!video)|assets\/studio\.js/,['resave','goldens','simplify40','simplify35','full','v5','polish','queue','queue-keep','copystyle','stickers','emoji-stickers','flip','simplify15','textstyles','brandkit','simplify30','quicksave','font-ready','team-retry','toolfix43','drafts-queue','lastlayout','pagedlayout']],
   [/^assets\/stickers\.js$|^tools\/highlight-emoji\.js$/,['stickers','copystyle','emoji-stickers','highlight-emoji','flip','create-stickers','board-stickers']],[/assets\/render\.js/,['draft-pictures','batch-saved','continue-clear','create-render','font-ready']],
   [/assets\/cloud\.js/,['hub-offline','smoke','quicksave','home7-save','collections-save']],
+  [/assets\/cloud\.js|tests\/_supa\.mjs|tools\/create\.js|tools\/video\.js/,['save-ios']],   // 2.59.0 save round: the real cloud.js against a fake Supabase
   [/assets\/studio\.(js|css)|index\.html/,['hub-offline','r6-saved','hub-fixes','home7-hub','home7-saved','pins','pinorder','fresh','peek','select','extra','cardnames','alltools-cam','simplify','quickpages','simplify15','brandkit','reels-hub','saved-find','simplify30','continue-clear','create-render','select-swipe','collections-save']],
   [/assets\/search\./,['search','polish71-search','create-search','tplteam','select-swipe']],
   [/^tests\/goldens\//,['goldens']],[/tools\/create|^templates\//,['goldens','nd-templates','text-fill','create','create-search','tplfav','create-stickers','tplteam','create-render','create-fit','create-fixes']],
@@ -88,7 +89,7 @@ let names=process.argv.slice(2);
 try{ if(sh0('git rev-parse --is-shallow-repository').trim()==='true') console.log('NOTE: this clone is shallow; suites that read old file versions from git (photostory-styles, draw-edges) fail without history. Run: git fetch --unshallow'); }catch(_){}
 const dry=names.includes('--dry'); names=names.filter(n=>n!=='--dry');
 const why={};
-const SKIP=['run','_quiet','_saveflow-helpers','kit','shot','shot-stickers','shot-create','tapscan','tplthumbs','reelthumbs','look8','seed'];
+const SKIP=['run','_quiet','_saveflow-helpers','_supa','kit','shot','shot-stickers','shot-create','tapscan','tplthumbs','reelthumbs','look8','seed'];
 const TWINS=['home7','polish71','collage-grids','full','saved-versions','video-timeline','video','backgrounds','create-resize'];   // the whole-file versions of the PART files (home7-hub/-saved/-save, polish71-saved/-search/-bar, collage-grids-compat/-grids, and the SPLIT list below): --all runs the parts instead
 /* a suite that is too slow as one file (> ~120 s) has PART files: --changed/--quick/--all pick the parts, never the whole file; naming it (node tests/run.mjs full) still runs the whole file */
 const SPLIT={full:['full-phone-a','full-phone-b','full-desktop'],'saved-versions':['saved-versions-light','saved-versions-dark','saved-versions-desktop'],'video-timeline':['video-timeline-light','video-timeline-dark','video-timeline-misc'],
@@ -97,7 +98,7 @@ const expand=l=>l.flatMap(x=>SPLIT[x]||[x]);
 if(names[0]==='--all'){ const sk=[...SKIP,...TWINS];
   names=fs.readdirSync(new URL('.',import.meta.url)).filter(f=>/\.mjs$/.test(f)&&!f.startsWith('_')).map(f=>f.slice(0,-4)).filter(n=>!sk.includes(n)).sort();
   names.forEach(n=>why[n]='all'); }
-const TOOL_SUITES=['nav','idea-draft','igframe','simplify250','simplify255','hl-profile','saveflow','teamassets','rules','captions','components','full','v5','polish','queue','queue-keep','copystyle','batch','home7-save','stickers','emoji-stickers','flip','simplify15','batch-saved','textstyles','brandkit','backgrounds','draft-pictures','simplify30','simplify40','font-ready','team-retry','toolfix43','drafts-queue','goldens','saved-versions','resave','tokens','lastlayout','pagedlayout'],
+const TOOL_SUITES=['save-ios','nav','idea-draft','igframe','simplify250','simplify255','hl-profile','saveflow','teamassets','rules','captions','components','full','v5','polish','queue','queue-keep','copystyle','batch','home7-save','stickers','emoji-stickers','flip','simplify15','batch-saved','textstyles','brandkit','backgrounds','draft-pictures','simplify30','simplify40','font-ready','team-retry','toolfix43','drafts-queue','goldens','saved-versions','resave','tokens','lastlayout','pagedlayout'],
       HUB_SUITES=['nav','idea-make','idea-draft','plantabs','search-plan','today-fresh','simplify215','ideas','ideas-unread','kpis','calpick','calendar','calspeed','ideas-thread','post-now','feed','review','captions','phrasebook','packs','hub-offline','hub-fixes','drafts-queue','home7-hub','home7-saved','pins','pinorder','fresh','peek','select','extra','cardnames','search','queue-keep','alltools-cam','simplify','quickpages','waiting-tag','simplify15','tplfav','batch-saved','brandkit','draft-pictures','saved-find','reels-hub','simplify30','continue-clear','tplteam','simplify35','create-render','select-swipe','flags','who','reminders','brandpage'];
 const sh=c=>execSync(c,{encoding:'utf8',stdio:['ignore','pipe','ignore']});
 const add=(set,list,r)=>expand(list).forEach(x=>{ if(!set.has(x)){ set.add(x); why[x]=r; } });

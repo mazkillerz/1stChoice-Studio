@@ -1,7 +1,9 @@
 /* Studio cloud: team sign-in, saved designs, collections and their photos (Supabase).
    Brand-agnostic: every row carries the brand id. Loaded lazily the first time it's needed. */
 (function(){
-const CFG=window.STUDIO_CONFIG||{};
+/* 2.59.0: config.js and this file load side by side and run in the order they ARRIVE, so the settings are read when used, not when this
+   file runs (if this file came first, every save failed for the whole visit). */
+const CFG=new Proxy({},{get:(_,k)=>(window.STUDIO_CONFIG||{})[k]});
 const ROOT=(document.currentScript&&document.currentScript.src)?document.currentScript.src.replace(/assets\/cloud\.js.*$/,''):'../';
 let sb=null, memberCache=null;
 /* a cover shipped with the site (planned content): 'site:<path from the site root>'. It is never in the bucket, so it is
@@ -14,18 +16,58 @@ async function client(){
   if(!window.supabase) await loadScript(ROOT+'assets/vendor/supabase.js');
   /* Stay signed in: the session is kept in this browser and refreshed automatically, with no expiry on our side.
      It only ends on "Sign out" or if the phone clears the site's data. */
-  sb=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:'studio-auth',storage:window.localStorage},global:{fetch:timedFetch}});
+  sb=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:'studio-auth',storage:window.localStorage,lock:safeLock},global:{fetch:timedFetch}});
   sb.auth.onAuthStateChange(()=>{memberCache=null;});
   // when the app comes back to the front (phones pause background tabs), refresh the session right away
   document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') sb.auth.startAutoRefresh(); else sb.auth.stopAutoRefresh(); });
   return sb;
 }
+/* 2.59.0 (owner: "on iPhone it's loading, then nothing happens"): the sign-in library guards the saved sign-in with a lock shared by every
+   Studio tab (navigator.locks) and waited for it FOREVER. Safari freezes tabs in the background, and a frozen tab that was refreshing the
+   sign-in keeps the lock, so every save in the open tab waited without end. Now a lock that is not free within a few seconds is skipped
+   and the work runs under this tab's own lock (one job at a time in this tab, like before). A busy check (wait 0) still reads as busy. */
+const LOCK_WAIT=()=>+CFG.lockMs||4000; let tabQ=Promise.resolve();
+function tabLock(fn){ const run=tabQ.then(()=>fn(),()=>fn()); tabQ=run.then(()=>{},()=>{}); return run; }
+function busyErr(name){ const e=new Error('Lock "'+name+'" is busy'); e.isAcquireTimeout=true; return e; }
+async function safeLock(name,wait,fn){
+  const L=typeof navigator!=='undefined'&&navigator.locks&&navigator.locks.request?navigator.locks:null;
+  if(!L) return tabLock(fn);
+  if(wait===0) return L.request(name,{mode:'exclusive',ifAvailable:true},async lk=>{ if(!lk) throw busyErr(name); return await fn(); });
+  const lim=Date.now()<stuckTill?300:LOCK_WAIT();   // it was stuck a moment ago: don't wait the full time again
+  const ac=new AbortController(), t=setTimeout(()=>ac.abort(),wait>0?Math.min(wait,lim):lim);
+  let got=false;
+  try{ return await L.request(name,{mode:'exclusive',signal:ac.signal},async()=>{ got=true; clearTimeout(t); return await fn(); }); }
+  catch(e){ clearTimeout(t); if(got||!(e&&e.name==='AbortError')) throw e; lockSkips++; stuckTill=Date.now()+60000; return tabLock(fn); }   // another tab holds it (maybe frozen): go on in this tab
+}
+let lockSkips=0, stuckTill=0;
 /* a slow or missing connection (1.46.0): a request that hangs is stopped after a while, so the page can say so and offer
    Try again instead of a spinner that never ends. Photo uploads have no limit (a big photo on slow data takes time). */
 function timedFetch(input,init){ init=init||{}; const url=String(input&&input.url||input), m=String(init.method||'GET').toUpperCase();
-  if(init.signal||(m!=='GET'&&m!=='HEAD'&&url.includes('/storage/v1/object/'+CFG.bucket+'/'))) return fetch(input,init);
+  if(!init.signal&&(m==='POST'||m==='PUT')&&url.includes('/storage/v1/object/')&&!/\/object\/(copy|move|list|sign)\b/.test(url)&&typeof XMLHttpRequest!=='undefined') return xhrFetch(url,init,m);
+  if(init.signal) return fetch(input,init);
   const ac=new AbortController(), t=setTimeout(()=>ac.abort(),url.includes('/storage/v1/')?90000:20000);
   return fetch(input,{...init,signal:ac.signal}).finally(()=>clearTimeout(t)); }
+/* 2.59.0: a photo upload is sent with XMLHttpRequest (fetch can't tell how far an upload got). It can now take as long as it needs while
+   bytes keep moving, but an upload that STOPS moving (Safari parks a page's uploads when the share sheet or another app takes over, the
+   signal drops) is stopped after STALL_MS and tried again, instead of a spinner that never ends. Progress goes to upProg (the Save sheet). */
+const STALL=()=>+CFG.stallMs||25000, REPLY=()=>+CFG.replyMs||45000; let upProg=null;
+function xhrFetch(url,init,m){ return new Promise((resolve,reject)=>{
+  const x=new XMLHttpRequest(); let last=Date.now(), sent=false, over=false;
+  const end=()=>{ over=true; clearInterval(iv); document.removeEventListener('visibilitychange',vis); };
+  const vis=()=>{ if(document.visibilityState==='visible') last=Math.max(last,Date.now()-STALL()+8000); };   // back from another app: 8 s to show it is still moving
+  const iv=setInterval(()=>{ if(over||document.visibilityState==='hidden') return; if(Date.now()-last>(sent?REPLY():STALL())){ end(); try{ x.abort(); }catch(_){} const e=new Error('The upload stopped moving (timed out)'); e.name='AbortError'; e.stalled=true; reject(e); } },1000);
+  document.addEventListener('visibilitychange',vis);
+  try{ x.open(m,url,true); new Headers(init.headers||{}).forEach((v,k)=>{ try{ x.setRequestHeader(k,v); }catch(_){} }); x.responseType='blob'; }catch(e){ end(); reject(e); return; }
+  if(x.upload){ x.upload.onprogress=e=>{ last=Date.now(); if(e.lengthComputable&&upProg) try{ upProg(e.loaded/Math.max(1,e.total)); }catch(_){} };
+    x.upload.onload=()=>{ sent=true; last=Date.now(); if(upProg) try{ upProg(1); }catch(_){} }; }
+  x.onload=()=>{ if(over) return; end(); const h=new Headers();
+    String(x.getAllResponseHeaders()||'').trim().split(/[\r\n]+/).forEach(l=>{ const i=l.indexOf(':'); if(i>0) try{ h.append(l.slice(0,i).trim(),l.slice(i+1).trim()); }catch(_){} });
+    const st=x.status>=200&&x.status<=599?x.status:500; resolve(new Response(st===204||st===304?null:x.response,{status:st,statusText:x.statusText||'',headers:h})); };
+  x.onerror=()=>{ if(over) return; end(); reject(new TypeError('Load failed')); };
+  x.onabort=()=>{ if(over) return; end(); const e=new Error('The upload was stopped'); e.name='AbortError'; reject(e); };
+  x.ontimeout=x.onerror;
+  try{ x.send(init.body); }catch(e){ end(); reject(e); }
+}); }
 /* is this error the connection (offline, or too slow), not the cloud saying no? */
 const NET=/failed to fetch|networkerror|network request failed|load failed|err_internet|err_network|err_connection|err_name|abort|timed? ?out|fetch failed/i;
 function netErr(e){ if(!e) return false; if(e.offline) return true; if(typeof navigator!=='undefined'&&navigator.onLine===false) return true;
@@ -38,7 +80,9 @@ function fail(error,what){ if(!error) return;
 const uid=()=>(crypto.randomUUID?crypto.randomUUID():'x'+Date.now().toString(36)+Math.random().toString(36).slice(2));
 
 /* ---------- account ---------- */
-async function session(){ const c=await client(); const {data}=await c.auth.getSession(); return data.session||null; }
+/* 2.59.0: never wait without end for the saved sign-in (20 s, then "the connection is too slow") */
+function deadline(pr,ms,what){ let t=0; return Promise.race([pr,new Promise((_,rej)=>{ t=setTimeout(()=>{ const e=new Error((what||'The team')+' did not answer (timed out)'); e.name='AbortError'; rej(e); },ms); })]).finally(()=>clearTimeout(t)); }
+async function session(){ const c=await client(); let r; try{ r=await deadline(c.auth.getSession(),20000,'Sign-in'); }catch(e){ fail(e); } return r.data.session||null; }
 /* the session and why there is none: a sign-in that could not be refreshed because the phone is offline is not "signed out" */
 /* an old sign-in that cannot be refreshed with no signal makes getSession wait a long time (45 s+): stop waiting after 12 s */
 async function sessionState(){ const c=await client(); let late=0;
@@ -138,7 +182,13 @@ async function designs(brand){
   return r.data.map(d=>({review:null,caption:null,hashtags:null,author:null,campaign_id:null,format:null,...d,words:typeof d.words==='string'?d.words:'',collections:(d.design_collections||[]).map(x=>x.collection_id)}));
 }
 async function getDesign(id){ const c=await client(); const {data,error}=await c.from('designs').select('*,design_collections(collection_id,collections(name))').eq('id',id).single(); fail(error,'Open design'); await siteDoc(data.recipe); data.collectionNames=(data.design_collections||[]).map(x=>x.collections&&x.collections.name).filter(Boolean); return data; }
-async function upload(path,blob){ const c=await client(); const {error}=await c.storage.from(CFG.bucket).upload(path,blob,{upsert:true,contentType:blob.type||'image/jpeg',cacheControl:'31536000'}); fail(error,'Upload'); return path; }
+/* 2.59.0: an upload that the connection cut off (or that stopped moving) is tried once more by itself before the save gives up (upsert: safe to repeat) */
+async function upload(path,blob){
+  if(!blob||!(blob.size>0)) throw new Error('The picture could not be made on this '+devWord()+'. Close other apps or tabs and try again.');
+  const c=await client(); let error=null;
+  for(let a=0;a<2;a++){ try{ ({error}=await c.storage.from(CFG.bucket).upload(path,blob,{upsert:true,contentType:blob.type||'image/jpeg',cacheControl:'31536000'})); }catch(e){ error=e; } if(!error||!netErr(error)||(typeof navigator!=='undefined'&&navigator.onLine===false)) break; }
+  fail(error,'Upload'); return path; }
+const devWord=()=>{ try{ return matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<700?'phone':'device'; }catch(_){ return 'device'; } };
 /* planned content: a recipe may name its layout as a file shipped with the site (docSite) instead of carrying it; it is read here,
    so every tool gets a normal recipe.doc, and the first save stores the layout in the row like any other design. */
 async function siteDoc(r){ if(!r||r.doc||!r.docSite) return; try{ const res=await fetch(ROOT+r.docSite); if(res.ok) r.doc=await res.json(); }catch(_){} }
@@ -189,15 +239,20 @@ async function designsNamed(brand,tool,name){ const c=await client(); const n=St
 async function saveDesign(o){
   const c=await client(); const id=o.id||uid(); const base=o.brand+'/'+id+'/';
   const paths=[], fresh=[]; let verId=null, colErr=null;
+  /* 2.59.0: o.onProgress({step:'photo'|'cover'|'design', i, n, pct}) so the Save sheet can say how far it got */
+  const tell=x=>{ if(o.onProgress) try{ o.onProgress(x); }catch(_){} };
+  const send=async(path,blob,x)=>{ tell({...x,pct:0}); upProg=f=>tell({...x,pct:f}); try{ return await upload(path,blob); } finally{ upProg=null; } };
   try{
     if(o.kind!=='template'){
+      const todo=(o.photos||[]).filter(p=>p&&!(p.path&&!p.blob&&p.path.startsWith(base))).length; let k=0;
       for(let i=0;i<(o.photos||[]).length;i++){ const p=o.photos[i];
         if(!p){ paths.push(null); continue; }
         if(p.path&&!p.blob&&p.path.startsWith(base)){ paths.push(p.path); continue; }
-        const np=await upload(base+'photo-'+i+'-'+uid().slice(0,8)+(p.blob.type==='image/png'?'.png':'.jpg'),p.blob); fresh.push(np); paths.push(np);
+        if(!p.blob) throw new Error('A photo could not be read on this '+devWord()+'. Add it again and save.');
+        const np=await send(base+'photo-'+i+'-'+uid().slice(0,8)+(p.blob.type==='image/png'?'.png':'.jpg'),p.blob,{step:'photo',i:++k,n:todo}); fresh.push(np); paths.push(np);
       }
     }
-    const thumb=await upload(base+'thumb-'+uid().slice(0,8)+'.jpg',o.thumb); fresh.push(thumb);
+    const thumb=await send(base+'thumb-'+uid().slice(0,8)+'.jpg',o.thumb,{step:'cover'}); fresh.push(thumb); tell({step:'design'});
     const row={id,brand:o.brand,tool:o.tool,name:o.name.trim(),kind:o.kind||'design',schema_version:o.recipe.v||1,recipe:{...o.recipe,photoPaths:paths,words:recipeWords(o.recipe)},thumb_path:thumb,photo_paths:paths.filter(Boolean)};
     if(o.id){ const {data:prev}=await c.from('designs').select('id,name,recipe,thumb_path,photo_paths,author').eq('id',id).maybeSingle();
       if(prev) verId=await keepAsVersion(prev,o.author); }
@@ -398,7 +453,7 @@ async function saveKpiMonth(o){ const c=await client(); const row={...o,updated_
 /* a design's shape (post / story / square / cover), stored since 2.4.0 so lists can tell posts from stories without the recipe */
 async function setFormat(id,format){ const c=await client(); const {error}=await c.from('designs').update({format}).eq('id',id); if(missing(error)) return; fail(error,'Format'); }
 
-window.StudioCloud={client,designsNamed,session,sessionState,signedInHere,netErr,user,isMember,checkMember,sendCode,verifyCode,signInTeam,signOut,onAuth,teamEmail:CFG.teamEmail,members,addMember,removeMember,
+window.StudioCloud={_lockSkips:()=>lockSkips,client,designsNamed,session,sessionState,signedInHere,netErr,user,isMember,checkMember,sendCode,verifyCode,signInTeam,signOut,onAuth,get teamEmail(){ return CFG.teamEmail; },members,addMember,removeMember,
   collections,ensureCollections,renameCollection,deleteCollection,setDesignCollections,
   designs,getDesign,saveDesign,renameDesign,touchUsed,deleteDesign,duplicateDesign,fileUrl,fileUrls,download,
   designWords,versions,restoreVersion,setThumb,setReview,setCaption,calendar,saveCalendarItem,deleteCalendarItem,comments,addComment,resolveComment,phrases,suggestPhrase,setPhraseStatus,campaigns,saveCampaign,deleteCampaign,setCampaign,teamAssetsReady,teamAssets,saveTeamAsset,updateTeamAsset,removeTeamAsset,ideas,saveIdea,updateIdea,linkIdea,linkPost,deleteIdea,ideaNotes,addIdeaNote,archiveIdeaNote,restoreIdeaNote,archivedIdeas,archiveIdea,restoreIdea,markIdeaSeen,archiveIdeaVoice,kpiMonths,saveKpiMonth,setFormat};

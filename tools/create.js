@@ -579,7 +579,7 @@ const usedImgs=doc=>[...BD.collectImgs({k:doc.nodes||[]},new Set())].filter(id=>
 function templateDoc(doc){ const swap=o=>{ (o.k||[]).forEach((k,i)=>{ if(k.c==='Image'&&k.a&&k.a.kind==='image'&&!String(k.a.imgId||'').startsWith('brand:')){ const n=BD.rebuild(k), g=CR.slotFromImage(n); o.k[i]=BD.toObj(g); n.destroy(); g.destroy(); } else swap(k); }); };
   doc=JSON.parse(JSON.stringify(doc)); swap({k:doc.nodes}); return doc; }
 /* saved-versions (mega): the cover waits for every photo to decode and every font to load (it used to be drawn black over a photo that was still decoding) */
-async function thumbReady(){ await Promise.all([...BD.IMGS.values()].map(i=>i&&i.el&&typeof i.el.decode==='function'?i.el.decode().catch(()=>{}):null)); try{ if(document.fonts&&document.fonts.ready) await document.fonts.ready; }catch(_){} }
+async function thumbReady(){ await Promise.race([Promise.all([...BD.IMGS.values()].map(i=>i&&i.el&&typeof i.el.decode==='function'?i.el.decode().catch(()=>{}):null)),new Promise(r=>setTimeout(r,4000))]); try{ if(document.fonts&&document.fonts.ready) await document.fonts.ready; }catch(_){} }
 async function thumbBlob(){ await thumbReady(); const f=frames()[0]; const s=fsize(f), c=BD.renderFrame(f,360/s.w); return L.canvasBlob(c,'image/jpeg',.85).finally(()=>{ c.width=c.height=0; }); }
 function defaultName(){ const n=($('crName').value||'').trim(); if(n) return n; const d=new Date(); return TITLE+' – '+d.getDate()+' '+d.toLocaleString('en',{month:'short'}); }
 
@@ -611,7 +611,7 @@ async function teamSave1(o){ o=o||{};
   const sameRow=!asNew&&!!st.design&&target===st.design.id;
   const photos=await Promise.all(imgs.map(async id=>{ const p=st.paths.get(id); if(p&&sameRow) return {path:p}; const b=await blobOf(id); return b?{blob:b}:null; }));
   const cols=o.collections||(st.design&&!asNew?st.design.collections:[])||[];
-  const id=await C.saveDesign({id:target,brand:B.id,tool:TOOL,name,kind:kindOut,recipe:Studio.campaignStamp(TOOL,{v:1,kind:'board',doc,imgs}),photos,thumb:await thumbBlob(),collections:cols,author:whoNow(),format:docFormat(doc)});
+  const id=await C.saveDesign({id:target,brand:B.id,tool:TOOL,name,kind:kindOut,recipe:Studio.campaignStamp(TOOL,{v:1,kind:'board',doc,imgs}),photos,thumb:await thumbBlob(),collections:cols,author:whoNow(),format:docFormat(doc),onProgress:o.onProgress});
   if(tpl&&o.kind==='template'&&!st.design) return {id,name,kind:kindOut};   // a template saved from a draft: keep working on the draft
   const fresh=await C.getDesign(id); (fresh.recipe.photoPaths||[]).forEach((p,i)=>{ if(p&&imgs[i]) st.paths.set(imgs[i],p); });
   for(const im of imgs){ if(!st.blobs.has(im)){ const b=await blobOf(im); if(b) st.blobs.set(im,b); } }
@@ -776,7 +776,7 @@ function openSave(){ reopen=null; const fs=frames(); if(!fs.length){ toast('Add 
   syncT(); rulesRun(); }
 function line(t,ok,spin){ const el=$('crSt'); if(!el) return; el.classList.toggle('ok',!!ok); el.innerHTML=t?(spin?'<span class="spin" aria-hidden="true"></span>':'')+'<span>'+esc(t)+'</span>':''; }
 async function runTeam(o){ st.saving=true; line(o.kind==='template'?'Saving the team template…':'Saving to the team…',false,true);
-  try{ const r=await teamSave(o); try{ localStorage.setItem('studio:lastCols:'+B.id,JSON.stringify(o.collections||[])); }catch(_){}
+  try{ const r=await teamSave({...o,onProgress:x=>line(L.saveWord?L.saveWord(x):'Saving to the team…',false,true)}); try{ localStorage.setItem('studio:lastCols:'+B.id,JSON.stringify(o.collections||[])); }catch(_){}
     line(r.kind==='template'?'Saved as a team template: “'+r.name+'”':'Saved to the team as “'+r.name+'”'+((o.collections||[]).length?' in '+o.collections.map(n=>'“'+n+'”').join(', '):''),true); L.celebrate&&L.celebrate(); }
   catch(err){ line(err.message||'Could not save to the team.'); } finally{ st.saving=false; } }
 async function saveImages(list){ if(st.saving) return; st.saving=true; const btn=$('crGo'); if(btn) btn.disabled=true; const keep=S.sel.slice(); BD.select([],{quiet:true});

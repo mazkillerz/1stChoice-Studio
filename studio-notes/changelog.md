@@ -13,6 +13,17 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 2.59.0 · 6 Dec 2026
+Team saves on iPhone: no more endless spinner.
+
+### Team saves no longer hang on iPhone
+type: fix
+Saving to the team on an iPhone could spin on “Saving to the team…” and never finish. Three causes are fixed, for every tool, Create and the Video editor. (1) The sign-in waited forever for a lock shared by all Studio tabs; Safari freezes tabs in the background, and a frozen tab could hold that lock for good. Now Studio waits a few seconds, then goes on. (2) A photo upload that stops moving (Safari pauses it when the share sheet or another app takes over, or the signal drops) is now stopped after 25 seconds without progress and sent again by itself, instead of waiting forever. (3) Studio's settings and its cloud code load side by side; if the cloud code arrived first, every save failed for the whole visit. It now reads the settings when it needs them.
+
+### See how far a team save got
+type: improve
+While it saves to the team, the Save sheet now says what it is doing: “Sending the photo · 45%…”, “Sending the cover…”, then “Saved to the team”. Same in Create and the Video editor. If the phone cannot make the picture (out of memory), it says so in words instead of waiting.
+
 ## 2.58.0 · 30 Nov 2026
 10 November stories inside detailed hand-drawn scenes, the empty scenes to build your own, and polished explainer drawings.
 

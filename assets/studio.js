@@ -13,7 +13,7 @@ const PHOTO_MAX_PX=12e6; // a photo is kept at full quality up to 12 megapixels 
 const LS_OK=(()=>{ try{ return 'letterSpacing' in document.createElement('canvas').getContext('2d'); }catch(_){ return false; } })();
 const PIN=new Path2D("M128 16a88.1 88.1 0 0 0-88 88c0 75.3 80 132.17 83.41 134.55a8 8 0 0 0 9.18 0C136 236.17 216 179.3 216 104a88.1 88.1 0 0 0-88-88Zm0 56a32 32 0 1 1-32 32a32 32 0 0 1 32-32Z");
 /* Studio's version: semantic (fix = 0.1.1, feature = 0.2.0). The What's New page (whats-new.html) shows the notes from studio-notes/changelog.md. */
-const VERSION='2.58.0';
+const VERSION='2.59.0';
 const ROOT=(document.currentScript&&document.currentScript.src)?document.currentScript.src.replace(/assets\/studio\.js.*$/,''):'../';
 const BRANDS={};
 /* installable app: the service worker caches the app shell (never Supabase calls) */
@@ -579,7 +579,8 @@ async function ideaBack(designId,C,toast){ postBack(designId,C,toast); const id=
   catch(_){ try{ sessionStorage.setItem(IDEA_KEY,id); }catch(_){} return null; } }   // offline: try again on the next save
 async function ensureMember(reason){
   const C=await cloud();
-  if(await C.session()){ if(await C.isMember()) return true; }
+  /* 2.59.0: a check that could not reach the team (slow or no signal) says so; it used to read as "not signed in" and asked for the password */
+  if(await C.session()){ if(await (C.checkMember||C.isMember)()) return true; }
   /* one shared team login: only the team password is asked, once per phone; it then stays signed in */
   return new Promise(resolve=>{
     const d=dialog(`<form method="dialog" class="dlg-body" action="#">
@@ -605,7 +606,13 @@ async function ensureMember(reason){
     setTimeout(()=>$('siPass').focus(),50);
   });
 }
-async function canvasBlob(c,type,q){ return await new Promise(r=>c.toBlob(r,type,q)); }
+/* 2.59.0: Safari can run out of picture memory and then never answers toBlob: give up after 20 s (null = "could not make it") */
+/* 2.59.0: one line for how far a team save got ("Sending photo 1 of 2 · 40%"), shared by the tool pages, Create and Video */
+function saveWord(x){ if(!x) return 'Saving to the team…'; const pc=x.pct>0&&x.pct<1?' · '+Math.round(x.pct*100)+'%':'';
+  if(x.step==='photo') return (x.n>1?'Sending photo '+x.i+' of '+x.n:'Sending the photo')+pc+'…';
+  if(x.step==='cover') return 'Sending the cover'+pc+'…'; if(x.step==='design') return 'Saving to the team…'; return 'Saving to the team…'; }
+async function canvasBlob(c,type,q){ return await new Promise(r=>{ let done=false; const t=setTimeout(()=>{ if(!done){ done=true; r(null); } },20000);
+  try{ c.toBlob(b=>{ if(!done){ done=true; clearTimeout(t); r(b); } },type,q); }catch(_){ done=true; clearTimeout(t); r(null); } }); }
 
 /* ---------- brands ---------- */
 function registerBrand(b){ BRANDS[b.id]=b; }
@@ -1737,7 +1744,7 @@ async function tool(cfg){
   }
   /* saved-versions (mega): the cover waits for every photo to be decoded and every font to load, so it is never black or in a fallback font */
   async function thumbReady(){
-    await Promise.all(S.photos.map(p=>p&&p.img&&typeof p.img.decode==='function'?p.img.decode().catch(()=>{}):null));
+    await Promise.race([Promise.all(S.photos.map(p=>p&&p.img&&typeof p.img.decode==='function'?p.img.decode().catch(()=>{}):null)),new Promise(r=>setTimeout(r,4000))]);   // 2.59.0: Safari's decode() can stay silent
     await saveFonts();
   }
   async function thumbBlob(){
@@ -1777,7 +1784,7 @@ async function tool(cfg){
     const photos=keep?await Promise.all(S.photos.map(async(p,i)=>{ if(!photoUsed(i)||!p.img||p.sample) return null; if(p.path&&!p.changed&&sameRow) return {path:p.path}; return {blob:await photoBlob(p)}; })):[];
     const cols=o.collections||(design?design.collections:[])||[];
     const thumb=await thumbBlob();
-    const id=await C.saveDesign({id:target,brand:B.id,tool:cfg.id,name,kind:kindOut,recipe:campaignStamp(cfg.id,r),photos,thumb,collections:cols,author:whoNow(),format:cfg.id==='highlight'?'cover':fmtFromSize(W,H)});
+    const id=await C.saveDesign({id:target,brand:B.id,tool:cfg.id,name,kind:kindOut,recipe:campaignStamp(cfg.id,r),photos,thumb,collections:cols,author:whoNow(),format:cfg.id==='highlight'?'cover':fmtFromSize(W,H),onProgress:x=>{ if(o.onProgress) o.onProgress(x); }});
     let fresh=await C.getDesign(id); (fresh.recipe.photoPaths||[]).forEach((p,i)=>{ if(p&&S.photos[i]){ S.photos[i].path=p; S.photos[i].changed=false; } });
     /* the collections are checked on the saved design itself: any that did not go in are tried once more */
     const lacks=()=>{ const have=new Set((fresh.collectionNames||[]).map(n=>String(n).trim())); return cols.map(n=>String(n).trim()).filter(n=>n&&!have.has(n)); };
@@ -1903,7 +1910,7 @@ async function tool(cfg){
   async function runTeamSave(afterPicture){
     if(needCol()){ nudgeCols(); return false; }
     teamLine('Saving to the team…'); status('');   // an earlier failure's message goes
-    try{ const r=await teamSave(teamOpts()); $('teamNewCol').value=''; $('teamNewRow').hidden=true;
+    try{ const r=await teamSave({...teamOpts(),onProgress:x=>teamLine(saveWord(x))}); $('teamNewCol').value=''; $('teamNewRow').hidden=true;
       teamLine('Saved to the team as “'+r.name+'”'+(r.cols.length?' in '+r.cols.map(n=>'“'+n+'”').join(', '):''),true); if(!afterPicture) celebrate(); rvSaved(); return true; }
     catch(err){ teamLine(''); status(teamErr(err)); if(err&&err.partial) syncSaveOpts(); return false; }
   }
@@ -2493,7 +2500,7 @@ async function tool(cfg){
       framePass=!withPhotos; try{ withPage(pg,()=>draw(ctx,false,K)); } finally{ framePass=false; }
       if(withPhotos){ ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.globalCompositeOperation='destination-over'; ctx.fillStyle='#000'; ctx.fillRect(0,0,c.width,c.height); ctx.restore(); }
       if(mid) mid();
-      const b=await new Promise(r=>c.toBlob(r,'image/png'));
+      const b=await canvasBlob(c,'image/png');
       return b&&b.size>1000?b:null;               // a tiny/empty blob means the phone ran out of room
     }catch(_){ return null; }
     finally{ freeSharp(); c.width=c.height=0; }
@@ -4066,7 +4073,7 @@ async function home(){
 }
 
 /* helpers shared with the experimental area (lab/) so it reuses the same photo loading, fonts and dialogs */
-const lab={goBack,leaveTo,coverFlat,healCover,sameNameCheck,ROOT,assetPrevUrl,recentColours,addRecentColour,loadFile,isPhotoFile,isHeic,dialog,store,idb,esc,canvasBlob,stepDown,MORE_FONTS,ensureFont,brandFonts,brandAssets,brandTextFills,listedAssets,assetUrl,SHAPES,
+const lab={saveWord,goBack,leaveTo,coverFlat,healCover,sameNameCheck,ROOT,assetPrevUrl,recentColours,addRecentColour,loadFile,isPhotoFile,isHeic,dialog,store,idb,esc,canvasBlob,stepDown,MORE_FONTS,ensureFont,brandFonts,brandAssets,brandTextFills,listedAssets,assetUrl,SHAPES,
   cloud,ensureMember,shareFiles,draftBase,listDrafts,removeDraft,DRAFT_CAP,devWord,TOOLS,toolPage,ICON,brandPalette,haptic,celebrate,fresh,lockScroll,getPins,setPin,movePin,
   brand:()=>BRAND, logo:()=>LOGO, unlocked:()=>store('studio:lab')==='1', lock:()=>store('studio:lab',null)};
 window.Studio={goBack,leaveTo,ideaBack,ideaPending,ideaKeep,postPending,postKeep,shapeOf,fmtFromSize,planDesign,nav:NAV,lazy,loadScript,campaignRecipe,campaignStamp,version:VERSION,phrasesApproved,tool,home,registerBrand,registerPack,packSeason,useBrand,tokens,flags,lab,normText,normMap,groundField,brandList:window.Studio&&window.Studio.brandList||[],W,H};

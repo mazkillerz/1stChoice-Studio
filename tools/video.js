@@ -438,7 +438,7 @@ async function teamSave(o){
   const C=await L.cloud();
   if(!(await L.ensureMember('Saved designs go to the team, so anyone on the team can find and reuse them.'))) throw new Error('Not saved to the team: sign in first.');
   const name=nameNow(), recipe=clone(st.R); recipe.v=2; recipe.kind='video'; recipe.brand=st.B.id;
-  const id=await C.saveDesign({id:st.design?st.design.id:null,brand:st.B.id,tool:TOOL,name,kind:'design',recipe,photos:[],thumb:await thumbBlob(),collections:cols,format:'story'});
+  const id=await C.saveDesign({id:st.design?st.design.id:null,brand:st.B.id,tool:TOOL,name,kind:'design',recipe,photos:[],thumb:await thumbBlob(),collections:cols,format:'story',onProgress:o.onProgress});
   st.design={id,name,collections:cols}; st.base=cur(); history.replaceState(null,'',location.pathname+'?design='+id); syncStatus(); if(st.draftId) writeDraft(true);
   Studio.ideaBack(id,C);   // 2.43.0: made from an idea
   return id;
@@ -508,7 +508,7 @@ async function openSave(){
     const loadCols=async()=>{ if(ctl.cols) return; try{ ctl.cols=((await (await L.cloud()).collections(st.B.id))||[]).map(x=>x.name); }catch(_){ ctl.cols=[]; } if(d.open) sync(); };
     const setWhere=async w=>{ if(w!=='team'){ ctl.team=false; sync(); return false; }
       ctl.team=false; sync(); if(!(await L.ensureMember('Saved designs go to the team, so anyone on the team can find and reuse them.'))){ return false; } ctl.team=true; sync(); loadCols(); return true; };
-    const teamNow=async()=>{ const o={collections:pickedNow()}; await teamSave(o); try{ localStorage.setItem('studio:lastCols:'+st.B.id,JSON.stringify(o.collections)); }catch(_){} ctl.teamNote='Saved to the team in '+o.collections.map(n=>'“'+n+'”').join(', '); return o; };
+    const teamNow=async()=>{ const o={collections:pickedNow(),onProgress:x=>{ const s=body.querySelector('#vsSt'); if(s&&L.saveWord) s.textContent=L.saveWord(x); }}; await teamSave(o); try{ localStorage.setItem('studio:lastCols:'+st.B.id,JSON.stringify(o.collections)); }catch(_){} ctl.teamNote='Saved to the team in '+o.collections.map(n=>'“'+n+'”').join(', '); return o; };
     bind('vsClose',()=>d.close());
     body.querySelector('#vsWhere').addEventListener('click',e=>{ const x=e.target.closest('[data-where]'); if(x&&x.dataset.where!==(ctl.team?'team':'me')){ L.haptic&&L.haptic('tick'); setWhere(x.dataset.where); } });
     body.querySelector('#vsCols').addEventListener('click',e=>{ const x=e.target.closest('[data-col]'); if(!x) return; const n=x.dataset.col; ctl.picked.has(n)?ctl.picked.delete(n):ctl.picked.add(n); sync(); });
