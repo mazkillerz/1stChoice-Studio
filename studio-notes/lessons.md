@@ -5,6 +5,11 @@ What worked, what failed, and process tweaks. Newest session first.
 ## Scoreboard (self-score at the end of every session; see the skill's Reflect step)
 | Session | Version | Quality (1–5) | Speed (1–5) | Owner-reported issues after the previous release | Taste checks | Do better next time |
 |---|---|---|---|---|---|---|
+| save round | 2.69.0 | 5 (`save-ios` 52/0; HD wait bounded with words, no quality drop) | 5 | 0 | pass | Every await on the save path needs a limit and a sentence; grep for bare awaits in save() first |
+| save round | 2.68.0 | 5 (`savecheck` Saved cards; a page load sent one waiting design by itself, so the test counts relatively) | 5 | 0 | pass | Tests around the outbox must expect auto-send at any page load |
+| save round | 2.67.0 | 4 (`savecheck` 41/0; one unexplained flake in 7 runs) | 5 | 0 | pass | Give the owner a diagnostic they can send instead of guessing at one iPhone |
+| save round | 2.66.0 | 4 (`save-ios` 48/0; the full sweep caught home7-save racing the early team save) | 4 | 0 | pass | When an order changes (team before picture), grep the suites for waits on the old order |
+| save round | 2.60.0–2.65.0 | 5 (a fake Supabase that runs the REAL cloud.js found the endless sign-in lock, no-limit uploads and the config race) | 4 | 1 (iPhone saves spinning) | pass | Test the real network client, not only the fake API, for anything about hangs |
 | round 8 | 2.57.0 | 4 (`hl-profile` 17/0; a phone shot showed the new pop-up broken by Home's `.see-all` class, which had also broken All slides since it was built) | 5 | 0 | pass | Prefix every new class with its module; grep studio.css for a class name before using it |
 | round 8 | 2.56.0 | 5 (`cal-make` 29/0, reuses the idea mechanism: per-tab key, draft field, link on the first team save) | 5 | 0 | pass | Generalise a working mechanism (ideas → posts) instead of building a second one |
 | round 8 | 2.55.0 (Simplify) | 4 (`simplify255` 15/0, `igframe` 32/0; full sweep run on the round head) | 4 | 0 | pass | Measure sheets again after each Simplify: sliders were the next biggest rows |

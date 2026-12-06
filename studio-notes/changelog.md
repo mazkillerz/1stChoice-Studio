@@ -13,6 +13,13 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 2.69.0 · 6 Dec 2026
+The end of the save round: every step of a team save ends.
+
+### Saving never waits forever for the HD cans
+type: fix
+On slow data an iPhone could sit on “Getting the HD pictures…” for minutes. Save now counts them (“1 of 2…”) and, if they still have not arrived after a minute, stops and says so; tap Save again when the connection is better. It never saves a lower-quality picture instead.
+
 ## 2.68.0 · 6 Dec 2026
 Saved shows designs not sent yet.
 

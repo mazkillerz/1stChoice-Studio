@@ -278,6 +278,31 @@ for(const scheme of ['light','dark']){ const N='13. '+scheme+': ';
   ok(N+'...then Home finishes it by itself: one design in the team with its photo',done&&api.db.designs.filter(d=>d.name==='Left mid-save').length===1,{done,s:Math.round((Date.now()-t)/1000),names:api.db.designs.map(d=>d.name)});
   await ctx.close(); }
 
+/* ---- 17. (2.69.0) the HD can pictures that never arrive: the save stops with words (never a lower-quality picture), and works once they come ---- */
+{ const N='17. ';
+  const ctx=await b.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+  const api=await supa(ctx); await realCloudPage(ctx,{config:CFG});
+  await ctx.addInitScript(()=>{ window.STUDIO_HD_WAIT=3000; navigator.canShare=()=>true; navigator.share=async()=>{}; });
+  let hold=true; const held=[]; await ctx.route(/brands\/1stchoice\/assets\/[^/]+\.png(\?|$)/,r=>{ if(hold) held.push(r); else r.continue(); });
+  const pg=await ctx.newPage(); pg.on('pageerror',e=>errs.push(N+e.message));
+  await pg.goto(BASE+'tools/restock.html'); await pg.waitForFunction(()=>window.Studio&&Studio.debug,null,{polling:100});
+  await pg.setInputFiles('#pick',PHOTO); await pg.waitForFunction(()=>{ const p=Studio.debug.S.photos[0]; return p&&p.img&&!p.sample; },null,{polling:100});
+  await pg.evaluate(()=>{ const S=Studio.debug.S; S.extras.push({id:'a99',type:'asset',ref:'can-classic',w:300,x:300,y:1450}); S.layers.a99={dx:0,dy:0,k:1,color:null,hidden:false}; Studio.debug.render(); });
+  await pg.waitForFunction(()=>Studio.debug.reg().some(r=>r.id==='a99'&&!r.empty),null,{timeout:8000}).catch(()=>{}); await pg.waitForTimeout(800);
+  const words=[]; await pg.exposeFunction('__pw',t=>words.push(t));
+  await pg.evaluate(()=>{ const el=document.getElementById('progressTxt'); if(el) new MutationObserver(()=>window.__pw(el.textContent)).observe(el,{childList:true,subtree:true,characterData:true}); });
+  await pg.tap('#barSave'); await pg.waitForTimeout(500); const a=Date.now(); await pg.tap('#save');
+  const msg=await pg.waitForFunction(()=>/HD pictures did not arrive/.test(document.getElementById('status').textContent),null,{timeout:12000,polling:100}).then(()=>true,()=>false);
+  const st=await pg.evaluate(()=>({save:!document.getElementById('save').hidden&&!document.getElementById('save').disabled,done:!document.getElementById('doneBox').hidden}));
+  ok(N+'HD cut-outs held back: the save stops in bounded time with words',msg&&Date.now()-a<9000&&held.length>0,{msg,ms:Date.now()-a,held:held.length});
+  ok(N+'...the Save button is back and nothing claims to be saved',st.save&&!st.done,st);
+  ok(N+'...the wait was described ("Getting the HD pictures…")',words.some(t=>/Getting the HD pictures/.test(t)),words.slice(0,4));
+  hold=false; for(const r of held.splice(0)) r.continue().catch(()=>{});
+  await pg.waitForTimeout(800); await pg.tap('#save');
+  const ok2=await pg.waitForFunction(()=>!document.getElementById('doneBox').hidden,null,{timeout:20000,polling:100}).then(()=>true,()=>false);
+  ok(N+'once the pictures arrive, Save works (full quality)',ok2&&await pg.evaluate(()=>!/did not arrive/.test(document.getElementById('status').textContent)));
+  await ctx.close(); }
+
 ok('no page errors',errs.length===0,errs.slice(0,3));
 await b.close();
 console.log(res.join('\n')); const f=res.filter(x=>x.startsWith('FAIL')).length;

@@ -9,14 +9,18 @@ Owner's brief: "fix the saving to team system overall… on iPhone… sometimes 
 4. Smaller: `toBlob` that never answers (Safari out of canvas memory) → 20 s cap; `img.decode()` silent → 4 s cap; `isMember()` read a failed check as "not on the team" in `ensureMember` → `checkMember`.
 5. One team save at a time (`teamQ`) means ONE hung save blocked every later tap: with 1–4 fixed, every step now ends.
 
-## Plan (one version each; main shipped its own 2.59.0 (Got Talent) during the round, so the save round is 2.60.0 onward)
-- 2.60.0 the hangs above + progress words (`saveWord`) + `save-ios` suite. **done**
-- 2.61.0 the team upload runs WHILE the share sheet is open (not after it), so it is usually done before the person leaves; Simplify-numbered: full sweep at the round's end.
-- 2.62.0 coming back to the page mid-save (from the share sheet's Instagram / the lock screen): "Still sending…" and a stalled save picks itself up.
-- 2.63.0 team outbox: a save that could not finish is kept on the phone (IndexedDB, with its photos) and sent by itself when the connection is back; a new design gets its id before the first try, so a retry never makes a copy.
-- 2.64.0 outbox on Home / Saved ("Waiting to send"), Send now.
-- 2.65.0 Create + Video on the same outbox and early start.
-- 2.66.0 one place for every save message; full sweep + pattern review.
-- 2.67.0 the other cloud writes (Redraw cover, Saved rename/collections/delete, team assets) get the same limits and words.
-- 2.68.0 Settings → "Check team saving": sign-in, read, a tiny upload + remove, speed; a local log of the last saves; Copy report (for the owner to send).
-- 2.69.0 iPhone memory: free big canvases before uploading, HD can pictures (10 MB PNGs) on slow data, home-screen app sign-in.
+## What shipped (one version per session)
+- 2.60.0 the hangs above + progress words (`saveWord`) + the `save-ios` suite.
+- 2.61.0 the team save starts while the share sheet is open (`beforeShare`).
+- 2.62.0 back from the background with a lost reply: wait for the page and the connection (`backAndOnline`), try once more, same id.
+- 2.63.0 team outbox in IndexedDB (`outboxPut/Drop/Flush/Auto`); stable ids (`newDesignId`); kept saves sent by themselves.
+- 2.64.0 Home's "N designs not sent yet" bar + list sheet (Send now, Remove with confirm).
+- 2.65.0 Create + Video on the same outbox; Create's team save side by side with its share sheet; offline member fallback.
+- 2.66.0 write-ahead: every save is in the outbox before it is sent; a 5 s heartbeat (`beat`, fresh 15 s) so a page left mid-save is finished by the next page and never twice.
+- 2.67.0 Settings → Check team saving (`assets/savecheck.js`, `C.checkUpload`) + `studio:savelog` (written by `teamSend`); `savecheck` suite.
+- 2.68.0 Saved: "Not sent yet" cards (cover from the outbox blob) that open the same sheet.
+- 2.69.0 `hdWait`: counted HD picture wait with a 60 s limit (`window.STUDIO_HD_WAIT` in tests), then words, never a lower quality; home7 waits for the picture's tick (the team save can now finish first).
+
+## Still open (backlog)
+- The other cloud writes (Redraw cover, Saved rename/collections/delete, team assets) do not have the outbox; they have the same time limits through cloud.js.
+- iPhone memory: free big canvases before uploading; real-device check on the friend's iPhone with Settings → Check team saving → Copy report.

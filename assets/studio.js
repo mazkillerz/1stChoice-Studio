@@ -13,7 +13,7 @@ const PHOTO_MAX_PX=12e6; // a photo is kept at full quality up to 12 megapixels 
 const LS_OK=(()=>{ try{ return 'letterSpacing' in document.createElement('canvas').getContext('2d'); }catch(_){ return false; } })();
 const PIN=new Path2D("M128 16a88.1 88.1 0 0 0-88 88c0 75.3 80 132.17 83.41 134.55a8 8 0 0 0 9.18 0C136 236.17 216 179.3 216 104a88.1 88.1 0 0 0-88-88Zm0 56a32 32 0 1 1-32 32a32 32 0 0 1 32-32Z");
 /* Studio's version: semantic (fix = 0.1.1, feature = 0.2.0). The What's New page (whats-new.html) shows the notes from studio-notes/changelog.md. */
-const VERSION='2.68.0';
+const VERSION='2.69.0';
 const ROOT=(document.currentScript&&document.currentScript.src)?document.currentScript.src.replace(/assets\/studio\.js.*$/,''):'../';
 const BRANDS={};
 /* installable app: the service worker caches the app shell (never Supabase calls) */
@@ -405,6 +405,13 @@ function loadAsset(ref){
 }
 const ASSET_HD=new Map();   // ref -> promise of the HD file (only for assets that have a light copy)
 const assetsHD=()=>Promise.all([...ASSET_HD.values(),EMOJI_P]);   // + the emoji shapes, while they load
+/* 2.69.0: the same wait with words ("Getting the HD pictures · 1 of 2…") and a limit; resolves false when they have not all arrived in time */
+const HD_WAIT=()=>+(window.STUDIO_HD_WAIT||60000);
+async function hdWait(say){ const list=[...ASSET_HD.values()]; let got=0; const n=list.length;
+  const tell=()=>say(n>1&&got<n?'Getting the HD pictures · '+got+' of '+n+'…':'Getting the HD pictures…'); tell();
+  list.forEach(p=>Promise.resolve(p).then(()=>{ got++; tell(); },()=>{ got++; tell(); }));
+  let t=0; const all=Promise.all([...list,EMOJI_P]).then(()=>true,()=>true);
+  const r=await Promise.race([all,new Promise(res=>{ t=setTimeout(()=>res(false),HD_WAIT()); })]); clearTimeout(t); return r; }
 const TINTS=new Map();
 function tinted(img,color){ const key=color; let m=TINTS.get(img); if(!m){ m={}; TINTS.set(img,m); } if(m[key]) return m[key];
   const c=document.createElement('canvas'); c.width=img.width; c.height=img.height; const x=c.getContext('2d'); x.drawImage(img,0,0); x.globalCompositeOperation='source-in'; x.fillStyle=color; x.fillRect(0,0,c.width,c.height); return m[key]=c; }
@@ -2579,7 +2586,9 @@ async function tool(cfg){
     const sel=S.sel; S.sel=null;
     openSheet('save'); $('result').hidden=true; $('shareAgain').hidden=true; done(null); status('');
     $('save').disabled=true; $('barSave').disabled=true;
-    progress(.02,'Getting the HD pictures…'); await assetsHD();   // saving uses the HD can cut-outs, never the light preview copies
+    /* saving uses the HD can cut-outs, never the light preview copies. 2.69.0 (save round): counted, and never a wait without end:
+       after HD_WAIT with a picture still missing the save stops with words (on slow data an iPhone could sit here for minutes) */
+    if(!(await hdWait(t=>progress(.02,t)))){ progress(null); status('The HD pictures did not arrive on this '+devWord()+'. Check the connection, then tap Save again.'); saving=false; $('save').disabled=false; $('barSave').disabled=false; S.sel=sel; syncQueue(); if(opt&&opt.onStop) try{ opt.onStop(); }catch(_){} return 'stopped'; }
     await saveFonts();   // and the real fonts, never a fallback that is still standing in for one
     const type='image/png', ext='png', list=only!=null?[only]:[...Array(pageCount()).keys()], pages=list.length, files=[], stamp=new Date(); let used=EXPORT_SCALE;
     const base=PG?batchBase(stamp):'', z2=n=>String(n).padStart(2,'0');
@@ -2717,7 +2726,7 @@ async function tool(cfg){
        the sheet closed, so on an iPhone it often had not started before the person went on to Instagram) */
     let teamP=null;
     const r=await save(true,only,team?{beforeShare:()=>{ teamP=runTeamSave(true); }}:null);
-    if(r==='cancelled'&&!teamP){ $('save').hidden=false; $('saveOpts').hidden=false; syncSaveOpts(); syncQueue(); return; }
+    if((r==='cancelled'||r==='stopped')&&!teamP){ $('save').hidden=false; $('saveOpts').hidden=false; syncSaveOpts(); syncQueue(); return; }
     if(team&&await (teamP||runTeamSave(imgDone))){ $('teamOn').checked=false; $('teamOnly').dataset.off='1'; }
     $('save').hidden=false; if(PG) $('saveThis').hidden=false; $('saveOpts').hidden=false; syncSaveOpts(); syncQueue();
   }
