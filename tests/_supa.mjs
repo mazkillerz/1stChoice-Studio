@@ -3,7 +3,7 @@
    uploads that stall, a sign-in lock held by a frozen tab, slow replies, a dropped connection.
    supa(ctx,{stall, fail, slow}) → api: api.db (tables), api.files (path → bytes), api.log (requests), api.mode (change knobs live).
    Knobs: mode.stallUploads = number of uploads that never answer (then normal), mode.failUploads = number that fail at the network,
-   mode.slowMs = delay before every reply, mode.offline = every request fails. seedAuth(page) puts a signed-in team session in localStorage. */
+   mode.slowMs = delay before every reply, mode.offline = every request fails, mode.loseRowReply = design rows stored but their answer cut off. seedAuth(page) puts a signed-in team session in localStorage. */
 export const SUPA=/https:\/\/[a-z0-9]+\.supabase\.co\//;
 export function seedSession(){
   const now=Math.floor(Date.now()/1000);
@@ -12,7 +12,7 @@ export function seedSession(){
 }
 const uid=()=>Math.random().toString(36).slice(2,10)+Math.random().toString(36).slice(2,10);
 export async function supa(ctx,o={}){
-  const api={db:{designs:[],collections:[],design_collections:[],design_versions:[],team_members:[]},files:{},log:[],mode:{stallUploads:0,failUploads:0,slowMs:0,offline:false,...o},pending:[]};
+  const api={db:{designs:[],collections:[],design_collections:[],design_versions:[],team_members:[]},files:{},log:[],mode:{stallUploads:0,failUploads:0,loseRowReply:0,slowMs:0,offline:false,...o},pending:[]};
   const T=n=>(api.db[n]=api.db[n]||[]);
   const filt=(rows,q)=>{ for(const [k,v] of q){ if(['select','order','limit','on_conflict','offset'].includes(k)) continue;
       const m=/^(eq|neq|is|in|not)\.(.*)$/.exec(v); if(!m) continue; const [,op,val]=m;
@@ -56,6 +56,7 @@ export async function supa(ctx,o={}){
         for(const r0 of list){ const r={...r0}; if(!r.id) r.id=uid(); if(table==='designs'||table==='design_versions') r.updated_at=r.created_at=new Date().toISOString();
           const t=T(table), i=t.findIndex(x=>conflict.every(c=>x[c]!=null&&String(x[c])===String(r[c])));
           if(i>=0){ if(!/ignore-duplicates/.test(prefer)) t[i]={...t[i],...r0,id:t[i].id,updated_at:new Date().toISOString()}; out.push(t[i]); } else { t.push(r); out.push(r); } }
+        if(table==='designs'&&api.mode.loseRowReply>0){ api.mode.loseRowReply--; return route.abort('connectionreset'); }   // stored, but the answer never arrives
         if(/return=representation/.test(prefer)) return json(route,201,single?out[0]:out); return json(route,201); }
       if(m==='PATCH'){ const body=req.postDataJSON()||{}; const rows=filt(T(table),q); rows.forEach(r=>Object.assign(r,body)); return json(route,200,single?rows[0]:rows); }
       if(m==='DELETE'){ const rows=filt(T(table),q); api.db[table]=T(table).filter(r=>!rows.includes(r)); return json(route,200,[]); }

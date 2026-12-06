@@ -13,7 +13,7 @@ const PHOTO_MAX_PX=12e6; // a photo is kept at full quality up to 12 megapixels 
 const LS_OK=(()=>{ try{ return 'letterSpacing' in document.createElement('canvas').getContext('2d'); }catch(_){ return false; } })();
 const PIN=new Path2D("M128 16a88.1 88.1 0 0 0-88 88c0 75.3 80 132.17 83.41 134.55a8 8 0 0 0 9.18 0C136 236.17 216 179.3 216 104a88.1 88.1 0 0 0-88-88Zm0 56a32 32 0 1 1-32 32a32 32 0 0 1 32-32Z");
 /* Studio's version: semantic (fix = 0.1.1, feature = 0.2.0). The What's New page (whats-new.html) shows the notes from studio-notes/changelog.md. */
-const VERSION='2.59.0';
+const VERSION='2.62.0';
 const ROOT=(document.currentScript&&document.currentScript.src)?document.currentScript.src.replace(/assets\/studio\.js.*$/,''):'../';
 const BRANDS={};
 /* installable app: the service worker caches the app shell (never Supabase calls) */
@@ -540,6 +540,33 @@ function leaveTo(href){ const u=absHref(href); if(u===absHref(ROOT+'index.html')
 /* ---------- 2.4.0: Add to calendar from anywhere (the Save sheet, a design's menu, an idea). One fast sheet in assets/calendar.js:
    day (this week first), optional time, Post / Story / Reel, optional caption. Resolves with the saved calendar item, or null. ---------- */
 const PLAN_VIEWS=['calendar','ideas','goals'];
+/* ---------- team outbox (2.62.0, save round) ----------
+   A team save that could not reach the team (no signal, too slow, the phone left the page) is kept on this device: its whole save
+   (photos, cover, recipe, collections) in IndexedDB 'outbox:<design id>', a short list in localStorage 'studio:outbox:<brand>' =
+   [{id,tool,name,at,update,err?,tries?}]. It is sent by itself when the connection is back (page start, 'online', back to the front).
+   A new design has its id before the first try, so sending it later (or tapping Save again) fills the same row: never a copy.
+   Any later save of the same design that reaches the team drops the kept one (outboxDrop), so an older copy never overwrites a newer one. */
+const OBX=b=>'studio:outbox:'+b;
+function outboxList(brand){ try{ return JSON.parse(localStorage.getItem(OBX(brand))||'[]')||[]; }catch(_){ return []; } }
+function outboxSetList(brand,l){ try{ if(l.length) localStorage.setItem(OBX(brand),JSON.stringify(l)); else localStorage.removeItem(OBX(brand)); }catch(_){}
+  try{ document.dispatchEvent(new CustomEvent('studio:outbox',{detail:{brand,n:l.length}})); }catch(_){} }
+async function outboxPut(o){ const id=o.id||o.newId; if(!id||!o.brand) return false; const keep={...o}; delete keep.onProgress;
+  if(!(await idb.put('outbox:'+id,keep))) return false;
+  const l=outboxList(o.brand).filter(x=>x.id!==id); l.unshift({id,tool:o.tool,name:o.name,at:Date.now(),update:!!o.id}); outboxSetList(o.brand,l); return true; }
+function outboxDrop(brand,id){ const l=outboxList(brand); if(!l.some(x=>x.id===id)) return; outboxSetList(brand,l.filter(x=>x.id!==id)); idb.del('outbox:'+id); }
+let obxBusy=null;
+/* send what is waiting; resolves to the number sent. A connection error stops the run (the rest waits); any other error is kept on the row. */
+function outboxFlush(brand,o){ if(obxBusy) return obxBusy; if(!outboxList(brand).length||navigator.onLine===false) return Promise.resolve(0);
+  return obxBusy=(async()=>{ let sent=0;
+    try{ const C=await cloud(); if(!(await C.session())||!(await (C.checkMember||C.isMember)())) return 0;
+      for(const m of outboxList(brand)){ const x=await idb.get('outbox:'+m.id); if(!x){ outboxDrop(brand,m.id); continue; }
+        try{ await C.saveDesign({...x,onProgress:o&&o.onProgress}); outboxDrop(brand,m.id); sent++; if(!(o&&o.quiet)) ((o&&o.toast)||planToast)('“'+(m.name||'Your design')+'” is now saved to the team.'); }
+        catch(e){ if(e&&e.offline) break; const l=outboxList(brand); const r=l.find(y=>y.id===m.id); if(r){ r.err=String(e&&e.message||e).slice(0,160); r.tries=(r.tries||0)+1; outboxSetList(brand,l); } } } }
+    catch(_){}
+    finally{ obxBusy=null; } return sent; })(); }
+/* every page calls this once with its brand: sends what is waiting a moment after start, when the connection comes back, and when the app comes back to the front */
+function outboxAuto(brand,o){ if(!brand) return; const go=()=>{ if(outboxList(brand).length&&!document.hidden) outboxFlush(brand,o); };
+  setTimeout(go,2500); window.addEventListener('online',()=>setTimeout(go,800)); document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') setTimeout(go,1200); }); }
 function planToast(msg){ let t=document.getElementById('planToast'); if(!t){ t=document.createElement('div'); t.id='planToast'; t.className='toast'; t.setAttribute('role','status'); document.body.appendChild(t); }
   t.textContent=msg; t.classList.add('show'); clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('show'),2600); }
 async function planDesign(o){ o=o||{};
@@ -610,7 +637,8 @@ async function ensureMember(reason){
 /* 2.59.0: one line for how far a team save got ("Sending photo 1 of 2 · 40%"), shared by the tool pages, Create and Video */
 function saveWord(x){ if(!x) return 'Saving to the team…'; const pc=x.pct>0&&x.pct<1?' · '+Math.round(x.pct*100)+'%':'';
   if(x.step==='photo') return (x.n>1?'Sending photo '+x.i+' of '+x.n:'Sending the photo')+pc+'…';
-  if(x.step==='cover') return 'Sending the cover'+pc+'…'; if(x.step==='design') return 'Saving to the team…'; return 'Saving to the team…'; }
+  if(x.step==='cover') return 'Sending the cover'+pc+'…'; if(x.step==='resume') return 'The connection was cut off. Trying again…'; return 'Saving to the team…'; }
+const newDesignId=()=>(crypto.randomUUID?crypto.randomUUID():'x'+Date.now().toString(36)+Math.random().toString(36).slice(2));
 async function canvasBlob(c,type,q){ return await new Promise(r=>{ let done=false; const t=setTimeout(()=>{ if(!done){ done=true; r(null); } },20000);
   try{ c.toBlob(b=>{ if(!done){ done=true; clearTimeout(t); r(b); } },type,q); }catch(_){ done=true; clearTimeout(t); r(null); } }); }
 
@@ -1094,6 +1122,7 @@ async function tool(cfg){
   /* stickers load alongside the brand; the emoji stickers' shapes only when needed (emojiStickers()) */
   const stickersReady=window.STUDIO_STICKERS?Promise.resolve(true):loadScript(ROOT+'assets/stickers.js').then(()=>true,()=>false);
   const B=await useBrand();
+  if(new URLSearchParams(location.search).get('render')!=='1') outboxAuto(B.id);   // 2.62.0: team saves kept on this device go out by themselves
   const hasStickers=await stickersReady;
   if(!Studio.comp) await loadScript(ROOT+'assets/components.js');   // shared design components (mega w2)
   const opts=v=>typeof v==='function'?v(B):v;
@@ -1762,7 +1791,10 @@ async function tool(cfg){
   const whoNow=()=>whoName()||undefined;
   /* saved-versions (mega): one team save at a time (a second tap during a slow upload used to start a second NEW design, because the
      first had not set `design` yet); a save waits for a design that is still opening; a design that did not open is never replaced by a copy */
-  let teamQ=Promise.resolve(), designOpen=Promise.resolve(), designLost=false, altMode=null;
+  let teamQ=Promise.resolve(), designOpen=Promise.resolve(), designLost=false, altMode=null, retryNew=null, queuedId=null;   // retryNew: 2.61.0, queuedId: 2.62.0
+  /* 2.62.0: the kept save went out while this page is open: the Save sheet says so */
+  document.addEventListener('studio:outbox',e=>{ if(!queuedId||!e.detail||e.detail.brand!==B.id||outboxList(B.id).some(x=>x.id===queuedId)) return; queuedId=null;
+    if($('teamStatus').classList.contains('wait')){ teamLine('Saved to the team',true); syncSaveOpts(); } });
   let teamBusy=0;   // team saves still running: leaving the page now would cut them off half way (the collection link used to be lost)
   function teamSave(o){ teamBusy++; const run=teamQ.then(()=>teamSave1(o)); teamQ=run.catch(()=>{}).then(()=>{ teamBusy--; }); return run; }
   async function teamSave1(o){
@@ -1770,11 +1802,13 @@ async function tool(cfg){
     /* r3-save: the team needs a collection: a new design, or an update of one that has none, is refused here too (the leave prompt may keep a legacy design as it is) */
     if(!o.keepCols&&!(o.collections||(design?design.collections:[])||[]).some(n=>String(n).trim())) throw new Error('Pick a collection first.');
     const C=await cloud();
-    if(!(await ensureMember('Saved designs go to the team, so anyone on the team can find and reuse them.'))) throw new Error('Not saved to the team: sign in first.');
+    /* 2.62.0: no signal on a device that is signed in to the team: go on, the save is kept in the outbox and sent (after a fresh team check) later */
+    let mem; try{ mem=await ensureMember('Saved designs go to the team, so anyone on the team can find and reuse them.'); }catch(e){ if(e&&e.offline&&C.signedInHere&&C.signedInHere()) mem=true; else throw e; }
+    if(!mem) throw new Error('Not saved to the team: sign in first.');
     await whoOnce();
     if(!design&&designLost&&!o.asNew) throw new Error('That saved design did not open, so saving now would make a copy. Reload the page to open it first.');
     let asNew=!!o.asNew||!design, name=(o.name||'').trim()||(design?design.name:defaultName()), target=asNew?null:design.id;
-    if(asNew&&!(o.keep===false&&hasPhotosNow())){ const r=await sameNameCheck(C,B.id,cfg.id,name,design&&design.id,!!(o.asNew&&design),!design&&name===defaultName());   // 2.5.3: no silent second design with the same name
+    if(asNew&&!(o.keep===false&&hasPhotosNow())){ const r=await sameNameCheck(C,B.id,cfg.id,name,design&&design.id||retryNew,!!(o.asNew&&design),!design&&name===defaultName());   // 2.5.3: no silent second design with the same name
       if(r.mode==='cancel') throw new Error('Not saved.'); if(r.mode==='update'){ asNew=false; target=r.id; } else if(r.name) name=r.name; }
     const sameRow=!asNew&&!!design&&target===design.id;
     /* 2.5.0 (owner: "re-saving makes a second design"): a design with no photos of its own used to be stored as a TEMPLATE, and saving
@@ -1784,7 +1818,12 @@ async function tool(cfg){
     const photos=keep?await Promise.all(S.photos.map(async(p,i)=>{ if(!photoUsed(i)||!p.img||p.sample) return null; if(p.path&&!p.changed&&sameRow) return {path:p.path}; return {blob:await photoBlob(p)}; })):[];
     const cols=o.collections||(design?design.collections:[])||[];
     const thumb=await thumbBlob();
-    const id=await C.saveDesign({id:target,brand:B.id,tool:cfg.id,name,kind:kindOut,recipe:campaignStamp(cfg.id,r),photos,thumb,collections:cols,author:whoNow(),format:cfg.id==='highlight'?'cover':fmtFromSize(W,H),onProgress:x=>{ if(o.onProgress) o.onProgress(x); }});
+    /* 2.61.0: a new design keeps the id of a try that did not finish, so tapping Save again updates that row instead of making a copy */
+    if(!target&&!retryNew) retryNew=newDesignId();
+    const args={id:target,newId:target?undefined:retryNew,brand:B.id,tool:cfg.id,name,kind:kindOut,recipe:campaignStamp(cfg.id,r),photos,thumb,collections:cols,author:whoNow(),format:cfg.id==='highlight'?'cover':fmtFromSize(W,H),onProgress:x=>{ if(o.onProgress) o.onProgress(x); }};
+    let id; try{ id=await C.saveDesign(args); }
+    catch(err){ if(err&&err.offline&&await outboxPut(args)){ markSaved(); queuedId=args.id||args.newId; const e=new Error('No connection right now. It is kept on this '+devWord()+' and goes to the team by itself when the connection is back.'); e.queued=true; throw e; } throw err; }   // 2.62.0: the team outbox
+    retryNew=null; outboxDrop(B.id,id);
     let fresh=await C.getDesign(id); (fresh.recipe.photoPaths||[]).forEach((p,i)=>{ if(p&&S.photos[i]){ S.photos[i].path=p; S.photos[i].changed=false; } });
     /* the collections are checked on the saved design itself: any that did not go in are tried once more */
     const lacks=()=>{ const have=new Set((fresh.collectionNames||[]).map(n=>String(n).trim())); return cols.map(n=>String(n).trim()).filter(n=>n&&!have.has(n)); };
@@ -1843,7 +1882,7 @@ async function tool(cfg){
     $('save').setAttribute('aria-disabled',String(need)); $('save').classList.toggle('is-need',need);
     const teamDone=$('teamOnly').dataset.off==='1';
     $('photosRow').hidden=imgDone; $('teamOnly').hidden=imgDone||teamDone||!on;   // only offered once Phone + Team is chosen
-    $('alsoTeam').hidden=!imgDone||on||teamDone; $('seeSaved').hidden=!teamDone;
+    $('alsoTeam').hidden=!imgDone||on||teamDone; $('seeSaved').hidden=!teamDone||$('teamStatus').classList.contains('wait');   // 2.62.0: a save still waiting to go is not in Saved yet
     $('savePlan').hidden=!(imgDone||teamDone);   // 2.4.0: once something is saved, one tap puts it on the calendar
     if(on) paintTeamCols(); syncSaveAll();
   }
@@ -1903,7 +1942,7 @@ async function tool(cfg){
   function teamOpts(){ const typed=$('teamNewCol').value.trim();   // a new name typed without tapping Add still counts
     if(typed){ teamPicked.add(typed); typedCols.add(typed); }
     return {name:$('teamName').value,keep:$('teamKeep').checked,asNew:!!design&&wantsNew(),collections:[...teamPicked]}; }
-  function teamLine(t,ok){ const el=$('teamStatus'); el.hidden=!t; el.classList.toggle('ok',!!ok); el.innerHTML=t?(ok?ICON.check:'<span class="spin" aria-hidden="true"></span>')+'<span>'+esc(t)+'</span>':''; capDoneSync(); }   // captions (mega)
+  function teamLine(t,ok){ const el=$('teamStatus'); el.hidden=!t; el.classList.toggle('ok',ok===true); el.classList.toggle('wait',ok==='wait'); el.innerHTML=t?(ok==='wait'?ICON.clock:ok?ICON.check:'<span class="spin" aria-hidden="true"></span>')+'<span>'+esc(t)+'</span>':''; capDoneSync(); }   // captions (mega)
   /* a team save that failed: our own messages as they are; a dropped connection in words, never the browser's "Failed to fetch" */
   const teamErr=err=>{ const m=String(err&&err.message||''); return !m||err instanceof TypeError||/fetch|network|load failed|timed? ?out/i.test(m)?'Not saved to the team: no connection. Check it and try again.':m; };
   /* true when it saved; on a failure the switch stays on, so the next tap of the button tries the team again (1.41.0) */
@@ -1912,7 +1951,8 @@ async function tool(cfg){
     teamLine('Saving to the team…'); status('');   // an earlier failure's message goes
     try{ const r=await teamSave({...teamOpts(),onProgress:x=>teamLine(saveWord(x))}); $('teamNewCol').value=''; $('teamNewRow').hidden=true;
       teamLine('Saved to the team as “'+r.name+'”'+(r.cols.length?' in '+r.cols.map(n=>'“'+n+'”').join(', '):''),true); if(!afterPicture) celebrate(); rvSaved(); return true; }
-    catch(err){ teamLine(''); status(teamErr(err)); if(err&&err.partial) syncSaveOpts(); return false; }
+    catch(err){ if(err&&err.queued){ teamLine(err.message,'wait'); return true; }   // 2.62.0: kept on the phone, sent by itself later
+      teamLine(''); status(teamErr(err)); if(err&&err.partial) syncSaveOpts(); return false; }
   }
 
   /* captions (mega 4.3, preview flag "team"): a collapsed Caption row in the team part of the Save sheet (caption + hashtags, phrase chips,
@@ -2507,7 +2547,7 @@ async function tool(cfg){
   }
   let lastFiles=null, saving=false, cancelSave=false;
   $('saveCancel').addEventListener('click',()=>{ cancelSave=true; $('saveCancel').disabled=true; $('progressTxt').textContent='Stopping…'; });
-  async function save(withPhotos,only){
+  async function save(withPhotos,only,opt){
     if(saving) return; saving=true; cancelSave=false; syncQueue();
     const sel=S.sel; S.sel=null;
     openSheet('save'); $('result').hidden=true; $('shareAgain').hidden=true; done(null); status('');
@@ -2538,6 +2578,7 @@ async function tool(cfg){
       const small=used<EXPORT_SCALE?' This '+dev+' was low on memory, so it is a little smaller ('+Math.round(W*used)+'×'+Math.round(H*used)+'). Close other tabs for full size.':'';
       const what=pages>1?files.length+' '+PN.many:(withPhotos?'Your story':'The frame');
       lastFiles=files;
+      if(opt&&opt.beforeShare) try{ opt.beforeShare(); }catch(_){}   // 2.60.0: the team upload starts now, while the share sheet is open
       if(downloads){ try{ for(const f of files) await downloads.save({filename:f.name,data:f}); finish(what+' saved.',small); return; }catch(err){ if(err&&err.code==='declined'){ progress(null); status('Not saved.'); return; } } }
       const touch=matchMedia('(pointer:coarse)').matches;
       if(!inClaude&&touch){
@@ -2578,7 +2619,7 @@ async function tool(cfg){
     qPos===1?(qCarry?'And '+(qCarry===1?'1 photo':qCarry+' photos')+' from before':isPhone()?'Tap Save for the next one':'Save it for the next one'):'Same words and look']; }   // one line next to Skip, even on a 360px phone
   async function nextInQueue(){ const f=queue.shift(); if(!f) return syncQueue();
     qPos++; qSaved=false; $('queueNext').hidden=true; $('queueBar').hidden=true; hideReady(true);
-    if(design){ design=null; baseJson=null; showDesignBar(); }   // the story before went to the team: this one is a new design
+    retryNew=null; if(design){ design=null; baseJson=null; showDesignBar(); }   // the story before went to the team: this one is a new design
     if(draftNext) writeDraft(true); draftId=null; draftPfx=null; dirty=false;   // a new unfinished story of its own; the one before stays as it was (its last edit written now)
     history.replaceState(null,'',location.pathname); delete $('teamName').dataset.touched;
     if(isPhone()) closeSheet('save');
@@ -2645,8 +2686,12 @@ async function tool(cfg){
     if(imgDone&&team&&only==null){ $('save').disabled=true; const ok=await runTeamSave(); $('save').disabled=false; if(ok){ $('teamOn').checked=false; $('teamOnly').dataset.off='1'; } syncSaveOpts(); return; }
     /* the image first (phones only allow the share sheet straight after a tap), the team save right after */
     imgDone=false; $('saveOpts').hidden=true; $('teamOnly').hidden=true; $('save').hidden=true; if(PG) $('saveThis').hidden=true;
-    if(await save(true,only)==='cancelled'){ $('save').hidden=false; $('saveOpts').hidden=false; syncSaveOpts(); syncQueue(); return; }
-    if(team&&await runTeamSave(imgDone)){ $('teamOn').checked=false; $('teamOnly').dataset.off='1'; }
+    /* 2.60.0 (save round): the team save starts as soon as the picture is made, side by side with the share sheet (it used to wait until
+       the sheet closed, so on an iPhone it often had not started before the person went on to Instagram) */
+    let teamP=null;
+    const r=await save(true,only,team?{beforeShare:()=>{ teamP=runTeamSave(true); }}:null);
+    if(r==='cancelled'&&!teamP){ $('save').hidden=false; $('saveOpts').hidden=false; syncSaveOpts(); syncQueue(); return; }
+    if(team&&await (teamP||runTeamSave(imgDone))){ $('teamOn').checked=false; $('teamOnly').dataset.off='1'; }
     $('save').hidden=false; if(PG) $('saveThis').hidden=false; $('saveOpts').hidden=false; syncSaveOpts(); syncQueue();
   }
   $('save').addEventListener('click',()=>doSave());
@@ -2869,6 +2914,7 @@ async function home(){
   const firstRun=!store('studio:welcome')&&!usedBefore();   // a device that never used Studio (checked before anything is stored)
   cloud().catch(()=>{});   /* 2.26.0 faststart: config.js + cloud.js travel while the brand kit loads (the Calendar row waits for them) */
   const B=await useBrand(null,{noFontWait:true}); const $=id=>document.getElementById(id);
+  outboxAuto(B.id);   // 2.62.0: team saves kept on this device go out by themselves
   const NX=null;   /* 2.4.0: the New Studio look preview was archived (_archive/next-preview); kept as null so old hooks read as off */
   /* saved designs + account: declared first because the search can read them before the team list has loaded */
   let all=[], cols=[], filter='all', findQ='', me=null, member=false, owner=false, loading=null, loadedFor=undefined, C=null, cloudNote='', loadRun=0, slowT=0;   // cloudNote: the offline / slow note on show (1.46.0)
@@ -4073,7 +4119,7 @@ async function home(){
 }
 
 /* helpers shared with the experimental area (lab/) so it reuses the same photo loading, fonts and dialogs */
-const lab={saveWord,goBack,leaveTo,coverFlat,healCover,sameNameCheck,ROOT,assetPrevUrl,recentColours,addRecentColour,loadFile,isPhotoFile,isHeic,dialog,store,idb,esc,canvasBlob,stepDown,MORE_FONTS,ensureFont,brandFonts,brandAssets,brandTextFills,listedAssets,assetUrl,SHAPES,
+const lab={saveWord,outboxPut,outboxDrop,outboxList,outboxFlush,outboxAuto,newDesignId,goBack,leaveTo,coverFlat,healCover,sameNameCheck,ROOT,assetPrevUrl,recentColours,addRecentColour,loadFile,isPhotoFile,isHeic,dialog,store,idb,esc,canvasBlob,stepDown,MORE_FONTS,ensureFont,brandFonts,brandAssets,brandTextFills,listedAssets,assetUrl,SHAPES,
   cloud,ensureMember,shareFiles,draftBase,listDrafts,removeDraft,DRAFT_CAP,devWord,TOOLS,toolPage,ICON,brandPalette,haptic,celebrate,fresh,lockScroll,getPins,setPin,movePin,
   brand:()=>BRAND, logo:()=>LOGO, unlocked:()=>store('studio:lab')==='1', lock:()=>store('studio:lab',null)};
 window.Studio={goBack,leaveTo,ideaBack,ideaPending,ideaKeep,postPending,postKeep,shapeOf,fmtFromSize,planDesign,nav:NAV,lazy,loadScript,campaignRecipe,campaignStamp,version:VERSION,phrasesApproved,tool,home,registerBrand,registerPack,packSeason,useBrand,tokens,flags,lab,normText,normMap,groundField,brandList:window.Studio&&window.Studio.brandList||[],W,H};

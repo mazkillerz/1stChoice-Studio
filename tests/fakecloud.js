@@ -22,7 +22,7 @@ window.StudioCloud={
   client:async()=>({}), session:async()=>({user:me}), user:async()=>me, isMember:async()=>true, signInTeam:async()=>{}, signOut:async()=>{}, onAuth(){},
   members:async()=>[{email:me.email,role:'member'}],
   collections:async brand=>Object.values(db().cols).filter(c=>c.brand===brand).map(c=>({id:c.id,name:c.name,count:Object.values(db().designs).filter(d=>(d.cols||[]).includes(c.name)).length,designs:[]})),
-  async saveDesign(o){ const d=db(); const id=o.id||uid(); const paths=[]; const prev=o.id&&d.designs[o.id]||null;
+  async saveDesign(o){ const d=db(); const id=o.id||o.newId||uid(); const paths=[]; const prev=o.id&&d.designs[o.id]||null;
     for(let i=0;i<(o.photos||[]).length;i++){ const p=o.photos[i]; if(!p){paths.push(null);continue;} if(p.path&&!p.blob){paths.push(p.path);continue;} const path=o.brand+'/'+id+'/photo-'+i+'-'+uid()+'.jpg'; d.files[path]=await toData(p.blob); paths.push(path); }
     if(prev) keepVersion(d,prev,o.author);   /* an update keeps the row it replaces as a version (newest 20) */
     const thumb=o.brand+'/'+id+'/'+(prev?'thumb-'+uid()+'.jpg':'thumb.jpg'); d.files[thumb]=await toData(o.thumb);

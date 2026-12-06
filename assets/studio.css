@@ -517,6 +517,8 @@ html,body{background:var(--bg)}
 .team-status{display:flex;align-items:center;justify-content:center;gap:8px;font-weight:500;font-size:var(--fs-s);color:var(--muted);min-height:28px}
 .team-status.ok{color:var(--ok)}
 .team-status svg{width:18px;height:18px}
+.team-status.wait{color:var(--fg);text-align:start;line-height:1.35}   /* 2.62.0: kept on this device, goes to the team by itself */
+.team-status.wait svg{flex:none;color:var(--muted)}
 .spin{width:16px;height:16px;border-radius:50%;border:2.5px solid var(--line);border-top-color:var(--fg);animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 #teamOnly{align-self:center}

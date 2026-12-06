@@ -89,6 +89,105 @@ for(const scheme of ['light','dark']){ const N='8. '+scheme+': ';
   ok(N+'the design is in the team table',api.db.designs.length===1,api.db.designs.length);
   await ctx.close(); }
 
+/* ---- 9. (2.60.0) the team save runs while the share sheet is still open ---- */
+{ const N='9. ';
+  const ctx=await b.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+  const api=await supa(ctx); await realCloudPage(ctx,{config:CFG});
+  await ctx.addInitScript(()=>{ navigator.canShare=()=>true; navigator.share=()=>new Promise(r=>{ window.__shareOpen=true; window.__release=()=>{ window.__shareOpen=false; r(); }; }); });
+  const pg=await ctx.newPage(); pg.on('pageerror',e=>errs.push(N+e.message));
+  await pg.goto(BASE+'tools/restock.html'); await pg.waitForFunction(()=>window.Studio&&Studio.debug,null,{polling:100});
+  await pg.setInputFiles('#pick',PHOTO); await pg.waitForFunction(()=>{ const p=Studio.debug.S.photos[0]; return p&&p.img&&!p.sample; },null,{polling:100});
+  await pg.tap('#barSave'); await pg.waitForTimeout(500); await chooseTeam(pg,'Phones');
+  await pg.tap('#save');
+  await pg.waitForFunction(()=>window.__shareOpen,null,{timeout:20000,polling:100});
+  const during=await pg.waitForFunction(()=>document.getElementById('teamStatus').classList.contains('ok'),null,{timeout:20000,polling:100}).then(()=>true,()=>false);
+  ok(N+'the design reaches the team while the share sheet is still open',during&&api.db.designs.length===1&&await pg.evaluate(()=>window.__shareOpen),{during,rows:api.db.designs.length});
+  await pg.evaluate(()=>window.__release());
+  await pg.waitForFunction(()=>!document.getElementById('doneBox').hidden,null,{timeout:10000,polling:100}).catch(()=>{});
+  const s=await pg.evaluate(()=>({done:document.getElementById('doneTitle').textContent,team:document.getElementById('teamOn').checked,line:document.getElementById('teamStatus').textContent,save:!document.getElementById('save').hidden}));
+  ok(N+'after the share sheet: picture saved, team line kept, one design, the switch is off',/Saved/.test(s.done)&&/Saved to the team/.test(s.line)&&!s.team&&s.save&&api.db.designs.length===1,s);
+  await ctx.close(); }
+
+/* ---- 10.–11. (2.61.0) a cut-off save never makes a copy ---- */
+{ const ctx=await b.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+  const api=await supa(ctx); await realCloudPage(ctx,{config:CFG});
+  await ctx.addInitScript(()=>{ navigator.canShare=()=>true; navigator.share=async()=>{};
+    let vis='visible'; Object.defineProperty(document,'visibilityState',{get:()=>vis,configurable:true}); Object.defineProperty(document,'hidden',{get:()=>vis==='hidden',configurable:true});
+    window.__vis=v=>{ vis=v; document.dispatchEvent(new Event('visibilitychange')); }; });
+  const pg=await ctx.newPage(); pg.on('pageerror',e=>errs.push('10: '+e.message));
+  await pg.goto(BASE+'tools/restock.html'); await pg.waitForFunction(()=>window.Studio&&Studio.debug,null,{polling:100});
+  await pg.evaluate(async()=>{ if(window.StudioCloud) return; for(const f of ['assets/config.js','assets/cloud.js']){ const s=document.createElement('script'); s.src='../'+f; document.head.appendChild(s); await new Promise(r=>s.onload=r); } });
+  /* 10. API: the page goes to the background mid-save and the row's answer is lost: one retry when back, one row, files kept */
+  api.mode.loseRowReply=1;
+  const r10=await pg.evaluate(async()=>{ const steps=[]; const blob=(n)=>new Blob([new Uint8Array(n).fill(3)],{type:'image/jpeg'});
+    window.__vis('hidden'); setTimeout(()=>window.__vis('visible'),600);
+    try{ const id=await StudioCloud.saveDesign({brand:'t',tool:'restock',name:'Bg',kind:'design',recipe:{v:1},photos:[{blob:blob(5000)}],thumb:blob(900),collections:['Phones'],onProgress:x=>steps.push(x.step)}); return {id,steps}; }
+    catch(e){ return {err:e.message,steps}; } });
+  const rows10=api.db.designs.filter(d=>d.name==='Bg');
+  ok('10. background + lost answer: tried again when back, ONE row, its files kept',!!r10.id&&r10.steps.includes('resume')&&rows10.length===1&&Object.keys(api.files).filter(f=>f.includes(rows10[0].id)).length>=2,{r10,rows:rows10.length,files:Object.keys(api.files).filter(f=>rows10[0]&&f.includes(rows10[0].id))});
+  /* 11. tool: the answer is lost while the page is open (an error shows), then Save again: still ONE design */
+  await pg.setInputFiles('#pick',PHOTO); await pg.waitForFunction(()=>{ const p=Studio.debug.S.photos[0]; return p&&p.img&&!p.sample; },null,{polling:100});
+  await pg.tap('#barSave'); await pg.waitForTimeout(500); await chooseTeam(pg,'Phones');
+  const before=api.db.designs.length; api.mode.loseRowReply=1;
+  await pg.tap('#save');
+  await pg.waitForFunction(()=>/team/i.test(document.getElementById('status').textContent)&&!document.getElementById('save').hidden,null,{timeout:30000,polling:100}).catch(()=>{});
+  const m11=await pg.evaluate(()=>document.getElementById('teamStatus').textContent);
+  /* since 2.62.0 a lost answer is kept in the outbox; sending it later fills the same row */
+  await pg.evaluate(()=>window.dispatchEvent(new Event('online')));
+  await pg.waitForFunction(()=>!localStorage.getItem('studio:outbox:1stchoice'),null,{timeout:20000,polling:200}).catch(()=>{});
+  await pg.evaluate(()=>document.querySelector('#saveWhere [data-where="team"]').click()); await pg.waitForTimeout(400);
+  await pg.tap('#save');
+  await pg.waitForFunction(()=>document.getElementById('teamStatus').classList.contains('ok'),null,{timeout:30000,polling:100}).catch(()=>{});
+  const s11=await pg.evaluate(()=>({line:document.getElementById('teamStatus').textContent,dlg:!!document.querySelector('dialog[open]')}));
+  ok('11. a lost answer (kept), sent later, then Save again: one design (the same row), no "same name" question',api.db.designs.length===before+1&&/kept on this phone/.test(m11)&&/Saved to the team/.test(s11.line)&&!s11.dlg,{first:m11,line:s11.line,dlg:s11.dlg,rows:api.db.designs.length-before});
+  await ctx.close(); }
+
+/* ---- 12. (2.62.0) the team outbox: no signal → kept on the phone → sent by itself, never a copy ---- */
+{ const N='12. ';
+  const ctx=await b.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+  const api=await supa(ctx); await realCloudPage(ctx,{config:CFG});
+  await ctx.addInitScript(()=>{ navigator.canShare=()=>true; navigator.share=async()=>{}; });
+  const pg=await ctx.newPage(); pg.on('pageerror',e=>errs.push(N+e.message));
+  await pg.goto(BASE+'tools/restock.html'); await pg.waitForFunction(()=>window.Studio&&Studio.debug,null,{polling:100});
+  await pg.setInputFiles('#pick',PHOTO); await pg.waitForFunction(()=>{ const p=Studio.debug.S.photos[0]; return p&&p.img&&!p.sample; },null,{polling:100});
+  await pg.tap('#barSave'); await pg.waitForTimeout(500); await chooseTeam(pg,'Phones');
+  api.mode.offline=true;
+  await pg.tap('#save');
+  await pg.waitForFunction(()=>document.getElementById('teamStatus').classList.contains('wait')||/team/i.test(document.getElementById('status').textContent),null,{timeout:30000,polling:100}).catch(()=>{});
+  await pg.waitForFunction(()=>!document.getElementById('save').hidden,null,{timeout:10000,polling:100}).catch(()=>{});
+  let s=await pg.evaluate(()=>({line:document.getElementById('teamStatus').textContent,wait:document.getElementById('teamStatus').classList.contains('wait'),spin:!!document.querySelector('#teamStatus .spin'),
+    msg:document.getElementById('status').textContent,see:!document.getElementById('seeSaved').hidden,team:document.getElementById('teamOn').checked,box:JSON.parse(localStorage.getItem('studio:outbox:1stchoice')||'[]')}));
+  ok(N+'no signal: "kept on this phone", no spinner, nothing in the team yet',s.wait&&!s.spin&&/kept on this phone/.test(s.line)&&api.db.designs.length===0,s);
+  ok(N+'...one entry waiting in the outbox, the switch is off',s.box.length===1&&!s.team,{box:s.box,team:s.team});
+  const lineBox=await pg.evaluate(()=>{ const r=document.getElementById('teamStatus').getBoundingClientRect(); return {w:Math.round(r.width),sw:document.getElementById('teamStatus').scrollWidth}; });
+  ok(N+'the message fits the sheet (no sideways overflow)',lineBox.sw<=lineBox.w+1,lineBox);
+  /* back online: sent by itself */
+  api.mode.offline=false; await pg.evaluate(()=>window.dispatchEvent(new Event('online')));
+  const sent=await pg.waitForFunction(()=>!localStorage.getItem('studio:outbox:1stchoice'),null,{timeout:20000,polling:200}).then(()=>true,()=>false);
+  const row=api.db.designs[0];
+  ok(N+'back online: sent by itself, the outbox is empty',sent&&api.db.designs.length===1,{sent,rows:api.db.designs.length});
+  ok(N+'...with its photo and cover, in its collection',!!row&&Object.keys(api.files).filter(f=>f.includes(row.id)).length===2&&api.db.design_collections.some(x=>x.design_id===row.id),row&&Object.keys(api.files).filter(f=>f.includes(row.id)));
+  const ln=await pg.evaluate(()=>({line:document.getElementById('teamStatus').textContent,ok:document.getElementById('teamStatus').classList.contains('ok'),see:!document.getElementById('seeSaved').hidden}));
+  ok(N+'...the Save sheet then says "Saved to the team" and offers See it in Saved',ln.ok&&/Saved to the team/.test(ln.line)&&ln.see,ln);
+  ok(N+'(while waiting, See it in Saved was hidden)',s.see===false,s.see);
+  const toast=await pg.evaluate(()=>[...document.querySelectorAll('.toast,#planToast')].map(t=>t.textContent).join(' | '));
+  ok(N+'a note says it is now saved to the team',/now saved to the team/.test(toast),toast);
+  /* Save again on the same story: the same row, no copy */
+  await pg.evaluate(()=>document.querySelector('#saveWhere [data-where="team"]').click()); await pg.waitForTimeout(400);
+  await pg.tap('#save'); await pg.waitForFunction(()=>document.getElementById('teamStatus').classList.contains('ok'),null,{timeout:30000,polling:100}).catch(()=>{});
+  ok(N+'Save again afterwards updates the same design (no copy)',api.db.designs.length===1,api.db.designs.length);
+  /* kept on one page, sent from Home on the next visit */
+  await pg.goto(BASE+'tools/restock.html?o=2'); await pg.waitForFunction(()=>window.Studio&&Studio.debug,null,{polling:100});
+  await pg.setInputFiles('#pick',PHOTO); await pg.waitForFunction(()=>{ const p=Studio.debug.S.photos[0]; return p&&p.img&&!p.sample; },null,{polling:100});
+  await pg.tap('#barSave'); await pg.waitForTimeout(500); await chooseTeam(pg,'Phones'); await pg.fill('#teamName','Second one');
+  api.mode.offline=true; await pg.tap('#save');
+  await pg.waitForFunction(()=>document.getElementById('teamStatus').classList.contains('wait'),null,{timeout:30000,polling:100}).catch(()=>{});
+  await pg.waitForTimeout(400); api.mode.offline=false;
+  await pg.goto(BASE+'index.html'); 
+  const home=await pg.waitForFunction(()=>!localStorage.getItem('studio:outbox:1stchoice'),null,{timeout:20000,polling:200}).then(()=>true,()=>false);
+  ok(N+'a save kept on a tool page is sent from Home on the next visit',home&&api.db.designs.some(d=>d.name==='Second one'),{home,names:api.db.designs.map(d=>d.name)});
+  await ctx.close(); }
+
 ok('no page errors',errs.length===0,errs.slice(0,3));
 await b.close();
 console.log(res.join('\n')); const f=res.filter(x=>x.startsWith('FAIL')).length;

@@ -236,8 +236,26 @@ async function keepAsVersion(prev,author){
 async function designsNamed(brand,tool,name){ const c=await client(); const n=String(name||'').trim(); if(!n) return [];
   const {data,error}=await c.from('designs').select('id,name,kind,updated_at').eq('brand',brand).eq('tool',tool).eq('name',n).neq('kind','template').order('updated_at',{ascending:false}).limit(5);
   return error?[]:(data||[]); }
+/* 2.61.0 (save round): a save that the connection cut off is tried once more by itself when the page was in the background during it
+   (Safari drops a page's connections when the share sheet's Instagram or the lock screen takes over) — after the page is back and online.
+   A new design gets its id BEFORE the first try (o.newId, or one made here), so a second try updates the same row: never a copy. */
 async function saveDesign(o){
-  const c=await client(); const id=o.id||uid(); const base=o.brand+'/'+id+'/';
+  o={...o}; if(!o.id&&!o.newId) o.newId=uid();
+  let hid=document.visibilityState==='hidden'; const mark=()=>{ if(document.visibilityState==='hidden') hid=true; };
+  document.addEventListener('visibilitychange',mark);
+  try{ return await saveDesign1(o); }
+  catch(err){ if(!(err&&err.offline)||!hid) throw err;
+    if(o.onProgress) try{ o.onProgress({step:'resume'}); }catch(_){}
+    await backAndOnline(120000); return await saveDesign1(o); }
+  finally{ document.removeEventListener('visibilitychange',mark); }
+}
+/* resolves once the page is visible and online (or after ms) */
+function backAndOnline(ms){ return new Promise(res=>{ const ok=()=>document.visibilityState==='visible'&&navigator.onLine!==false;
+  if(ok()) return setTimeout(res,400); const t=setTimeout(done,ms); function done(){ clearTimeout(t); document.removeEventListener('visibilitychange',chk); window.removeEventListener('online',chk); setTimeout(res,600); }
+  function chk(){ if(ok()) done(); } document.addEventListener('visibilitychange',chk); window.addEventListener('online',chk); }); }
+async function saveDesign1(o){
+  const c=await client(); const id=o.id||o.newId||uid(); const base=o.brand+'/'+id+'/';
+  let rowSent=false;   // once the row was sent its files stay, even if the answer never came back (the row may be saved and point at them)
   const paths=[], fresh=[]; let verId=null, colErr=null;
   /* 2.59.0: o.onProgress({step:'photo'|'cover'|'design', i, n, pct}) so the Save sheet can say how far it got */
   const tell=x=>{ if(o.onProgress) try{ o.onProgress(x); }catch(_){} };
@@ -257,7 +275,7 @@ async function saveDesign(o){
     if(o.id){ const {data:prev}=await c.from('designs').select('id,name,recipe,thumb_path,photo_paths,author').eq('id',id).maybeSingle();
       if(prev) verId=await keepAsVersion(prev,o.author); }
     const extra={}; if(o.author) extra.author=o.author; if(o.format) extra.format=o.format;   // format: a design's shape (2.4.0)
-    let {error}=await c.from('designs').upsert({...row,...extra});
+    rowSent=true; let {error}=await c.from('designs').upsert({...row,...extra});
     if(error&&Object.keys(extra).length&&missing(error)) ({error}=await c.from('designs').upsert(row));   // a migration is not applied yet: save as before   // the migration is not applied yet: save as before
     fail(error,'Save design');
     // collections straight after the row (not after the slow tidy below), so they are in before anyone leaves the page
@@ -266,7 +284,7 @@ async function saveDesign(o){
     // tidy: anything left in this design's folder that the new version (and every kept version) doesn't use is removed
     const keep=new Set([...row.photo_paths,thumb,...(await versionFiles(id))]);
     try{ await removeFiles((await listFolder(base)).filter(p=>!keep.has(p))); }catch(_){}
-  }catch(err){ try{ await removeFiles(fresh); }catch(_){} if(verId){ try{ await c.from('design_versions').delete().eq('id',verId); }catch(_){} } throw err; }   // a failed save leaves nothing behind
+  }catch(err){ if(!rowSent){ try{ await removeFiles(fresh); }catch(_){} if(verId){ try{ await c.from('design_versions').delete().eq('id',verId); }catch(_){} } } throw err; }   // a failed save leaves nothing behind (unless the row may already be in)
   if(colErr) console.warn('Collections not linked yet',colErr);   // the editor checks the saved design and tries again
   return id;
 }

@@ -32,7 +32,7 @@ for(const [name,vp,touch,scheme] of [['phone/light',{width:390,height:844},true,
   if(touch){ await tap('#barSave'); await pg.waitForTimeout(600); }
   await tap('#saveWhere [data-where="team"]'); await pg.waitForSelector('#teamCols [data-newcol]',{timeout:8000}); await pg.waitForTimeout(300);
   if(await pg.isHidden('#teamNewRow')) await tap('#teamCols [data-newcol]'); await pg.fill('#teamNewCol','Offline test');   // 2.3.0: the team is a choice and needs a collection
-  await tap('#save'); await pg.waitForFunction(()=>/team/i.test(document.getElementById('status').textContent),null,{timeout:30000,polling:100}).catch(()=>{});
+  await tap('#save'); await pg.waitForFunction(()=>/team/i.test(document.getElementById('status').textContent)&&!document.getElementById('save').hidden,null,{timeout:30000,polling:100}).catch(()=>{});   // 2.60.0: the team result can come before the picture is done: wait for the end of the save
   let s=await st(pg); const pics=touch?s.shares:dls;
   ok(N+'offline: the picture is still saved once',pics===1,{pics});
   ok(N+'offline: the message is in words, not "Failed to fetch"',/^Not saved to the team: no connection\./.test(s.msg)&&!/fetch/i.test(s.msg+s.toast),s.msg);

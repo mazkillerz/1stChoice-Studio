@@ -13,6 +13,27 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 2.62.0 · 6 Dec 2026
+No signal? The design waits on your phone and goes to the team by itself.
+
+### No signal? Your design waits on the phone
+type: feature
+When a team save cannot reach the team (no signal, far too slow), the design is kept on this phone with its photos, and the Save sheet says so: “No connection right now. It is kept on this phone and goes to the team by itself when the connection is back.” It is sent when the signal comes back, when you open Studio again, or when you come back to the app, and a note says when it is in. Saving the same design again later never makes a copy.
+
+## 2.61.0 · 6 Dec 2026
+A cut-off save tries again by itself, and never makes a copy.
+
+### Saving picks itself up after another app
+type: fix
+If the phone goes to another app or the lock screen while saving to the team, and the connection is cut off, Studio now tries once more by itself when you come back (“The connection was cut off. Trying again…”). A new design gets its place in the team before the first try, so a second try, or tapping Save again, fills the same design. It never makes a copy.
+
+## 2.60.0 · 6 Dec 2026
+The team save starts while the share sheet is still open.
+
+### The team save starts while the share sheet is open
+type: improve
+With Phone + Team, the design now starts going to the team as soon as the picture is made, side by side with the share sheet. It used to wait until the sheet closed, so on an iPhone it often had not started yet when you went on to Instagram. Now it is usually done before you close the sheet. Taps are the same: Save, choose Phone + Team, Save.
+
 ## 2.59.0 · 6 Dec 2026
 Team saves on iPhone: no more endless spinner.
 
