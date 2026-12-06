@@ -13,6 +13,22 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 2.68.0 · 6 Dec 2026
+Saved shows designs not sent yet.
+
+### Saved shows what has not reached the team
+type: improve
+A design that is still waiting on this phone now also shows at the top of Saved, with its picture and a “Not sent yet” badge, so nobody thinks it is lost. Tap it to send it now or remove it; it moves into the normal list by itself once the team has it.
+![after](assets/whatsnew/2.68.0-notsent-after.jpg)
+
+## 2.67.0 · 6 Dec 2026
+Check team saving: a test and a report, from Settings.
+
+### Check team saving, from Settings
+type: feature
+Settings → Help and more → Check team saving tries each step a team save needs on this phone: the connection, the sign-in, the team list, reading the team's designs and sending a tiny test picture (removed again), and lists any design still waiting to be sent. If something is wrong, tap Copy report and send it to the owner: it holds the steps, the phone and the last team saves, so a problem on one iPhone can be found without guessing.
+![after](assets/whatsnew/2.67.0-savecheck-after.jpg)
+
 ## 2.66.0 · 6 Dec 2026
 Leave mid-save: Studio finishes it for you.
 

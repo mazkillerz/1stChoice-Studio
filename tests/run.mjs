@@ -61,6 +61,7 @@ const MAP=[
   [/^assets\/stickers\.js$|^tools\/highlight-emoji\.js$/,['stickers','copystyle','emoji-stickers','highlight-emoji','flip','create-stickers','board-stickers']],[/assets\/render\.js/,['draft-pictures','batch-saved','continue-clear','create-render','font-ready']],
   [/assets\/cloud\.js/,['hub-offline','smoke','quicksave','home7-save','collections-save']],
   [/assets\/cloud\.js|tests\/_supa\.mjs|tools\/create\.js|tools\/video\.js/,['save-ios']],   // 2.59.0 save round: the real cloud.js against a fake Supabase
+  [/assets\/savecheck\.(js|css)|assets\/cloud\.js|assets\/studio\.js|tests\/fakecloud\.js/,['savecheck']],   // 2.67.0 Settings → Check team saving
   [/assets\/studio\.(js|css)|index\.html/,['hub-offline','r6-saved','hub-fixes','home7-hub','home7-saved','pins','pinorder','fresh','peek','select','extra','cardnames','alltools-cam','simplify','quickpages','simplify15','brandkit','reels-hub','saved-find','simplify30','continue-clear','create-render','select-swipe','collections-save']],
   [/assets\/search\./,['search','polish71-search','create-search','tplteam','select-swipe']],
   [/^tests\/goldens\//,['goldens']],[/tools\/create|^templates\//,['goldens','nd-templates','text-fill','create','create-search','tplfav','create-stickers','tplteam','create-render','create-fit','create-fixes']],

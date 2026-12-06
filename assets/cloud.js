@@ -188,6 +188,13 @@ async function upload(path,blob){
   const c=await client(); let error=null;
   for(let a=0;a<2;a++){ try{ ({error}=await c.storage.from(CFG.bucket).upload(path,blob,{upsert:true,contentType:blob.type||'image/jpeg',cacheControl:'31536000'})); }catch(e){ error=e; } if(!error||!netErr(error)||(typeof navigator!=='undefined'&&navigator.onLine===false)) break; }
   fail(error,'Upload'); return path; }
+/* 2.67.0 Settings → Check team saving: a tiny picture sent the same way a save sends its cover, then removed. Resolves {ms,kbps}. */
+async function checkUpload(brand){ const W=96, cv=document.createElement('canvas'); cv.width=cv.height=W; const x=cv.getContext('2d');
+  for(let i=0;i<W;i+=8) for(let j=0;j<W;j+=8){ x.fillStyle='hsl('+((i*7+j*3)%360)+',60%,'+(40+(i+j)%40)+'%)'; x.fillRect(i,j,8,8); }
+  const blob=await new Promise(r=>{ try{ cv.toBlob(b=>r(b),'image/jpeg',.95); }catch(_){ r(null); } setTimeout(()=>r(null),8000); });
+  const path=(brand||'check')+'/_check/'+uid()+'.jpg', t=performance.now(); await upload(path,blob); const ms=Math.round(performance.now()-t);
+  try{ await removeFiles([path]); }catch(_){}
+  return {ms,kb:Math.round(blob.size/102.4)/10,kbps:Math.max(1,Math.round(blob.size/1024/(ms/1000)))}; }
 const devWord=()=>{ try{ return matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<700?'phone':'device'; }catch(_){ return 'device'; } };
 /* planned content: a recipe may name its layout as a file shipped with the site (docSite) instead of carrying it; it is read here,
    so every tool gets a normal recipe.doc, and the first save stores the layout in the row like any other design. */
@@ -471,7 +478,7 @@ async function saveKpiMonth(o){ const c=await client(); const row={...o,updated_
 /* a design's shape (post / story / square / cover), stored since 2.4.0 so lists can tell posts from stories without the recipe */
 async function setFormat(id,format){ const c=await client(); const {error}=await c.from('designs').update({format}).eq('id',id); if(missing(error)) return; fail(error,'Format'); }
 
-window.StudioCloud={_lockSkips:()=>lockSkips,client,designsNamed,session,sessionState,signedInHere,netErr,user,isMember,checkMember,sendCode,verifyCode,signInTeam,signOut,onAuth,get teamEmail(){ return CFG.teamEmail; },members,addMember,removeMember,
+window.StudioCloud={_lockSkips:()=>lockSkips,checkUpload,client,designsNamed,session,sessionState,signedInHere,netErr,user,isMember,checkMember,sendCode,verifyCode,signInTeam,signOut,onAuth,get teamEmail(){ return CFG.teamEmail; },members,addMember,removeMember,
   collections,ensureCollections,renameCollection,deleteCollection,setDesignCollections,
   designs,getDesign,saveDesign,renameDesign,touchUsed,deleteDesign,duplicateDesign,fileUrl,fileUrls,download,
   designWords,versions,restoreVersion,setThumb,setReview,setCaption,calendar,saveCalendarItem,deleteCalendarItem,comments,addComment,resolveComment,phrases,suggestPhrase,setPhraseStatus,campaigns,saveCampaign,deleteCampaign,setCampaign,teamAssetsReady,teamAssets,saveTeamAsset,updateTeamAsset,removeTeamAsset,ideas,saveIdea,updateIdea,linkIdea,linkPost,deleteIdea,ideaNotes,addIdeaNote,archiveIdeaNote,restoreIdeaNote,archivedIdeas,archiveIdea,restoreIdea,markIdeaSeen,archiveIdeaVoice,kpiMonths,saveKpiMonth,setFormat};

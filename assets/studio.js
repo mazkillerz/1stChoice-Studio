@@ -13,7 +13,7 @@ const PHOTO_MAX_PX=12e6; // a photo is kept at full quality up to 12 megapixels 
 const LS_OK=(()=>{ try{ return 'letterSpacing' in document.createElement('canvas').getContext('2d'); }catch(_){ return false; } })();
 const PIN=new Path2D("M128 16a88.1 88.1 0 0 0-88 88c0 75.3 80 132.17 83.41 134.55a8 8 0 0 0 9.18 0C136 236.17 216 179.3 216 104a88.1 88.1 0 0 0-88-88Zm0 56a32 32 0 1 1-32 32a32 32 0 0 1 32-32Z");
 /* Studio's version: semantic (fix = 0.1.1, feature = 0.2.0). The What's New page (whats-new.html) shows the notes from studio-notes/changelog.md. */
-const VERSION='2.66.0';
+const VERSION='2.68.0';
 const ROOT=(document.currentScript&&document.currentScript.src)?document.currentScript.src.replace(/assets\/studio\.js.*$/,''):'../';
 const BRANDS={};
 /* installable app: the service worker caches the app shell (never Supabase calls) */
@@ -272,6 +272,7 @@ const CAL_SVG='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" strok
 const IDEA_SVG='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>';
 const GOAL_SVG='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></svg>';
 const ICON={
+  cloudok:svg('<path d="M17.5 19H7a5 5 0 1 1 1.1-9.9A6 6 0 0 1 19.6 11 4 4 0 0 1 17.5 19z"/><path d="m9.5 14 2 2 3.5-4"/>'),   // 2.67.0 Check team saving
   camera:svg('<path d="M14.5 4h-5L7.5 6.5H5A2 2 0 0 0 3 8.5v9a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2h-2.5z"/><circle cx="12" cy="13" r="3.5"/>'),
   undo:svg('<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>'),
   redo:svg('<path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/>'),
@@ -563,7 +564,14 @@ const obxFresh=x=>!!x&&!!x.beat&&Date.now()-x.beat<15000;
 function obxBeat(brand){ clearInterval(obxBeatT); if(!obxLive.size) return; const tick=()=>{ const l=outboxList(brand); let ch=false; l.forEach(x=>{ if(obxLive.has(x.id)){ x.beat=Date.now(); ch=true; } }); if(ch) try{ localStorage.setItem(OBX(brand),JSON.stringify(l)); }catch(_){} };
   tick(); obxBeatT=setInterval(tick,5000); }
 /* send one team save with write-ahead; a connection failure leaves it in the outbox and throws {queued:true} with words for the Save sheet */
-async function teamSend(C,args){ const id=args.id||args.newId, brand=args.brand; let ahead=false;
+/* 2.67.0: the last 20 team saves on this device (Settings → Check team saving copies them into its report) */
+function saveLog(x){ try{ const l=JSON.parse(localStorage.getItem('studio:savelog')||'[]'); l.unshift(x); localStorage.setItem('studio:savelog',JSON.stringify(l.slice(0,20))); }catch(_){} }
+async function teamSend(C,args){ const t0=Date.now(), op=args.onProgress; let step='';
+  args={...args,onProgress:x=>{ step=x&&x.step?x.step+(x.n>1?' '+x.i+'/'+x.n:'')+(x.pct!=null?' '+x.pct+'%':''):step; if(op) op(x); }};
+  const log=(res,err)=>saveLog({at:t0,tool:args.tool||'',res,ms:Date.now()-t0,step,err:err?String(err&&err.message||err).slice(0,140):undefined,online:navigator.onLine!==false});
+  try{ const out=await teamSend1(C,args); log(args.id?'updated':'saved'); return out; }
+  catch(e){ log(e&&e.queued?'kept on device':'failed',e&&e.queued?e.cause:e); throw e; } }
+async function teamSend1(C,args){ const id=args.id||args.newId, brand=args.brand; let ahead=false;
   if(id){ ahead=!!(await outboxPut(args)); if(ahead){ obxLive.add(id); obxBeat(brand); } }
   try{ const out=await C.saveDesign(args); outboxDrop(brand,id); if(out&&out!==id) outboxDrop(brand,out); return out; }
   catch(err){ if(err&&err.offline&&(ahead||await outboxPut(args))){ const e=new Error('No connection right now. It is kept on this '+devWord()+' and goes to the team by itself when the connection is back.'); e.queued=true; e.cause=err; throw e; }
@@ -2957,6 +2965,16 @@ async function home(){
         <div class="dlg-actions"><button type="button" class="mini" id="obxNo">Keep it</button><button type="button" class="btn danger" id="obxYes">Remove</button></div></div>`);
       c.querySelector('#obxNo').onclick=()=>c.close();
       c.querySelector('#obxYes').onclick=()=>{ outboxDrop(B.id,id); c.close(); d.close(); if(outboxList(B.id).length) setTimeout(obxDetails,300); }; }); }
+  /* 2.68.0: the same designs as cards at the top of Saved ("Not sent yet"), with the cover kept on this device; a tap opens the sheet above */
+  const obxUrls=new Map();
+  async function obxCards(){ const box=$('svWait'); if(!box) return; const l=outboxWaiting(B.id); box.hidden=!l.length;
+    for(const [id,u] of obxUrls) if(!l.some(x=>x.id===id)){ URL.revokeObjectURL(u); obxUrls.delete(id); }
+    if(!l.length){ $('svWaitGrid').innerHTML=''; return; }
+    for(const x of l) if(!obxUrls.has(x.id)){ try{ const r=await idb.get('outbox:'+x.id); if(r&&r.thumb instanceof Blob&&r.thumb.size) obxUrls.set(x.id,URL.createObjectURL(r.thumb)); }catch(_){} }
+    $('svWaitH').textContent=(l.length===1?'1 design':l.length+' designs')+' not sent yet';
+    $('svWaitGrid').innerHTML=l.map(x=>{ const u=obxUrls.get(x.id), tn=(TOOLS[x.tool]&&TOOLS[x.tool].title)||x.tool||'';
+      return `<div class="sv-card sv-pending" data-obxcard="${esc(x.id)}"><button type="button" class="sv-open" aria-label="${esc(x.name||'Untitled')}, ${esc(tn)}, not sent to the team yet. Tap to send or remove."><span class="sv-thumb">${u?`<img src="${u}" alt="" draggable="false">`:''}<em class="sv-badge sv-wait-b">${ICON.clock||''}${x.err?'Not taken':'Not sent yet'}</em></span><span class="sv-txt" dir="auto"><b class="nm2">${esc(x.name||'Untitled')}</b><span>${esc(tn)}${x.err?' · tap to see why':''}</span></span></button></div>`; }).join(''); }
+  if($('svWait')){ obxCards(); document.addEventListener('studio:outbox',obxCards); $('svWaitGrid').addEventListener('click',e=>{ if(e.target.closest('[data-obxcard]')){ haptic&&haptic('tick'); obxDetails(); } }); }
   if($('obxBar')){ obxPaint(); document.addEventListener('studio:outbox',obxPaint); window.addEventListener('online',obxPaint); window.addEventListener('offline',obxPaint);
     $('obxGo').addEventListener('click',obxSend); $('obxInfo').addEventListener('click',obxDetails); }
   const NX=null;   /* 2.4.0: the New Studio look preview was archived (_archive/next-preview); kept as null so old hooks read as off */
@@ -3530,6 +3548,7 @@ async function home(){
   /* ---------- first-run welcome (assets/welcome.js): three short swipes (the main tools, pins and search, saving). Once per device,
      only on a device that never used Studio; Settings → Welcome tour (or ?welcome=1) shows it again. ---------- */
   const WKEY='studio:welcome';
+  function openSaveCheck(){ return lazy('savecheck',{css:1,global:'StudioSaveCheck'}).then(S=>S.open({brand:B.id,cloud,dialog,esc,devWord,version:VERSION,waiting:()=>outboxWaiting(B.id)}),e=>hubToast('Could not open the check: '+(e&&e.message||e))); }   /* 2.67.0 */
   function openWelcome(){ return lazy('welcome',{css:1}).then(openWelcome2,()=>null); }   /* 2.26.0 faststart: loaded when the tour is first shown */
   function openWelcome2(){ if(!window.StudioWelcome) return Promise.resolve(null);
     const tools=quickTools().slice(0,3).map(([id,t])=>({id,title:t.title,blurb:t.quick,thumb:`${ROOT}assets/thumbs/${B.id}/${id}.jpg`}));
@@ -3567,6 +3586,7 @@ async function home(){
       ${standalone()?'':row('install',ICON.install,'Install Studio','Open it from your home screen like an app')}</div>
       <h4 class="set-gl">Help and more</h4><div class="act-list set-list">
       ${row('welcome',ICON.play,'Welcome tour','The quick intro: tools, pins, search and saving')}
+      ${row('savecheck',ICON.cloudok,'Check team saving','Test the sign-in and a tiny upload; copy a report')}   <!-- 2.67.0 -->
       ${row('new',ICON.sparkle,'What’s new','Every update, newest first')}
       ${row('previews',ICON.flag,'Previews','New features waiting for the owner’s OK',flags.list().filter(f=>f.on).length?flags.list().filter(f=>f.on).length+' on':'Off')}
       ${row('lab',ICON.lab,'Experimental','New things being tested (passcode)')}</div>
@@ -3581,7 +3601,7 @@ async function home(){
       if(a==='previews'){ openPreviews(b); return; }
       if(a==='new') d.addEventListener('close',()=>NAV.idle(()=>{ location.href=ROOT+'whats-new.html'; }),{once:true});   /* r6-nav: after the sheet's own history step, so Back lands on the hub */
       d.close();
-      if(a==='account') $('acct').click(); else if(a==='welcome') openWelcome(); else if(a==='lab') openLab(); else if(a==='phrases') pbOpen(); else if(a==='teamassets') taOpen(); else if(a==='brandkit') bkOpen();   /* brandpage */
+      if(a==='account') $('acct').click(); else if(a==='welcome') openWelcome(); else if(a==='savecheck') openSaveCheck(); else if(a==='lab') openLab(); else if(a==='phrases') pbOpen(); else if(a==='teamassets') taOpen(); else if(a==='brandkit') bkOpen();   /* brandpage */
       else if(a==='install') searchActions().find(x=>x.id==='act:install').run(); });
   }
   /* Settings → Previews (mega): one switch per preview flag */
@@ -3629,6 +3649,7 @@ async function home(){
     flags.list().forEach(f=>a.push({kind:'action',id:'act:flag-'+f.id,title:(f.on?'Turn off preview: ':'Try preview: ')+f.label,sub:f.sub,keys:'preview try beta new feature '+f.label+' '+f.sub,icon:ICON.sparkle,run:()=>{ flags.set(f.id,!f.on); location.reload(); }}));
     if(flags.on('team')) a.push({kind:'action',id:'act:phrasebook',title:'Phrasebook',sub:'Approved lines, suggest a new one',keys:'phrasebook phrases words lines suggest approve arabic wording',icon:ICON.text||ICON.sparkle,run:pbOpen});
     a.push({kind:'action',id:'act:remind',title:remindOn()?'Turn off post reminders':'Turn on post reminders',sub:'A badge and a note before today’s planned posts',keys:'remind reminders reminder notification notify badge planned posts calendar alert',icon:ICON.bell,run:()=>{ remindSet(!remindOn()).then(()=>hubToast(remindOn()?'Post reminders are on':'Post reminders are off')); }});   /* 2.11.0 */
+    a.push({kind:'action',id:'act:savecheck',title:'Check team saving',sub:'Test the sign-in and a tiny upload; copy a report',keys:'check test team saving save upload cloud not saving stuck loading problem report debug iphone',icon:ICON.cloudok,run:()=>openSaveCheck()});   /* 2.67.0 */
     a.push({kind:'action',id:'act:all-tools',title:'All tools',sub:'Pin or unpin tools on your home screen',keys:'pin unpin star favourite favorite library tools home',icon:ICON.grid,run:openLibrary});
     a.push({kind:'action',id:'act:brand-kit',title:'Brand kit',sub:'Logo, colours, fonts and approved words',keys:'brand kit colours colors hex fonts logo words phrases approved assets looks palette',icon:ICON.paint,run:bkOpen});   /* brandpage */
     a.push({kind:'action',id:'act:team-assets',title:'Team assets',sub:'Logos and cut-outs shared with the team',keys:'team assets logo asset library cut out cutout remove background partner shared add picture',icon:ICON.photo,run:taOpen});   /* r3-assets */

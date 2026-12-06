@@ -70,6 +70,7 @@ window.StudioCloud={
   async deleteCampaign(id){ const d=db(); d.campaigns=tbl(d,'campaigns').filter(x=>x.id!==id); Object.values(d.designs).forEach(x=>{ if(x.campaign_id===id) x.campaign_id=null; }); d.calendar=tbl(d,'calendar').map(x=>x.campaign_id===id?{...x,campaign_id:null}:x); put(d); }
 };
 /* campaigns (mega w2) */
+window.StudioCloud.checkUpload=async()=>{ if(localStorage.getItem('fakecloud-checkfail')) throw new Error('Upload: the server said no'); return {ms:42,kb:1.4,kbps:33}; };   // 2.67.0 Check team saving
 window.StudioCloud.setCampaign=async(designId,campaignId)=>{ const d=db(); if(d.designs[designId]){ d.designs[designId].campaign_id=campaignId||null; put(d); } };
 })();
 /* r3-assets: team assets (flag localStorage fakecloud-noassets=1 simulates the missing table) */

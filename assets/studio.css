@@ -1757,3 +1757,11 @@ body.on-plan{padding-bottom:0;overflow:hidden;overscroll-behavior:none}
 .obx-n b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .obx-err{color:var(--danger)}
 .obx-list .link{min-height:44px;flex:none}
+/* save-round 2.68.0: "Not sent yet" cards at the top of Saved */
+.sv-wait{margin:0 0 var(--sp-5)}
+.sv-wait-h{font-size:var(--fs-s,14px);font-weight:600;color:var(--muted);margin:0 0 var(--sp-2)}
+.sv-pending .sv-open{background:none;border:0;padding:0;font:inherit;text-align:start;width:100%;cursor:pointer}
+.sv-pending .sv-thumb{outline:2px dashed var(--line);outline-offset:-2px}
+.sv-pending .sv-thumb img{opacity:.85}
+.sv-thumb em.sv-wait-b{display:inline-flex;align-items:center;gap:4px}
+.sv-thumb em.sv-wait-b svg{width:14px;height:14px;flex:none}
