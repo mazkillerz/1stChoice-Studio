@@ -436,9 +436,15 @@ async function teamSave(o){
   const cols=o.collections||(st.design&&st.design.collections)||[];
   if(!o.keepCols&&!cols.some(n=>String(n).trim())) throw new Error('Pick a collection first.');
   const C=await L.cloud();
-  if(!(await L.ensureMember('Saved designs go to the team, so anyone on the team can find and reuse them.'))) throw new Error('Not saved to the team: sign in first.');
+  /* 2.65.0 (save round): no signal on a device signed in to the team: the save waits in the outbox; a new video keeps its id between tries */
+  let mem; try{ mem=await L.ensureMember('Saved designs go to the team, so anyone on the team can find and reuse them.'); }catch(e){ if(e&&e.offline&&C.signedInHere&&C.signedInHere()) mem=true; else throw e; }
+  if(!mem) throw new Error('Not saved to the team: sign in first.');
   const name=nameNow(), recipe=clone(st.R); recipe.v=2; recipe.kind='video'; recipe.brand=st.B.id;
-  const id=await C.saveDesign({id:st.design?st.design.id:null,brand:st.B.id,tool:TOOL,name,kind:'design',recipe,photos:[],thumb:await thumbBlob(),collections:cols,format:'story',onProgress:o.onProgress});
+  const target=st.design?st.design.id:null; if(!target&&!st.retryId&&L.newDesignId) st.retryId=L.newDesignId();
+  const args={id:target,newId:target?undefined:st.retryId||undefined,brand:st.B.id,tool:TOOL,name,kind:'design',recipe,photos:[],thumb:await thumbBlob(),collections:cols,format:'story',onProgress:o.onProgress};
+  let id; try{ id=await C.saveDesign(args); }
+  catch(err){ if(err&&err.offline&&L.outboxPut&&await L.outboxPut(args)){ const e=new Error('No connection right now. It is kept on this '+L.devWord()+' and goes to the team by itself when the connection is back.'); e.queued=true; throw e; } throw err; }
+  st.retryId=null; if(L.outboxDrop) L.outboxDrop(st.B.id,id);
   st.design={id,name,collections:cols}; st.base=cur(); history.replaceState(null,'',location.pathname+'?design='+id); syncStatus(); if(st.draftId) writeDraft(true);
   Studio.ideaBack(id,C);   // 2.43.0: made from an idea
   return id;
@@ -514,7 +520,7 @@ async function openSave(){
     body.querySelector('#vsCols').addEventListener('click',e=>{ const x=e.target.closest('[data-col]'); if(!x) return; const n=x.dataset.col; ctl.picked.has(n)?ctl.picked.delete(n):ctl.picked.add(n); sync(); });
     body.querySelector('#vsCol').addEventListener('input',()=>{ ctl.hint=false; sync(); });
     bind('vsGo',async()=>{ if(needCol()){ nudge(); return; }
-      if(ctl.team){ const s=body.querySelector('#vsSt'); s.textContent='Saving to the team…'; try{ await teamNow(); }catch(err){ s.textContent=err.message||'Could not save to the team. Try again.'; return; } }   // the edits first: quick, and safe if the video is stopped
+      if(ctl.team){ const s=body.querySelector('#vsSt'); s.textContent='Saving to the team…'; try{ await teamNow(); }catch(err){ s.textContent=err.message||'Could not save to the team. Try again.'; if(!(err&&err.queued)) return; } }   // 2.65.0: kept on the device = go on   // the edits first: quick, and safe if the video is stopped
       exportIt(); });
     bind('vsTeam',async()=>{
       const b=body.querySelector('#vsTeam'), s=body.querySelector('#vsSt'); if(!(await setWhere('team'))) return; if(needCol()){ nudge(); return; }
@@ -639,7 +645,7 @@ V.openProject=openProject;
 async function start(){
   $('vdErr').hidden=true; $('vdLoad').hidden=false; setLoad(0);
   try{
-    st.B=await Studio.useBrand();
+    st.B=await Studio.useBrand(); if(L.outboxAuto&&new URLSearchParams(location.search).get('render')!=='1') L.outboxAuto(st.B.id);   // 2.65.0
     const did=q.get('design'), dr=q.get('draft'); let recipe=null, design=null, rec=null;
     if(dr&&!did){ rec=L.store(draftKey(dr)); if(rec&&rec.video){ st.draftId=dr; if(rec.idea) Studio.ideaKeep(rec.idea); if(rec.post) Studio.postKeep(rec.post); } else { rec=null; try{ history.replaceState(null,'',location.pathname); }catch(_){} } }
     if(did){

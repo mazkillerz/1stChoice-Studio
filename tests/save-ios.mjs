@@ -227,6 +227,37 @@ for(const scheme of ['light','dark']){ const N='13. '+scheme+': ';
   ok(N+'Send now online: sent, the bar goes, the design is in the team',gone&&api.db.designs.some(d=>d.name==='Waiting one'),{gone,names:api.db.designs.map(d=>d.name)});
   await ctx.close(); }
 
+/* ---- 14.–15. (2.65.0) Create and the Video editor use the same outbox ---- */
+{ const ctx=await b.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+  const api=await supa(ctx); await realCloudPage(ctx,{config:CFG}); api.db.collections.push({id:'c-collabs',brand:'1stchoice',name:'Collabs'},{id:'c-restocks',brand:'1stchoice',name:'Restocks'});
+  await ctx.addInitScript(()=>{ navigator.canShare=()=>true; navigator.share=async()=>{}; });
+  const pg=await ctx.newPage(); pg.on('pageerror',e=>errs.push('14: '+e.message));
+  const box=()=>pg.evaluate(()=>JSON.parse(localStorage.getItem('studio:outbox:1stchoice')||'[]'));
+  await pg.goto(BASE+'tools/create.html?tpl=ice-cold'); await pg.waitForFunction(()=>window.CRUI&&BD.util.frames().length>0,null,{timeout:30000}); await pg.waitForTimeout(500);
+  await pg.tap('#crBar [data-cr="save"]'); await pg.waitForSelector('#crGo'); await pg.waitForTimeout(400);
+  await pg.tap('#crWhere [data-where="team"]'); await pg.waitForSelector('#crCols [data-col]',{timeout:15000}); await pg.tap('#crCols [data-col="Collabs"]');
+  await pg.fill('#crTName','Create offline');
+  api.mode.offline=true; await pg.tap('#crTeamOnly');
+  await pg.waitForFunction(()=>{ const el=document.getElementById('crSt'); return el.classList.contains('wait')||/Could not|connection/i.test(el.textContent); },null,{timeout:30000,polling:100}).catch(()=>{});
+  let c=await pg.evaluate(()=>({t:document.getElementById('crSt').textContent,wait:document.getElementById('crSt').classList.contains('wait')}));
+  ok('14. Create with no signal: kept on this phone, waiting in the outbox',c.wait&&/kept on this phone/.test(c.t)&&(await box()).length===1&&api.db.designs.length===0,{c,box:(await box()).length});
+  api.mode.offline=false; await pg.evaluate(()=>window.dispatchEvent(new Event('online')));
+  await pg.waitForFunction(()=>!localStorage.getItem('studio:outbox:1stchoice'),null,{timeout:20000,polling:200}).catch(()=>{});
+  c=await pg.evaluate(()=>({t:document.getElementById('crSt').textContent,ok:document.getElementById('crSt').classList.contains('ok')}));
+  ok('14. ...back online: sent by itself, the sheet says "Saved to the team"',api.db.designs.some(d=>d.name==='Create offline'&&d.tool==='create')&&c.ok&&/Saved to the team/.test(c.t),{c,names:api.db.designs.map(d=>d.name)});
+  /* 15. Video */
+  await pg.goto(BASE+'tools/video.html'); await pg.waitForFunction(()=>window.__video&&window.__video().ready,null,{timeout:60000}); await pg.waitForTimeout(400);
+  await pg.tap('#vdSave'); await pg.waitForSelector('dialog[open] #vsGo'); await pg.waitForTimeout(300);
+  await pg.tap('#vsWhere [data-where="team"]'); await pg.waitForSelector('#vsCols [data-col]',{timeout:15000}); await pg.tap('#vsCols [data-col="Restocks"]');
+  api.mode.offline=true; const n0=api.db.designs.length; await pg.tap('#vsTeam');
+  await pg.waitForFunction(()=>/kept on this|Could not|connection/i.test(document.getElementById('vsSt').textContent),null,{timeout:30000,polling:100}).catch(()=>{});
+  const v=await pg.evaluate(()=>document.getElementById('vsSt').textContent);
+  ok('15. Video with no signal: kept on this phone, waiting in the outbox',/kept on this phone/.test(v)&&(await box()).length===1,{v,box:(await box()).length});
+  api.mode.offline=false; await pg.evaluate(()=>window.dispatchEvent(new Event('online')));
+  await pg.waitForFunction(()=>!localStorage.getItem('studio:outbox:1stchoice'),null,{timeout:20000,polling:200}).catch(()=>{});
+  ok('15. ...back online: the video edits reach the team by themselves',api.db.designs.length===n0+1&&api.db.designs.some(d=>d.tool==='video'),api.db.designs.map(d=>d.tool));
+  await ctx.close(); }
+
 ok('no page errors',errs.length===0,errs.slice(0,3));
 await b.close();
 console.log(res.join('\n')); const f=res.filter(x=>x.startsWith('FAIL')).length;

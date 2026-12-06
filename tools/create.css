@@ -173,6 +173,7 @@ body.cr input,body.cr textarea{user-select:text;-webkit-user-select:text}
 .cr-team .link{align-self:flex-start;text-align:start}
 .cr-status{display:flex;align-items:center;gap:8px;font:500 13px var(--sans);min-height:20px}
 .cr-status.ok{color:var(--ok)}
+.cr-status.wait{color:var(--fg);line-height:1.35}.cr-status.wait svg{flex:none;color:var(--muted)}   /* 2.65.0: kept on this device, goes to the team by itself */
 .cr-status:empty{display:none}   /* 1.47.0: no empty gap in the Save sheet before you save */
 .cr-result{display:flex;gap:8px;overflow-x:auto}
 .cr-result img{height:120px;border-radius:8px;border:1px solid var(--line)}

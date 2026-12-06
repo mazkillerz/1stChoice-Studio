@@ -13,6 +13,13 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 2.65.0 · 6 Dec 2026
+Create and the Video editor: the same safe team saving.
+
+### Create and the Video editor save like the tools
+type: fix
+Everything the tools learned in this update now works in Create and the Video editor too: a save with no signal waits on the phone and goes to the team by itself, a second try fills the same design instead of making a copy, and Create starts its team save side by side with the share sheet. Create's Save sheet shows “Sending the photo · 40%…” while it works.
+
 ## 2.64.0 · 6 Dec 2026
 See what has not reached the team yet, and send it.
 

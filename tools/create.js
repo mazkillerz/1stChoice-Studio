@@ -585,7 +585,9 @@ function defaultName(){ const n=($('crName').value||'').trim(); if(n) return n; 
 
 /* ---------- saving to the team (designs and templates) ---------- */
 /* one team save at a time: a second tap during a slow upload used to start a second NEW design (st.design was not set yet) */
-let teamQ=Promise.resolve(), altMode=null;
+let teamQ=Promise.resolve(), altMode=null, crRetry=null, crQueued=null;   // crRetry / crQueued: 2.65.0 save round
+document.addEventListener('studio:outbox',e=>{ if(!crQueued||!B||!e.detail||e.detail.brand!==B.id||L.outboxList(B.id).some(x=>x.id===crQueued)) return; crQueued=null;
+  const el=$('crSt'); if(el&&el.classList.contains('wait')) line('Saved to the team',true); });
 const whoNow=()=>{ try{ return window.StudioWho&&StudioWho.author?StudioWho.author():undefined; }catch(_){ return undefined; } };
 const isTplOpen=()=>!!st.design&&st.design.kind==='template', wantsNew=()=>!st.design||(altMode?altMode==='new':isTplOpen());
 function teamSave(o){ const run=teamQ.then(()=>teamSave1(o)); teamQ=run.catch(()=>{}); return run; }
@@ -595,7 +597,9 @@ async function teamSave1(o){ o=o||{};
   /* r3-save: the team needs a collection (an update of a design that has none is refused too; the leave prompt may keep a legacy design as it is) */
   if(!o.keepCols&&!(o.collections||(st.design&&!o.asNew?st.design.collections:[])||[]).some(n=>String(n).trim())) throw new Error('Pick a collection first.');
   const C=await L.cloud();
-  if(!(await L.ensureMember('Saved designs go to the team, so anyone on the team can find and reuse them.'))) throw new Error('Not saved to the team: sign in first.');
+  /* 2.65.0 (save round): no signal on a device signed in to the team: go on, the save waits in the outbox */
+  let mem; try{ mem=await L.ensureMember('Saved designs go to the team, so anyone on the team can find and reuse them.'); }catch(e){ if(e&&e.offline&&C.signedInHere&&C.signedInHere()) mem=true; else throw e; }
+  if(!mem) throw new Error('Not saved to the team: sign in first.');
   let doc=JSON.parse(BD.docJson()); const imgs0=usedImgs(doc);
   /* an opened design whose photos were all removed is still that design: update it, not a new template */
   /* 2.5.0: a design without photos is still a design (it used to become a template, so every re-save made a new design).
@@ -606,12 +610,17 @@ async function teamSave1(o){ o=o||{};
   if(tpl) doc=templateDoc(doc);
   const imgs=tpl?[]:imgs0; let name=(o.name||'').trim()||(st.design&&!asNew?st.design.name:defaultName()), target=asNew?null:st.design.id;
   /* 2.5.3 (owner: "there's still a duplication issue"): a NEW design never silently gets the name of one already in Saved */
-  if(asNew&&!tpl&&L.sameNameCheck){ const r=await L.sameNameCheck(C,B.id,TOOL,name,st.design&&st.design.id,!!(o.asNew&&st.design),!st.design&&!($('crName').value||'').trim());
+  if(asNew&&!tpl&&L.sameNameCheck){ const r=await L.sameNameCheck(C,B.id,TOOL,name,st.design&&st.design.id||crRetry,!!(o.asNew&&st.design),!st.design&&!($('crName').value||'').trim());
     if(r.mode==='cancel') throw new Error('Not saved.'); if(r.mode==='update'){ asNew=false; target=r.id; } else if(r.name) name=r.name; }
   const sameRow=!asNew&&!!st.design&&target===st.design.id;
   const photos=await Promise.all(imgs.map(async id=>{ const p=st.paths.get(id); if(p&&sameRow) return {path:p}; const b=await blobOf(id); return b?{blob:b}:null; }));
   const cols=o.collections||(st.design&&!asNew?st.design.collections:[])||[];
-  const id=await C.saveDesign({id:target,brand:B.id,tool:TOOL,name,kind:kindOut,recipe:Studio.campaignStamp(TOOL,{v:1,kind:'board',doc,imgs}),photos,thumb:await thumbBlob(),collections:cols,author:whoNow(),format:docFormat(doc),onProgress:o.onProgress});
+  /* 2.65.0: a new design keeps the id of a try that did not finish (never a copy); a save with no signal waits in the outbox */
+  if(!target&&!crRetry) crRetry=L.newDesignId?L.newDesignId():null;
+  const args={id:target,newId:target?undefined:crRetry||undefined,brand:B.id,tool:TOOL,name,kind:kindOut,recipe:Studio.campaignStamp(TOOL,{v:1,kind:'board',doc,imgs}),photos,thumb:await thumbBlob(),collections:cols,author:whoNow(),format:docFormat(doc),onProgress:o.onProgress};
+  let id; try{ id=await C.saveDesign(args); }
+  catch(err){ if(err&&err.offline&&L.outboxPut&&await L.outboxPut(args)){ crQueued=args.id||args.newId; const e=new Error('No connection right now. It is kept on this '+L.devWord()+' and goes to the team by itself when the connection is back.'); e.queued=true; throw e; } throw err; }
+  crRetry=null; if(L.outboxDrop) L.outboxDrop(B.id,id);
   if(tpl&&o.kind==='template'&&!st.design) return {id,name,kind:kindOut};   // a template saved from a draft: keep working on the draft
   const fresh=await C.getDesign(id); (fresh.recipe.photoPaths||[]).forEach((p,i)=>{ if(p&&imgs[i]) st.paths.set(imgs[i],p); });
   for(const im of imgs){ if(!st.blobs.has(im)){ const b=await blobOf(im); if(b) st.blobs.set(im,b); } }
@@ -768,23 +777,28 @@ function openSave(){ reopen=null; const fs=frames(); if(!fs.length){ toast('Add 
   $('crPlan').onclick=async()=>{ const p=$('crPlan'); p.disabled=true; try{ const fmt=docFormat(JSON.parse(BD.docJson()))||'story', d=st.design, im=body.querySelector('#crRes img');
       const it=await Studio.planDesign(d?{id:d.id,name:d.name,tool:TOOL,format:fmt,thumb:im&&im.src||null,caption:d.caption||'',hashtags:d.hashtags||[]}:{title:$('crTName').value||defaultName(),format:fmt});
       if(it) p.textContent='On the calendar ✓'; }finally{ p.disabled=false; } };
-  $('crGo').onclick=async()=>{ const list=checked(); if(needCol()){ nudge(); return; } if(!list.length){ line('Pick at least one page.'); return; } await saveImages(list); planShow(); if($('crTeamOn')&&$('crTeamOn').checked){ await runTeam(opts()); seen(); } };
+  $('crGo').onclick=async()=>{ const list=checked(); if(needCol()){ nudge(); return; } if(!list.length){ line('Pick at least one page.'); return; } const team=!!($('crTeamOn')&&$('crTeamOn').checked); let h=null; await saveImages(list,team?{beforeShare:()=>{ h=startTeam(opts()); }}:null); planShow(); if(team){ await runTeam(opts(),h); seen(); } };
   if($('crAlt')) $('crAlt').onclick=async()=>{ altMode=wantsNew()?'upd':'new'; if(isTplOpen()&&altMode==='upd'&&!picked.size) (st.design.collections||[]).forEach(n=>{ if(n) picked.add(n); }); if(!(await setWhere('team'))) return; syncT(); $('crGo').click(); };
   $('crTeamOnly').onclick=()=>{ if(needCol()){ nudge(); return; } runTeam(opts()).then(seen); };
   $('crAsTpl').onclick=async()=>{ if(!(await setWhere('team'))) return; if(needCol()){ nudge(); return; } await runTeam(Object.assign(opts(),{kind:'template',asNew:!(st.design&&st.design.kind==='template'),name:$('crTName').value})); seen(); };
   if($('crTeamOn').checked) loadCols();
   syncT(); rulesRun(); }
-function line(t,ok,spin){ const el=$('crSt'); if(!el) return; el.classList.toggle('ok',!!ok); el.innerHTML=t?(spin?'<span class="spin" aria-hidden="true"></span>':'')+'<span>'+esc(t)+'</span>':''; }
-async function runTeam(o){ st.saving=true; line(o.kind==='template'?'Saving the team template…':'Saving to the team…',false,true);
-  try{ const r=await teamSave({...o,onProgress:x=>line(L.saveWord?L.saveWord(x):'Saving to the team…',false,true)}); try{ localStorage.setItem('studio:lastCols:'+B.id,JSON.stringify(o.collections||[])); }catch(_){}
+const CLOCK='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+function line(t,ok,spin){ const el=$('crSt'); if(!el) return; el.classList.toggle('ok',ok===true); el.classList.toggle('wait',ok==='wait'); el.innerHTML=t?(ok==='wait'?CLOCK:spin?'<span class="spin" aria-hidden="true"></span>':'')+'<span>'+esc(t)+'</span>':''; }
+/* 2.65.0: a team save can start early (side by side with the share sheet) and be shown later: startTeam() keeps its last progress */
+function startTeam(o){ const h={last:null,show:null}; h.p=teamSave({...o,onProgress:x=>{ h.last=x; if(h.show) h.show(x); }}); h.p.catch(()=>{}); return h; }
+async function runTeam(o,h){ st.saving=true; h=h||startTeam(o); const word=x=>L.saveWord?L.saveWord(x):'Saving to the team…';
+  h.show=x=>line(word(x),false,true); line(h.last?word(h.last):o.kind==='template'?'Saving the team template…':'Saving to the team…',false,true);
+  try{ const r=await h.p; try{ localStorage.setItem('studio:lastCols:'+B.id,JSON.stringify(o.collections||[])); }catch(_){}
     line(r.kind==='template'?'Saved as a team template: “'+r.name+'”':'Saved to the team as “'+r.name+'”'+((o.collections||[]).length?' in '+o.collections.map(n=>'“'+n+'”').join(', '):''),true); L.celebrate&&L.celebrate(); }
-  catch(err){ line(err.message||'Could not save to the team.'); } finally{ st.saving=false; } }
-async function saveImages(list){ if(st.saving) return; st.saving=true; const btn=$('crGo'); if(btn) btn.disabled=true; const keep=S.sel.slice(); BD.select([],{quiet:true});
+  catch(err){ if(err&&err.queued) line(err.message,'wait'); else line(err.message||'Could not save to the team.'); } finally{ st.saving=false; } }
+async function saveImages(list,opt){ if(st.saving) return; st.saving=true; const btn=$('crGo'); if(btn) btn.disabled=true; const keep=S.sel.slice(); BD.select([],{quiet:true});
   const files=[], stamp=new Date(); let low=false;
   try{ for(const [i,f] of list.entries()){ line((list.length>1?'Page '+(i+1)+' of '+list.length+': ':'')+'making the full-size PNG…',false,true); await tick(30);
       const r=await BD.exportFrame(f,{scale:2,type:'image/png'}); if(r.scale<2) low=true; files.push(new File([r.blob],fname(i+1,list.length,stamp),{type:'image/png'})); }
     const small=low?' This phone was low on memory, so '+(files.length>1?'some pages are':'it is')+' a little smaller. Close other tabs for full size.':'';
     const what=files.length>1?files.length+' pages':'Your design'; st.imgSaved=true; setTimeout(guardSync,0);   // 2.5.2: saved as a picture: leaving no longer asks
+    if(opt&&opt.beforeShare) try{ opt.beforeShare(); }catch(_){}   // 2.65.0: the team save starts now, side by side with the share sheet
     if(matchMedia('(pointer:coarse)').matches){ const r=await L.shareFiles(files);
       if(r==='shared'){ line('Saved! Choose “Save Image” if you haven’t yet.'+small,true); showResult(files); L.celebrate&&L.celebrate(); return; }
       if(r==='cancelled'){ st.imgSaved=false; line('Not saved. Tap Save again when you are ready.'); showResult(files); return; }
@@ -858,7 +872,7 @@ async function openMotion(){ if(!motionOn()) return; const f=BD.activeFrame(); i
 
 /* ---------- start ---------- */
 (async function(){
-  await BD.start(); B=BD.B; BD.ICONS=CR.allIcons(); document.title=TITLE+' · Studio';
+  await BD.start(); B=BD.B; if(!RENDER&&L.outboxAuto) L.outboxAuto(B.id); BD.ICONS=CR.allIcons();   // 2.65.0: team saves kept on this device go out by themselves document.title=TITLE+' · Studio';
   const q=new URLSearchParams(location.search), draft=q.get('draft'), design=q.get('design'), tpl=q.get('tpl'), team=q.get('team'), size=q.get('size');
   let startWith=null;
   if(RENDER){ await startRender(draft,design); return; }
