@@ -13,6 +13,13 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 2.59.0 · 6 Dec 2026
+Got Talent: November's winners carousel and two stories to warm people up, ready in Saved.
+
+### November's Got Talent winners
+type: feature
+In Saved → Posts: "Got Talent · November winners", all 7 slides in one design: cover, the five winners with their place (المركز الأول to الخامس) under the frame and their @username, and "your photo could be next". Winner 1 posted a video, so their slide uses a landscape frame and holds a still from it; post the video file for that slide. In Saved → Stories: "results coming" and "think you won?" (with room for a poll sticker). Add asset → Got Talent also has the landscape frame for wide videos and photos.
+
 ## 2.58.0 · 30 Nov 2026
 10 November stories inside detailed hand-drawn scenes, the empty scenes to build your own, and polished explainer drawings.
 

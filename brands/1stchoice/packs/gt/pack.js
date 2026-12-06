@@ -16,6 +16,12 @@ Studio.registerPack({
     {"id": "gt-medal", "label": "Medal", "file": "packs/gt/assets/medal.png", "prev": "packs/gt/prev/medal.webp", "group": "Got Talent", "noFlip": true},
     {"id": "gt-cat10", "label": "Cat with 10 card", "file": "packs/gt/assets/cat10.png", "prev": "packs/gt/prev/cat10.webp", "group": "Got Talent", "noFlip": true},
     {"id": "gt-flag", "label": "Crayon flag", "file": "packs/gt/assets/flag.png", "prev": "packs/gt/prev/flag.webp", "group": "Got Talent", "noFlip": true},
+    {"id": "gt-frame-land", "label": "Frame · landscape (for wide videos and photos)", "file": "packs/gt/assets/frame-land.png", "prev": "packs/gt/prev/frame-land.webp", "group": "Got Talent", "noFlip": true},
+    {"id": "gt-nov26-w1", "label": "Nov 2026 winner 1 · @aws4.a", "file": "packs/gt/assets/nov26-w1.jpg", "prev": "packs/gt/prev/nov26-w1.webp", "group": "Got Talent", "hidden": true},
+    {"id": "gt-nov26-w2", "label": "Nov 2026 winner 2 · @6r.10m", "file": "packs/gt/assets/nov26-w2.jpg", "prev": "packs/gt/prev/nov26-w2.webp", "group": "Got Talent", "hidden": true},
+    {"id": "gt-nov26-w3", "label": "Nov 2026 winner 3 · @ya0_a", "file": "packs/gt/assets/nov26-w3.jpg", "prev": "packs/gt/prev/nov26-w3.webp", "group": "Got Talent", "hidden": true},
+    {"id": "gt-nov26-w4", "label": "Nov 2026 winner 4 · @ho__9di", "file": "packs/gt/assets/nov26-w4.jpg", "prev": "packs/gt/prev/nov26-w4.webp", "group": "Got Talent", "hidden": true},
+    {"id": "gt-nov26-w5", "label": "Nov 2026 winner 5 · @lf_8bb", "file": "packs/gt/assets/nov26-w5.jpg", "prev": "packs/gt/prev/nov26-w5.webp", "group": "Got Talent", "hidden": true},
     {"id": "gt-photo-sample", "label": "Follower photo", "file": "packs/gt/assets/photo-sample.jpg", "group": "Got Talent", "noFlip": true, "hidden": true}
   ],
   templates:[
