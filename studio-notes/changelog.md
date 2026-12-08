@@ -13,6 +13,14 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 2.81.0 · 8 Dec 2026
+Video: see the length while you trim.
+
+### A length label while you trim
+type: improve
+In the video editor, dragging the edge of a clip, a text or a sound now shows a small label over it with its new length, like “2.6 s”, and the length inside the clip changes with it. Moving a text or a sound shows where it will start. You no longer have to let go to see how long a photo stays on screen.
+![after](assets/whatsnew/2.81.0-trimlabel-after.jpg)
+
 ## 2.80.0 · 8 Dec 2026
 Simplify: a full check of Studio after ten updates.
 

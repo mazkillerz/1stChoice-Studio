@@ -132,6 +132,9 @@ span.vt-th{background:transparent}
 .vt-text .vt-h,.vt-audio .vt-h,.vt-logo .vt-h{width:14px}
 .vt-snap{position:absolute;top:22px;bottom:4px;width:2px;margin-left:-1px;background:#ff3b82;pointer-events:none;z-index:8}
 .vt-snap[hidden]{display:none}
+/* 2.81.0: the length label while trimming or moving */
+.vt-tip{position:absolute;z-index:9;transform:translateX(-50%);padding:2px 8px;border-radius:999px;background:var(--fg);color:var(--bg);font:600 var(--fs-xs) var(--sans);white-space:nowrap;pointer-events:none;font-variant-numeric:tabular-nums}
+.vt-tip[hidden]{display:none}
 .vt-head{position:absolute;left:50%;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--accent);pointer-events:none;z-index:6;box-shadow:0 0 0 1px color-mix(in srgb,var(--surface) 70%,transparent)}
 .vt-head::before{content:"";position:absolute;top:0;left:50%;width:10px;height:10px;margin-left:-5px;border-radius:0 0 5px 5px;background:var(--accent)}
 

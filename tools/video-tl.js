@@ -131,6 +131,12 @@ inn.addEventListener('keydown',e=>{ const b=e.target.closest('.vt-blk'); if(b&&(
 
 /* ---------- dragging: trim, move in time, reorder ---------- */
 const guide=document.createElement('i'); guide.className='vt-snap'; guide.hidden=true; inn.appendChild(guide);
+/* 2.81.0: while trimming or moving, a small label over the block says its new length (or where it starts) */
+const tip=document.createElement('b'); tip.className='vt-tip'; tip.hidden=true; tip.setAttribute('aria-live','polite'); inn.appendChild(tip);
+const secs=v=>(Math.round(v*10)/10).toFixed(1)+' s';
+function showTip(b,text){ const r=b.getBoundingClientRect(), ir=inn.getBoundingClientRect(); tip.textContent=text; tip.hidden=false; const lb=b.querySelector('.vt-lab bdi'); if(lb&&/ s$/.test(text)) lb.textContent=text;   // the length inside the block follows too
+ 
+  tip.style.left=(r.left-ir.left+r.width/2)+'px'; tip.style.top=Math.max(0,r.top-ir.top-26)+'px'; }
 function snapper(exclude){   // candidates: the playhead, 0, the end and every clip edge
   const pts=[0,V.dur(),st.t]; V.lay().forEach(x=>{ if(x.c.id!==exclude){ pts.push(x.start,x.end); } });
   return time=>{ let best=time, bd=8/st.pps; for(const p of pts){ if(Math.abs(p-time)<bd){ bd=Math.abs(p-time); best=p; } } if(best!==time){ guide.hidden=false; guide.style.left=(st.pad+best*st.pps)+'px'; } else guide.hidden=true; return best; };
@@ -140,7 +146,7 @@ function startDrag(e,el,onMove,onEnd){
   const x0=e.clientX, id=e.pointerId; let moved=false;
   try{ el.setPointerCapture(id); }catch(_){}
   const mv=ev=>{ if(ev.pointerId!==id) return; const dx=ev.clientX-x0; if(!moved&&Math.abs(dx)<3) return; moved=true; ev.preventDefault(); onMove(dx/st.pps,ev); };
-  const up=ev=>{ if(ev.pointerId!==id) return; el.removeEventListener('pointermove',mv); el.removeEventListener('pointerup',up); el.removeEventListener('pointercancel',up); guide.hidden=true; if(moved) swallow=Date.now()+300; onEnd(moved,ev.type==='pointercancel'); };
+  const up=ev=>{ if(ev.pointerId!==id) return; el.removeEventListener('pointermove',mv); el.removeEventListener('pointerup',up); el.removeEventListener('pointercancel',up); guide.hidden=true; tip.hidden=true; if(moved) swallow=Date.now()+300; onEnd(moved,ev.type==='pointercancel'); };
   el.addEventListener('pointermove',mv); el.addEventListener('pointerup',up); el.addEventListener('pointercancel',up);
 }
 inn.addEventListener('pointerdown',e=>{
@@ -159,24 +165,24 @@ function trim(e,b,k,id,side){
   if(k==='clip'){
     const c=item, s=lay.start, len=V.clipLen(c);
     if(side==='r'){ const max=c.kind==='photo'?PHOTO_MAX:srcMax(c)-(c.in||0), min=c.kind==='photo'?PHOTO_MIN:MIN_LEN;
-      apply=dt=>{ let nl=clamp(len+dt,min,max); nl=clamp(snap(s+nl)-s,min,max); b.style.width=Math.max(6,nl*pps-2)+'px';
+      apply=dt=>{ let nl=clamp(len+dt,min,max); nl=clamp(snap(s+nl)-s,min,max); b.style.width=Math.max(6,nl*pps-2)+'px'; showTip(b,secs(nl));
         return ()=>{ if(c.kind==='photo') c.dur=+nl.toFixed(3); else c.out=+((c.in||0)+nl).toFixed(3); }; };
     } else {
       const min=c.kind==='photo'?PHOTO_MIN:MIN_LEN;
       apply=dt=>{ let dd=c.kind==='photo'?clamp(dt,len-PHOTO_MAX,len-min):clamp(dt,-(c.in||0),len-min); dd=clamp(snap(s+dd)-s,c.kind==='photo'?len-PHOTO_MAX:-(c.in||0),len-min);
-        b.style.left=(pad+(s+dd)*pps+1)+'px'; b.style.width=Math.max(6,(len-dd)*pps-2)+'px';
+        b.style.left=(pad+(s+dd)*pps+1)+'px'; b.style.width=Math.max(6,(len-dd)*pps-2)+'px'; showTip(b,secs(len-dd));
         return ()=>{ if(c.kind==='photo') c.dur=+(len-dd).toFixed(3); else c.in=+((c.in||0)+dd).toFixed(3); }; };
     }
   } else if(k==='text'||k==='logo'){
     const t=item;
-    if(side==='r') apply=dt=>{ const ne=clamp(snap(t.end+dt),t.start+MIN_LEN,Math.max(d,t.start+MIN_LEN)); b.style.width=Math.max(6,(ne-t.start)*pps)+'px'; return ()=>{ t.end=+ne.toFixed(3); }; };
-    else apply=dt=>{ const ns=clamp(snap(t.start+dt),0,t.end-MIN_LEN); b.style.left=(pad+ns*pps)+'px'; b.style.width=Math.max(6,(t.end-ns)*pps)+'px'; return ()=>{ t.start=+ns.toFixed(3); }; };
+    if(side==='r') apply=dt=>{ const ne=clamp(snap(t.end+dt),t.start+MIN_LEN,Math.max(d,t.start+MIN_LEN)); b.style.width=Math.max(6,(ne-t.start)*pps)+'px'; showTip(b,secs(ne-t.start)); return ()=>{ t.end=+ne.toFixed(3); }; };
+    else apply=dt=>{ const ns=clamp(snap(t.start+dt),0,t.end-MIN_LEN); b.style.left=(pad+ns*pps)+'px'; b.style.width=Math.max(6,(t.end-ns)*pps)+'px'; showTip(b,secs(t.end-ns)); return ()=>{ t.start=+ns.toFixed(3); }; };
   } else {
     const a=item, md=(st.R.media[a.media]||{}).dur||a.out;
     if(side==='r') apply=dt=>{ let no=clamp(a.out+dt,a.in+MIN_LEN,md); if(d>0) no=Math.min(no,Math.max(a.in+MIN_LEN,a.in+(d-a.start))); const ns=snap(a.start+(no-a.in)); no=clamp(a.in+(ns-a.start),a.in+MIN_LEN,md);
-      b.style.width=Math.max(6,(no-a.in)*pps)+'px'; return ()=>{ a.out=+no.toFixed(3); }; };
+      b.style.width=Math.max(6,(no-a.in)*pps)+'px'; showTip(b,secs(no-a.in)); return ()=>{ a.out=+no.toFixed(3); }; };
     else apply=dt=>{ let dd=clamp(dt,-Math.min(a.in,a.start),a.out-a.in-MIN_LEN); dd=clamp(snap(a.start+dd)-a.start,-Math.min(a.in,a.start),a.out-a.in-MIN_LEN);
-      b.style.left=(pad+(a.start+dd)*pps)+'px'; b.style.width=Math.max(6,(a.out-a.in-dd)*pps)+'px'; return ()=>{ a.start=+(a.start+dd).toFixed(3); a.in=+(a.in+dd).toFixed(3); }; };
+      b.style.left=(pad+(a.start+dd)*pps)+'px'; b.style.width=Math.max(6,(a.out-a.in-dd)*pps)+'px'; showTip(b,secs(a.out-a.in-dd)); return ()=>{ a.start=+(a.start+dd).toFixed(3); a.in=+(a.in+dd).toFixed(3); }; };
   }
   let commit=null; if(st.playing) V.pause();
   startDrag(e,b,dt=>{ commit=apply(dt); },(moved,cancel)=>{ if(moved&&commit&&!cancel){ commit(); V.touch({fit:k==='clip',bar:true}); } else renderTl(); });
@@ -187,7 +193,7 @@ function moveBar(e,b,k,id){
   const d=V.dur(), pad=st.pad, pps=st.pps, snap=snapper(null);
   const start=item.start, len=k!=='audio'?item.end-item.start:item.out-item.in, maxS=Math.max(0,d-len); let ns=start;
   if(st.playing) V.pause();
-  startDrag(e,b,dt=>{ ns=clamp(start+dt,0,maxS); const s1=snap(ns), s2=snap(ns+len)-len; ns=clamp(Math.abs(s1-ns)<=Math.abs(s2-ns)&&s1!==ns?s1:(s2!==ns?s2:ns),0,maxS); b.style.left=(pad+ns*pps)+'px'; },
+  startDrag(e,b,dt=>{ ns=clamp(start+dt,0,maxS); const s1=snap(ns), s2=snap(ns+len)-len; ns=clamp(Math.abs(s1-ns)<=Math.abs(s2-ns)&&s1!==ns?s1:(s2!==ns?s2:ns),0,maxS); b.style.left=(pad+ns*pps)+'px'; showTip(b,'at '+V.fmt(ns)); },
     (moved,cancel)=>{ if(moved&&!cancel){ item.start=+ns.toFixed(3); if(k!=='audio') item.end=+(ns+len).toFixed(3); V.touch({bar:true}); } else renderTl(); });
 }
 
