@@ -37,7 +37,7 @@ Owner's brief (8 Dec 2026): "a 50 session Improve Studio … go through basicall
 | 16 | 2.85.0 | Simplify | Hub tidy: Settings + design menu rows, labels | done |
 | 17 | 2.86.0 | Save / offline | Save engine: clearer progress, retry states, outbox polish | done |
 | 18 | 2.87.0 | Tools | Offer / Carousel: a new useful style or layout option | done |
-| 19 | 2.88.0 | Plan | Ideas: filters / sort polish, quick stage change | todo |
+| 19 | 2.88.0 | Plan | Ideas: filters / sort polish, quick stage change | done |
 | 20 | 2.89.0 | Goals | Goals (KPIs): progress chart / month compare | todo |
 | 21 | 2.90.0 | Simplify | Create editor: shorter Add sheet, fewer taps for common edits | todo |
 | 22 | 2.91.0 | Accessibility | Keyboard + screen reader pass on hub and tool pages | todo |
@@ -72,6 +72,7 @@ Owner's brief (8 Dec 2026): "a 50 session Improve Studio … go through basicall
 
 ## Log
 (newest first; one line per session: version, what shipped, suite, merged?)
+- 2.88.0: Ideas Move to Planned → toast 'Pick a day' (quick calendar add, idea links); hubToast label param; idea-pickday 10/0; Ideas suites green. (Backlog #77/#79 were already done.)
 - 2.87.0: Offer Tiles Solid/Outline (comp.tile outline option); offer-outline 12/0; goldens 82, components, rules, simplify255/270 green.
 - Batch 2.75–2.86 merged to main (sweep 190/191 on 2.79.0, the one test fixed; later sessions' suites green).
 - 2.86.0: outbox Send now names the design (Sending k of n: “name” · step); save-ios 54/0. Full sweep on 2.79.0: 190/191 (fresh test fixed), 37 min.

@@ -13,6 +13,13 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 2.88.0 · 8 Dec 2026
+Ideas: from Planned to the calendar in one tap.
+
+### Pick a day right after Planned
+type: improve
+When you tap **Move to Planned** on an idea that isn't on the calendar yet, the note at the bottom now has a **Pick a day** button. It opens Add to calendar with the idea's title, type and notes filled in, and once you save, the idea shows its day. Ideas already on the calendar, and other moves, just say where they went.
+
 ## 2.87.0 · 8 Dec 2026
 Offer: outline tiles.
 

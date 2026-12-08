@@ -297,7 +297,15 @@ function make(o){
     const it=items.find(x=>x.id===id); if(!it||pending(it)) return; const was={}; Object.keys(p).forEach(k=>{ was[k]=it[k]; }); Object.assign(it,p); drawTop(); drawBody(); thumbsFor([it]);
     try{ await ensure(); const r=await C.updateIdea(id,p); Object.assign(it,r); if(msg) o.toast(msg); drawTop(); drawBody(); }catch(err){ Object.assign(it,was); drawTop(); drawBody(); o.toast('Could not save: '+(err.message||err)); }
   }
-  const moveTo=(id,st)=>{ const it=items.find(x=>x.id===id); if(!it||it.stage===st) return; hap('tick'); patch(id,{stage:st},'Moved to '+SLABEL[st]+'.'); };
+  /* 2.88.0: an idea moved to Planned with no day yet: the toast offers "Pick a day" (the calendar's planner, then the idea links to the post) */
+  const moveTo=async(id,st)=>{ const it=items.find(x=>x.id===id); if(!it||it.stage===st) return; hap('tick');
+    const ask=st==='planned'&&!it.calendar_id&&!!o.plan;
+    await patch(id,{stage:st},ask?null:'Moved to '+SLABEL[st]+'.');
+    if(ask&&it.stage==='planned') o.toast('Moved to Planned.',()=>pickDay(id),'Pick a day'); };
+  async function pickDay(id){ const it=items.find(x=>x.id===id); if(!it) return; const g=it.design_id&&designOf(it.design_id), type=it.type;
+    let item=null; try{ item=await o.plan({...(g?{id:g.id,name:g.name,tool:g.tool,thumb_path:g.thumb_path}:{}),format:type==='reel'?'reel':type==='story'?'story':'post',caption:it.note||'',title:titleOf(it)}); }catch(err){ o.toast('Could not open the calendar: '+(err.message||err)); return; }
+    if(!item) return; cal[item.id]=item;
+    await patch(id,{calendar_id:item.id},'On the calendar: '+parse(item.day).toLocaleDateString('en',{weekday:'short',day:'numeric',month:'short'})+'.'); }
   /* nothing is ever deleted: an idea moves to the archive and can be restored from there */
   async function archive(it){
     const was=items.slice(); items=items.filter(x=>x.id!==it.id); drawTop(); drawBody();
