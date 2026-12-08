@@ -38,3 +38,27 @@
 .bk-look{display:flex;flex-direction:column;gap:var(--sp-2);font:600 var(--fs-m) var(--sans);color:var(--fg)}
 .bk-look i{display:block;height:56px;border-radius:var(--r-m);border:1px solid var(--line)}
 .bk-foot{color:var(--muted);text-align:center;margin-top:var(--sp-2)}
+/* 2.94.0: section chips, readable text on swatches, try your words, folded words and asset groups */
+.bk-jump{position:sticky;top:var(--bkh,56px);z-index:2;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:calc(-1 * var(--sp-3)) -20px 0;padding:4px 20px 10px;background:var(--raised)}
+.bk-jump button{flex:none;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--fg);font:600 var(--fs-s) var(--sans);cursor:pointer}
+.bk-swb i{display:flex;align-items:center;justify-content:center}
+.bk-aa{font:600 20px/1 var(--display,var(--sans))}
+.bk-rd{font-size:var(--fs-xs)!important}
+.bk-rd.low{color:var(--muted)}
+.bk-tip{color:var(--muted);margin:var(--sp-2) 0 0}
+.bk-try{margin-bottom:var(--sp-1)}
+.bk-n{color:var(--muted);font-weight:500;font-size:var(--fs-s)}
+.bk-line[data-fold]{display:none}
+#bkWords.searching .bk-line[data-fold]:not([hidden]){display:flex}
+#bkWords.searching .bk-more{display:none}
+.bk-more{display:block;width:100%;min-height:48px;margin:var(--sp-1) 0 0;border:1px dashed var(--line);border-radius:var(--r-m);background:none;color:var(--fg);font:600 var(--fs-m) var(--sans);cursor:pointer}
+.bk-count{color:var(--muted);margin:calc(-1 * var(--sp-2)) 0 var(--sp-2)}
+.bk-count:empty{display:none}
+.bk-gh{display:flex;align-items:center;gap:var(--sp-2);width:100%;min-height:52px;margin:0 0 var(--sp-2);padding:6px 12px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--surface);color:var(--fg);font:600 var(--fs-m) var(--sans);text-align:start;cursor:pointer}
+.bk-gt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bk-gp{display:flex;gap:4px}
+.bk-gp img{width:32px;height:32px;object-fit:contain;border-radius:6px;background:var(--surface-2)}
+.bk-gh[aria-expanded="true"] .bk-gp{display:none}
+.bk-gc{width:10px;height:10px;border-inline-end:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin:-4px 4px 0;transition:transform .2s}
+.bk-gh[aria-expanded="true"] .bk-gc{transform:rotate(-135deg);margin-top:4px}
+.bk-as[hidden]{display:none}

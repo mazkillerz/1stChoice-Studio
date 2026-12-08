@@ -90,7 +90,7 @@ for(const [name,opt] of [['390',PHONE],['360',SMALL],['desktop',DESK]]) for(cons
       const cs=getComputedStyle(e); const fg=px(cs.color); const b=bg(e); const L=c=>{ const f=v=>{ v/=255; return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4); }; return .2126*f(c[0])+.7152*f(c[1])+.0722*f(c[2]); };
       const fgc=fg.slice(0,3).map((v,i)=>v*fg[3]+b[i]*(1-fg[3])); const a=L(fgc),bb=L(b); const ratio=(Math.max(a,bb)+.05)/(Math.min(a,bb)+.05); const big=parseFloat(cs.fontSize)>=24||(parseFloat(cs.fontSize)>=18.6&&+cs.fontWeight>=600);
       if(ratio<(big?3:4.5)) low.push(e.className+' '+ratio.toFixed(2)); });
-    const small=[...d.querySelectorAll('.bk-swb,.bk-line,[data-x],.bk-q')].filter(e=>{ const q=e.getBoundingClientRect(); return q.height<44||q.width<44; }).map(e=>e.className);
+    const small=[...d.querySelectorAll('.bk-swb,.bk-line,[data-x],.bk-q,.bk-jump button,.bk-more,.bk-gh')].filter(e=>e.getClientRects().length).filter(e=>{ const q=e.getBoundingClientRect(); return q.height<44||q.width<44; })   /* 2.94.0: folded lines are not shown, so not measured */.map(e=>e.className);
     return {sx:document.documentElement.scrollWidth>innerWidth+1||d.scrollWidth>d.clientWidth+1, w:r.width, small, low:[...new Set(low)], bgd:getComputedStyle(d).backgroundColor}; });
   ok(T+'no sideways scroll',!m.sx); ok(T+'taps >= 44',!m.small.length,m.small.join()); ok(T+'text contrast',!m.low.length,m.low.join(' | '));
   if(name==='desktop') ok(T+'centred max width',m.w<=700&&m.w>=400,Math.round(m.w)); else ok(T+'full width',Math.round(m.w)===opt.viewport.width,Math.round(m.w));

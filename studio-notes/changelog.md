@@ -13,6 +13,21 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 2.94.0 · 8 Dec 2026
+Brand kit: easier to find things and to try fonts.
+
+### A shorter brand kit with tools that help
+type: improve
+before: whatsnew/2.94.0-brandkit-before.jpg
+after: whatsnew/2.94.0-brandkit-after.jpg
+Settings → Brand kit (or search "brand kit") was very long. Now:
+- **Chips at the top** (Logo, Colours, Fonts, Words, Assets, Looks) jump straight to each part.
+- **Colours** show an **Aa** in the text colour that reads best on them, and say "White text" or "Dark text" (or "big only" when even the best choice is weak). Tap a colour to copy its code, as before.
+- **Try your words:** type a line under Fonts and every font shows it.
+- **Approved words** show 4 lines per group with **Show all**. Search still looks through every line and says how many match.
+- **Assets** fold to one row per group (name, three small pictures, how many); the first two stay open.
+The page is about a quarter of its old length.
+
 ## 2.93.0 · 8 Dec 2026
 Offline: tools and drafts work with no signal, and updates don't download everything again.
 
