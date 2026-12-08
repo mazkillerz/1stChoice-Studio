@@ -45,7 +45,7 @@
     <div class="bp-tabs" role="tablist"><button type="button" role="tab" id="tabLayers" aria-selected="true" data-tab="layers">Layers</button><button type="button" role="tab" id="tabAdd" aria-selected="false" data-tab="add">Assets</button></div>
     <div class="bp-body" id="layersPane" role="tabpanel" aria-labelledby="tabLayers">
       <section class="pages" id="pagesSec"><button type="button" class="sec-h" data-fold="pages" aria-expanded="true"><span>Frames</span><span class="sec-n" id="pagesN"></span></button><div class="pages-list" id="pages"></div></section>
-      <section class="lay"><div class="sec-h static"><span>Layers</span></div><div id="layers" class="layers" role="tree" aria-label="Layers"></div></section>
+      <section class="lay"><div class="sec-h static"><span>Layers</span></div><div class="lay-top" id="layTop" hidden><label class="add-search"><span class="sr-only">Search layers</span><input type="search" id="layQ" placeholder="Search layers" autocomplete="off" enterkeyhint="search"></label></div><div id="layers" class="layers" role="tree" aria-label="Layers"></div></section>
     </div>
     <div class="bp-body" id="addPane" role="tabpanel" aria-labelledby="tabAdd" hidden>
       <div class="add-top"><button type="button" class="ib" id="addBack" aria-label="Back to all assets" hidden></button><label class="add-search"><span class="sr-only">Search assets</span><input type="search" id="addQ" placeholder="Search assets" autocomplete="off"></label></div>

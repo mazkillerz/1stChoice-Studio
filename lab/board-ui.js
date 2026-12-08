@@ -311,10 +311,20 @@ function row(n,d){ const box=isFrame(n)||['group','mask','bool'].includes(kind(n
   return `<div class="lr${isFrame(n)?' lr-frame':''}${vis?'':' off'}${n.getAttr('isMask')?' lr-mask':''}" role="treeitem" draggable="true" data-id="${n.id()}" style="--d:${d}" aria-selected="${S.sel.includes(n)}" ${box?`aria-expanded="${on}"`:''}>
     ${box&&kids.length?`<button type="button" class="lr-caret" data-caret aria-label="${on?'Collapse':'Expand'}">${IC.caretR}</button>`:'<span class="lr-caret"></span>'}<span class="lr-ic${n.getAttr('comp')?' lr-comp':''}">${kindIcon(n)}</span><span class="lr-n${n.getAttr('comp')?' lr-comp':''}" dir="auto">${esc(n.getAttr('isMask')?'Mask shape':nameOf(n))}</span>
     <button type="button" class="lr-b${lk?' on':''}" data-lock aria-label="${lk?'Unlock':'Lock'}" title="${lk?'Unlock':'Lock'}">${lk?IC.lock:IC.unlock}</button><button type="button" class="lr-b${vis?'':' on'}" data-eye aria-label="${vis?'Hide':'Show'}" title="${vis?'Hide':'Show'}">${vis?IC.eye:IC.eyeOff}</button></div>`; }
-function paintLayers(){ autoOpen(); const rows=[];
-  const walk=(c,d)=>{ items(c).slice().reverse().forEach(n=>{ rows.push(row(n,d)); if((isFrame(n)||['group','mask','bool'].includes(kind(n)))&&open.has(n.id())) walk(n,d+1); }); };
-  walk(BD.main,0);
+/* 3.7.0 layer search (an idea from Penpot): matches a layer's name, the words of a text layer, or its kind ("text", "photo", "group"…).
+   While searching, the list is flat: every match at any depth, with the frame it sits in. Escape or clearing the field goes back to the tree. */
+const KWORDS={text:'text words',image:'photo picture image',asset:'asset brand logo can',sticker:'sticker emoji',group:'group',frame:'frame page',rect:'rectangle shape box',ellipse:'ellipse circle shape',poly:'polygon shape',star:'star shape',ring:'ring circle shape',path:'shape',icon:'icon',line:'line',arrow:'arrow line',pen:'drawing pen',bool:'combined shape',mask:'mask',stroke:'line',barcode:'barcode',qr:'qr code'};
+const layQ=$('layQ'), layTop=$('layTop'), norm=s=>String(s||'').toLowerCase().normalize('NFKD').replace(/[\u064B-\u065F\u0670]/g,'').replace(/\s+/g,' ').trim();
+const layHay=n=>norm([nameOf(n),n.getAttr('label'),kind(n)==='text'?n.text():'',KWORDS[kind(n)]||''].join(' '));
+function paintLayers(){ autoOpen(); const rows=[], q=norm(layQ.value), all=[];
+  const walk=(c,d,show)=>{ items(c).slice().reverse().forEach(n=>{ all.push(n); if(show) rows.push(row(n,d)); if(isFrame(n)||['group','mask','bool'].includes(kind(n))) walk(n,d+1,show&&open.has(n.id())); }); };
+  walk(BD.main,0,!q); layTop.hidden=all.length<2&&!q;
+  if(q){ const words=q.split(' '), hits=all.filter(n=>{ const h=layHay(n); return words.every(w=>h.includes(w)); });
+    layersEl.innerHTML=hits.length?hits.map(n=>{ const f=isFrame(n)?null:frameOf(n); return row(n,0).replace('</span>\n    <button type="button" class="lr-b','</span>'+(f?`<small class="lr-where" dir="auto">${esc(nameOf(f))}</small>`:'')+'\n    <button type="button" class="lr-b'); }).join('')
+      :`<p class="ps-note">No layers match “${esc(layQ.value.trim())}”.</p>`; return; }
   layersEl.innerHTML=rows.join('')||'<p class="ps-note">Nothing here yet. Add a frame, text or a photo with the tools below.</p>'; }
+layQ.addEventListener('input',()=>paintLayers());
+layQ.addEventListener('keydown',e=>{ if(e.key==='Escape'&&layQ.value){ e.preventDefault(); e.stopPropagation(); layQ.value=''; paintLayers(); } else if(e.key==='Enter'){ e.preventDefault(); const r=layersEl.querySelector('.lr'); if(r) r.click(); } });
 UI.paintLayers=paintLayers;
 function markLayers(){ const before=open.size; autoOpen(); if(open.size!==before) paintLayers();
   layersEl.querySelectorAll('.lr').forEach(r=>r.setAttribute('aria-selected',String(S.sel.some(n=>n.id()===r.dataset.id))));

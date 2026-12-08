@@ -47,6 +47,14 @@ Video: save a cover picture with your video.
 type: feature
 When your video is ready, a new **Save cover picture** button saves the frame under the playhead as a picture, at full Studio quality (2160×3840 PNG). Instagram asks for a cover when you post a reel; pick "Add from camera roll" and choose it. The button shows which moment it takes (for example "frame at 0:03"); move the playhead before saving to choose another one.
 
+Board: search your layers.
+
+### Search layers
+type: feature
+![before](assets/whatsnew/3.7.0-laysearch-before.jpg)
+![after](assets/whatsnew/3.7.0-laysearch-after.jpg)
+Board's **Layers** list now has a search field (an idea from Penpot). Type a layer's name, any words of a text layer, or a kind such as "text", "photo" or "rectangle": every match shows in one list, even inside groups, with the frame it sits in. Tap a result (or press Enter) to select it; Escape brings the full list back. Arabic words match too, with or without marks such as the shadda.
+
 ## 3.2.0 · 8 Dec 2026
 Collage: clean rounded corners with no gap.
 

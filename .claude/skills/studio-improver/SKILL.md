@@ -210,7 +210,7 @@ Test what changed, fully; test the core flows quickly; test everything only ever
 | What's New, changelog | `whatsnew` |
 | Share target, `sw.js`, manifest, the + menu, the shared-photo row on Home | `share` (runs with the service worker on), `peek`, `drafts-queue` |
 | Colours, tokens, type, Arabic text handling | `contrast`, `polish71-saved`, `polish71-bar`, `fresh` |
-| Board, lab (`lab/`), flex layout preview, Board stickers + text styles | `lab`, `lab-pro`, `board-penpot`, `board-flex`, `board-stickers`, `board-touch` |
+| Board, lab (`lab/`), flex layout preview, Board stickers + text styles | `lab`, `lab-pro`, `board-penpot`, `board-flex`, `board-stickers`, `board-touch`, `board-laysearch` |
 | Templates library (`assets/templates.*`, brand `presets`, `?preset=`), previews, Create post templates, favourites / Recently used | `templates`, `postpresets`, `tplfav`, `taste` (regenerate previews: `node tests/tplthumbs.mjs [ids]`) |
 | Welcome tour, Settings sheet (`assets/welcome.*`) | `welcome`, `taste` |
 | Restock / Photo story / Collage drawing (`tools/restock.js`, `photo-story.js`, `collage.js`) | `restock-styles`, `photostory-styles`, `collage-grids` (each compares the old styles pixel for pixel), `collage-corners`, `draw-edges` |
