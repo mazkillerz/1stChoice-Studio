@@ -52,7 +52,7 @@ Owner's brief (8 Dec 2026): "a 50 session Improve Studio … go through basicall
 | 31 | 3.0.0 | Milestone (Simplify + full sweep + pattern review) | 3.0.0 banner, full sweep, skill/lesson review | done |
 | 32 | 3.1.0 | Tools | Photo story: a new style | done |
 | 33 | 3.2.0 | Collage | Collage: new grids / gap and corner polish | done |
-| 34 | 3.3.0 | Create | Create: text effects (outline/shadow presets) polish | todo |
+| 34 | 3.3.0 | Create | Create: text effects (outline/shadow presets) polish | done |
 | 35 | 3.4.0 | Saved (team) | Saved: multi-select actions polish (move, Save pictures) | todo |
 | 36 | 3.5.0 | Simplify | Plan page tidy | todo |
 | 37 | 3.6.0 | Video | Video: templates / export polish | todo |
@@ -72,6 +72,7 @@ Owner's brief (8 Dec 2026): "a 50 session Improve Studio … go through basicall
 
 ## Log
 (newest first; one line per session: version, what shipped, suite, merged?)
+- 3.3.0: Create text effects None/Shadow/Outline/Glow (sized from the text, kept in tfx, follows size/colour, in text styles); suite create-textfx
 - 3.2.0: Collage grids at gap 0 round only the outer corners (per-corner radii, borders too); suite collage-corners (fails on old code); collage-grids 48/48
 - 3.1.0: Photo story Circle style (+ ps-circle template and thumb); photostory-styles covers it (9 looks)
 - 3.0.0: What's New folds to 12 versions + Show older (23,423 → 2,736 px), milestone banner, skill pattern review. Full sweep: 206 suites, 204 green first time; create-align (taps inside the 260 ms history window) fixed, create-motion passes alone (load). Contrast: no findings. Tapscan: clean. offline-tools made robust. Merged to main.

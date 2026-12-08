@@ -162,7 +162,7 @@ function texSwatches(key,cur){ const fills=(L.brandTextFills?L.brandTextFills():
 function colorTargets(n){ const k=kind(n), out=[];
   const add=(label,get,set,o)=>out.push(Object.assign({label,get,set},o||{}));
   if(CR.isEmoji(n)){ add('Emoji',()=>CR.emojiTint(n),v=>CR.setEmojiTint(n,v),{orig:true}); return out; }
-  if(k==='text') add('Words',()=>n.fill(),v=>plainFill(n,v),{tex:true,node:n});
+  if(k==='text') add('Words',()=>n.fill(),v=>{ plainFill(n,v); if(n.getAttr('tfx')==='outline'||n.getAttr('tfx')==='glow') applyFx(n,n.getAttr('tfx')); },{tex:true,node:n});   // 3.3.0: the outline / glow follows the new colour
   else if(k==='rect'||k==='ellipse'||k==='path'){ add('Fill',()=>n.fill(),v=>n.fill(v||''),{none:true}); add('Outline',()=>n.stroke(),v=>{ n.stroke(v||''); if(v&&!n.strokeWidth()) n.strokeWidth(8); },{none:true,width:true,node:n}); }
   else if(k==='icon'||k==='line') add('Line',()=>n.stroke(),v=>{ n.stroke(v); if(n.getClassName()==='Arrow') n.fill(v); });
   else if(k==='group'){ const kids=n.find(c=>c.getClassName()!=='Group'); const bg=kids.filter(c=>c.getAttr('role')==='bg'), tx=kids.filter(c=>kind(c)==='text'), ic=kids.filter(c=>c.getAttr('role')==='icon'||kind(c)==='icon'||c.getAttr('iconId')==='pin-fill');
@@ -194,6 +194,18 @@ function openPageBg(){ const f=BD.activeFrame(); if(!f) return; const bg=U.frame
 
 /* Font */
 const MORE=(L.MORE_FONTS||[]).map(f=>f.family);
+/* 3.3.0 text effects: one tap for a shadow, an outline or a glow, sized from the text (kept in 'tfx', redone when the size changes).
+   The outline is the colour that stands out from the words (dark words get a white one); it sits outside the letters, with a small
+   soft shadow under it so it shows on a page of its own colour too. */
+const TFX=[['none','None'],['shadow','Shadow'],['outline','Outline'],['glow','Glow']];
+const fxOf=t=>t.getAttr('tfx')||'none';
+function contrastOf(c){ const r=typeof c==='string'&&window.Konva&&Konva.Util.colorToRGBA(c); if(!r) return '#111111'; return (0.2126*r.r+0.7152*r.g+0.0722*r.b)>150?'#111111':'#ffffff'; }
+function applyFx(t,id){ const fs=t.fontSize();
+  t.setAttrs({tfx:id==='none'?undefined:id,shadowEnabled:false,shadowOn:undefined,shadowBlur:0,shadowOffsetX:0,shadowOffsetY:0,stroke:undefined,strokeWidth:0,fillAfterStrokeEnabled:false});
+  if(id==='shadow') t.setAttrs({shadowEnabled:true,shadowOn:true,shadowColor:'rgba(0,0,0,0.38)',shadowOpacity:1,shadowBlur:Math.round(fs*.14),shadowOffsetY:Math.round(fs*.07)});
+  if(id==='outline') t.setAttrs({stroke:contrastOf(t.fill()),strokeWidth:Math.max(2,Math.round(fs*.09)),fillAfterStrokeEnabled:true,lineJoin:'round',   // a small soft shadow under it, so a white outline still shows on a white page (sticker text)
+    shadowEnabled:true,shadowOn:true,shadowColor:'rgba(0,0,0,0.28)',shadowOpacity:1,shadowBlur:Math.round(fs*.08),shadowOffsetY:Math.round(fs*.03)});
+  if(id==='glow') t.setAttrs({shadowEnabled:true,shadowOn:true,shadowColor:typeof t.fill()==='string'?t.fill():'#ffffff',shadowOpacity:.9,shadowBlur:Math.round(fs*.4)}); }
 function openFont(){ const list=sel(); const texts=list.flatMap(textsIn); if(!texts.length) return; const t=texts[0];
   const fams=[...L.brandFonts().map(f=>f.family),...MORE].filter((v,i,a)=>a.indexOf(v)===i); const one=list.length===1&&kind(list[0])==='text';
   const al=['right','center','left'];
@@ -204,12 +216,14 @@ function openFont(){ const list=sel(); const texts=list.flatMap(textsIn); if(!te
     <div class="cr-row"><span class="lbl">Line height</span><input type="range" id="fLH" min="0.8" max="2.2" step="0.05" value="${t.lineHeight()}"></div>
     <div class="cr-row"><span class="lbl">Spacing</span><input type="range" id="fLS" min="-10" max="60" step="1" value="${t.letterSpacing()||0}"></div>
     <span class="lbl">Background pill</span>${swatches('tbg',t.getAttr('tbg')||'',{none:true})}`:''}
+    <div class="cr-row"><span class="lbl" id="fFxL">Effect</span><div class="cr-seg" id="fFx" role="group" aria-labelledby="fFxL">${TFX.map(([v,l])=>`<button type="button" data-fx="${v}" aria-pressed="${texts.every(x=>fxOf(x)===v)}">${l}</button>`).join('')}</div></div>
     <span class="lbl">Text styles</span><div class="cr-ts" id="fTS"></div>`,openFont);
   paintTS(body,texts);
   const base=texts.map(x=>x.fontSize()), k0=t.fontSize();
   const each=fn=>{ const r0=texts.map(textBox); texts.forEach(fn); texts.forEach((x,i)=>{ BD.prepText(x); if(x.getAttr('autoW')) x.width(undefined); fitText(x,r0[i]); CR.relayoutAround(x); }); after(); };
   body.querySelector('#fFam').onchange=async e=>{ const fam=e.target.value; await Promise.all(texts.map(x=>BD.ensureFont(fam,x.fontStyle()))); each(x=>x.fontFamily(fam)); BD.changed(); };
-  body.querySelector('#fSize').oninput=e=>{ const v=+e.target.value; body.querySelector('#fSizeO').textContent=v; each((x,i)=>x.fontSize(Math.max(6,base[i]*v/k0))); };
+  body.querySelector('#fSize').oninput=e=>{ const v=+e.target.value; body.querySelector('#fSizeO').textContent=v; each((x,i)=>{ x.fontSize(Math.max(6,base[i]*v/k0)); if(x.getAttr('tfx')) applyFx(x,x.getAttr('tfx')); }); };
+  body.querySelector('#fFx').onclick=e=>{ const b=e.target.closest('[data-fx]'); if(!b) return; each(x=>applyFx(x,b.dataset.fx)); body.querySelectorAll('#fFx button').forEach(x=>x.setAttribute('aria-pressed',String(x===b))); BD.changed(); };
   body.querySelector('#fSize').onchange=()=>BD.changed();
   body.querySelector('#fW').onclick=async e=>{ const b=e.target.closest('[data-w]'); if(!b) return; await Promise.all(texts.map(x=>BD.ensureFont(x.fontFamily(),b.dataset.w))); each(x=>x.fontStyle(b.dataset.w==='400'?'normal':b.dataset.w)); body.querySelectorAll('#fW button').forEach(x=>x.setAttribute('aria-pressed',String(x===b))); BD.changed(); };
   if(one){ body.querySelector('#fAl').onclick=e=>{ const b=e.target.closest('[data-a]'); if(!b) return; each(x=>x.align(b.dataset.a)); body.querySelectorAll('#fAl button').forEach(x=>x.setAttribute('aria-pressed',String(x===b))); BD.changed(); };
@@ -233,13 +247,13 @@ const topText=x=>U.isFrame(x.getParent());
 function textStyleOf(t){ const st={}, fam=t.fontFamily(); if(typeof t.fill()==='string'&&t.fill()) st.color=t.fill(); if(t.getAttr('fillTex')) st.tex=t.getAttr('fillTex'); if(fam) st.font=fam;
   if(t.align()&&t.align()!=='center') st.align=t.align(); if(Math.abs(t.lineHeight()-1.2)>.001) st.lh=Math.round(t.lineHeight()*100)/100;
   if(t.letterSpacing()) st.ls=t.letterSpacing(); if(t.getAttr('tbg')) st.bg=t.getAttr('tbg'); if(t.opacity()<1) st.op=Math.round(t.opacity()*100)/100;
-  if(wtOf(t)!==usualWt(fam)) st.wt=wtOf(t); return st; }
+  if(wtOf(t)!==usualWt(fam)) st.wt=wtOf(t); if(t.getAttr('tfx')) st.fx=t.getAttr('tfx'); return st; }   // 3.3.0: the effect goes with a style
 async function useTextStyle(texts,st){ const fam=st.font||null, wt=st.wt||(fam?usualWt(fam):null), fs=wt?(wt==='400'?'normal':wt):null;
   if(fam) await Promise.all(texts.map(x=>BD.ensureFont(fam,fs||x.fontStyle())));
   texts.forEach(x=>{ if(st.color) x.fill(st.color); if(st.tex){ x.setAttr('fillTex',st.tex); x.fillPriority('pattern'); } else if(st.color) plainFill(x,st.color); if(fam) x.fontFamily(fam); if(fs) x.fontStyle(fs); x.opacity(st.op!=null?st.op:1);
     if(topText(x)){ x.align(st.align||'center'); x.lineHeight(st.lh||1.2); x.letterSpacing(st.ls||0);
       const v=st.bg&&st.bg!=='none'?st.bg:null; x.setAttr('tbg',v||undefined); x.setAttr('tbgR',v?Math.round(x.fontSize()*.5):undefined); x.padding(v?Math.round(x.fontSize()*.28):0); }
-    BD.prepText(x); if(x.getAttr('autoW')) x.width(undefined); CR.relayoutAround(x); });
+    applyFx(x,st.fx||'none'); BD.prepText(x); if(x.getAttr('autoW')) x.width(undefined); CR.relayoutAround(x); });
   after(); BD.changed(); }
 function paintTS(body,texts){ const el=body.querySelector('#fTS'); if(!el) return; const t=texts[0], cur=t?textStyleOf(t):{}, list=tStyles();
   el.innerHTML=list.map(x=>{ const on=Object.keys(x.st).length>0&&styleKey(x.st)===styleKey(cur);

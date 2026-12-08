@@ -13,6 +13,14 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+Create: text effects for words.
+
+### Shadow, Outline and Glow for text
+type: feature
+![before](assets/whatsnew/3.3.0-textfx-before.jpg)
+![after](assets/whatsnew/3.3.0-textfx-after.jpg)
+In Create, select some words and open **Font**: a new **Effect** row offers None, Shadow, Outline and Glow. Shadow adds a soft drop shadow, Outline draws a clean edge in the colour that stands out from the words, and Glow adds a soft light in the words' own colour. Each one is sized from the text, so it grows when the text grows and follows a new colour. Effects are kept in the design, undo in one step, and go with a saved text style.
+
 ## 3.2.0 · 8 Dec 2026
 Collage: clean rounded corners with no gap.
 
