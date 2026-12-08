@@ -13,7 +13,7 @@ const PHOTO_MAX_PX=12e6; // a photo is kept at full quality up to 12 megapixels 
 const LS_OK=(()=>{ try{ return 'letterSpacing' in document.createElement('canvas').getContext('2d'); }catch(_){ return false; } })();
 const PIN=new Path2D("M128 16a88.1 88.1 0 0 0-88 88c0 75.3 80 132.17 83.41 134.55a8 8 0 0 0 9.18 0C136 236.17 216 179.3 216 104a88.1 88.1 0 0 0-88-88Zm0 56a32 32 0 1 1-32 32a32 32 0 0 1 32-32Z");
 /* Studio's version: semantic (fix = 0.1.1, feature = 0.2.0). The What's New page (whats-new.html) shows the notes from studio-notes/changelog.md. */
-const VERSION='2.69.0';
+const VERSION='2.70.0';
 const ROOT=(document.currentScript&&document.currentScript.src)?document.currentScript.src.replace(/assets\/studio\.js.*$/,''):'../';
 const BRANDS={};
 /* installable app: the service worker caches the app shell (never Supabase calls) */
@@ -27,6 +27,8 @@ function load(src){return new Promise((res,rej)=>{const i=new Image();i.onload=(
 /* option buttons sit in an even grid: no lone button stretched across a row (4 → 2×2, 8 → 4×2) */
 /* five options: 3 + 2, the second row filling the width (never one option alone on a row) */
 const segOdd=(opts,cols)=>!cols&&opts.length===5?' seg-32':'';
+/* 2.70.0 Simplify: a choice row with 2-3 short plain words (no icons, swatches, sections or fold) sits on one row with its name */
+function segInline(f){ if(f.type!=='seg'||f.cols||f.fold||!Array.isArray(f.options)) return false; const o=f.options; return o.length>=2&&o.length<=3&&!o.some(x=>x.ic||x.g||x.sec||x.sw)&&o.reduce((n,x)=>n+String(x.l||'').length,0)<=18&&o.every(x=>String(x.l||'').length<=8); }
 function segCols(opts){ const n=opts.length, max=opts.some(o=>o.ic)?3:4; if(n<=max) return n; if(n>6&&n%4===0) return 4; /* 8 styles: two short rows, not four tall ones */ return n%max===0?max:(n%(max-1)===0?max-1:max); }
 function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=rej;document.head.appendChild(s);});}
 /* lazy modules (simplify w3): lazy('review',{css:1}) loads assets/<name>.js (and <name>.css) once and resolves its global (StudioReview).
@@ -1442,13 +1444,13 @@ async function tool(cfg){
       else if(f.type==='multi') inner=`<span class="lbl">${esc(f.label)}</span><div class="chips" role="group" aria-label="${esc(f.label)}" data-mf="${f.id}">${f.options.map(o=>`<button type="button" class="chip" data-v="${esc(o.v)}" aria-pressed="false" dir="auto">${esc(o.l)}</button>`).join('')}</div>`;
       else if(f.type==='tiles') inner=`<span class="lbl">${esc(f.label)}</span><div class="tiles-ed" data-tiles="${f.id}"></div><button type="button" class="mini" data-addtile="${f.id}">${ICON.plus} ${esc(f.addLabel||'Add one')}</button>${f.hint?`<span class="small">${esc(f.hint)}</span>`:''}`;
       else if(f.type==='place'){ const rtl=(B.dir||'ltr')==='rtl', cols=f.cols===false?['center']:(rtl?['end','center','start']:['start','center','end']), side=c=>c==='center'?'centre':((c==='start')!==rtl?'left':'right');
-        inner=`<span class="lbl">${esc(f.label)}</span><div class="place-pick${f.cols===false?' one':''}" role="group" aria-label="${esc(f.label)}" data-place="${f.id}">${['top','middle','bottom'].map(r=>cols.map(c=>`<button type="button" class="pp" data-v="${r}-${c}" aria-pressed="false" aria-label="${r==='middle'?'Middle':r[0].toUpperCase()+r.slice(1)}${f.cols===false?'':', '+side(c)}"><i></i></button>`).join('')).join('')}</div>`; }
+        inner=`<span class="lbl">${esc(f.label)}<output data-pout="${f.id}"></output></span><div class="place-pick${f.cols===false?' one':''}" role="group" aria-label="${esc(f.label)}" data-place="${f.id}">${['top','middle','bottom'].map(r=>cols.map(c=>`<button type="button" class="pp" data-v="${r}-${c}" aria-pressed="false" aria-label="${r==='middle'?'Middle':r[0].toUpperCase()+r.slice(1)}${f.cols===false?'':', '+side(c)}"><i></i></button>`).join('')).join('')}</div>`; }
       else if(f.type==='dates') inner=`<label class="check"><input type="checkbox" data-don="${f.id}"> ${esc(f.label)}</label><div class="row dates-ed"><label class="field"><span class="lbl">From</span><input type="date" data-date="${f.id}:from"></label><label class="field"><span class="lbl">To</span><input type="date" data-date="${f.id}:to"></label></div>`;
       else if(f.type==='note') inner=`<h3 class="fgroup">${esc(f.label)}</h3>`;
       else if(f.type==='range') inner=`<label class="lbl" for="r_${f.id}">${esc(f.label)} <output data-rout="${f.id}"></output></label><input type="range" id="r_${f.id}" data-range="${f.id}" min="${f.min??0}" max="${f.max??100}" step="${f.step??1}">`;
       else if(f.type==='color') inner=`<span class="lbl">${esc(f.label)}</span>`+palettePicker('f:'+f.id,null,{auto:f.auto||'Auto',fold:true});
       else inner=(f.toggle?`<label class="check"><input type="checkbox" data-on="${f.id}"> ${esc(f.label)}</label>`:`<label class="lbl" for="t_${f.id}">${esc(f.label)}</label>`)+`<input type="text" dir="${B.dir||'ltr'}" id="t_${f.id}" data-text="${f.id}" placeholder="${esc(opts(f.placeholder)||'')}" ${f.toggle?`aria-label="${esc(f.label)}"`:''}>`;
-      return `<div class="field${f.type==='range'?' f-range':''}" data-fw="${f.id}">${inner}</div>`;   // 2.55.0: a slider sits on one row with its name
+      return `<div class="field${f.type==='range'?' f-range':''}${f.type==='place'?' f-place':''}${segInline(f)?' f-inline':''}" data-fw="${f.id}">${inner}</div>`;   // 2.70.0 Simplify: the place pad and short choice rows sit on one row with their name too   // 2.55.0: a slider sits on one row with its name
     }).join('');
     box.addEventListener('click',e=>{
       const more=e.target.closest('[data-more]'); if(more){ const g=more.parentNode, open=g.classList.toggle('open'); more.setAttribute('aria-expanded',String(open)); more.textContent=open?'Less':'More…'; return; }
@@ -1608,7 +1610,7 @@ async function tool(cfg){
       else if(f.type==='note'){}
       else if(f.type==='range'){ const r=document.querySelector(`[data-range="${f.id}"]`); if(document.activeElement!==r) r.value=v; document.querySelector(`[data-rout="${f.id}"]`).textContent=v+(f.unit||''); }
       else if(f.type==='color') syncPalette(document.querySelector(`[data-pal="f:${f.id}"]`),v);
-      else if(f.type==='place'){ const cur=String(v).includes('-')?v:v+'-start'; document.querySelectorAll(`[data-place="${f.id}"] .pp`).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===cur||(f.cols===false&&b.dataset.v.split('-')[0]===cur.split('-')[0])))); }
+      else if(f.type==='place'){ const cur=String(v).includes('-')?v:v+'-start'; let on=null; document.querySelectorAll(`[data-place="${f.id}"] .pp`).forEach(b=>{ const p=b.dataset.v===cur||(f.cols===false&&b.dataset.v.split('-')[0]===cur.split('-')[0]); b.setAttribute('aria-pressed',String(p)); if(p) on=b; }); const po=document.querySelector(`[data-pout="${f.id}"]`); if(po) po.textContent=on?on.getAttribute('aria-label').replace(', ',' · '):''; }
       else if(f.type==='dates'){ document.querySelector(`[data-don="${f.id}"]`).checked=v.on; document.querySelectorAll(`[data-date^="${f.id}:"]`).forEach(inp=>{ const k=inp.dataset.date.split(':')[1]; inp.value=v[k]; inp.disabled=!v.on; }); }
       else { const t=document.querySelector(`[data-text="${f.id}"]`); if(t.value!==v.text&&document.activeElement!==t) t.value=v.text; if(f.toggle){const c=document.querySelector(`[data-on="${f.id}"]`);c.checked=v.on;t.disabled=!v.on;} }
     });

@@ -19,7 +19,7 @@ Owner's brief (8 Dec 2026): "a 50 session Improve Studio … go through basicall
 ## Plan (category → candidate). Status: todo / wip / done
 | # | Version | Category | Candidate | Status |
 |---|---|---|---|---|
-| 1 | 2.70.0 | Simplify | Sheet heights at 390 for every tool; cut the longest rows; tap counts | todo |
+| 1 | 2.70.0 | Simplify | Sheet heights at 390 for every tool; cut the longest rows; tap counts | done |
 | 2 | 2.71.0 | Plan (team) | Undo in the hub toast after a Feed swap / calendar move (#79) | todo |
 | 3 | 2.72.0 | Create | Page colours / fonts: "All pages" switch (#83) | todo |
 | 4 | 2.73.0 | Plan (team) | Make the design from a new, unsaved planned post (#85) | todo |
@@ -72,3 +72,4 @@ Owner's brief (8 Dec 2026): "a 50 session Improve Studio … go through basicall
 
 ## Log
 (newest first; one line per session: version, what shipped, suite, merged?)
+- 2.70.0: place pad + short choice rows on one row (sheets 28–120 px shorter); `simplify270` 47/0; release helper `studio-notes/release.py`; not merged yet (batch at 2.74.0).
