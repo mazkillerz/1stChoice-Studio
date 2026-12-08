@@ -13,6 +13,18 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 3.18.0 · 8 Dec 2026
+Occasion packs: see them in the Brand kit, and a checker for new ones.
+
+### Occasion packs in the Brand kit
+type: feature
+![after](assets/whatsnew/3.18.0-packs-after.jpg)
+**Settings → Brand kit** now ends with **Occasion packs**: National Day, Got Talent, GTA VI, the November and December cats. Each one says when it's in season ("In season now", "Every year, 1 Nov – 30 Nov" or "Always on") and what's inside. **Templates** opens the Templates page right on that pack.
+
+### Getting a new pack ready
+type: improve
+When a new occasion (Ramadan, Eid, Winter camp) gets its own pack, one quick check now lists anything that would break, in plain words: a missing picture, a day that doesn't exist, a name another pack already uses, a template that wouldn't show under its chip. It also lists Arabic wording that still needs your OK. Every pack Studio has today passes.
+
 ## 3.17.0 · 8 Dec 2026
 Behind the scenes: faster checks before each update.
 

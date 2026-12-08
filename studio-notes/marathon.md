@@ -67,11 +67,12 @@ Owner's brief (8 Dec 2026): "a 50 session Improve Studio … go through basicall
 | 46 | 3.15.0 | Simplify | Create + Video sheets second pass | done |
 | 47 | 3.16.0 | Accessibility | Reduced motion / larger text check | done |
 | 48 | 3.17.0 | Tests / infra | Test speed: split slow suites, flaky fixes | done |
-| 49 | 3.18.0 | Brand / packs | Pack tooling polish (template pack page) | todo |
+| 49 | 3.18.0 | Brand / packs | Pack tooling polish (template pack page) | done |
 | 50 | 3.19.0 | Final (full sweep) | Full sweep, notes, skill update, owner summary | todo |
 
 ## Log
 (newest first; one line per session: version, what shipped, suite, merged?)
+- 3.18.0 Brand kit → Occasion packs (season, contents, Templates opens the chip); tests/pack-check.mjs (no browser) + PACKS.md step; suites bk-packs, pack-check
 - 3.17.0 run.mjs: collage-grids parts in SPLIT, post-now split a/b, timings cache (tests/.timings.json), slow table updated, one solo retry for up to 4 red suites (named as load flakes, --no-retry)
 - 3.16.0 ::backdrop in the reduce-motion rule; 10px labels to 11px; suite a11y-motion (reduce motion, 320 reflow, 11px floor on 14 screens)
 - 3.15.0 Create handles fit the box (fitAnchors), one-text Words sheet without the repeated label, Video sheet group names muted; suite create-handles

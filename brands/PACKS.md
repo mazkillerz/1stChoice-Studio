@@ -14,7 +14,10 @@ season, Templates gets a chip for it, and everything inside (pictures, text fill
 4. List it in `brand.js`: `packs:['nd26','<pack-id>']`.
 5. Make the Templates previews: `node tests/tplthumbs.mjs <template ids>` (server on :8080 first). Thumbnails land in `assets/thumbs/<brand>/tpl/<id>.jpg`.
 6. Wording: Arabic in a pack comes only from approved phrases; list any new line for the owner to approve.
-7. Add the new files to the service worker shell if they should work offline, then run `node tests/packs.mjs` and `node tests/nd-templates.mjs`.
+7. Check it: `node tests/pack-check.mjs <pack-id>` (no server, a second). It names every problem in plain words (a missing file, a day that
+   doesn't exist, an id another pack already uses, a template outside the chip, broken JSON) and lists notes (no Templates preview yet,
+   Arabic wording to approve, big pictures, not listed in brand.js yet). Fix the FAIL lines; notes are up to you.
+8. Then run `node tests/packs.mjs` and `node tests/nd-templates.mjs` (server on :8080). Pictures need nothing in `sw.js`: they're kept offline once seen.
 
 ## Rules
 - A pack never changes an existing asset: renaming one needs `aliases:{old:'new'}` so saved designs keep opening.

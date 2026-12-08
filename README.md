@@ -72,7 +72,7 @@ Every tool has a **White** look (the main look, now first) and a **Cream** look.
 
 **Saved search by words** (2.16.0): Saved's search and the hub search also match the words written on a design (stored as a short `words` text in the recipe on every team save; designs saved earlier match after their next save).
 
-**Brand kit page** (2.17.0): Settings → Brand and team → **Brand kit** (or search): logo, colours (tap to copy the hex), fonts, approved words (search, tap to copy), brand pictures and looks. Read-only.
+**Brand kit page** (2.17.0): Settings → Brand and team → **Brand kit** (or search): logo, colours (tap to copy the hex), fonts, approved words (search, tap to copy), brand pictures and looks. Read-only. **Occasion packs** (3.18.0) at the end: each pack's season and contents, **Templates** opens its chip. Before shipping a new pack: `node tests/pack-check.mjs <pack-id>`.
 
 **Pick the background** (2.12.0): in Team assets' remover (Logo), tap **Pick the background**, then tap the background on the picture (up to 3 colours, tap inside a letter to clear it, Reset for automatic).
 

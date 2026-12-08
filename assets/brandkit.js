@@ -33,8 +33,19 @@ function open(o){
   if(assets.length){ const gm={}; assets.forEach(a=>{ (gm[a.group||'Assets']=gm[a.group||'Assets']||[]).push(a); });
     h+=sec('assets','Assets',Object.keys(gm).map((g,gi)=>`<div class="bk-grp"><button type="button" class="bk-gh" data-grp aria-expanded="${gi<2}"><span class="bk-gt" dir="auto">${esc(g)}</span><span class="bk-gp" aria-hidden="true">${gm[g].slice(0,3).map(a=>`<img loading="lazy" alt="" src="${esc(base+(a.prev||a.file))}">`).join('')}</span><span class="bk-n"><bdi>${gm[g].length}</bdi></span><span class="bk-gc" aria-hidden="true"></span></button><div class="bk-as"${gi<2?'':' hidden'}>${gm[g].map(a=>`<figure class="bk-a"><img loading="lazy" src="${esc(base+(a.prev||a.file))}" alt="${esc(a.label||a.id)}"><figcaption>${esc(a.label||a.id)}</figcaption></figure>`).join('')}</div></div>`).join('')); }
   if(looks.length) h+=sec('looks','Looks',`<div class="bk-lk">${looks.map(l=>`<div class="bk-look"><i style="background:${esc(l.hex)}"></i><b>${esc(l.name)}</b></div>`).join('')}</div>`);
+  /* 3.18.0: occasion packs, with their season and what is inside; "Templates" opens the pack's chip */
+  const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'], dm=s=>{ const p=String(s).split('-'), y=p.length>2?' '+p[0]:'', m=+p[p.length-2], d=+p[p.length-1]; return d+' '+MON[m-1]+y; };
+  const when=pk=>{ const on=o.season&&o.season(pk), ds=[].concat(pk.dates||[]).filter(x=>x&&x.from&&x.to);
+    if(on) return {on:true,t:'In season now'}; if(!ds.length) return {t:'Always on'};
+    if(!Array.isArray(pk.dates)) return {t:'Every year, '+dm(ds[0].from)+' – '+dm(ds[0].to)};
+    const today=new Date().toISOString().slice(0,10), next=ds.filter(x=>x.to>=today).sort((a,b)=>a.from.localeCompare(b.from))[0];
+    return {t:next?'Next: '+dm(next.from)+' – '+dm(next.to):'Season over'}; };
+  const packs=(B.packList||[]).filter(pk=>pk&&pk.id);
+  if(packs.length) h+=sec('packs','Occasion packs',`<div class="bk-packs">${packs.map(pk=>{ const w=when(pk), nt=(pk.templates||[]).length, na=(pk.assets||[]).filter(a=>!a.hidden).length, nr=(pk.reels||[]).length;
+    const what=[nt?nt+' template'+(nt>1?'s':''):'',na?na+' picture'+(na>1?'s':''):'',nr?nr+' reel'+(nr>1?'s':''):''].filter(Boolean).join(' · ');
+    return `<div class="bk-pack"><div class="bk-pt"><b dir="auto">${esc(pk.name||pk.id)}</b><span class="bk-pw${w.on?' on':''}">${esc(w.t)}</span>${what?`<span class="bk-pn">${esc(what)}</span>`:''}</div>${pk.templateCat&&pk.templateCat.id&&nt&&o.openPack?`<button type="button" class="mini" data-pack="${esc(pk.templateCat.id)}">Templates</button>`:''}</div>`; }).join('')}</div>`);
   /* 2.94.0: chips under the title jump to each section (the page is long: assets and words) */
-  const jumps=[['logo','Logo'],['colours','Colours'],['fonts','Fonts'],['words','Words'],['assets','Assets'],['looks','Looks']].filter(([id])=>h.includes('id="bk-'+id+'"'));
+  const jumps=[['logo','Logo'],['colours','Colours'],['fonts','Fonts'],['words','Words'],['assets','Assets'],['looks','Looks'],['packs','Packs']].filter(([id])=>h.includes('id="bk-'+id+'"'));
   const d=o.dialog(`<div class="dlg-body bk"><div class="lib-head"><h3 id="bkH">Brand kit</h3><button type="button" class="mini" data-x>Done</button></div>
     ${jumps.length>2?`<nav class="bk-jump" aria-label="Sections">${jumps.map(([id,l])=>`<button type="button" data-j="${id}">${l}</button>`).join('')}</nav>`:''}
     ${h||'<p class="small">This brand kit has nothing to show yet.</p>'}<p class="small bk-foot">Changes to the brand kit are made by the owner.</p></div>`,'bk-dlg');
@@ -42,6 +53,7 @@ function open(o){
   d.querySelector('[data-x]').onclick=()=>d.close();
   /* tap to copy */
   const head=d.querySelector('.lib-head'), jb=d.querySelector('.bk-jump'); if(head) d.style.setProperty('--bkh',head.offsetHeight+'px');
+  d.addEventListener('click',e=>{ const pb=e.target.closest('[data-pack]'); if(pb){ d.close(); o.openPack(pb.dataset.pack); } });
   d.addEventListener('click',e=>{ const j=e.target.closest('[data-j]'), m=e.target.closest('[data-more]'), g=e.target.closest('[data-grp]');
     if(j){ const t=d.querySelector('#bk-'+j.dataset.j); if(t){ const off=(head?head.offsetHeight:0)+(jb?jb.offsetHeight:0)+8, sc=[d,d.querySelector('.dlg-body')].find(x=>x&&x.scrollHeight>x.clientHeight+4)||d;
       sc.scrollTo({top:t.getBoundingClientRect().top-sc.getBoundingClientRect().top+sc.scrollTop-off,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}); } return; }

@@ -2,7 +2,7 @@
    1. Reduce motion on: while each page loads and after its first sheet opens, no animation runs longer than 150 ms and none loops forever.
    2. 320 px wide (a 390 phone at ~120% zoom, the WCAG reflow width): no page scrolls sideways and nothing sticks out of the screen.
    3. Visible interface text (not drawings or charts) is at least 11 px at 390.
-   Pages: hub, Saved, Templates, Calendar, Ideas, Goals, Restock, Carousel, Highlight, Create, Video, What's New, Brand kit, Board.
+   Pages: hub, Saved, Templates, Calendar, Ideas, Goals, Restock, Carousel, Highlight, Create, Video, What's New, Board (the Brand kit sheet: brandpage).
    Run: node tests/a11y-motion.mjs (server on :8080, or BASE=...). */
 import { chromium } from 'playwright';
 import fs from 'fs';
@@ -13,7 +13,7 @@ const res=[]; const ok=(n,c,i)=>{ res.push((c?'PASS ':'FAIL ')+n+(i!==undefined&
 const b=await chromium.launch(), errs=[];
 process.on('uncaughtException',e=>{ console.log(res.join('\n')); console.log('CRASH after '+res.length+' checks: '+String(e&&e.message||e).split('\n').slice(0,4).join(' | ')); process.exit(1); });
 const PAGES=[['hub','index.html'],['Saved','index.html#saved'],['Templates','index.html#templates'],['Calendar','index.html#calendar'],['Ideas','index.html#ideas'],['Goals','index.html#goals'],
-  ['Restock','tools/restock.html'],['Carousel','tools/carousel.html'],['Highlight','tools/highlight.html'],['Create','tools/create.html'],['Video','tools/video.html'],['What\'s New','whats-new.html'],['Brand kit','brand.html'],['Board','lab/board.html']];
+  ['Restock','tools/restock.html'],['Carousel','tools/carousel.html'],['Highlight','tools/highlight.html'],['Create','tools/create.html'],['Video','tools/video.html'],['What\'s New','whats-new.html'],['Board','lab/board.html']];
 const mk=async o=>{ const ctx=await b.newContext({isMobile:true,hasTouch:true,serviceWorkers:'block',...o});
   await ctx.route(/supabase\.co/,r=>r.abort()); await ctx.route(/assets\/cloud\.js/,r=>r.fulfill({contentType:'application/javascript',body:fake}));
   await ctx.addInitScript({content:seedScript(seedDesigns())});

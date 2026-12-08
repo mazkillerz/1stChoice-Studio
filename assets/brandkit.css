@@ -62,3 +62,12 @@
 .bk-gc{width:10px;height:10px;border-inline-end:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin:-4px 4px 0;transition:transform .2s}
 .bk-gh[aria-expanded="true"] .bk-gc{transform:rotate(-135deg);margin-top:4px}
 .bk-as[hidden]{display:none}
+/* 3.18.0 occasion packs */
+.bk-packs{display:flex;flex-direction:column;gap:var(--sp-2)}
+.bk-pack{display:flex;align-items:center;gap:var(--sp-3);padding:var(--sp-3);border:1px solid var(--line);border-radius:var(--r-m);background:var(--surface);min-height:48px}
+.bk-pt{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.bk-pt b{font:600 var(--fs-m) var(--sans);color:var(--fg);overflow-wrap:anywhere}
+.bk-pw,.bk-pn{font:400 var(--fs-s) var(--sans);color:var(--muted)}
+.bk-pw.on{color:var(--fg);font-weight:600}
+.bk-pw.on::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);margin-inline-end:6px;vertical-align:1px}
+.bk-pack .mini{flex:none;min-height:44px}
