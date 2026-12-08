@@ -13,6 +13,16 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 2.95.0 · 8 Dec 2026
+Tools: "More settings" keeps rarely used options out of the way.
+
+### More settings
+type: simplify
+before: whatsnew/2.95.0-more-before.jpg
+after: whatsnew/2.95.0-more-after.jpg
+Collage's Layout sheet had 14 rows. The ones people rarely change (Border, Border colour, Corner radius, Outer margin and Edge space) now sit at the end under **More settings**, with their names listed so you know what's there. Open it once and it stays open on this phone. The settings work exactly as before, and designs that use them look the same.
+Any tool can now put options there. Other tools were checked: folding one or two rows saves no space, so they stay as they are.
+
 ## 2.94.0 · 8 Dec 2026
 Brand kit: easier to find things and to try fonts.
 

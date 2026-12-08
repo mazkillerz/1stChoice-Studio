@@ -8,7 +8,7 @@ const res=[]; const ok=(n,c,i)=>res.push((c?'PASS ':'FAIL ')+n+(i!==undefined?' 
 const T0=Date.now(), b=await chromium.launch(), errs=[];
 const mk=async(w,h,mob=true)=>{ const ctx=await b.newContext({viewport:{width:w,height:h},deviceScaleFactor:1,isMobile:mob,hasTouch:mob,serviceWorkers:'block'});
   await ctx.route(/supabase\.co/,r=>r.abort());
-  await ctx.addInitScript(()=>{ try{ localStorage.setItem('studio:welcome','1'); }catch(e){} });
+  await ctx.addInitScript(()=>{ try{ localStorage.setItem('studio:welcome','1'); localStorage.setItem('studio:adv:collage','1');   /* 2.95.0: More settings opened once on this device */ }catch(e){} });
   const pg=await ctx.newPage(); pg.on('pageerror',e=>errs.push(String(e))); return {ctx,pg}; };
 const slider=(pg,id,v,ev='input')=>pg.evaluate(([id,v,ev])=>{ const r=document.querySelector(`[data-range="${id}"]`); r.value=v; r.dispatchEvent(new Event(ev,{bubbles:true})); },[id,v,ev]);
 const shown=(pg,id)=>pg.$eval(`[data-fw="${id}"]`,e=>!e.hidden&&e.getClientRects().length>0);
@@ -51,7 +51,7 @@ for(const [w,h] of [[390,844],[360,740]]){ const N=w+': ';
     ok(N+'Collage: Border colour is hidden while the border is 0',!(await shown(pg,'bcol'))&&await pg.evaluate(()=>Studio.debug.S.values.border)===0);
     await slider(pg,'border',10);
     ok(N+'Collage: Border colour shows as soon as the slider leaves 0 (while it moves)',await shown(pg,'bcol'));
-    const order=await pg.$$eval('#sh-style [data-fields="style"] > .field',l=>l.filter(x=>!x.hidden).map(x=>x.dataset.fw));
+    const order=await pg.$$eval('#sh-style [data-fields="style"] .field[data-fw]',l=>l.filter(x=>!x.hidden).map(x=>x.dataset.fw));
     ok(N+'Collage: it sits right under Border',order.indexOf('bcol')===order.indexOf('border')+1,order);
     await slider(pg,'border',10,'change'); ok(N+'Collage: and stays after the slider is let go',await shown(pg,'bcol'));
     await pg.$eval('#sh-style [data-pal="f:bcol"] [data-palmore]',e=>e.click()).catch(()=>{});   // 2.50.0

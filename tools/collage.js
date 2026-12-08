@@ -61,13 +61,13 @@ Studio.tool({
       {v:'film',l:'Film strip',ic:lic([8,4,14,38],[10,6,10,8],[10,16,10,8],[10,26,10,8],[10,36,10,4])}]),
     lay(5,[]),lay(6,[]),lay(7,[]),lay(8,[]),lay(9,[]),
     {id:'gap',type:'range',in:'style',label:'Gap',min:0,max:80,step:2,default:14,unit:'px'},
-    {id:'border',type:'range',in:'style',label:'Border',min:0,max:40,step:2,default:0,unit:'px'},
-    {id:'bcol',type:'color',in:'style',label:'Border colour',default:null,auto:'Auto',when:{field:'border',not:0}},
-    {id:'radius',type:'range',in:'style',label:'Corner radius',min:0,max:60,step:2,default:0,unit:'px'},
+    {id:'border',adv:true,type:'range',in:'style',label:'Border',min:0,max:40,step:2,default:0,unit:'px'},
+    {id:'bcol',adv:true,type:'color',in:'style',label:'Border colour',default:null,auto:'Auto',when:{field:'border',not:0}},
+    {id:'radius',adv:true,type:'range',in:'style',label:'Corner radius',min:0,max:60,step:2,default:0,unit:'px'},
     {id:'bg',type:'color',in:'style',label:'Gap & background colour',default:null,auto:'Style colour'},
     Studio.groundField(),
-    {id:'margin',type:'toggle',in:'style',label:'Outer margin',default:true},
-    {id:'edge',type:'range',in:'style',label:'Edge space',min:0,max:120,step:2,default:40,unit:'px',when:{field:'margin',is:[true]}},
+    {id:'margin',adv:true,type:'toggle',in:'style',label:'Outer margin',default:true},
+    {id:'edge',adv:true,type:'range',in:'style',label:'Edge space',min:0,max:120,step:2,default:40,unit:'px',when:{field:'margin',is:[true]}},
     {id:'logo',type:'toggle',in:'style',label:'Show the logo',default:true}
   ],
   draw(h,o){

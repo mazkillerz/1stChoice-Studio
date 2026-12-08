@@ -44,7 +44,7 @@ Owner's brief (8 Dec 2026): "a 50 session Improve Studio … go through basicall
 | 23 | 2.92.0 | Performance | Start-up and Saved speed: measure, cut the largest cost | done |
 | 24 | 2.93.0 | PWA | Offline: open tools and drafts with no connection; update prompt | done |
 | 25 | 2.94.0 | Brand kit | Brand kit page: copy colours/hex, font samples, phrase search | done |
-| 26 | 2.95.0 | Simplify | Tool sheets second pass (heights again) | todo |
+| 26 | 2.95.0 | Simplify | Tool sheets second pass (heights again) | done |
 | 27 | 2.96.0 | Tools (team) | Restock: faster several-shops flow polish | todo |
 | 28 | 2.97.0 | Create | Create: alignment / distribute tools for several layers | todo |
 | 29 | 2.98.0 | Calendar | Calendar: week summary / gaps ("no post on Thu") | todo |
@@ -72,6 +72,7 @@ Owner's brief (8 Dec 2026): "a 50 session Improve Studio … go through basicall
 
 ## Log
 (newest first; one line per session: version, what shipped, suite, merged?)
+- 2.95.0: field flag adv → 'More settings' fold (studio:adv:<tool>); Collage style 5 rows folded (953→~770 px). Measured all sheets; 1–2 row folds gave no gain (reverted for carousel/highlight/photo-story/restock). tool-adv 14/0; collage-grids 47/47 and simplify40 34/0 updated; smoke, full, backgrounds, draw-edges green.
 - 2.94.0: Brand kit 20,330→~5,000 px: section chips, Aa readable text on swatches, Try your words, words fold (4 + Show all, search unfolds + count), asset groups fold. brandkit-plus 18/0; brandpage 48/0 (tap check skips hidden).
 - 2.93.0: media cache kept across updates (studio-media-1), sample photos warmed once (studio:warm:<brand>), Video blank offline, update toast with Reload on Home (controllerchange) + update check on return, toast button 44px. offline-tools 12/0 (real SW, temp _sw-test-next.js); share, reminders, hub-offline, drafts-queue, video, smoke green.
 - 2.92.0: start-up measured (hub 1.2 MB, 29 requests; studio.js 483 KB left as is, no build step); signed links kept on the device (studio:urls, 50 min, cleared on Sign out) so pictures are cached across pages; Home mark 76→3 KB. cloud-urlcache 9/0; cloud-api, home7-saved, saved-find, teamassets, smoke green.

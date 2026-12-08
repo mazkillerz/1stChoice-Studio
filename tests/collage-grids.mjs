@@ -33,7 +33,7 @@ process.on('uncaughtException',e=>{ console.log(res.join('\n')); console.log('CR
 
 const newCtx=async(old)=>{
   const ctx=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true,serviceWorkers:'block',acceptDownloads:true});
-  await ctx.route(/supabase\.co/,r=>r.abort());
+  await ctx.route(/supabase\.co/,r=>r.abort()); await ctx.addInitScript(()=>{ try{ localStorage.setItem('studio:adv:collage','1'); }catch(e){} });   /* 2.95.0: More settings opened once on this device */
   await ctx.route(/assets\/cloud\.js/,r=>r.fulfill({contentType:'application/javascript',body:fake}));
   if(old) await ctx.route('**/tools/collage.js',r=>r.fulfill({contentType:'application/javascript',body:old}));
   return ctx; };
@@ -216,11 +216,11 @@ await setRange(pg,'gap',14); await setRange(pg,'edge',40); await settle(pg);
   await setToggle(pg,'margin',true); ok('spacing: Edge space is back with the margin',await vis()); }
 
 /* ================= 5. the Style sheet's order; a real set saves ================= */
-{ await openSheet(pg,'style'); const order=await pg.$$eval('#sh-style [data-fields="style"] > .field',l=>l.filter(x=>!x.hidden).map(x=>x.dataset.fw));
-  ok('style sheet at border 0: Layout, Gap, Border, Corner radius, background, Background, Outer margin, Edge space, logo (Border colour waits for a border, 1.40.0)',order.join()==='lay4,gap,border,radius,bg,gfx,margin,edge,logo',order.join());
-  await setRange(pg,'border',10); const order2=await pg.$$eval('#sh-style [data-fields="style"] > .field',l=>l.filter(x=>!x.hidden).map(x=>x.dataset.fw)); await setRange(pg,'border',0);
-  ok('style sheet: Border colour shows under Border as soon as the slider leaves 0',order2.join()==='lay4,gap,border,bcol,radius,bg,gfx,margin,edge,logo',order2.join());
-  const labels=await pg.$$eval('#sh-style [data-fields="style"] > .field:not([hidden]) .lbl, #sh-style [data-fields="style"] > .field:not([hidden]) .check',l=>l.map(x=>x.textContent.replace(/\s+/g,' ').trim().replace(/\d+px$/,'').trim()));
+{ await openSheet(pg,'style'); const order=await pg.$$eval('#sh-style [data-fields="style"] .field[data-fw]',l=>l.filter(x=>!x.hidden).map(x=>x.dataset.fw));
+  ok('style sheet at border 0: Layout, Gap, background, Background, logo, then More settings: Border, Corner radius, Outer margin, Edge space (2.95.0; Border colour waits for a border, 1.40.0)',order.join()==='lay4,gap,bg,gfx,logo,border,radius,margin,edge',order.join());
+  await setRange(pg,'border',10); const order2=await pg.$$eval('#sh-style [data-fields="style"] .field[data-fw]',l=>l.filter(x=>!x.hidden).map(x=>x.dataset.fw)); await setRange(pg,'border',0);
+  ok('style sheet: Border colour shows under Border as soon as the slider leaves 0',order2.join()==='lay4,gap,bg,gfx,logo,border,bcol,radius,margin,edge',order2.join());
+  const labels=await pg.$$eval('#sh-style [data-fields="style"] .field[data-fw]:not([hidden]) .lbl, #sh-style [data-fields="style"] .field[data-fw]:not([hidden]) .check',l=>l.map(x=>x.textContent.replace(/\s+/g,' ').trim().replace(/\d+px$/,'').trim()));
   ok('style sheet: short labels',labels.every(t=>t.length<=26),labels.join(' | ')); }
 { const dls=[]; pg.on('download',d=>dls.push(d));
   await setCount(pg,4); await pg.setInputFiles('#pick',['pair','tall','hand','window'].map(f=>SAMPLES+f+'.jpg'));

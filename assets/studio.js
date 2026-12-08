@@ -13,7 +13,7 @@ const PHOTO_MAX_PX=12e6; // a photo is kept at full quality up to 12 megapixels 
 const LS_OK=(()=>{ try{ return 'letterSpacing' in document.createElement('canvas').getContext('2d'); }catch(_){ return false; } })();
 const PIN=new Path2D("M128 16a88.1 88.1 0 0 0-88 88c0 75.3 80 132.17 83.41 134.55a8 8 0 0 0 9.18 0C136 236.17 216 179.3 216 104a88.1 88.1 0 0 0-88-88Zm0 56a32 32 0 1 1-32 32a32 32 0 0 1 32-32Z");
 /* Studio's version: semantic (fix = 0.1.1, feature = 0.2.0). The What's New page (whats-new.html) shows the notes from studio-notes/changelog.md. */
-const VERSION='2.94.0';
+const VERSION='2.95.0';
 const ROOT=(document.currentScript&&document.currentScript.src)?document.currentScript.src.replace(/assets\/studio\.js.*$/,''):'../';
 const BRANDS={};
 /* installable app: the service worker caches the app shell (never Supabase calls) */
@@ -1442,8 +1442,13 @@ async function tool(cfg){
   /* ---- words ---- */
   const fieldBoxes=[...document.querySelectorAll('[data-fields]')];
   fieldBoxes.forEach(box=>{
-    const list=box.dataset.fields==='style'?styleFields.filter(f=>!f.lead):box.dataset.fields==='lead'?styleFields.filter(f=>f.lead):wordFields;   // lead: fields that open the Style sheet, above the styles (e.g. This slide)
+    let list=box.dataset.fields==='style'?styleFields.filter(f=>!f.lead):box.dataset.fields==='lead'?styleFields.filter(f=>f.lead):wordFields;   // lead: fields that open the Style sheet, above the styles (e.g. This slide)
+    /* 2.95.0 Simplify: fields marked adv (rarely changed: borders, corners, guides) sit after the others behind "More settings", closed until opened
+       once on this device for this tool (localStorage studio:adv:<tool>); a field shown there still works and saves exactly as before */
+    const adv=list.filter(f=>f.adv&&f.type!=='note'), advOpen=(()=>{ try{ return localStorage.getItem('studio:adv:'+cfg.id)==='1'; }catch(_){ return false; } })();
+    if(adv.length) list=list.filter(f=>!adv.includes(f)).concat([{id:'__adv',type:'__adv'}],adv);
     box.innerHTML=list.map(f=>{
+      if(f.type==='__adv') return `<button type="button" class="adv-btn" data-adv aria-expanded="${advOpen}">More settings <span class="adv-n">${adv.map(x=>esc(x.label)).join(', ')}</span></button><div class="adv-box"${advOpen?'':' hidden'}>`;
       let inner;
       if(f.type==='chips') inner=`<span class="lbl">${esc(f.label)}</span><div class="chips" role="group" aria-label="${esc(f.label)}" data-f="${f.id}">${f.options.map((o,i)=>`<button type="button" class="chip${i>=MANY?' extra':''}" data-v="${esc(o)}" aria-pressed="false" dir="${B.dir||'ltr'}">${esc(o)}</button>`).join('')}${f.options.length>MANY?'<button type="button" class="chip en" data-more="1" aria-expanded="false">More…</button>':''}<button type="button" class="chip en" data-own="1" aria-pressed="false">Write my own</button>${f.none?'<button type="button" class="chip en" data-none="1" aria-pressed="false">None</button>':''}</div><input type="text" dir="${B.dir||'ltr'}" data-ownfor="${f.id}" placeholder="${esc(B.phrases.write||'')}" aria-label="Your own ${esc(f.label)}" hidden>`;
       else if(f.type==='seg'&&f.options.some(o=>o.g)){ const sb=o=>`<button type="button" class="seg has-ic" data-v="${o.v}" aria-pressed="false"><span class="seg-ic" aria-hidden="true">${o.ic}</span>${esc(o.l)}</button>`, grp=[...new Set(f.options.filter(o=>o.g).map(o=>o.g))];   /* r3-backgrounds: choices in labelled sideways rows, the first (no group) alone */
@@ -1462,8 +1467,9 @@ async function tool(cfg){
       else if(f.type==='color') inner=`<span class="lbl">${esc(f.label)}</span>`+palettePicker('f:'+f.id,null,{auto:f.auto||'Auto',fold:true});
       else inner=(f.toggle?`<label class="check"><input type="checkbox" data-on="${f.id}"> ${esc(f.label)}</label>`:`<label class="lbl" for="t_${f.id}">${esc(f.label)}</label>`)+`<input type="text" dir="${B.dir||'ltr'}" id="t_${f.id}" data-text="${f.id}" placeholder="${esc(opts(f.placeholder)||'')}" ${f.toggle?`aria-label="${esc(f.label)}"`:''}>`;
       return `<div class="field${f.type==='range'?' f-range':''}${f.type==='place'?' f-place':''}${segInline(f)?' f-inline':''}" data-fw="${f.id}">${inner}</div>`;   // 2.70.0 Simplify: the place pad and short choice rows sit on one row with their name too   // 2.55.0: a slider sits on one row with its name
-    }).join('');
+    }).join('')+(adv.length?'</div>':'');
     box.addEventListener('click',e=>{
+      const ab=e.target.closest('[data-adv]'); if(ab){ const on=ab.getAttribute('aria-expanded')!=='true'; ab.setAttribute('aria-expanded',String(on)); ab.nextElementSibling.hidden=!on; try{ localStorage.setItem('studio:adv:'+cfg.id,on?'1':'0'); }catch(_){} fit(); return; }
       const more=e.target.closest('[data-more]'); if(more){ const g=more.parentNode, open=g.classList.toggle('open'); more.setAttribute('aria-expanded',String(open)); more.textContent=open?'Less':'More…'; return; }
       const b=e.target.closest('[data-f] .chip'); if(b){ const id=b.parentNode.dataset.f, v=S.values[id];   // single-choice words only (flavours are [data-mf], below)
         if(b.dataset.own){ if(v.pick!=='__own'&&!v.own) v.own=value(id); v.pick='__own'; syncUI(); const inp=document.querySelector(`[data-ownfor="${id}"]`); inp.focus(); }

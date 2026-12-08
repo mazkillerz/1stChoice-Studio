@@ -79,6 +79,11 @@ button,a,label,.chip,.seg{touch-action:manipulation}   /* no double-tap zoom on 
 .small{font-size:var(--fs-s);color:var(--muted)}
 .field{display:flex;flex-direction:column;gap:var(--sp-2)}
 .fields{gap:18px}
+.adv-box{display:flex;flex-direction:column;gap:18px}.adv-box[hidden]{display:none}   /* 2.95.0: More settings */
+.adv-btn{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;min-height:52px;padding:8px 14px;border:1px dashed var(--line);border-radius:var(--r-m);background:none;color:var(--fg);font:600 var(--fs-m) var(--sans);text-align:start;cursor:pointer;position:relative}
+.adv-btn::after{content:'';position:absolute;inset-inline-end:16px;top:50%;width:8px;height:8px;border-inline-end:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-70%) rotate(45deg);transition:transform .2s}
+.adv-btn[aria-expanded="true"]::after{transform:translateY(-20%) rotate(-135deg)}
+.adv-n{font:500 var(--fs-xs) var(--sans);color:var(--muted);padding-inline-end:24px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
 /* 16px+ text in every input: iPhone never zooms in when you tap a field */
 input[type=text],input[type=search],input[type=email],input[type=password],.sel{font:400 16px var(--sans);padding:10px 14px;border-radius:var(--r-m);border:1px solid var(--line);background:var(--surface);color:var(--fg);min-height:var(--tap);width:100%}
 input[type=text]{font-size:17px;background:var(--bg);text-align:start;unicode-bidi:plaintext}   /* Arabic and English both start at the right edge for their direction */
