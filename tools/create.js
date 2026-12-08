@@ -325,9 +325,13 @@ function colorSpots(f){ const out=[]; const bg=U.frameBg(f); if(bg) out.push({n:
     if(typeof n.stroke==='function'&&(n.strokeWidth?n.strokeWidth()>0:true)) out.push({n,p:'stroke'}); });
   return out.map(x=>({...x,c:cnorm(x.n[x.p]())})).filter(x=>x.c); }
 function pageColors(f){ const m=new Map(); colorSpots(f).forEach(x=>m.set(x.c,(m.get(x.c)||0)+1)); return [...m].map(([hex,n])=>({hex,n})).sort((a,b)=>b.n-a.n); }
-function openPageCol(f,hex){ let cur=hex; const spots=colorSpots(f).filter(x=>x.c===hex);
-  const body=openSheet('pagecol','Change this colour',`<p class="small cr-pc-from"><span class="cr-sw" style="--c:${hex}" aria-hidden="true"></span> ${spots.length} ${spots.length===1?'part':'parts'} of this page use it. Pick the new colour:</p>${swatches(0,hex)}`,{tool:true,onClose:()=>openPage()});
-  const set=v=>{ const nv=cnorm(v); if(!nv||nv===cur) return; spots.forEach(x=>{ x.n[x.p](nv); if(x.p==='fill'&&kind(x.n)==='text'&&BD.prepText) BD.prepText(x.n); }); cur=nv; BD.main.batchDraw(); };
+function openPageCol(f,hex){ let cur=hex, all=false; const fs=frames(), spotsP=colorSpots(f).filter(x=>x.c===hex), spotsA=fs.length>1?fs.flatMap(g=>colorSpots(g)).filter(x=>x.c===hex):spotsP, others=spotsA.filter(x=>!spotsP.includes(x)&&!spotsP.some(y=>y.n===x.n&&y.p===x.p));
+  const nOn=()=>(all?spotsA:spotsP).length, msg=()=>`${nOn()} ${nOn()===1?'part':'parts'} ${all?'of all '+fs.length+' pages':'of this page'} use it. Pick the new colour:`;
+  /* 2.72.0: All pages (with 2+ pages that share the colour): the change reaches every page at once, off by default */
+  const body=openSheet('pagecol','Change this colour',`<p class="small cr-pc-from"><span class="cr-sw" style="--c:${hex}" aria-hidden="true"></span> <span id="pcMsg">${msg()}</span></p>${others.length?`<div class="cr-row"><label class="check"><input type="checkbox" id="pcAll"> On all ${fs.length} pages</label></div>`:''}${swatches(0,hex)}`,{tool:true,onClose:()=>openPage()});
+  const paint=(list,v)=>list.forEach(x=>{ x.n[x.p](v); if(x.p==='fill'&&kind(x.n)==='text'&&BD.prepText) BD.prepText(x.n); });
+  const set=v=>{ const nv=cnorm(v); if(!nv||nv===cur) return; paint(all?spotsA:spotsP,nv); cur=nv; BD.main.batchDraw(); };
+  const pa=body.querySelector('#pcAll'); if(pa) pa.onchange=()=>{ all=pa.checked; if(cur!==hex){ paint(others,all?cur:hex); BD.main.batchDraw(); BD.changed(); } body.querySelector('#pcMsg').textContent=msg(); };
   body.addEventListener('click',e=>{ const b=e.target.closest('.cr-sw[data-c]'); if(!b||!b.dataset.c) return; set(b.dataset.c); BD.changed(); body.querySelectorAll('.cr-sw[data-c]').forEach(x=>x.setAttribute('aria-pressed',String(x===b))); });
   body.addEventListener('input',e=>{ if(e.target.type==='color') set(e.target.value); });
   body.addEventListener('change',e=>{ if(e.target.type==='color'){ if(L.addRecentColour) L.addRecentColour(e.target.value); BD.changed(); } }); }
@@ -335,12 +339,16 @@ function openPageCol(f,hex){ let cur=hex; const spots=colorSpots(f).filter(x=>x.
    every text in that font changes at once, weights kept (one undo step). */
 const pageTexts=f=>f.find(n=>kind(n)==='text'&&!n.getAttr('locked'));
 function pageFonts(f){ const m=new Map(); pageTexts(f).forEach(t=>{ const k=t.fontFamily(); if(k) m.set(k,(m.get(k)||0)+1); }); return [...m].map(([fam,n])=>({fam,n})).sort((a,b)=>b.n-a.n); }
-function openPageFont(f,fam){ let cur=fam; const ts=pageTexts(f).filter(t=>t.fontFamily()===fam);
+function openPageFont(f,fam){ let cur=fam, all=false; const fs=frames(), tsP=pageTexts(f).filter(t=>t.fontFamily()===fam), tsA=fs.length>1?fs.flatMap(g=>pageTexts(g)).filter(t=>t.fontFamily()===fam):tsP, others=tsA.filter(t=>!tsP.includes(t));
   const fams=[...L.brandFonts().map(x=>x.family),...MORE].filter((v,i,a)=>a.indexOf(v)===i); if(!fams.includes(fam)) fams.unshift(fam);
-  const body=openSheet('pagefont','Change this font',`<p class="small">${ts.length} ${ts.length===1?'text uses':'texts use'} <b>${esc(fam)}</b> on this page. Pick the new font:</p><div class="act-list cr-pf" id="pfList">${fams.map(x=>`<button type="button" class="act-row" data-fam="${esc(x)}" aria-pressed="${x===fam}"><span class="cr-pf-aa" style="font-family:'${esc(x)}'" aria-hidden="true">Aa</span><span>${esc(x)}</span></button>`).join('')}</div>`,{tool:true,onClose:()=>openPage()});
+  const nOn=()=>(all?tsA:tsP).length, msg=()=>`${nOn()} ${nOn()===1?'text uses':'texts use'} <b>${esc(fam)}</b> ${all?'on all '+fs.length+' pages':'on this page'}. Pick the new font:`;
+  /* 2.72.0: All pages, as Page colours */
+  const body=openSheet('pagefont','Change this font',`<p class="small" id="pfMsg">${msg()}</p>${others.length?`<div class="cr-row"><label class="check"><input type="checkbox" id="pfAll"> On all ${fs.length} pages</label></div>`:''}<div class="act-list cr-pf" id="pfList">${fams.map(x=>`<button type="button" class="act-row" data-fam="${esc(x)}" aria-pressed="${x===fam}"><span class="cr-pf-aa" style="font-family:'${esc(x)}'" aria-hidden="true">Aa</span><span>${esc(x)}</span></button>`).join('')}</div>`,{tool:true,onClose:()=>openPage()});
+  const apply=async(list,nf)=>{ if(!list.length) return; await Promise.all(list.map(t=>BD.ensureFont(nf,t.fontStyle()))); const r0=list.map(textBox); list.forEach((t,i)=>{ t.fontFamily(nf); BD.prepText(t); if(t.getAttr('autoW')) t.width(undefined); fitText(t,r0[i]); CR.relayoutAround(t); }); };   // the same box keeping as the Font sheet
+  const pa=body.querySelector('#pfAll'); if(pa) pa.onchange=async()=>{ all=pa.checked; body.querySelector('#pfMsg').innerHTML=msg(); if(cur!==fam){ await apply(others,all?cur:fam); after(); BD.changed(); } };
   body.addEventListener('click',async e=>{ const b=e.target.closest('[data-fam]'); if(!b) return; const nf=b.dataset.fam; if(nf===cur) return;
     body.querySelectorAll('[data-fam]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
-    await Promise.all(ts.map(t=>BD.ensureFont(nf,t.fontStyle()))); const r0=ts.map(textBox); ts.forEach((t,i)=>{ t.fontFamily(nf); BD.prepText(t); if(t.getAttr('autoW')) t.width(undefined); fitText(t,r0[i]); CR.relayoutAround(t); }); cur=nf; after(); BD.changed(); }); }   // the same box keeping as the Font sheet
+    await apply(all?tsA:tsP,nf); cur=nf; after(); BD.changed(); }); }
 /* one-tap resize (w2-resize): tools/create-resize.js, loaded when first used */
 const rzCur=f=>f.getAttr('round')?'highlight':fsize(f).h>=1900?'story':fsize(f).h>=1300?'post':'square';
 async function rzRun(f,id){ try{ if(!(BD.resize&&BD.resize.resizeTo)) await Studio.loadScript('create-resize.js');

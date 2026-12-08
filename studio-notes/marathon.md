@@ -21,7 +21,7 @@ Owner's brief (8 Dec 2026): "a 50 session Improve Studio … go through basicall
 |---|---|---|---|---|
 | 1 | 2.70.0 | Simplify | Sheet heights at 390 for every tool; cut the longest rows; tap counts | done |
 | 2 | 2.71.0 | Plan (team) | Make the design from a new, unsaved planned post (#85; #79 Undo already existed since 2.46.0) | done |
-| 3 | 2.72.0 | Create | Page colours / fonts: "All pages" switch (#83) | todo |
+| 3 | 2.72.0 | Create | Page colours / fonts: "All pages" switch (#83) | done |
 | 4 | 2.73.0 | Plan (team) | Calendar: gaps in the week (days with nothing planned) with one-tap Plan | todo |
 | 5 | 2.74.0 | Create | Story frame (Instagram bars) on Create's story pages (#82) | todo |
 | 6 | 2.75.0 | Simplify | Inspector colour tab folded like the sheets (#86); More tab shorter | todo |
@@ -72,5 +72,6 @@ Owner's brief (8 Dec 2026): "a 50 session Improve Studio … go through basicall
 
 ## Log
 (newest first; one line per session: version, what shipped, suite, merged?)
+- 2.72.0: Create Page colours/fonts 'On all N pages' switch; `create-allpages` 19/0.
 - 2.71.0: Make the design on a new planned post (saved first); `cal-make-new` 9/0.
 - 2.70.0: place pad + short choice rows on one row (sheets 28–120 px shorter); `simplify270` 47/0; release helper `studio-notes/release.py`; not merged yet (batch at 2.74.0).
