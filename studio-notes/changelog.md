@@ -13,6 +13,13 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 2.80.0 · 8 Dec 2026
+Simplify: a full check of Studio after ten updates.
+
+### Checked from top to bottom
+type: fix
+Every screen was checked again in light and dark: text contrast, Arabic reading right to left, buttons big enough to tap on a phone, and every test of every tool. All clear. One small fix: the line at the bottom of Home now reads “Studio 2.80.0 · What’s new” with the space back before the dot.
+
 ## 2.79.0 · 8 Dec 2026
 Search: recent designs, and what to do when nothing is found.
 
