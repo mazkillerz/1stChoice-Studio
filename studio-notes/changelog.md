@@ -13,6 +13,16 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 2.96.0 · 8 Dec 2026
+Restock: several shops in fewer taps.
+
+### Save, then the next photo by itself
+type: improve
+before: whatsnew/2.96.0-shops-before.jpg
+after: whatsnew/2.96.0-shops-after.jpg
+When you pick several photos for Restock (one story per shop), each shop used to take three taps: Save, Save to my phone, then Next photo. Now the Save sheet has **Then open photo 2 of 3** under the Save button, and it's on. One save puts the picture in your Photos and opens the next photo with the same words and look, so each shop is just Save, then Save.
+The story you just saved stays in Continue editing if you want to change it later. Turn the box off and it stays off on this phone: you get the Next photo button back. Phone + Team works the same way, and it only moves on once the team save is done.
+
 ## 2.95.0 · 8 Dec 2026
 Tools: "More settings" keeps rarely used options out of the way.
 

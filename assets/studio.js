@@ -13,7 +13,7 @@ const PHOTO_MAX_PX=12e6; // a photo is kept at full quality up to 12 megapixels 
 const LS_OK=(()=>{ try{ return 'letterSpacing' in document.createElement('canvas').getContext('2d'); }catch(_){ return false; } })();
 const PIN=new Path2D("M128 16a88.1 88.1 0 0 0-88 88c0 75.3 80 132.17 83.41 134.55a8 8 0 0 0 9.18 0C136 236.17 216 179.3 216 104a88.1 88.1 0 0 0-88-88Zm0 56a32 32 0 1 1-32 32a32 32 0 0 1 32-32Z");
 /* Studio's version: semantic (fix = 0.1.1, feature = 0.2.0). The What's New page (whats-new.html) shows the notes from studio-notes/changelog.md. */
-const VERSION='2.95.0';
+const VERSION='2.96.0';
 const ROOT=(document.currentScript&&document.currentScript.src)?document.currentScript.src.replace(/assets\/studio\.js.*$/,''):'../';
 const BRANDS={};
 /* installable app: the service worker caches the app shell (never Supabase calls) */
@@ -1317,6 +1317,7 @@ async function tool(cfg){
     </div>
     <div id="rulesHost" hidden></div><!-- rules (mega): the brand check lines; hidden = no height -->
     <div class="save-foot"><button type="button" class="btn" id="save">${ICON.download}<span id="saveTxt">Save</span></button></div>
+    <label class="check q-auto" id="qAutoRow" hidden><input type="checkbox" id="qAuto"><span class="check-txt" id="qAutoTxt">Then open the next photo</span></label><!-- 2.96.0 -->
     <p class="small save-note" id="photosRow">Always a full-quality picture to your Photos${cfg.pages?', one per '+PN.one:''}.</p>
     <button type="button" class="link" id="saveAlt" hidden></button>
     <button type="button" class="link" id="alsoTeam" hidden>Also save to the team…</button>
@@ -1899,6 +1900,7 @@ async function tool(cfg){
   /* several photos from Quick start in a one-photo tool (Restock, Photo story): a story from each, one after the other (1.6.0).
      The words and the look stay; Save, then Next photo brings in the next one as a new story, ready to save in one tap. */
   const QUEUE=!PG&&!!(TOOLS[cfg.id]&&TOOLS[cfg.id].queue); let queue=[], qPos=0, qTotal=0, qSaved=false, qCarry=0;   // qCarry: photos from an earlier row added after the new ones (1.48.0)
+  const QA_KEY='studio:qAuto', qAutoOn=()=>{ try{ return localStorage.getItem(QA_KEY)!=='0'; }catch(_){ return true; } }; let savedNow=false;   // 2.96.0: save then the next photo
   let teamMember=null;   // is this phone signed in to the team? null = not checked yet (checked quietly after the page loads)
   const LAST_COLS='studio:lastCols:'+B.id;
   /* true / false, or null when it could not be checked (no connection): never cache a failed check as "not on the team" (1.46.0) */
@@ -2661,7 +2663,7 @@ async function tool(cfg){
       finish(inClaude?'Ready!':'Saved!',(inClaude?'Your image is ready below.':(pages>1?'Your '+PN.many+' are in your downloads, numbered in order.':'Your story is in your downloads.'))+small);
     } finally { saving=false; cancelSave=false; $('saveCancel').hidden=true; $('save').disabled=false; $('barSave').disabled=false; S.sel=sel&&reg.some(r=>r.id===sel)?sel:null; render(); }
   }
-  function finish(title,txt,keepBar){ keepLast(); $('lastBar').hidden=true; if(!keepBar){ setTimeout(()=>progress(null),400); celebrate(); if(qTotal){ qSaved=true; keepQueue(); if(!queue.length) txt='That was the last of your '+qTotal+' photos. '+(txt||''); } } done(title,txt); imgDone=true; guardSync(); }
+  function finish(title,txt,keepBar){ keepLast(); $('lastBar').hidden=true; if(!keepBar){ savedNow=true; setTimeout(()=>progress(null),400); celebrate(); if(qTotal){ qSaved=true; keepQueue(); if(!queue.length) txt='That was the last of your '+qTotal+' photos. '+(txt||''); } } done(title,txt); imgDone=true; guardSync(); }
   function showResult(files,offerShare){
     const url=URL.createObjectURL(files[0]); $('resultImg').src=url; $('result').hidden=false;
     $('shareAgain').hidden=!offerShare; $('resultNote').hidden=offerShare;
@@ -2678,11 +2680,17 @@ async function tool(cfg){
   /* the photos still waiting: "Next photo (2 of 3)" once this one is saved; before that, a quieter "Skip to photo 2 of 3"
      (the same word as the ready note's Skip, which does the same thing) */
   function syncQueue(){ keepQueue(); const b=$('queueNext'), on=QUEUE&&queue.length>0&&!saving; b.hidden=!on; $('save').classList.toggle('ghost',on&&qSaved);   // Next is the main step now: Save again goes quiet
+    const qa=$('qAutoRow'); qa.hidden=!on||qSaved; if(on&&!qSaved){ $('qAuto').checked=qAutoOn(); $('qAutoTxt').textContent='Then open photo '+(qPos+1)+' of '+qTotal; }   // 2.96.0: one tap saves and moves on
     if(!on) return;
     b.className='btn queue-next'+(qSaved?'':' ghost'); $('queueNextTxt').textContent=qSaved?'Next photo ('+(qPos+1)+' of '+qTotal+')':'Skip to photo '+(qPos+1)+' of '+qTotal; }
   function queueNote(){ const last=qPos===qTotal; return [last?'Last photo: '+qPos+' of '+qTotal:'Photo '+qPos+' of '+qTotal+' is in',
     qPos===1?(qCarry?'And '+(qCarry===1?'1 photo':qCarry+' photos')+' from before':isPhone()?'Tap Save for the next one':'Save it for the next one'):'Same words and look']; }   // one line next to Skip, even on a 360px phone
-  async function nextInQueue(){ const f=queue.shift(); if(!f) return syncQueue();
+  /* 2.96.0 (several shops): with "Then open photo N of T" on (the default, kept per device), a finished save opens the next photo by
+     itself, so each shop is bar Save + Save. The story before stays in Continue editing, and the switch off brings back Next photo. */
+  $('qAuto').addEventListener('change',e=>{ try{ localStorage.setItem(QA_KEY,e.target.checked?'1':'0'); }catch(_){} });
+  function autoNext(){ if(!(QUEUE&&queue.length&&savedNow&&qSaved&&qAutoOn())) return; const at=qPos;
+    setTimeout(()=>{ if(qPos===at&&qSaved&&!saving&&queue.length) nextInQueue(true); },900); }
+  async function nextInQueue(auto){ const f=queue.shift(); if(!f) return syncQueue();
     qPos++; qSaved=false; $('queueNext').hidden=true; $('queueBar').hidden=true; hideReady(true);
     retryNew=null; if(design){ design=null; baseJson=null; showDesignBar(); }   // the story before went to the team: this one is a new design
     if(draftNext) writeDraft(true); draftId=null; draftPfx=null; dirty=false;   // a new unfinished story of its own; the one before stays as it was (its last edit written now)
@@ -2690,8 +2698,8 @@ async function tool(cfg){
     if(isPhone()) closeSheet('save');
     await setPhoto(photoOffset(),f);
     resetSaveSheet(); startHistory(); dirty=true; saveDraft(hist.stack[0]);
-    quickReady=true; showReady(false,...queueNote()); syncQueue(); }
-  $('queueNext').addEventListener('click',nextInQueue);
+    quickReady=true; { const n=queueNote(); if(auto===true) n[1]='The one before is saved'; showReady(false,...n); } syncQueue(); }
+  $('queueNext').addEventListener('click',()=>nextInQueue());
   /* Skip on the ready note: the next photo without saving this one (it stays in Continue editing), same as the Save sheet's Skip */
   $('readySkip').addEventListener('click',()=>{ haptic('tick'); nextInQueue(); });
   /* coming back to the tool with photos still waiting: "2 photos still waiting" with Clear / Continue */
@@ -2750,14 +2758,16 @@ async function tool(cfg){
     /* the picture is already in Photos: the switch is on, so this tap only adds it to the team */
     if(imgDone&&team&&only==null){ $('save').disabled=true; const ok=await runTeamSave(); $('save').disabled=false; if(ok){ $('teamOn').checked=false; $('teamOnly').dataset.off='1'; } syncSaveOpts(); return; }
     /* the image first (phones only allow the share sheet straight after a tap), the team save right after */
-    imgDone=false; $('saveOpts').hidden=true; $('teamOnly').hidden=true; $('save').hidden=true; if(PG) $('saveThis').hidden=true;
+    imgDone=false; savedNow=false; $('saveOpts').hidden=true; $('teamOnly').hidden=true; $('save').hidden=true; if(PG) $('saveThis').hidden=true;
     /* 2.60.0 (save round): the team save starts as soon as the picture is made, side by side with the share sheet (it used to wait until
        the sheet closed, so on an iPhone it often had not started before the person went on to Instagram) */
     let teamP=null;
     const r=await save(true,only,team?{beforeShare:()=>{ teamP=runTeamSave(true); }}:null);
     if((r==='cancelled'||r==='stopped')&&!teamP){ $('save').hidden=false; $('saveOpts').hidden=false; syncSaveOpts(); syncQueue(); return; }
-    if(team&&await (teamP||runTeamSave(imgDone))){ $('teamOn').checked=false; $('teamOnly').dataset.off='1'; }
+    let teamOk=!team;
+    if(team&&await (teamP||runTeamSave(imgDone))){ teamOk=true; $('teamOn').checked=false; $('teamOnly').dataset.off='1'; }
     $('save').hidden=false; if(PG) $('saveThis').hidden=false; $('saveOpts').hidden=false; syncSaveOpts(); syncQueue();
+    if(teamOk) autoNext();
   }
   $('save').addEventListener('click',()=>doSave());
   /* computer (1.15.0): the dock repeats the Save button while the Save card is out of sight; a click brings the card up

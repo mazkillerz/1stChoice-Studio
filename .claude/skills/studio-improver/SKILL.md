@@ -197,7 +197,7 @@ Test what changed, fully; test the core flows quickly; test everything only ever
 | --- | --- |
 | Tool pages: layers, inspector, sheets, photos, drafts (`tool()` in studio.js, `tools/*.js`) | `full`, `v5`, `polish`, `simplify40`, `toolfix43` |
 | Save engine, Save sheet, team save, Save all (`assets/batch.js`), Save pictures (`assets/render.js`, incl. Continue editing) | `quicksave`, `simplify`, `home7-save`, `batch`, `batch-saved`, `draft-pictures` , `continue-clear`, `font-ready`, `team-retry` |
-| Quick start, "Your photo is in", several photos in a row (`queue` tools), drafts written on leave / Skip | `quicksave`, `queue`, `queue-keep`, `whatsnew`, `drafts-queue`, `lastlayout`, `pagedlayout` |
+| Quick start, "Your photo is in", several photos in a row (`queue` tools), drafts written on leave / Skip | `quicksave`, `queue`, `queue-keep`, `queue-auto`, `whatsnew`, `drafts-queue`, `lastlayout`, `pagedlayout` |
 | Hub home: pins, + menu, Saved row, bottom bar, "N waiting" tag on tool rows, Offer's camera in All tools | `home7-hub`, `pins`, `pinorder`, `fresh`, `waiting-tag`, `alltools-cam`, `simplify15` , `simplify35`, `hub-fixes`, `hub-offline` |
 | Saved page, collections, a design's menu, Peek, select mode (incl. Save pictures), card names, Saved search (`findHit`, `#findRow`) | `home7-saved`, `polish71-saved`, `extra`, `select`, `select-swipe`, `peek`, `cardnames`, `batch-saved`, `saved-find`, `hub-fixes`, `hub-offline` |
 | Search (`assets/search.*`, `searchEntries` in `home()`, `normText`) | `search`, `polish71-search`, `create-search`, `tplteam` |

@@ -14,6 +14,7 @@ const res=[]; const ok=(n,c,i)=>{ res.push((c?'PASS ':'FAIL ')+n+(i?' ('+i+')':'
 const b=await chromium.launch(); const errs=[];
 for(const vp of [{name:'phone',width:390,height:844,touch:true},{name:'desktop',width:1280,height:800}]){
   const ctx=await b.newContext({viewport:{width:vp.width,height:vp.height},deviceScaleFactor:1,isMobile:!!vp.touch,hasTouch:!!vp.touch,serviceWorkers:'block',acceptDownloads:true});
+  await ctx.addInitScript(()=>{ try{ localStorage.setItem('studio:qAuto','0'); }catch(e){} });   // 2.96.0: these check the manual Next photo step (queue-auto checks the default)
   await ctx.route(/supabase\.co/,r=>r.abort());
   await ctx.route(/assets\/cloud\.js/,r=>r.fulfill({contentType:'application/javascript',body:fake}));
   const pg=await ctx.newPage(); pg.on('pageerror',e=>errs.push(vp.name+': '+e));

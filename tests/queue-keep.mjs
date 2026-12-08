@@ -19,6 +19,7 @@ const b=await chromium.launch(); const errs=[];
 const QK='studio:queue:1stchoice:restock';
 for(const theme of ['light','dark']){
   const ctx=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,colorScheme:theme,serviceWorkers:'block',acceptDownloads:true});
+  await ctx.addInitScript(()=>{ try{ localStorage.setItem('studio:qAuto','0'); }catch(e){} });   // 2.96.0: these check the manual Next photo step (queue-auto checks the default)
   await ctx.route(/supabase\.co/,r=>r.abort());
   await ctx.route(/assets\/cloud\.js/,r=>r.fulfill({contentType:'application/javascript',body:fake}));
   const pg=await ctx.newPage(); pg.on('pageerror',e=>errs.push(theme+': '+e));
