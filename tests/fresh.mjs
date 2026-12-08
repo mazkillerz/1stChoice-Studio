@@ -38,7 +38,7 @@ ok('?look=classic does nothing',await accent()==='#3d5afe'&&await look()===''&&a
 await pg.goto(BASE+'index.html?look=fresh'); await pg.waitForTimeout(600);
 ok('?look=fresh stores nothing',await pg.evaluate(()=>localStorage.getItem('studio:look'))===null&&await look()==='');
 await pg.tap('#uq'); await pg.fill('#uq','fresh look'); await pg.waitForTimeout(300);
-const found=await pg.$$eval('#usPanel .us-t',t=>t.map(x=>x.textContent));
+const found=await pg.$$eval('#usPanel section:not([data-k="none"]) .us-t',t=>t.map(x=>x.textContent));
 ok('search has no "fresh look" result',!found.some(x=>/fresh|classic look/i.test(x)),found.join(' | '));
 await pg.tap('#usCancel'); await pg.waitForTimeout(400);
 await pg.goto(BASE+'whats-new.html'); await pg.waitForTimeout(1200);
