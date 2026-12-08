@@ -13,6 +13,13 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 2.82.0 · 8 Dec 2026
+Board: flex stacks can wrap and fill the width.
+
+### Wrap and Fill width in Board stacks
+type: new
+In Board (Experimental, with the Flex layout preview on), a row stack that doesn't fit its contents has a new switch, **Wrap onto more lines**: things that don't fit go to the next line, and each line keeps the stack's spread and gap. Good for a row of flavour chips or prices. A column stack has **Texts and boxes fill the width**: texts and rectangles stretch to the stack's width, so a menu's lines and bars all line up. Undo, save and copies keep both.
+
 ## 2.81.0 · 8 Dec 2026
 Video: see the length while you trim.
 

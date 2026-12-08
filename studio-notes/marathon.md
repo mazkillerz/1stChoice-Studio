@@ -31,7 +31,7 @@ Owner's brief (8 Dec 2026): "a 50 session Improve Studio … go through basicall
 | 10 | 2.79.0 | Search | Search: recent designs + "open last design" shortcut; better empty state | done |
 | 11 | 2.80.0 | Simplify + full sweep | Full sweep, contrast, tapscan; fix findings | wip |
 | 12 | 2.81.0 | Video | Video editor: a polish pick (trim handles / clip snapping / preview sound) | done |
-| 13 | 2.82.0 | Board | Board flex follow-up: fill width / wrap (#30) | todo |
+| 13 | 2.82.0 | Board | Board flex follow-up: fill width / wrap (#30) | done |
 | 14 | 2.83.0 | Templates | Templates page: team template previews / a better first view | todo |
 | 15 | 2.84.0 | Home (team) | Home: today's restock shortcut / quicker first action | todo |
 | 16 | 2.85.0 | Simplify | Hub tidy: Settings + design menu rows, labels | todo |
@@ -72,6 +72,7 @@ Owner's brief (8 Dec 2026): "a 50 session Improve Studio … go through basicall
 
 ## Log
 (newest first; one line per session: version, what shipped, suite, merged?)
+- 2.82.0: Board flex Wrap (row, set width) + Fill width (column texts/rects); board-flexwrap 20/0; board-flex, lab, board-penpot green.
 - 2.81.0: Video timeline length label while trimming/moving (in-block length follows); video-tip 16/0; video-timeline-light 82/0.
 - 2.80.0 (Simplify + sweep): contrast clean, tapscan clean, footer version spacing fixed; --all running on 2.79.0 head.
 - 2.79.0: Search shows Recent designs (4, by last use) before typing; no result offers Save as idea / Start a design / Templates; search-recent 31/0.

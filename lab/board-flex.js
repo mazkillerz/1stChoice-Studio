@@ -2,7 +2,8 @@
    A frame or a group can stack the things inside it in a column or a row, with a gap, padding and alignment.
    The stack re-flows whenever something inside changes (a text gets longer and the rest moves along),
    and a group (or a frame set to "Fit contents") grows with what's inside. Great for price lists and menus.
-   Saved on the frame or group as its 'flex' attribute: {dir:'col'|'row', gap, px, py, align, justify, hug, rtl, w, h, fill, r}.
+   Saved on the frame or group as its 'flex' attribute: {dir:'col'|'row', gap, px, py, align, justify, hug, rtl, w, h, fill, r, wrap, stretch}.
+   wrap (2.82.0): a row with a set width flows onto more lines. stretch (2.82.0): in a column, texts and rectangles fill the width.
    A group stack keeps an invisible box (a 'flex-bg' rect, coloured when fill is set) so its padding can be seen and tapped.
    Boards without the attribute are never touched. The panel controls show while the preview is on
    (Board panel › Previews, the quick find, or ?flex=1 / ?flex=0 in the address). */
@@ -35,15 +36,30 @@ function box(n,c){ const ed=BD.editNode&&BD.editNode(), hid=n===ed&&!n.visible()
 /* lay one stack out; returns true when anything moved or changed size */
 function layout(c){ const f=cfg(c), row=f.dir==='row', rtl=row&&!!f.rtl, fr=isFrame(c), hug=hugOf(c,f);
   const px=Math.max(0,+f.px||0), py=Math.max(0,+f.py||0), gap=Math.max(0,+f.gap||0);
+  let moved=false;
+  /* 2.82.0 Fill width: in a column, texts and boxes take the stack's inner width (a fixed-size stack, or the widest thing when it fits its contents) */
+  if(!row&&f.stretch){ const kids=flowKids(c), wIn=hug?Math.max(0,...kids.filter(n=>!STRETCH[kind(n)]).map(n=>box(n,c).width)):(fr?fsize(c).w:(f.w||0))-2*px;
+    if(wIn>0) kids.forEach(n=>{ if(!STRETCH[kind(n)]||Math.abs(n.rotation()%360)>.01) return; const sx=Math.abs(n.scaleX())||1, w=r2(wIn/sx); if(Math.abs(n.width()-w)>.01){ n.width(w); moved=true; } }); }
   const rs=flowKids(c).map(n=>({n,r:box(n,c)})); if(rtl) rs.reverse();
   const M=o=>row?o.r.width:o.r.height, X=o=>row?o.r.height:o.r.width;
+  /* 2.82.0 Wrap: a row with a set width flows onto more lines, each line spread on its own, lines a gap apart */
+  if(row&&f.wrap&&!hug){ const W=fr?fsize(c).w:(f.w||0), inW=W-2*px; if(inW>0){
+    const lines=[[]]; let used=0; rs.forEach(o=>{ const l=lines[lines.length-1], add=M(o)+(l.length?gap:0); if(l.length&&used+add>inW+.01){ lines.push([o]); used=M(o); } else { l.push(o); used+=add; } });
+    let y=py; lines.forEach(l=>{ const lh=l.reduce((m,o)=>Math.max(m,X(o)),0), sum=l.reduce((s,o)=>s+M(o),0)+gap*Math.max(0,l.length-1), free=inW-sum;
+      let at=0, g=gap, just=f.justify; if(rtl&&(just==='start'||just==='end')) just=just==='start'?'end':'start';
+      if(just==='center') at=free/2; else if(just==='end') at=free; else if(just==='between'&&l.length>1&&free>0) g=gap+free/(l.length-1);
+      l.forEach(o=>{ const a=f.align==='center'?(lh-X(o))/2:f.align==='end'?lh-X(o):0, dx=r2(px+at)-o.r.x, dy=r2(y+a)-o.r.y;
+        if(Math.abs(dx)>.005||Math.abs(dy)>.005){ o.n.x(r2(o.n.x()+dx)); o.n.y(r2(o.n.y()+dy)); moved=true; } at+=M(o)+g; });
+      y+=lh+gap; });
+    const H=fr?fsize(c).h:Math.max(1,y-gap+py);
+    if(!fr&&paintBox(c,f,Math.max(1,W),H)) moved=true;
+    return moved; } }
   const sum=rs.reduce((s,o)=>s+M(o),0)+gap*Math.max(0,rs.length-1), cross=rs.reduce((m,o)=>Math.max(m,X(o)),0);
   const natW=(row?sum:cross)+2*px, natH=(row?cross:sum)+2*py;
   let W,H; if(hug){ W=natW; H=natH; } else if(fr){ const s=fsize(c); W=s.w; H=s.h; } else { W=f.w||natW; H=f.h||natH; }
   const inM=row?W-2*px:H-2*py, inX=row?H-2*py:W-2*px, free=inM-sum;
   let at=0, g=gap, just=f.justify; if(rtl&&(just==='start'||just==='end')) just=just==='start'?'end':'start';
   if(!hug&&rs.length){ if(just==='center') at=free/2; else if(just==='end') at=free; else if(just==='between'&&rs.length>1&&free>0) g=gap+free/(rs.length-1); }
-  let moved=false;
   rs.forEach(o=>{ const x=X(o), a=f.align==='center'?(inX-x)/2:f.align==='end'?inX-x:0;
     const tx=row?px+at:px+a, ty=row?py+a:py+at, dx=r2(tx)-o.r.x, dy=r2(ty)-o.r.y;
     if(Math.abs(dx)>.005||Math.abs(dy)>.005){ o.n.x(r2(o.n.x()+dx)); o.n.y(r2(o.n.y()+dy)); moved=true; }
@@ -51,6 +67,7 @@ function layout(c){ const f=cfg(c), row=f.dir==='row', rtl=row&&!!f.rtl, fr=isFr
   if(fr){ if(hug){ const s=fsize(c); if(Math.abs(s.w-W)>.01||Math.abs(s.h-H)>.01){ BD.setFrameSize(c,Math.max(1,W),Math.max(1,H)); moved=true; } } }
   else if(paintBox(c,f,Math.max(1,W),Math.max(1,H))) moved=true;
   return moved; }
+const STRETCH={text:1,rect:1};   // the kinds Fill width stretches (a picture would lose its shape)
 /* a group stack's box: sized to the stack, see-through unless it has a colour */
 function paintBox(g,f,W,H){ let b=g.findOne(n=>n.getParent()===g&&n.hasName('flex-bg'));
   const fill=f.fill||'rgba(0,0,0,0)', r=Math.max(0,+f.r||0);

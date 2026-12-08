@@ -79,6 +79,7 @@ function flexPanel(c){ const F=BD.flex, f=F.of(c), tag={extra:'<span class="ps-t
     toggle('flexHug',hug,fr?'Frame fits its contents':'Box fits its contents')+
     (hug?'':`<span class="lbl sub">Spread</span>`+seg('flexJustify',f.justify||'start',[['start','Start'],['center','Centre'],['end','End'],['between','Space between','Even']]))+
     (row?toggle('flexRtl',!!f.rtl,'Right to left (Arabic order)'):'')+
+    (row&&!hug?toggle('flexWrap',!!f.wrap,'Wrap onto more lines'):'')+(!row?toggle('flexStretch',!!f.stretch,'Texts and boxes fill the width'):'')+   /* 2.82.0 */
     (fr?'':`<div class="row">${swatch('flexFill',f.fill||'','Box colour',true)}</div>`+(f.fill?range('Corners','flexR',f.r||0,0,200,1,'px'):''))+
     `<p class="hint">Drag things inside to change the order. Locked things stay where they are.</p><button type="button" class="link" data-act="flexRemove">Remove layout</button>`,tag); }
 function boolPanel(g){ const op=g.getAttr('boolOp')||'union', base=BD.bool.base(g), f=base&&typeof base.fill()==='string'?base.fill():'';
@@ -242,6 +243,8 @@ function liveSet(k,t,final){ const v=val(t), n=n0(), dp=n?BD.units.dpiOf(n):S.dp
     case 'flexGap': case 'flexPx': case 'flexPy': flexSet({[{flexGap:'gap',flexPx:'px',flexPy:'py'}[k]]:Math.max(0,px(v))}); return;
     case 'flexHug': flexSet({hug:v?true:false},true); return;
     case 'flexRtl': flexSet({rtl:v||undefined},true); return;
+    case 'flexWrap': flexSet({wrap:v||undefined},true); return;   /* 2.82.0 */
+    case 'flexStretch': flexSet({stretch:v||undefined},true); return;
     case 'flexR': flexSet({r:v||undefined}); return;
     case 'fontFamily': { const fam=v; Promise.all(targets().map(m=>BD.ensureFont(fam,m.fontStyle()))).then(()=>apply(m=>{ m.fontFamily(fam); if(kind(m)==='text') BD.prepText(m); })); return; }
     case 'weight': Promise.all(targets().map(m=>BD.ensureFont(m.fontFamily(),v))).then(()=>apply(m=>{ setStyle(m,v,italicOf(m)); if(kind(m)==='text') BD.prepText(m); })); return;
