@@ -59,7 +59,7 @@ Owner's brief (8 Dec 2026): "a 50 session Improve Studio … go through basicall
 | 38 | 3.7.0 | Board | Board: a Penpot-style idea port (e.g. align/distribute, layer search) | done |
 | 39 | 3.8.0 | Highlight | Highlight covers: new icon set / style | done |
 | 40 | 3.9.0 | Team | Review / comments polish | done |
-| 41 | 3.10.0 | Simplify | Hub + Saved second pass | todo |
+| 41 | 3.10.0 | Simplify | Hub + Saved second pass | done |
 | 42 | 3.11.0 | Search | Search inside designs' words / dates polish | todo |
 | 43 | 3.12.0 | Create | Create: layer panel (lock, rename, group) polish | todo |
 | 44 | 3.13.0 | Tools | Carousel: panorama/continuity helpers | todo |
@@ -72,6 +72,7 @@ Owner's brief (8 Dec 2026): "a 50 session Improve Studio … go through basicall
 
 ## Log
 (newest first; one line per session: version, what shipped, suite, merged?)
+- 3.10.0 Simplify: Saved card line shows the collection only where it fits (container query on .sv-txt) and never the one you're in; suite saved-meta
 - 3.9.0: review queue goes straight to the next waiting design (rvPos count); Ask for changes needs/posts a note; review.mjs updated
 - 3.8.0: Highlight Filled look (shape fill: ink disc, icon/word in ground colour) + 10 icons appended (34); suite hl-filled; simplify245 counts updated
 - 3.7.0: Board layer search (name, text words, kind words; flat results with frame; Enter/Escape); suite board-laysearch

@@ -13,6 +13,15 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 3.10.0 · 8 Dec 2026
+Saved: tidier cards.
+
+### No more "…" under a design's name
+type: improve
+![before](assets/whatsnew/3.10.0-meta-before.jpg)
+![after](assets/whatsnew/3.10.0-meta-after.jpg)
+On a phone, Saved shows three designs a row, so the line under each name ("1 h ago · Restocks") was cut off as "1 h ago · …". Now a card shows the collection only where there is room for it (a tablet or a wide window), and just the time on a phone. Inside a collection, cards no longer repeat its name: they show another collection the design is in, if any.
+
 ## 3.9.0 · 8 Dec 2026
 Reviews: go straight to the next design, and say what to change.
 

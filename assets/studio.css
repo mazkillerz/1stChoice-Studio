@@ -1518,6 +1518,9 @@ body.hub.on-calendar{background:var(--bg)}
 .ds-sheet .act-row{min-height:48px}
 /* Saved cards name their first collection */
 .sv-txt .sv-col{color:var(--fg);opacity:.8}
+/* 3.10.0: the collection only where it fits (a phone's 3-up grid showed "1 h ago · …"); inside a collection, another one or none */
+.sv-txt{container-type:inline-size}
+@container (max-width:150px){.sv-colw{display:none}}
 
 /* ---------- 2.4.0 Plan (flag "plan"): Home's small Ideas / Goals / + Idea buttons under the Calendar row ---------- */
 .plan-mini{display:flex;gap:8px;margin-top:8px;overflow-x:auto;scrollbar-width:none}
