@@ -1,0 +1,74 @@
+# Marathon: 50 Improve Studio sessions (started 8 Dec 2026)
+
+Owner's brief (8 Dec 2026): "a 50 session Improve Studio … go through basically all categories of the system, and mostly take the studio to another level." Set up safety so the work continues if the session stops.
+
+## Resume protocol (read this first after any stop)
+1. `git fetch origin && git checkout ccr-68d9f0e4-gz76xk && git pull` (the marathon branch). `git log --oneline -5`.
+2. Find the first row below whose Status is not `done`. If it is `wip`, check `git status` / the last commit for what is in.
+3. Server: `npx http-server -p 8080 -c-1 . >/dev/null 2>&1 &`; Playwright link: see the skill's Repo notes.
+4. Continue the loop. Each session: build → its suite → `node tests/run.mjs --quick` → VERSION + sw.js cache + changelog card → commit → push → mark the row `done` here (same commit).
+5. **Merge to `main` in batches** (every 5 sessions, at each Simplify): `node tests/run.mjs --changed` on the batch head; merge only when green.
+6. A scheduled task wakes this session every ~5 h with "Marathon check-in"; if all 50 rows are `done`, delete that task (`list_triggers` → `delete_trigger`).
+
+## Marathon rules (on top of the skill)
+- Each session is small: one improvement (+ its suite) that ends in a working commit. If a candidate already exists (grep first), take the next idea in that row's category from the backlog.
+- Simplify sessions (every minor multiple of 5) do simplification only. To save usage, the **full sweep** (`--all` + contrast + tapscan) runs at 2.80.0, 3.0.0 and the last session; the other Simplify sessions run `--changed`.
+- What's New: one card per session; before/after shots only for visual changes.
+- No AI features, no paid APIs, no new Supabase tables without the owner (list them as "for the owner" instead). No new Arabic wording without approval: list it.
+
+## Plan (category → candidate). Status: todo / wip / done
+| # | Version | Category | Candidate | Status |
+|---|---|---|---|---|
+| 1 | 2.70.0 | Simplify | Sheet heights at 390 for every tool; cut the longest rows; tap counts | todo |
+| 2 | 2.71.0 | Plan (team) | Undo in the hub toast after a Feed swap / calendar move (#79) | todo |
+| 3 | 2.72.0 | Create | Page colours / fonts: "All pages" switch (#83) | todo |
+| 4 | 2.73.0 | Plan (team) | Make the design from a new, unsaved planned post (#85) | todo |
+| 5 | 2.74.0 | Create | Story frame (Instagram bars) on Create's story pages (#82) | todo |
+| 6 | 2.75.0 | Simplify | Inspector colour tab folded like the sheets (#86); More tab shorter | todo |
+| 7 | 2.76.0 | Tools (team) | Same layout as last time for Create (#71) | todo |
+| 8 | 2.77.0 | Tools | Highlight profile preview: cover names under circles (#84) | todo |
+| 9 | 2.78.0 | Saved | Saved: sort/group by month headings, or "Today / This week" sections | todo |
+| 10 | 2.79.0 | Search | Search: recent designs + "open last design" shortcut; better empty state | todo |
+| 11 | 2.80.0 | Simplify + full sweep | Full sweep, contrast, tapscan; fix findings | todo |
+| 12 | 2.81.0 | Video | Video editor: a polish pick (trim handles / clip snapping / preview sound) | todo |
+| 13 | 2.82.0 | Board | Board flex follow-up: fill width / wrap (#30) | todo |
+| 14 | 2.83.0 | Templates | Templates page: team template previews / a better first view | todo |
+| 15 | 2.84.0 | Home (team) | Home: today's restock shortcut / quicker first action | todo |
+| 16 | 2.85.0 | Simplify | Hub tidy: Settings + design menu rows, labels | todo |
+| 17 | 2.86.0 | Save / offline | Save engine: clearer progress, retry states, outbox polish | todo |
+| 18 | 2.87.0 | Tools | Offer / Carousel: a new useful style or layout option | todo |
+| 19 | 2.88.0 | Plan | Ideas: filters / sort polish, quick stage change | todo |
+| 20 | 2.89.0 | Goals | Goals (KPIs): progress chart / month compare | todo |
+| 21 | 2.90.0 | Simplify | Create editor: shorter Add sheet, fewer taps for common edits | todo |
+| 22 | 2.91.0 | Accessibility | Keyboard + screen reader pass on hub and tool pages | todo |
+| 23 | 2.92.0 | Performance | Start-up and Saved speed: measure, cut the largest cost | todo |
+| 24 | 2.93.0 | PWA | Offline: open tools and drafts with no connection; update prompt | todo |
+| 25 | 2.94.0 | Brand kit | Brand kit page: copy colours/hex, font samples, phrase search | todo |
+| 26 | 2.95.0 | Simplify | Tool sheets second pass (heights again) | todo |
+| 27 | 2.96.0 | Tools (team) | Restock: faster several-shops flow polish | todo |
+| 28 | 2.97.0 | Create | Create: alignment / distribute tools for several layers | todo |
+| 29 | 2.98.0 | Calendar | Calendar: week summary / gaps ("no post on Thu") | todo |
+| 30 | 2.99.0 | What's New | What's New + Settings polish | todo |
+| 31 | 3.0.0 | Milestone (Simplify + full sweep + pattern review) | 3.0.0 banner, full sweep, skill/lesson review | todo |
+| 32 | 3.1.0 | Tools | Photo story: a new style | todo |
+| 33 | 3.2.0 | Collage | Collage: new grids / gap and corner polish | todo |
+| 34 | 3.3.0 | Create | Create: text effects (outline/shadow presets) polish | todo |
+| 35 | 3.4.0 | Saved (team) | Saved: multi-select actions polish (move, Save pictures) | todo |
+| 36 | 3.5.0 | Simplify | Plan page tidy | todo |
+| 37 | 3.6.0 | Video | Video: templates / export polish | todo |
+| 38 | 3.7.0 | Board | Board: a Penpot-style idea port (e.g. align/distribute, layer search) | todo |
+| 39 | 3.8.0 | Highlight | Highlight covers: new icon set / style | todo |
+| 40 | 3.9.0 | Team | Review / comments polish | todo |
+| 41 | 3.10.0 | Simplify | Hub + Saved second pass | todo |
+| 42 | 3.11.0 | Search | Search inside designs' words / dates polish | todo |
+| 43 | 3.12.0 | Create | Create: layer panel (lock, rename, group) polish | todo |
+| 44 | 3.13.0 | Tools | Carousel: panorama/continuity helpers | todo |
+| 45 | 3.14.0 | Plan | Calendar ↔ Ideas links polish | todo |
+| 46 | 3.15.0 | Simplify | Create + Video sheets second pass | todo |
+| 47 | 3.16.0 | Accessibility | Reduced motion / larger text check | todo |
+| 48 | 3.17.0 | Tests / infra | Test speed: split slow suites, flaky fixes | todo |
+| 49 | 3.18.0 | Brand / packs | Pack tooling polish (template pack page) | todo |
+| 50 | 3.19.0 | Final (full sweep) | Full sweep, notes, skill update, owner summary | todo |
+
+## Log
+(newest first; one line per session: version, what shipped, suite, merged?)
