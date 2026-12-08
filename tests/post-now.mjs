@@ -5,7 +5,7 @@
    4. Mark as posted sets status 'posted' in fakecloud (nothing else changes: the design is untouched); Not yet closes, status unchanged.
    5. Caption only (no design): the main button is Copy caption, then Mark as posted.
    6. Render failure: friendly note, caption still copied.   7. Share cancelled: stays on Share picture.
-   8. Home: Post pill only when today's next item has a design (>= 44px, outlined, row still opens the calendar); the pill opens the sheet; an old cache without ids shows no pill.
+   8. Home: Post pill when today's next item has a design, a Make pill when it has none (2.84.0) (>= 44px, outlined, row still opens the calendar); the pill opens the sheet; an old cache without ids shows no pill.
    9. Computer (1280): no share sheet -> a single PNG downloads; a carousel comes as one ZIP.   10. No page errors.
    Run: node tests/post-now.mjs (server on :8080, or BASE=...). Exit 1 on any FAIL. */
 import { chromium } from 'playwright';
@@ -144,7 +144,12 @@ for(const dark of [false,true]){ tag=(dark?'dark':'light')+' home: ';
   await ctx.close(); }
 { tag='home none: '; const d3=withCal([item('pCap','09:00','draft',null,'Just words',[],'post'),item('pStory','10:00','draft','dStory',CAP,[],'story')]);
   const ctx=await mk(PHONE,{db:d3}); const pg=await newPage(ctx); await pg.goto(BASE+'index.html'); await pg.waitForSelector('#calRow .cal-home-row.today',{timeout:12000}); await pg.waitForTimeout(800);
-  ok('Home: no Post pill when the next item has no design',!(await pg.$('#calRow .cal-home-post')));
+  /* 2.84.0: no design yet → a Make pill (same place and size) that opens Make the design */
+  const mp=await pg.evaluate(()=>{ const p=document.querySelector('#calRow .cal-home-post'); if(!p) return null; const r=p.getBoundingClientRect(), t=document.querySelector('#calRow .ch-txt').getBoundingClientRect(); return {apart:r.left>=t.right-.5,make:p.dataset.make==='1',text:p.textContent.trim(),h:r.height,w:r.width,id:p.dataset.id}; });
+  ok('Home: a Make pill (not Post) when the next item has no design, >= 44px, clear of the title',!!mp&&mp.make&&mp.apart&&mp.text==='Make'&&mp.h>=44&&mp.w>=44&&mp.id==='pCap',mp);
+  await pg.tap('#calRow .cal-home-post'); await pg.waitForSelector('#calMkH',{timeout:12000});
+  const mk2=await pg.evaluate(()=>{ const d=document.getElementById('calMkH').closest('dialog'); return {t:d.textContent,links:[...d.querySelectorAll('a.act-row')].map(a=>a.getAttribute('href'))}; });
+  ok('Home: Make opens Make the design for that post, links carry the post id',/Just words/.test(mk2.t)&&mk2.links.length>=1&&mk2.links.every(h=>/post=pCap/.test(h)),mk2);
   await ctx.close();
   const d4=withCal([item('pStory','09:00','posted','dStory',CAP,[],'story')]); const c4=await mk(PHONE,{db:d4}); const p4=await newPage(c4); await p4.goto(BASE+'index.html'); await p4.waitForSelector('#calRow .cal-home-row',{timeout:12000}); await p4.waitForTimeout(800);
   ok('Home: no Post pill when today has nothing left to post',!(await p4.$('#calRow .cal-home-post'))); await c4.close();

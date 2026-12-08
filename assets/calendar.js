@@ -479,6 +479,11 @@ function make(o){
       await give(); };
     go.focus({preventScroll:true});
   }
+  /* 2.84.0: Make the design from Home, for today's post that has no design yet: the same sheet as the calendar's Make */
+  async function makeNow(ref){
+    try{ C=C||await o.cloud(); let it=ref&&ref.id&&items.find(x=>x.id===ref.id);
+      if(!it){ const day=ref.day||todayIso(), list=await C.calendar(o.brand,{from:day,to:day}); const f=(list||[]).find(x=>x.id===ref.id); if(!f){ o.toast('That post is not in the calendar any more.'); return; } it={...f,design_ids:f.design_ids||[]}; }
+      makeSheet(it); }catch(err){ o.toast('Could not open Make: '+(err&&err.message||err)); } }
   /* Post now from anywhere (Home): a calendar item by id (and day), or a whole item; its designs, thumbnails and caption are loaded here */
   async function postNow(ref){
     try{
@@ -556,9 +561,10 @@ function make(o){
       const h=root.querySelector('#calH'); if(h) h.focus({preventScroll:true}); },
     refresh(){ if(built) load(); },
     postNow,
+    makeNow,
     get items(){ return items; }
   };
 }
 let cur=null;
-window.StudioCalendar={ init(o){ cur=make(o); return cur; }, api:()=>cur, postNow(ref){ return cur?cur.postNow(ref):Promise.resolve(); }, CAL_ICON:CAL_IC, pick:pickSheet, quick:quickSheet, shape:dShape };
+window.StudioCalendar={ init(o){ cur=make(o); return cur; }, api:()=>cur, postNow(ref){ return cur?cur.postNow(ref):Promise.resolve(); }, makeNow(ref){ return cur?cur.makeNow(ref):Promise.resolve(); }, CAL_ICON:CAL_IC, pick:pickSheet, quick:quickSheet, shape:dShape };
 })();

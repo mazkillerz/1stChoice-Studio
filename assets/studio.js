@@ -13,7 +13,7 @@ const PHOTO_MAX_PX=12e6; // a photo is kept at full quality up to 12 megapixels 
 const LS_OK=(()=>{ try{ return 'letterSpacing' in document.createElement('canvas').getContext('2d'); }catch(_){ return false; } })();
 const PIN=new Path2D("M128 16a88.1 88.1 0 0 0-88 88c0 75.3 80 132.17 83.41 134.55a8 8 0 0 0 9.18 0C136 236.17 216 179.3 216 104a88.1 88.1 0 0 0-88-88Zm0 56a32 32 0 1 1-32 32a32 32 0 0 1 32-32Z");
 /* Studio's version: semantic (fix = 0.1.1, feature = 0.2.0). The What's New page (whats-new.html) shows the notes from studio-notes/changelog.md. */
-const VERSION='2.83.0';
+const VERSION='2.84.0';
 const ROOT=(document.currentScript&&document.currentScript.src)?document.currentScript.src.replace(/assets\/studio\.js.*$/,''):'../';
 const BRANDS={};
 /* installable app: the service worker caches the app shell (never Supabase calls) */
@@ -3348,7 +3348,7 @@ async function home(){
   const dayKey=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
   function calRowEl(){
     let row=$('calRow'); if(!row){ const at=$('homeView').querySelector('.hub-sec'); if(!at) return null; row=document.createElement('section'); row.id='calRow'; row.className='hub-sec cal-home'; row.setAttribute('aria-label','Calendar'); at.before(row); }   /* first thing on Home (2.2.0) */
-    if(!row.dataset.wired){ row.dataset.wired='1'; row.addEventListener('click',e=>{ const pb=e.target.closest('.cal-home-post'); if(pb){ haptic('tick'); postNowHome(pb.dataset.id,pb.dataset.day); return; } if(e.target.closest('.cal-home-row')){ haptic('tick'); calOpen(true); } }); }
+    if(!row.dataset.wired){ row.dataset.wired='1'; row.addEventListener('click',e=>{ const pb=e.target.closest('.cal-home-post'); if(pb){ haptic('tick'); if(pb.dataset.make) makeNowHome(pb.dataset.id,pb.dataset.day); else postNowHome(pb.dataset.id,pb.dataset.day); return; } if(e.target.closest('.cal-home-row')){ haptic('tick'); calOpen(true); } }); }
     return row; }
   /* swap one piece only when it changed, with a soft fade (never a jump: the box keeps its size) */
   /* compared by the HTML it was made from (data-h), never by outerHTML: the fade class made every refresh look "changed", so the row faded again and again (owner: "the calendar flickers") */
@@ -3359,12 +3359,14 @@ async function home(){
   function paintCalRow(row,list){ const t=list&&list[0], more=list&&list.length>1?' +'+(list.length-1)+' more':'';
     swapIn(row.querySelector('.cal-home-row'),`<button type="button" class="cal-home-row${t?' today':''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 10h18"/><path d="M8 2.5v4"/><path d="M16 2.5v4"/></svg><span class="ch-txt"><b dir="auto">${t?'Posting today: '+esc(t.title||'Untitled')+esc(more):'Calendar'}</b><small>${t?(t.at?'<bdi>'+esc(nxTime(t.at))+'</bdi> · ':'')+'Open the calendar':'Plan and see your team’s posts'}</small></span></button>`,'afterbegin',row);
     /* 2.8.0: Post now, when today's next item has a design: a quiet outlined pill at the row's end (the row itself still opens the calendar) */
-    const rb=row.querySelector('.cal-home-row'), pill=row.querySelector('.cal-home-post'), want=t&&t.id&&t.dz;
+    const rb=row.querySelector('.cal-home-row'), pill=row.querySelector('.cal-home-post'), want=t&&t.id&&(t.dz||t.status!=='posted'), mk=want&&!t.dz;   // 2.84.0: no design yet → Make
     if(rb&&rb.parentElement===row){ const ln=document.createElement('div'); ln.className='cal-home-line'; rb.before(ln); ln.appendChild(rb); }   // the row button and its pill share one box, so the pill sits inside the button's edges
-    row.classList.toggle('has-post',!!want);
+    row.classList.toggle('has-post',!!want); row.classList.toggle('has-make',!!mk);
     if(!want){ if(pill) pill.remove(); }
-    else{ const h=`<button type="button" class="cal-home-post" data-id="${esc(t.id)}" data-day="${esc(t.day||'')}" aria-label="Post now: ${esc(t.title||'Untitled')}">${ICON.share}<span>Post</span></button>`;
+    else{ const h=mk?`<button type="button" class="cal-home-post cal-home-make" data-make="1" data-id="${esc(t.id)}" data-day="${esc(t.day||'')}" aria-label="Make the design: ${esc(t.title||'Untitled')}">${ICON.pencil||ICON.plus}<span>Make</span></button>`
+        :`<button type="button" class="cal-home-post" data-id="${esc(t.id)}" data-day="${esc(t.day||'')}" aria-label="Post now: ${esc(t.title||'Untitled')}">${ICON.share}<span>Post</span></button>`;
       if(!pill||pill.dataset.h!==h){ const tp=document.createElement('div'); tp.innerHTML=h; const el=tp.firstElementChild; el.dataset.h=h; if(pill) pill.replaceWith(el); else if(rb) rb.after(el); } } }
+  async function makeNowHome(id,day){ try{ await calLib(); await window.StudioCalendar.makeNow({id,day}); }catch(_){ hubToast('Could not open Make. Check your connection and try again.'); } }   /* 2.84.0 */
   async function postNowHome(id,day){ try{ await calLib(); await window.StudioCalendar.postNow({id,day}); }catch(_){ hubToast('Could not open Post now. Check your connection and try again.'); } }
   /* r6: "2 new" when teammates added ideas I have not opened, else "4 ideas" (not posted yet) */
   const ideaLine=c=>c.ideaNew?'<bdi>'+c.ideaNew+'</bdi> new':c.ideaN?'<bdi>'+c.ideaN+'</bdi> idea'+(c.ideaN===1?'':'s'):'';

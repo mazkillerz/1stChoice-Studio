@@ -13,6 +13,15 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 2.84.0 · 8 Dec 2026
+Home: make today's post in one tap.
+
+### Make today's post from Home
+type: improve
+When today's planned post has no design yet, the Calendar card on Home now has a **Make** button (where **Post** shows once it has one). It opens the same “Make the design” choices as the calendar, and the design you save goes on that post. The card itself still opens the calendar.
+![before](assets/whatsnew/2.84.0-make-before.jpg)
+![after](assets/whatsnew/2.84.0-make-after.jpg)
+
 ## 2.83.0 · 8 Dec 2026
 Templates: a shorter first view.
 
