@@ -39,7 +39,9 @@ const chip=d=>d&&LABEL[d.review]?`<em class="rv-chip st-${d.review}" title="${LA
 /* ---------- the big picture with pins, comments, and (for the owner) Approve / Ask for changes ---------- */
 async function openDesign(ctx,d,o){
   o=o||{}; const {esc}=ctx, C=await ctx.cloud(); const me=whoNow();
-  const dlg=ctx.dialog(`<div class="dlg-body rv-body"><div class="rv-top"><h3 dir="auto">${esc(d.name)}</h3><p class="small" id="rvMeta"></p></div>
+  const waitingNow=()=>(ctx.designs?ctx.designs():[]).filter(x=>x.review==='in_review'&&x.id!==d.id).sort((a,b)=>new Date(b.review_at||0)-new Date(a.review_at||0));
+  const more=o.back?waitingNow().length:0;   /* 3.9.0: in the owner's queue, how many are left after this one */
+  const dlg=ctx.dialog(`<div class="dlg-body rv-body"><div class="rv-top"><h3 dir="auto">${esc(d.name)}</h3><p class="small" id="rvMeta"></p>${o.back?`<p class="small rv-pos" id="rvPos">${more?`<bdi>${more}</bdi> more waiting after this one`:'The last one waiting'}</p>`:''}</div>
     <div class="rv-picwrap"><div class="rv-pic" id="rvPic" role="img" aria-label="${esc(d.name)}. Tap a spot to leave a note there."><img alt="" id="rvImg" draggable="false"></div></div>
     <div class="rv-acts" id="rvActs"></div>
     <form class="rv-add" id="rvForm" autocomplete="off"><div class="rv-spot" id="rvSpot" hidden><span class="rv-spotn" aria-hidden="true">•</span><span>Pinned to a spot</span><button type="button" class="link" id="rvUnpin">Remove pin</button></div>
@@ -75,13 +77,20 @@ async function openDesign(ctx,d,o){
     catch(err){ $('#rvSt').textContent=err.message||'Could not post that.'; } busy=false; $('#rvPost').disabled=false; });
   $('#rvList').addEventListener('click',async e=>{ const b=e.target.closest('[data-res]'); if(!b) return; const c=list.find(x=>x.id===b.dataset.res); if(!c) return;
     try{ await C.resolveComment(c.id,!c.resolved); c.resolved=!c.resolved; draw(); }catch(err){ $('#rvSt').textContent=err.message||'Could not change that.'; } });
-  $('#rvActs').addEventListener('click',async e=>{ const b=e.target.closest('[data-a]'); if(!b||busy) return; busy=true; b.disabled=true;
-    try{ const a=b.dataset.a; await setStatus(ctx,d,a==='send'?'in_review':a);
-      ctx.refresh&&ctx.refresh(); meta(); acts();
-      if(a==='approved') ctx.toast('Approved “'+d.name+'”. It is in the Approved collection.'); else if(a==='changes') ctx.toast('Asked for changes on “'+d.name+'”.'); else ctx.toast('Sent “'+d.name+'” for review.');
-      if(o.back&&a!=='send'){ dlg.close(); } }
+  /* 3.9.0: Ask for changes says what to change. A note in the box goes with it (pinned if a spot is chosen); with no box text and no open note, it asks for one first */
+  $('#rvActs').addEventListener('click',async e=>{ const b=e.target.closest('[data-a]'); if(!b||busy) return; const a=b.dataset.a;
+    if(a==='changes'){ const t=$('#rvText').value.trim();
+      if(!t&&!list.some(c=>!c.resolved)){ $('#rvSt').textContent='Write what should change in the note box, then tap Ask for changes.'; $('#rvText').focus({preventScroll:true}); $('#rvText').scrollIntoView({block:'nearest'}); try{ ctx.haptic&&ctx.haptic('warn'); }catch(_){} return; } }
+    busy=true; b.disabled=true;
+    try{ if(a==='changes'){ const t=$('#rvText').value.trim(); if(t){ const author=await nameOf(ctx); await C.addComment({design_id:d.id,author,text:t,x:pending?+pending.x.toFixed(4):null,y:pending?+pending.y.toFixed(4):null}); $('#rvText').value=''; pending=null; await load(); } }
+      await setStatus(ctx,d,a==='send'?'in_review':a);
+      ctx.refresh&&ctx.refresh(); meta(); acts(); $('#rvSt').textContent='';
+      const next=o.back&&a!=='send'?waitingNow()[0]:null;
+      const did=a==='approved'?'Approved “'+d.name+'”. It is in the Approved collection.':a==='changes'?'Asked for changes on “'+d.name+'”.':'Sent “'+d.name+'” for review.';
+      ctx.toast(next?did+' Next: “'+next.name+'”.':did);
+      if(o.back&&a!=='send'){ o.next=next||null; dlg.close(); } }   /* 3.9.0: straight on to the next one waiting; the queue only when none is left */
     catch(err){ $('#rvSt').textContent=err.message||'Could not do that.'; b.disabled=false; } busy=false; });
-  dlg.addEventListener('close',()=>{ if(o.back) setTimeout(()=>queue(ctx),60); });
+  dlg.addEventListener('close',()=>{ if(!o.back) return; const nx=o.next; setTimeout(()=>nx?openDesign(ctx,nx,{back:true}):queue(ctx),60); });
   return dlg;
 }
 

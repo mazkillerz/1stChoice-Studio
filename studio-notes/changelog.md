@@ -67,6 +67,16 @@ Highlight covers have a new choice under **Style → Behind the icon**: **Filled
 type: feature
 New icons for Highlight covers: Ice, Cup, Drinks, Beans, Fresh, FAQ, Info, Orders, Night and Home. They sit at the end of the icon list (tap **More icons**). Covers you already made keep their icons.
 
+Reviews: go straight to the next design, and say what to change.
+
+### Review the next design straight away
+type: improve
+When the owner reviews from **N waiting for your review**, tapping **Approve** or **Ask for changes** now opens the next design that is waiting, instead of going back to the list. The top of each one says how many are left after it ("2 more waiting after this one", "The last one waiting"). When none is left, the list shows that you are all caught up.
+
+### Ask for changes says what to change
+type: improve
+**Ask for changes** now goes with a note. Whatever is typed in the note box is posted with it (on the spot you tapped, if you chose one), so the person who sent it knows what to do. If there is no note yet, Studio asks you to write one first.
+
 ## 3.2.0 · 8 Dec 2026
 Collage: clean rounded corners with no gap.
 

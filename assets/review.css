@@ -49,3 +49,6 @@
 .rv-qx small{font:400 var(--fs-s) var(--sans);color:var(--muted)}
 .rv-save{align-self:center}
 .rv-dlg .link{min-height:44px}
+
+/* 3.9.0: how many are left in the owner's queue */
+.rv-pos{margin:2px 0 0;color:var(--muted)}

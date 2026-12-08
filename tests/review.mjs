@@ -116,16 +116,21 @@ for(const [name,vp,touch,scheme] of [['phone/light',{width:390,height:844},true,
   /* which design is open: approve this one, ask changes on the other */
   const firstName=await pg.$eval('dialog[open] .rv-top h3',e=>e.textContent);
   await pg.$eval('#rvActs [data-a="approved"]',e=>e.scrollIntoView({block:'center'})); await tap(pg,'#rvActs [data-a="approved"]');
-  await pg.waitForSelector('dialog[open] .rv-qrow',{timeout:8000});   // back in the queue, one left
+  /* 3.9.0: straight on to the next one waiting (not back to the queue) */
+  await pg.waitForFunction(n=>{ const h=document.querySelector('dialog[open] .rv-top h3'); return h&&h.textContent!==n&&document.querySelector('dialog[open] #rvPic'); },firstName,{timeout:8000}).catch(()=>{});
+  ok(N+'3.9.0: after Approve the next waiting design opens, marked as the last one',await pg.evaluate(()=>{ const p=document.querySelector('dialog[open] #rvPos'); return !!p&&/last one waiting/.test(p.textContent)&&!document.querySelector('dialog[open] .rv-qrow'); }));
   d=await rows(pg); const appr=Object.values(d.designs).find(x=>x.review==='approved');
   ok(N+'Approve sets approved by Omar',!!appr&&appr.review_by==='Omar'&&appr.name===firstName,appr&&appr.review);
   ok(N+'the Approved collection gains it and keeps the others',!!appr&&appr.cols.includes('Approved')&&(appr.id!=='seed0'||appr.cols.includes('Restocks')),appr&&appr.cols);
   ok(N+'the Approved collection exists',!!d.cols.Approved);
-  await tap(pg,'dialog[open] .rv-qrow >> nth=0'); await pg.waitForSelector('dialog[open] #rvPic');
   ok(N+'Ask for changes is a text button',await pg.$eval('#rvActs [data-a="changes"]',e=>e.classList.contains('link')));
-  await pg.$eval('#rvActs [data-a="changes"]',e=>e.scrollIntoView({block:'center'})); await tap(pg,'#rvActs [data-a="changes"]');
+  await pg.$eval('#rvActs [data-a="changes"]',e=>e.scrollIntoView({block:'center'})); await tap(pg,'#rvActs [data-a="changes"]'); await pg.waitForTimeout(400);
+  { const st=await pg.$eval('#rvSt',e=>e.textContent), dd=await rows(pg);
+    ok(N+'3.9.0: with no note, Ask for changes asks for one first (nothing changes yet)',/Write what should change/.test(st)&&!Object.values(dd.designs).some(x=>x.review==='changes')&&await pg.evaluate(()=>document.activeElement&&document.activeElement.id==='rvText'),st); }
+  await pg.fill('#rvText','Brighter photo please'); await tap(pg,'#rvActs [data-a="changes"]');
   await pg.waitForFunction(()=>!document.querySelector('dialog[open] .rv-qrow'),null,{timeout:8000}).catch(()=>{});
   d=await rows(pg); const chg=Object.values(d.designs).find(x=>x.review==='changes'); ok(N+'Ask for changes sets changes',!!chg&&chg.review_by==='Omar',chg&&chg.review);
+  ok(N+'3.9.0: the note in the box goes with it',(d.comments||[]).some(c=>c.text==='Brighter photo please'&&c.design_id===(chg&&chg.id)&&c.author==='Omar'),(d.comments||[]).map(c=>c.text));
   await pg.waitForSelector('dialog[open] .small');
   ok(N+'an empty queue says so',/caught up/.test(await pg.$eval('dialog[open]',e=>e.innerText)));
   await tap(pg,'dialog[open] #rvQx'); await pg.waitForTimeout(800);
