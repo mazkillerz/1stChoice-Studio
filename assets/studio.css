@@ -1217,6 +1217,7 @@ body{line-height:1.5;font-feature-settings:"kern" 1}
 .light-row{display:flex;align-items:center;gap:var(--sp-3)}
 .light-row input{flex:1}
 .light-row output{min-width:3ch;text-align:end;font:500 var(--fs-s) var(--sans);color:var(--muted);font-variant-numeric:tabular-nums}
+.light-auto{flex:none;min-height:44px;padding-inline:14px}
 /* a style with no photo: the Photo sheet says so and offers the photo style */
 .no-photo{display:flex;flex-direction:column;align-items:flex-start;gap:var(--sp-3);padding:var(--sp-4);border-radius:var(--r-l);background:var(--surface-2);border:1px solid var(--line)}
 .no-photo p{margin:0}

@@ -13,6 +13,14 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 2.76.0 · 8 Dec 2026
+Auto light for dim shop photos.
+
+### Auto light: one tap for a dim photo
+type: feature
+Photo → Light now has an Auto button. It looks at your photo and sets the light for it: a dim photo from inside a shop comes up, a burnt one comes down, and a photo that is already fine stays as it is. Your look (Warm, Cool…) stays; only the Light slider moves, so you can still nudge it, and Undo puts it back.
+![after](assets/whatsnew/2.76.0-autolight-after.jpg)
+
 ## 2.75.0 · 8 Dec 2026
 Simplify: a bigger preview while you change a colour.
 

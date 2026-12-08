@@ -13,7 +13,7 @@ const PHOTO_MAX_PX=12e6; // a photo is kept at full quality up to 12 megapixels 
 const LS_OK=(()=>{ try{ return 'letterSpacing' in document.createElement('canvas').getContext('2d'); }catch(_){ return false; } })();
 const PIN=new Path2D("M128 16a88.1 88.1 0 0 0-88 88c0 75.3 80 132.17 83.41 134.55a8 8 0 0 0 9.18 0C136 236.17 216 179.3 216 104a88.1 88.1 0 0 0-88-88Zm0 56a32 32 0 1 1-32 32a32 32 0 0 1 32-32Z");
 /* Studio's version: semantic (fix = 0.1.1, feature = 0.2.0). The What's New page (whats-new.html) shows the notes from studio-notes/changelog.md. */
-const VERSION='2.75.0';
+const VERSION='2.76.0';
 const ROOT=(document.currentScript&&document.currentScript.src)?document.currentScript.src.replace(/assets\/studio\.js.*$/,''):'../';
 const BRANDS={};
 /* installable app: the service worker caches the app shell (never Supabase calls) */
@@ -819,6 +819,11 @@ function photoFx(ctx,fx,x,y,w,h){
   ctx.save(); ops.forEach(([m,c,a])=>{ ctx.globalCompositeOperation=m; ctx.globalAlpha=a; ctx.fillStyle=c; ctx.fillRect(x,y,w,h); }); ctx.restore();
 }
 const hasFx=fx=>!!fx&&(!!fx.look||!!+fx.light);
+/* 2.76.0: the Light value that brings a photo's middle brightness near the middle (-0.4 … +0.8, steps of 0.05; null if unreadable) */
+function autoLight(im){ try{ const n=48, c=document.createElement('canvas'); c.width=c.height=n; const x=c.getContext('2d',{willReadFrequently:true}); x.drawImage(im,0,0,n,n);
+  const d=x.getImageData(0,0,n,n).data, L=[]; for(let i=0;i<d.length;i+=4) L.push((.2126*d[i]+.7152*d[i+1]+.0722*d[i+2])/255); L.sort((a,b)=>a-b);
+  const k=Math.floor(L.length*.02), mid=L.slice(k,L.length-k), m=mid.reduce((a,b)=>a+b,0)/mid.length;
+  let v=(.5-m)*2.2; v=Math.max(-.4,Math.min(.8,v)); v=Math.round(v*20)/20; return Math.abs(v)<.1?0:v; }catch(e){ return null; } }
 
 /* ---------- drawing helpers handed to each tool ----------
    Every text, button, place line and logo is a LAYER with an id. The tool says where it goes by default;
@@ -1270,7 +1275,7 @@ async function tool(cfg){
   <div class="field" id="zoomRow" hidden><label class="lbl" for="zoom">Zoom</label><input type="range" id="zoom" min="1" max="3" step="0.01" value="1"><button type="button" class="link" id="fitBtn">Reset photo</button></div>
   <div class="photo-flip" id="flipRow" hidden><button type="button" class="mini" id="photoFlip" aria-pressed="false">${ICON.flip}<span>Flip</span></button></div>
   ${cfg.noLook?'':`<div class="field look-row" id="lookRow" hidden><span class="lbl" id="lookLbl">Photo look</span><div class="looks" id="looks" role="group" aria-labelledby="lookLbl">${PHOTO_LOOKS.map(l=>`<button type="button" class="look" data-look="${l.id}" aria-pressed="false"><canvas width="112" height="112" aria-hidden="true"></canvas><span>${esc(l.label)}</span></button>`).join('')}</div>
-    <div class="insp-row light-row"><label class="lbl" for="light">Light</label><input type="range" id="light" min="-1" max="1" step="0.05" value="0"><output id="lightOut" for="light">0</output></div>
+    <div class="insp-row light-row"><label class="lbl" for="light">Light</label><input type="range" id="light" min="-1" max="1" step="0.05" value="0"><output id="lightOut" for="light">0</output><button type="button" class="mini light-auto" id="lightAuto" title="Set the light for this photo">Auto</button></div>
     <button type="button" class="link" id="lookAll" hidden>Use this look on every photo</button></div>`}</div></section>`;
   if(hasStyle) html+=`<section class="sheet" id="sh-style" data-sheet="style" aria-labelledby="h-style">${sheetHead('style','Style',step++)}<div class="sheet-body">${styleFields.some(f=>f.lead)?'<div data-fields="lead" class="field fields"></div>':''}${cfg.stylesTitle?`<h3 class="fgroup">${esc(cfg.stylesTitle)}</h3>`:''}${cfg.styles?`<div class="row seg-grid${segOdd(cfg.styles)}" style="--c:${segCols(cfg.styles.map(x=>({ic:x.swatch})))}" role="group" aria-label="Style" id="styles">${cfg.styles.map(s=>`<button type="button" class="seg" data-style="${s.id}" aria-pressed="false">${s.swatch||''}${esc(s.label)}</button>`).join('')}</div>`:''}<div data-fields="style" class="field fields"></div></div></section>`;
   if(hasWords) html+=`<section class="sheet" id="sh-words" data-sheet="words" aria-labelledby="h-words">${sheetHead('words','Words',step++)}<div class="sheet-body"><div data-fields="words" class="field fields"></div><div class="small">Tip: tap any text in the preview to edit, move or resize it.</div></div></section>`;
@@ -2551,6 +2556,13 @@ async function tool(cfg){
     const realAt=i=>{ const p=S.photos[i]; return p&&p.img&&!p.sample?p:null; };
     $('looks').addEventListener('click',e=>{ const b=e.target.closest('[data-look]'), p=realAt(S.active); if(!b||!p) return; setFx(S.active,{look:b.dataset.look,light:(p.fx&&p.fx.light)||0}); haptic('tick'); syncLook(); render(); });
     $('light').addEventListener('input',e=>{ const p=realAt(S.active); if(!p) return; setFx(S.active,{look:(p.fx&&p.fx.look)||'',light:+e.target.value}); $('lightOut').textContent=lightTxt(+e.target.value); render(); });
+    /* 2.76.0: Auto light. Measures the photo (its mean brightness on a 48×48 copy, the darkest and brightest 2% left out) and
+       sets Light so a dim shop photo comes up and a burnt one comes down. Only the Light value changes: saved designs keep
+       {look, light} as before and the slider shows what it chose. */
+    $('lightAuto').addEventListener('click',()=>{ const p=realAt(S.active); if(!p) return; const v=autoLight(p.img);
+      if(v==null){ status('Could not read this photo.',2000); return; }
+      setFx(S.active,{look:(p.fx&&p.fx.look)||'',light:v}); haptic('tick'); syncLook(); render();
+      status(v?'Light set to '+lightTxt(v)+' for this photo.':'This photo’s light already looks right.',2200); });
     $('lookAll').addEventListener('click',()=>{ const p=realAt(S.active); if(!p) return; const off=photoOffset(); let n=0;
       for(let j=0;j<slotCount();j++){ const k=off+j; if(k!==S.active&&realAt(k)){ setFx(k,p.fx?{...p.fx}:null); n++; } }
       render(); status(n?'Every photo has this look now.':'Add more photos first.',2200); });
