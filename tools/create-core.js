@@ -194,9 +194,28 @@ function paintUI(){ multiBoxes.destroyChildren(); const k=stage.scaleX();
   if(S.sel.length>1) S.sel.forEach(n=>{ const r=wrect(n); multiBoxes.add(new Konva.Rect({...r,stroke:ACCENT,strokeWidth:1,dash:[4/k,3/k],strokeScaleEnabled:true,listening:false})); });
   safeG.destroyChildren(); const f=activeFrame();
   if(f&&BD.showSafe){ const s=fsize(f); if(Math.abs(s.w/s.h-9/16)<.01){ const top=s.h*250/1920, bot=s.h*300/1920; safeG.add(new Konva.Rect({x:f.x(),y:f.y(),width:s.w,height:top,fill:'rgba(255,61,127,.10)'}),new Konva.Rect({x:f.x(),y:f.y()+s.h-bot,width:s.w,height:bot,fill:'rgba(255,61,127,.10)'})); } }
+  if(f&&BD.showIg){ const s=fsize(f); if(Math.abs(s.w/s.h-9/16)<.01) igFrame(f,s); }
   if(f&&f.getAttr('round')){ const s=fsize(f); safeG.add(new Konva.Circle({x:f.x()+s.w/2,y:f.y()+s.h/2,radius:Math.min(s.w,s.h)/2,stroke:ACCENT,strokeWidth:1.5/k,dash:[8/k,6/k]})); }
   tr.anchorSize(T); tr.forceUpdate(); ui.batchDraw(); }
 BD.paintUI=paintUI;
+/* 2.74.0: Story frame in Create (as the tool pages' top-bar frame since 2.49.0): Instagram's top bar (progress, name, ✕) and reply
+   bar over a story page, in the overlay layer only, never in a saved picture. Same sizes as the tool pages' .ig-frame
+   (u = 1% of the page width), same heights as the safe zones (250 / 300 of 1920). Per device: studio:igframe (shared). */
+BD.showIg=(()=>{ try{ return localStorage.getItem('studio:igframe')==='1'; }catch(e){ return false; } })();
+BD.setIg=on=>{ BD.showIg=!!on; try{ on?localStorage.setItem('studio:igframe','1'):localStorage.removeItem('studio:igframe'); }catch(e){} paintUI(); };
+function igFrame(f,s){ const x0=f.x(), y0=f.y(), W=s.w, H=s.h, u=W/100, top=H*250/1920, bot=H*300/1920, w9='rgba(255,255,255,.9)', no={listening:false};
+  const add=n=>safeG.add(n);
+  add(new Konva.Rect({...no,x:x0,y:y0,width:W,height:top,fillLinearGradientStartPoint:{x:0,y:0},fillLinearGradientEndPoint:{x:0,y:top},fillLinearGradientColorStops:[0,'rgba(0,0,0,.5)',1,'rgba(0,0,0,.18)']}));
+  const bw=(W-6*u-2*1.2*u)/3; for(let i=0;i<3;i++) add(new Konva.Rect({...no,x:x0+3*u+i*(bw+1.2*u),y:y0+4.8*u,width:bw,height:Math.max(.75*u,2),cornerRadius:2,fill:i?'rgba(255,255,255,.55)':'#fff'}));
+  const ay=y0+9*u+4.25*u; add(new Konva.Circle({...no,x:x0+3.5*u+4.25*u,y:ay,radius:4.25*u,fill:w9,stroke:'rgba(255,255,255,.35)',strokeWidth:.5*u}));
+  add(new Konva.Rect({...no,x:x0+3.5*u+8.5*u+2.6*u,y:ay-1.3*u,width:26*u,height:2.6*u,cornerRadius:1.3*u,fill:w9}));
+  const xc=x0+W-3.5*u-2.5*u, d=1.8*u; add(new Konva.Line({...no,points:[xc-d,ay-d,xc+d,ay+d],stroke:'#fff',strokeWidth:.6*u,lineCap:'round'})); add(new Konva.Line({...no,points:[xc+d,ay-d,xc-d,ay+d],stroke:'#fff',strokeWidth:.6*u,lineCap:'round'}));
+  const by=y0+H-bot; add(new Konva.Rect({...no,x:x0,y:by,width:W,height:bot,fillLinearGradientStartPoint:{x:0,y:0},fillLinearGradientEndPoint:{x:0,y:bot},fillLinearGradientColorStops:[0,'rgba(0,0,0,.18)',1,'rgba(0,0,0,.5)']}));
+  const mh=11*u, my=by+(bot-mh)/2, mw=W-7*u-2*(7*u+3*u); add(new Konva.Rect({...no,x:x0+3.5*u,y:my,width:mw,height:mh,cornerRadius:mh/2,stroke:'rgba(255,255,255,.85)',strokeWidth:.4*u}));
+  add(new Konva.Text({...no,x:x0+3.5*u+4.5*u,y:my,height:mh,verticalAlign:'middle',text:'Send message',fontSize:3.6*u,fontFamily:'IBM Plex Sans Arabic, system-ui, sans-serif',fill:'#fff'}));
+  const ix=x0+3.5*u+mw+3*u+3.5*u, iy=my+mh/2; add(new Konva.Circle({...no,x:ix,y:iy,radius:3.5*u,stroke:'#fff',strokeWidth:.5*u}));
+  add(new Konva.Rect({...no,x:ix+10*u,y:iy,width:5.6*u,height:5.6*u,offsetX:2.8*u,offsetY:2.8*u,rotation:45,cornerRadius:u,stroke:'#fff',strokeWidth:.5*u}));
+  const k=stage.scaleX(); [y0+top,by].forEach(y=>add(new Konva.Line({...no,points:[x0,y,x0+W,y],stroke:'rgba(255,255,255,.75)',strokeWidth:1/k,dash:[5/k,4/k]}))); }
 function drawGuides(gx,gy){ guides.destroyChildren(); const f=activeFrame(); if(!f) return; const s=fsize(f), k=stage.scaleX();
   (gx||[]).forEach(x=>guides.add(new Konva.Line({points:[f.x()+x,f.y()-20/k,f.x()+x,f.y()+s.h+20/k],stroke:GUIDE,strokeWidth:1.5/k})));
   (gy||[]).forEach(y=>guides.add(new Konva.Line({points:[f.x()-20/k,f.y()+y,f.x()+s.w+20/k,f.y()+y],stroke:GUIDE,strokeWidth:1.5/k}))); ui.batchDraw(); }

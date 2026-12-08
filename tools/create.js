@@ -304,7 +304,7 @@ function openPage(){ const f=BD.activeFrame(); if(!f) return; reopen=null; const
     <span class="lbl">Pages</span><div class="cr-seg"><button type="button" data-pg="add">${I.plus} Add a page</button><button type="button" data-pg="dup">${I.dup} Duplicate</button>${i>0?`<button type="button" data-pg="left">Move earlier</button>`:''}${i<fs.length-1?`<button type="button" data-pg="right">Move later</button>`:''}${fs.length>1?`<button type="button" data-pg="del" class="danger">Delete page</button>`:''}</div>
     ${pageColors(f).length?`<span class="lbl">Colours on this page</span><div class="cr-sws" id="pCols">${pageColors(f).slice(0,14).map(c=>`<button type="button" class="cr-sw" style="--c:${c.hex}" data-pc="${c.hex}" aria-label="Change ${c.hex} (${c.n} ${c.n===1?'part':'parts'})" title="${c.hex} · ${c.n} ${c.n===1?'part':'parts'}"></button>`).join('')}</div>`:''}
     ${pageFonts(f).length?`<span class="lbl">Fonts on this page</span><div class="act-list cr-pf" id="pFonts">${pageFonts(f).map(x=>`<button type="button" class="act-row" data-pf="${esc(x.fam)}"><span class="cr-pf-aa" style="font-family:'${esc(x.fam)}'" aria-hidden="true">Aa</span><span>${esc(x.fam)}</span><small>${x.n} ${x.n===1?'text':'texts'}</small></button>`).join('')}</div>`:''}
-    <div class="cr-row"><label class="check"><input type="checkbox" id="pSafe" ${BD.showSafe?'checked':''}> Show the story safe zones</label></div>`,{tool:true});
+    <div class="cr-row"><label class="check"><input type="checkbox" id="pSafe" ${BD.showSafe?'checked':''}> Show the story safe zones</label></div>${Math.abs(s.w/s.h-9/16)<.01?`<div class="cr-row"><label class="check"><input type="checkbox" id="pIg" ${BD.showIg?'checked':''}> Show Instagram’s story frame</label></div>`:''}`,{tool:true});
   body.addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; const d=b.dataset;
     if(d.pc){ openPageCol(f,d.pc); return; }
     if(d.pf){ openPageFont(f,d.pf); return; }
@@ -314,7 +314,8 @@ function openPage(){ const f=BD.activeFrame(); if(!f) return; reopen=null; const
     if(d.pg==='dup'){ const c=copyPage(f); BD.showPage(c); paintPages(); closeSheet(); }
     if(d.pg==='left'||d.pg==='right'){ d.pg==='left'?f.moveDown():f.moveUp(); BD.changed(); BD.emitDoc(); paintPages(); openPage(); }
     if(d.pg==='del'){ if(!b.dataset.armed){ b.dataset.armed='1'; b.textContent='Tap again to delete'; return; } const next=fs[i+1]||fs[i-1]; f.destroy(); BD.showPage(next); BD.changed(); BD.emitDoc(); paintPages(); closeSheet(); } });
-  body.querySelector('#pSafe').onchange=e=>{ BD.showSafe=e.target.checked; BD.paintUI(); }; }
+  body.querySelector('#pSafe').onchange=e=>{ BD.showSafe=e.target.checked; BD.paintUI(); };
+  const pIg=body.querySelector('#pIg'); if(pIg) pIg.onchange=e=>{ BD.setIg(e.target.checked); toast(e.target.checked?'Story frame: on. Only on screen, never saved.':'Story frame: off.'); }; }
 /* 2.52.0: Page colours. Every solid colour used on a page (background, fills, outlines, words; not photos, textures or emoji),
    most used first; tap one, pick a new colour, and every part of the page that had it changes at once (one undo step).
    Handy to turn a White design into the Cream look, or to try another accent. */
@@ -826,6 +827,7 @@ $('crMenu').onclick=e=>openMenu(e.currentTarget,[
   ...(motionOn()?[{label:'Moving story…',run:openMotion}]:[]),
   '-',{label:'This page…',run:openPage},{label:'Add a page',run:()=>addPage()},
   {label:'Story safe zones',check:!!BD.showSafe,run:()=>{ BD.showSafe=!BD.showSafe; BD.paintUI(); }},
+  {label:'Story frame',check:!!BD.showIg,run:()=>{ BD.setIg(!BD.showIg); toast(BD.showIg?'Story frame: on. Only on screen, never saved.':'Story frame: off.'); }},
   {label:'Snap to guides',check:S.snap,run:()=>{ S.snap=!S.snap; toast('Snapping '+(S.snap?'on':'off')+'.'); }},
   {label:'All saved designs',run:()=>{ location.href=L.ROOT+'index.html#saved'; }}]);
 $('crName').addEventListener('input',()=>{ S.name=$('crName').value.trim(); });

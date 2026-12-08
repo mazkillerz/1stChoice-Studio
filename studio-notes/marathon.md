@@ -23,7 +23,7 @@ Owner's brief (8 Dec 2026): "a 50 session Improve Studio … go through basicall
 | 2 | 2.71.0 | Plan (team) | Make the design from a new, unsaved planned post (#85; #79 Undo already existed since 2.46.0) | done |
 | 3 | 2.72.0 | Create | Page colours / fonts: "All pages" switch (#83) | done |
 | 4 | 2.73.0 | Plan (team) | Calendar: gaps in the week (days with nothing planned) with one-tap Plan | done |
-| 5 | 2.74.0 | Create | Story frame (Instagram bars) on Create's story pages (#82) | todo |
+| 5 | 2.74.0 | Create | Story frame (Instagram bars) on Create's story pages (#82) | done |
 | 6 | 2.75.0 | Simplify | Inspector colour tab folded like the sheets (#86); More tab shorter | todo |
 | 7 | 2.76.0 | Tools (team) | Same layout as last time for Create (#71) | todo |
 | 8 | 2.77.0 | Tools | Highlight profile preview: cover names under circles (#84) | todo |
@@ -72,6 +72,7 @@ Owner's brief (8 Dec 2026): "a 50 session Improve Studio … go through basicall
 
 ## Log
 (newest first; one line per session: version, what shipped, suite, merged?)
+- 2.74.0: Create Story frame (Konva overlay, shared studio:igframe); `create-igframe` 19/0.
 - 2.73.0: Calendar week summary + free-day chips; `cal-wsum` 19/0; calendar suite 111/0.
 - 2.72.0: Create Page colours/fonts 'On all N pages' switch; `create-allpages` 19/0.
 - 2.71.0: Make the design on a new planned post (saved first); `cal-make-new` 9/0.

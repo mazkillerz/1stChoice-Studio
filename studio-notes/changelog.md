@@ -13,6 +13,14 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 2.74.0 · 8 Dec 2026
+Create: Instagram's story frame over your story.
+
+### Story frame in Create
+type: feature
+Like the tool pages since 2.49.0, Create can now lay Instagram’s top bar (progress, name) and reply bar over a story page, so you see what they will cover before you post. Switch it on in Page → Show Instagram’s story frame, or in the design menu (⌄) → Story frame. It is only on your screen, never in the saved picture, and the setting is shared with the tool pages’ frame button.
+![after](assets/whatsnew/2.74.0-crframe-after.jpg)
+
 ## 2.73.0 · 8 Dec 2026
 The Calendar week at a glance.
 
