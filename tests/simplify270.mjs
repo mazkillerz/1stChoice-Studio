@@ -29,7 +29,7 @@ for(const [dark,w] of [[false,390],[false,360],[true,390]]){
       ok(T+t+': the words follow a tap',await pg.$eval('#sh-style .field.f-place output',o=>o.textContent==='Top · centre'),await pg.$eval('#sh-style .field.f-place output',o=>o.textContent));
     }
     const rows=await pg.$$eval('#sh-style .field.f-inline',l=>l.filter(f=>f.getClientRects().length).map(f=>{ const a=f.querySelector('.lbl').getBoundingClientRect(), g=f.querySelector('.seg-grid').getBoundingClientRect(), segs=[...f.querySelectorAll('.seg')]; return {id:f.dataset.fw,dc:Math.abs((a.top+a.height/2)-(g.top+g.height/2)),left:a.right<=g.left+1,minH:Math.min(...segs.map(s=>s.getBoundingClientRect().height)),cut:segs.some(s=>s.scrollWidth>s.clientWidth+1),inside:g.right<=innerWidth}; }));
-    const want={'photo-story':['hsize'],carousel:['dots','dotsPos'],highlight:['shape','weight']}[t];
+    const want={'photo-story':['hsize'],carousel:['dots','dotsPos'],highlight:['weight']}[t];   // 3.8.0: Behind the icon has 4 choices (Filled), so it sits under its name
     ok(T+t+': short choice rows are one row',want.every(id=>rows.some(r=>r.id===id))&&rows.every(r=>r.dc<=12&&r.left),rows);
     ok(T+t+': choices >= 44px, words not cut, inside the screen',rows.every(r=>r.minH>=44&&!r.cut&&r.inside),rows);
     if(t==='carousel') ok(T+'long choice rows keep their own line (Slide type)',await pg.$eval('#sh-style [data-fw="kind"]',f=>!f.classList.contains('f-inline')));
