@@ -5,7 +5,9 @@ const HL_ICONS=[
   ['pin','Places'],['chat','Chat'],['star','Reviews'],['heart','Love'],['coffee','Coffee'],['snowflake','Cold'],
   ['gift','Offers'],['tag','Prices'],['percent','Deals'],['truck','Delivery'],['store','Shop'],['map','Map'],
   ['clock','Hours'],['calendar','Events'],['sparkles','New'],['bolt','Energy'],['sun','Day'],['fire','Hot'],
-  ['smile','Fun'],['thumb','Likes'],['crown','Best'],['phone','Call'],['camera','Photos'],['music','Music']
+  ['smile','Fun'],['thumb','Likes'],['crown','Best'],['phone','Call'],['camera','Photos'],['music','Music'],
+  /* 3.8.0: ten more, at the end so the first covers of a set keep their default icons */
+  ['ice','Ice'],['cup','Cup'],['glass','Drinks'],['bean','Beans'],['leaf','Fresh'],['help','FAQ'],['info','Info'],['bag','Orders'],['moon','Night'],['home','Home']
 ];
 const HL_PATHS={
   pin:'M20 10C20 16 12 22 12 22C12 22 4 16 4 10A8 8 0 0 1 20 10Z M15 10A3 3 0 1 1 9 10A3 3 0 1 1 15 10Z',
@@ -31,7 +33,17 @@ const HL_PATHS={
   crown:'M2 18L4 7L9 11L12 4L15 11L20 7L22 18Z M2 21H22',
   phone:'M22 16.9V19.9A2 2 0 0 1 19.8 21.9A19.8 19.8 0 0 1 11.2 18.8A19.5 19.5 0 0 1 5.2 12.8A19.8 19.8 0 0 1 2.1 4.2A2 2 0 0 1 4.1 2H7.1A2 2 0 0 1 9.1 3.7C9.2 4.6 9.5 5.5 9.8 6.4A2 2 0 0 1 9.3 8.5L8 9.8A16 16 0 0 0 14 15.8L15.3 14.5A2 2 0 0 1 17.4 14.1C18.3 14.4 19.2 14.7 20.1 14.8A2 2 0 0 1 22 16.9Z',
   camera:'M7 2H17A5 5 0 0 1 22 7V17A5 5 0 0 1 17 22H7A5 5 0 0 1 2 17V7A5 5 0 0 1 7 2Z M16 12A4 4 0 1 1 8 12A4 4 0 1 1 16 12Z M17.5 6.5L17.6 6.5',
-  music:'M9 18V5L21 3V16 M9 18A3 3 0 1 1 3 18A3 3 0 1 1 9 18Z M21 16A3 3 0 1 1 15 16A3 3 0 1 1 21 16Z'
+  music:'M9 18V5L21 3V16 M9 18A3 3 0 1 1 3 18A3 3 0 1 1 9 18Z M21 16A3 3 0 1 1 15 16A3 3 0 1 1 21 16Z',
+  ice:'M12 2L21 7V17L12 22L3 17V7Z M3 7L12 12L21 7 M12 12V22',
+  cup:'M4.5 6H19.5 M6 6L7.5 21H16.5L18 6 M7 3H17L18 6H6Z M6.6 11.5H17.4',
+  glass:'M5.5 8H18.5L16.8 21H7.2Z M12 8L15 2 M6.5 13H17.5',
+  bean:'M8.5 3.8C13 2 19.3 5.6 20.2 11.4C21 17 17 21.2 12.2 20.6C7 20 3.4 15.2 3.8 10C4 7.3 5.8 4.9 8.5 3.8Z M8.5 3.8C11 7 9.5 10 12 13C14.5 16 13.5 18.5 12.2 20.6',
+  leaf:'M11 20A7 7 0 0 1 4 13C4 7 9 3 20 3C20 14 16 20 11 20Z M4 21C7 15 11 11 15 9',
+  help:'M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12Z M9.1 9A3 3 0 0 1 14.9 10C14.9 12 12 12.5 12 14.5 M12 17.6L12.01 17.6',
+  info:'M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12Z M12 16.5V11.5 M12 7.6L12.01 7.6',
+  bag:'M6 2L3 6V20A2 2 0 0 0 5 22H19A2 2 0 0 0 21 20V6L18 2Z M3 6H21 M16 10A4 4 0 0 1 8 10',
+  moon:'M21 12.8A9 9 0 1 1 11.2 3A7 7 0 0 0 21 12.8Z',
+  home:'M3 10L12 3L21 10V20A2 2 0 0 1 19 22H5A2 2 0 0 1 3 20Z M9 22V13H15V22'
 };
 const hlIc=id=>`<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${HL_PATHS[id]}"/></svg>`;
 const hsw=(bg,disc)=>`<span class="swatch" style="background:${bg}"><i style="left:6px;right:6px;top:9px;bottom:9px;border-radius:50%;background:${disc}"></i></span>`;
@@ -82,7 +94,7 @@ Studio.tool({
     {id:'black',label:'Black',swatch:hsw('#000','#2a2826')}
   ],
   fields:[
-    {id:'shape',type:'seg',in:'style',label:'Behind the icon',options:[{v:'disc',l:'Circle'},{v:'ring',l:'Ring'},{v:'plain',l:'Nothing'}],global:true},
+    {id:'shape',type:'seg',in:'style',label:'Behind the icon',options:[{v:'disc',l:'Circle'},{v:'fill',l:'Filled'},{v:'ring',l:'Ring'},{v:'plain',l:'Nothing'}],global:true},   // 3.8.0 Filled: a solid circle in the icon colour, the icon cut out in the background colour
     {id:'weight',type:'seg',in:'style',label:'Line weight',options:[{v:'1.3',l:'Thin'},{v:'1.8',l:'Regular'},{v:'2.4',l:'Bold'}],default:'1.8',global:true},
     {id:'bg',type:'color',in:'style',label:'Background colour',default:null,auto:'Style colour',global:true},
     {id:'ink',type:'color',in:'style',label:'Icon and word colour',default:null,auto:'Style colour',global:true},
@@ -107,13 +119,14 @@ Studio.tool({
     ctx.fillStyle=ground; ctx.fillRect(0,0,W,H);
     if(kind==='photo'){ h.photo(0,0,0,W,H,{mode:'cover'}); h.text('word','Word','',0,0); h.text('sub','Small word','',0,0); }
     else {
-      const shape=o.value('shape');
-      if(shape==='disc'){ ctx.fillStyle=disc; ctx.beginPath(); ctx.arc(cx,cy,R*.86,0,Math.PI*2); ctx.fill(); }
+      const shape=o.value('shape'), filled=shape==='fill', fg=filled?ground:ink;
+      if(filled){ ctx.fillStyle=ink; ctx.beginPath(); ctx.arc(cx,cy,R*.86,0,Math.PI*2); ctx.fill(); }
+      else if(shape==='disc'){ ctx.fillStyle=disc; ctx.beginPath(); ctx.arc(cx,cy,R*.86,0,Math.PI*2); ctx.fill(); }
       else if(shape==='ring'){ ctx.strokeStyle=ink; ctx.lineWidth=16; ctx.beginPath(); ctx.arc(cx,cy,R*.82,0,Math.PI*2); ctx.stroke(); }
       if(kind==='word'){
         const word=o.value('word'), m=mLines(h,word||' ',{font:'display',size:230,maxW:700});
-        h.text('word','Word',word,cx,cy-m.h/2,{font:'display',size:230,color:ink,maxW:700});
-        if(!word&&o.preview){ ctx.save(); ctx.fillStyle=dark?'rgba(255,255,255,.35)':'rgba(0,0,0,.25)'; ctx.font='800 54px "'+h.brand.fonts.body+'"'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('Type a word in Words',cx,cy); ctx.restore(); }
+        h.text('word','Word',word,cx,cy-m.h/2,{font:'display',size:230,color:fg,maxW:700});
+        if(!word&&o.preview){ ctx.save(); ctx.fillStyle=(filled?!h.isLight(ink):dark)?'rgba(255,255,255,.35)':'rgba(0,0,0,.25)'; ctx.font='800 54px "'+h.brand.fonts.body+'"'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('Type a word in Words',cx,cy); ctx.restore(); }
         h.text('sub','Small word','',0,0);
       } else if(kind==='emoji'){
         const s=560, id=o.value('emoji');
@@ -131,8 +144,8 @@ Studio.tool({
       } else {
         const id=o.value('icon'), sub=o.value('sub'), wt=+o.value('weight')||1.8;
         const s=sub?360:460, sm=sub?mLines(h,sub,{weight:'800',size:84,maxW:620}):{h:0}, gap=sub?36:0, top=cy-(s+gap+sm.h)/2;
-        h.block('icon','Icon',cx-s/2,top,s,s,(c,color)=>hlIcon(c,id,s/2,s/2,s,color||ink,wt),'shape');
-        h.text('sub','Small word',sub,cx,top+s+gap,{weight:'800',size:84,color:ink,maxW:620});
+        h.block('icon','Icon',cx-s/2,top,s,s,(c,color)=>hlIcon(c,id,s/2,s/2,s,color||fg,wt),'shape');
+        h.text('sub','Small word',sub,cx,top+s+gap,{weight:'800',size:84,color:fg,maxW:620});
         h.text('word','Word','',0,0);
       }
     }

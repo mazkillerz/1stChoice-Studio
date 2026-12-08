@@ -55,6 +55,18 @@ type: feature
 ![after](assets/whatsnew/3.7.0-laysearch-after.jpg)
 Board's **Layers** list now has a search field (an idea from Penpot). Type a layer's name, any words of a text layer, or a kind such as "text", "photo" or "rectangle": every match shows in one list, even inside groups, with the frame it sits in. Tap a result (or press Enter) to select it; Escape brings the full list back. Arabic words match too, with or without marks such as the shadda.
 
+Highlight covers: a Filled look and ten more icons.
+
+### Filled covers
+type: feature
+![before](assets/whatsnew/3.8.0-hl-before.jpg)
+![after](assets/whatsnew/3.8.0-hl-after.jpg)
+Highlight covers have a new choice under **Style → Behind the icon**: **Filled**. It draws a solid circle in the icon colour and the icon in the background colour on top, a bold look that stands out on a profile. It works for icons, words and the small word under an icon, and the colour pickers still change both.
+
+### Ten more icons
+type: feature
+New icons for Highlight covers: Ice, Cup, Drinks, Beans, Fresh, FAQ, Info, Orders, Night and Home. They sit at the end of the icon list (tap **More icons**). Covers you already made keep their icons.
+
 ## 3.2.0 · 8 Dec 2026
 Collage: clean rounded corners with no gap.
 

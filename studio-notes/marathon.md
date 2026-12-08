@@ -57,7 +57,7 @@ Owner's brief (8 Dec 2026): "a 50 session Improve Studio … go through basicall
 | 36 | 3.5.0 | Simplify | Plan page tidy | done |
 | 37 | 3.6.0 | Video | Video: templates / export polish | done |
 | 38 | 3.7.0 | Board | Board: a Penpot-style idea port (e.g. align/distribute, layer search) | done |
-| 39 | 3.8.0 | Highlight | Highlight covers: new icon set / style | todo |
+| 39 | 3.8.0 | Highlight | Highlight covers: new icon set / style | done |
 | 40 | 3.9.0 | Team | Review / comments polish | todo |
 | 41 | 3.10.0 | Simplify | Hub + Saved second pass | todo |
 | 42 | 3.11.0 | Search | Search inside designs' words / dates polish | todo |
@@ -72,6 +72,7 @@ Owner's brief (8 Dec 2026): "a 50 session Improve Studio … go through basicall
 
 ## Log
 (newest first; one line per session: version, what shipped, suite, merged?)
+- 3.8.0: Highlight Filled look (shape fill: ink disc, icon/word in ground colour) + 10 icons appended (34); suite hl-filled; simplify245 counts updated
 - 3.7.0: Board layer search (name, text words, kind words; flat results with frame; Enter/Escape); suite board-laysearch
 - 3.6.0: Video ready sheet Save cover picture (frame at playhead, 2x PNG with 1.5x/1x fallback, __videoCover); video.mjs checks
 - 3.5.0 Simplify: empty week has a hint, not 7 chips; Your numbers is one line until numbers exist (cal-wsum, kpis updated)

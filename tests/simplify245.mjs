@@ -18,11 +18,11 @@ for(const [w,h] of [[390,844],[360,740]]) for(const dark of [false,true]){ const
   /* Highlight */
   { const {ctx,pg}=await mk(w,h,dark); await pg.goto(BASE+'tools/highlight.html'); await pg.waitForTimeout(1500); await openStyle(pg);
     let g=await grid(pg,'icon');
-    ok(N+'Highlight: 8 icons shown, "More icons (16)"',g&&g.folded&&g.vis===8&&g.all===24&&g.more==='More icons (16)',g);
+    ok(N+'Highlight: 8 icons shown, "More icons (26)" (34 since 3.8.0)',g&&g.folded&&g.vis===8&&g.all===34&&g.more==="More icons (26)",g);
     ok(N+'Highlight: More is a 44px+ target',g&&g.moreH>=44,g);
     { const lim=w>=390?1200:1300; ok(N+'Highlight: Style sheet is shorter (under '+lim+'px)',(await sheetH(pg))<lim,await sheetH(pg)); }
     await pg.tap('#sh-style [data-segmore="icon"]'); await pg.waitForTimeout(200); g=await grid(pg,'icon');
-    ok(N+'Highlight: More shows all 24 and hides itself',g.vis===24&&!g.more&&!g.folded,g);
+    ok(N+'Highlight: More shows all 34 and hides itself',g.vis===34&&!g.more&&!g.folded,g);
     await pg.keyboard.press('Escape'); await pg.waitForTimeout(400);
     /* Product (every brand picture: cans first) and Emoji fold too */
     await openStyle(pg);
@@ -43,7 +43,7 @@ for(const [w,h] of [[390,844],[360,740]]) for(const dark of [false,true]){ const
     await pg.reload(); await pg.waitForTimeout(1500); await openStyle(pg);
     await pg.evaluate(()=>{ const v=document.querySelectorAll('#sh-style [data-seg="icon"] .seg')[12].dataset.v; Studio.debug.S.values.icon=v; Studio.debug.syncUI(); });
     await pg.waitForTimeout(150); g=await grid(pg,'icon');
-    ok(N+'Highlight: a chosen icon in the folded part opens the grid',g.vis===24&&g.sel,g);
+    ok(N+'Highlight: a chosen icon in the folded part opens the grid',g.vis===34&&g.sel,g);
     await ctx.close(); }
   /* Collage */
   { const {ctx,pg}=await mk(w,h,dark); await pg.goto(BASE+'tools/collage.html'); await pg.waitForTimeout(1500); await openStyle(pg);
