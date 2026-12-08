@@ -37,7 +37,7 @@ const MAP=[
   [/assets\/cloud\.js|tests\/fakecloud\.js|tools\/create\.js|assets\/studio\.js/,['same-name']],
   [/assets\/studio\.js|assets\/calendar\./,['post-now']],
   /* 2.11.0 reminders */
-  [/assets\/remind\.js|assets\/studio\.js|sw\.js/,['reminders']],
+  [/assets\/remind\.js|assets\/studio\.js|sw\.js/,['reminders','offline-tools']],
   /* round 3 (2.3.0) */
   [/assets\/teamassets\.|assets\/cutout-pro/,['teamassets','cutout-pro','cutout-pick']],[/tests\/fixtures\/cutout\/|tests\/cutout-pick/,['cutout-pick','cutout-pro']],[/assets\/ideas\./,['ideas','idea-pickday','ideas-thread','ideas-unread','voiceplay','r6-ideas','idea-make']],[/assets\/kpis\./,['kpis','kpi-pace','plantabs','instantplan']],[/assets\/cloud\.js|tests\/fakecloud\.js/,['teamassets','saveflow','idea-make','cloud-urlcache']],
   [/tools\/create\.js|tools\/video\.js|tools\/video-ui\.js|lab\/board-ui\.js|assets\/search\.js|assets\/welcome\.js/,['nav','saveflow']],
@@ -67,7 +67,7 @@ const MAP=[
   [/assets\/search\./,['search','polish71-search','create-search','tplteam','select-swipe','search-recent']],[/tools\/video-tl\.|tools\/video\.css/,['video-tip']],
   [/^tests\/goldens\//,['goldens']],[/tools\/create|^templates\//,['goldens','nd-templates','text-fill','create','create-search','tplfav','create-stickers','tplteam','create-render','create-fit','create-fixes']],
   [/changelog\.md|whatsnew/,['whatsnew','r6-whatsnew']],
-  [/sw\.js|manifest/,['share']],
+  [/sw\.js|manifest/,['share','offline-tools']],
   [/assets\/studio\.css/,['contrast','polish71-saved','polish71-bar','waiting-tag','simplify45','toolfix43']],[/\.css$/,['simplify45']],
   [/^lab\//,['lab','lab-pro','board-penpot','board-flex','board-stickers','board-touch','board-assets','board-flexwrap']],
   [/assets\/templates\.|brands\//,['templates','postpresets','tplfav','reels-hub','feedlayouts','tpl-peek']],

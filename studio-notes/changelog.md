@@ -13,6 +13,20 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 2.93.0 · 8 Dec 2026
+Offline: tools and drafts work with no signal, and updates don't download everything again.
+
+### Works with no connection
+type: improve
+- **Tools open offline with their example photos.** Home now quietly saves the brand's sample photos on your phone once, so Offer, Collage, Restock and the others open with their picture even with no signal.
+- **Your drafts open offline** from Continue editing, as before, and keep everything you typed.
+- **Video editor offline** starts a blank video (with a short note) instead of an error: the brand reels need a connection, your own clips and photos don't.
+
+### Updates are lighter
+type: improve
+after: whatsnew/2.93.0-update-after.jpg
+Before, every Studio update also threw away the pictures saved on your phone (tool pictures, sample photos, fonts, the cut-out tool's 15 MB model), so they all downloaded again. Now an update replaces only the code; pictures stay. When a new version arrives while Home is open, a note says **Studio has been updated** with a **Reload** button. Tool pages never interrupt you: they pick up the new version next time you open them. Toast buttons such as Undo and Reload are now a full 44 px tap.
+
 ## 2.92.0 · 8 Dec 2026
 Speed: less to download.
 

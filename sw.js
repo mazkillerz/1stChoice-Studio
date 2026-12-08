@@ -5,7 +5,7 @@
    - Supabase (sign-in, saved designs, team photos) is NEVER cached: those requests go straight to the network.
    - Share target (Android, installed app): photos shared from the gallery arrive as a POST to ./share-target; they wait in
      IndexedDB ('studio' › 'files' › 'studio:shared', the same store studio.js uses) and the hub opens a "pick a tool" sheet. */
-const VERSION='studio-v2-92-0';   // Studio 2.92.0
+const VERSION='studio-v2-93-0';   // Studio 2.93.0
 const SHELL=[
   './','index.html','manifest.webmanifest','whats-new.html','assets/whatsnew.css','assets/whatsnew.js','studio-notes/changelog.md',
   'assets/studio.css','assets/studio.js','assets/search.css','assets/search.js','assets/back.js','assets/templates.css','assets/templates.js','assets/batch.js','assets/stickers.js','assets/welcome.css','assets/welcome.js','assets/savecheck.js','assets/savecheck.css','assets/cloud.js','assets/config.js','assets/vendor/supabase.js',
@@ -25,8 +25,12 @@ const SHELL=[
 self.addEventListener('install',e=>{
   e.waitUntil(caches.open(VERSION).then(c=>Promise.all(SHELL.map(u=>c.add(new Request(u,{cache:'reload'})).catch(()=>{})))).then(()=>self.skipWaiting()));
 });
+/* 2.93.0: pictures, fonts, sounds and the cut-out model live in their own cache (MEDIA) that an update keeps. Before, every new version deleted
+   them with the old code, so after each update the phone downloaded every thumbnail, sample photo, font and the ~15 MB cut-out model again.
+   A picture that changes on the site is still refreshed: images are served from the cache and checked in the background. */
+const MEDIA='studio-media-1';
 self.addEventListener('activate',e=>{
-  e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==VERSION).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));
+  e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==VERSION&&k!==MEDIA).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));
 });
 const FONT_HOSTS=['fonts.googleapis.com','fonts.gstatic.com'];
 self.addEventListener('fetch',e=>{
@@ -58,7 +62,7 @@ async function networkFirst(req){
   }
 }
 async function cacheFirst(req,refresh){
-  const c=await caches.open(VERSION); const hit=await c.match(req);
+  const c=await caches.open(MEDIA); const hit=await c.match(req)||await (await caches.open(VERSION)).match(req);   // the install shell's icons are in VERSION
   const net=fetch(req).then(res=>{ if(res&&(res.ok||res.type==='opaque')) c.put(req,res.clone()); return res; }).catch(()=>null);
   if(hit){ if(refresh) net; return hit; }
   const res=await net; if(res) return res; return Response.error();

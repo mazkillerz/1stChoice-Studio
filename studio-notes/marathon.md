@@ -42,7 +42,7 @@ Owner's brief (8 Dec 2026): "a 50 session Improve Studio … go through basicall
 | 21 | 2.90.0 | Simplify | Create editor: shorter Add sheet, fewer taps for common edits | done |
 | 22 | 2.91.0 | Accessibility | Keyboard + screen reader pass on hub and tool pages | done |
 | 23 | 2.92.0 | Performance | Start-up and Saved speed: measure, cut the largest cost | done |
-| 24 | 2.93.0 | PWA | Offline: open tools and drafts with no connection; update prompt | todo |
+| 24 | 2.93.0 | PWA | Offline: open tools and drafts with no connection; update prompt | done |
 | 25 | 2.94.0 | Brand kit | Brand kit page: copy colours/hex, font samples, phrase search | todo |
 | 26 | 2.95.0 | Simplify | Tool sheets second pass (heights again) | todo |
 | 27 | 2.96.0 | Tools (team) | Restock: faster several-shops flow polish | todo |
@@ -72,6 +72,7 @@ Owner's brief (8 Dec 2026): "a 50 session Improve Studio … go through basicall
 
 ## Log
 (newest first; one line per session: version, what shipped, suite, merged?)
+- 2.93.0: media cache kept across updates (studio-media-1), sample photos warmed once (studio:warm:<brand>), Video blank offline, update toast with Reload on Home (controllerchange) + update check on return, toast button 44px. offline-tools 12/0 (real SW, temp _sw-test-next.js); share, reminders, hub-offline, drafts-queue, video, smoke green.
 - 2.92.0: start-up measured (hub 1.2 MB, 29 requests; studio.js 483 KB left as is, no build step); signed links kept on the device (studio:urls, 50 min, cleared on Sign out) so pictures are cached across pages; Home mark 76→3 KB. cloud-urlcache 9/0; cloud-api, home7-saved, saved-find, teamassets, smoke green.
 - 2.91.0: axe pass on hub + tools (combobox search, plan row aria-hidden, main landmarks, template card names, Create h1/stage/banner, Create sheet focus in/out, name focus colour, Video h1); a11y-pass 20/0; templates 80/0 updated; reels-hub 71/71; smoke 19/0. Video timeline nested-interactive → backlog #88.
 - 2.90.0: Create Add sheet 13,096→3,772 px (Recent row, folded brand groups, Show all); create-addfold 19/0; create-stickers 58/0 and r6-editor 21/0 updated; smoke 19/0.

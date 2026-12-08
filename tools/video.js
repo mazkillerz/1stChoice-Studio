@@ -665,7 +665,11 @@ async function start(){
     }
     await openProject(recipe,design,rec);
     if(!did&&!dr&&!q.get('new')&&!q.get('reel')&&!RENDER) offerResume();
-  }catch(err){ st.loadErr=String(err&&err.message||err); V.log('load',st.loadErr); console.error(err); showErr('The video could not be opened. Check your connection and try again. ('+st.loadErr+')'); if(q.get('debug')==='1'&&$('vdDbg').hidden) debugPanel(); }
+  }catch(err){
+    /* 2.93.0: offline with nothing of yours to open (no saved design, no draft), the brand's reels can't load their videos: start a blank video
+       instead of an error, so the team can still put their own clips and photos together. */
+    if(!navigator.onLine&&!q.get('design')&&!q.get('draft')&&!st.blankTried){ st.blankTried=true; try{ await openProject({v:2,kind:'video',brand:st.B.id,size:[1080,1920],fps:30,clips:[],texts:[],logos:[],audio:[],media:{}},null,null); $('vdErr').hidden=true; V.toast&&V.toast("You're offline, so this is a blank video. The brand reels need a connection."); return; }catch(_){ } }
+    st.loadErr=String(err&&err.message||err); V.log('load',st.loadErr); console.error(err); showErr('The video could not be opened. Check your connection and try again. ('+st.loadErr+')'); if(q.get('debug')==='1'&&$('vdDbg').hidden) debugPanel(); }
 }
 V.start=start;
 $('vdRetry').addEventListener('click',()=>{

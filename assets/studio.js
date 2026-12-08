@@ -13,11 +13,15 @@ const PHOTO_MAX_PX=12e6; // a photo is kept at full quality up to 12 megapixels 
 const LS_OK=(()=>{ try{ return 'letterSpacing' in document.createElement('canvas').getContext('2d'); }catch(_){ return false; } })();
 const PIN=new Path2D("M128 16a88.1 88.1 0 0 0-88 88c0 75.3 80 132.17 83.41 134.55a8 8 0 0 0 9.18 0C136 236.17 216 179.3 216 104a88.1 88.1 0 0 0-88-88Zm0 56a32 32 0 1 1-32 32a32 32 0 0 1 32-32Z");
 /* Studio's version: semantic (fix = 0.1.1, feature = 0.2.0). The What's New page (whats-new.html) shows the notes from studio-notes/changelog.md. */
-const VERSION='2.92.0';
+const VERSION='2.93.0';
 const ROOT=(document.currentScript&&document.currentScript.src)?document.currentScript.src.replace(/assets\/studio\.js.*$/,''):'../';
 const BRANDS={};
 /* installable app: the service worker caches the app shell (never Supabase calls) */
-if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)) window.addEventListener('load',()=>{ navigator.serviceWorker.register(ROOT+'sw.js',{updateViaCache:'none'}).then(r=>{ try{ r.update(); }catch(_){} }).catch(()=>{}); });   /* 2.5.2: the newest sw.js every visit */
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){ window.addEventListener('load',()=>{ navigator.serviceWorker.register(ROOT+'sw.js',{updateViaCache:'none'}).then(r=>{ try{ r.update(); }catch(_){}
+    /* 2.93.0: a page left open (an installed app in the background) checks for a new version when it comes back, at most every 30 minutes */
+    let at=Date.now(); document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&Date.now()-at>30*60e3){ at=Date.now(); try{ r.update(); }catch(_){} } }); }).catch(()=>{}); });   /* 2.5.2: the newest sw.js every visit */
+  /* 2.93.0: a new version took over while this page was open (not the first install): pages that listen (Home) offer a Reload */
+  const hadSW=!!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange',()=>{ if(hadSW) window.dispatchEvent(new CustomEvent('studio:updated')); }); }
 let installEvt=null; window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); installEvt=e; document.dispatchEvent(new Event('studio:installable')); });
 const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 let BRAND=null, LOGO=null, LOGO_LIGHT=null;
@@ -3019,10 +3023,11 @@ async function home(){
   let sel=null, shown=[];   // sel: the designs ticked in select mode (null = not selecting); shown: the Saved page's list right now
   const urls={}, urlAt={}, toolName=t=>(TOOLS[t]||{}).title||t, colName=id=>(cols.find(c=>c.id===id)||{}).name||'';
   const reduce=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const hubToast=(msg,undo,label)=>{   /* label: the button's word (default Undo; 2.88.0) */
+  const hubToast=(msg,undo,label,ms)=>{   /* label: the button's word (default Undo; 2.88.0); ms: how long it stays (default 5 s; 2.93.0) */
     let t=document.getElementById('hubToast'); if(!t){ t=document.createElement('div'); t.id='hubToast'; t.className='toast'; t.setAttribute('role','status'); document.body.appendChild(t); }
     t.innerHTML=`<span>${esc(msg)}</span>${undo?'<button type="button" class="toast-btn">'+esc(label||'Undo')+'</button>':''}`; t.hidden=false; t.style.pointerEvents='auto';
-    clearTimeout(t._h); t._h=setTimeout(()=>{ t.hidden=true; },5000); if(undo) t.querySelector('button').onclick=()=>{ t.hidden=true; undo(); }; };
+    clearTimeout(t._h); t._h=setTimeout(()=>{ t.hidden=true; },ms||5000); if(undo) t.querySelector('button').onclick=()=>{ t.hidden=true; undo(); }; };
+  window.addEventListener('studio:updated',()=>hubToast('Studio has been updated.',()=>location.reload(),'Reload',15000));   /* 2.93.0 */
   /* Your tools: only the tools pinned on this device, each a compact row with a small real preview; every tool is in All tools */
   const toolThumb=id=>`${ROOT}assets/thumbs/${B.id}/${id}-sm.jpg`;
   const thumbImg0=id=>`<img alt="" loading="lazy" decoding="async" src="${toolThumb(id)}" onerror="this.onerror=null;this.src='${ROOT}assets/thumbs/${B.id}/${id}.jpg'">`;
@@ -4233,6 +4238,13 @@ async function home(){
   loadSaved();
   /* 2.18.0: the Plan page's code loads in the background once Home is up, so Calendar / Ideas / Goals open at once */
   setTimeout(()=>{ (window.requestIdleCallback||(f=>setTimeout(f,0)))(()=>{ ['calendar','ideas','kpis'].forEach(n=>lazy(n,{css:1}).catch(()=>{})); },{timeout:4000}); },2500);
+  /* 2.93.0 offline: once per device (and again when the list changes), the brand's sample photos are fetched quietly while Home is idle, so every
+     tool opens with its example picture with no connection. The service worker keeps them in its media cache, which updates no longer clear.
+     Skipped with Data Saver on, offline, or before the service worker controls the page. localStorage studio:warm:<brand> = the list. */
+  setTimeout(()=>{ try{ const sw=navigator.serviceWorker&&navigator.serviceWorker.controller, save=navigator.connection&&navigator.connection.saveData; if(!sw||save||!navigator.onLine) return;
+    const list=[...new Set(Object.values(B.samples||{}).flat())].sort(), sig=list.join(','), key='studio:warm:'+B.id; if(!list.length||localStorage.getItem(key)===sig) return;
+    (window.requestIdleCallback||(f=>setTimeout(f,0)))(async()=>{ let ok=0; for(const n of list){ try{ const r=await fetch(B.base+'samples/'+n+'.jpg',{priority:'low'}); if(r.ok) ok++; }catch(_){ } }
+      if(ok===list.length) try{ localStorage.setItem(key,sig); }catch(_){} },{timeout:8000}); }catch(_){} },6000);
   calReady=true; calHome(); if(calPend){ const v=curView(); if(v==='calendar') showCalendar(); else if(v==='ideas') showIdeas(); else if(v==='goals') showGoals(); }
 }
 
