@@ -362,6 +362,7 @@ body.sheet-open .cta-photo{display:none}
 /* ---------- reduced motion: no sliding, no scaling ---------- */
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;transition-delay:0s!important;scroll-behavior:auto!important}
+  ::backdrop{animation:none!important;transition:none!important}   /* 3.16.0: the dimmed page behind a dialog faded in even with reduce motion */
   :is(.btn,.mini,.chip,.seg,.tab,.icon-btn,.card,.asset-tile,.slot,.lyr-pick,.done,.back):active{transform:none!important}
 }
 
@@ -421,7 +422,7 @@ input[type=date]:disabled{opacity:.5}
 .ttxt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
 .ttxt b{font:600 var(--fs-l) var(--sans);display:flex;align-items:center;gap:6px}
 .ttxt span{color:var(--muted);font-size:var(--fs-s);line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.ttxt .tag{font:600 10px var(--sans);font-style:normal;background:var(--accent);color:var(--on-accent);padding:2px 7px;border-radius:var(--r-pill)}
+.ttxt .tag{font:600 11px var(--sans);font-style:normal;background:var(--accent);color:var(--on-accent);padding:2px 7px;border-radius:var(--r-pill)}
 .chev{color:var(--muted);flex:none;display:flex}
 [dir=rtl] .chev{transform:scaleX(-1)}
 .toast-btn{margin-inline-start:10px;background:color-mix(in srgb,currentColor 16%,transparent);border:0;border-radius:var(--r-pill);color:inherit;font:600 var(--fs-m) var(--sans);text-decoration:none;cursor:pointer;min-height:44px;padding:0 14px}   /* Undo: a small pill, not an underlined link (1.15.0) */
@@ -537,7 +538,7 @@ html,body{background:var(--bg)}
 .strip::-webkit-scrollbar{display:none}
 .sthumb{position:relative;flex:none;width:44px;padding:0;border:2px solid transparent;border-radius:9px;background:none;cursor:pointer;line-height:0;transition:transform .15s var(--ease),border-color .15s,box-shadow .15s;touch-action:pan-x;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 .sthumb canvas{width:100%;height:auto;border-radius:7px;display:block;box-shadow:0 0 0 1px var(--line)}
-.sthumb span{position:absolute;bottom:-7px;left:50%;transform:translateX(-50%);min-width:18px;height:16px;padding:0 4px;border-radius:8px;background:var(--surface);color:var(--muted);font:600 10px/16px var(--sans);box-shadow:0 0 0 1px var(--line)}
+.sthumb span{position:absolute;bottom:-7px;left:50%;transform:translateX(-50%);min-width:18px;height:16px;padding:0 4px;border-radius:8px;background:var(--surface);color:var(--muted);font:600 11px/16px var(--sans);box-shadow:0 0 0 1px var(--line)}
 .sthumb[aria-current="true"]{border-color:var(--accent)}
 .sthumb[aria-current="true"] span{background:var(--accent);color:var(--on-accent);box-shadow:none}
 .sthumb.lift{transform:scale(1.08);box-shadow:var(--shadow);z-index:2}
@@ -692,7 +693,7 @@ html,body{background:var(--bg)}
 .cr-rec .th{display:block;width:100%;aspect-ratio:9/16;border-radius:12px;background:var(--surface-2);border:1px solid var(--line);overflow:hidden;position:relative}
 .cr-rec .th.post{aspect-ratio:4/5}.cr-rec .th.square{aspect-ratio:1}
 .cr-rec .th img{width:100%;height:100%;object-fit:cover;display:block}
-.cr-rec .th .n{position:absolute;top:6px;inset-inline-end:6px;background:rgba(0,0,0,.6);color:#fff;font:600 10.5px var(--sans);border-radius:999px;padding:2px 7px}
+.cr-rec .th .n{position:absolute;top:6px;inset-inline-end:6px;background:rgba(0,0,0,.6);color:#fff;font:600 11px var(--sans);border-radius:999px;padding:2px 7px}
 .cr-rec .nm{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #crRecent[hidden]{display:none}
 @media (max-width:360px){.cr-recent .cr-rec:nth-child(n+3){display:none}}   /* two columns there: one row */
@@ -884,7 +885,7 @@ body.us-open .fab{display:none}
 .fi-txt b{font:600 var(--fs-l) var(--sans)}
 .fi-txt span{font-size:var(--fs-s);color:var(--muted)}
 .fab-sep{height:1px;background:var(--line);margin:6px 12px}
-.fi-tag{font:600 10px/1 var(--sans);font-style:normal;vertical-align:2px;margin-inline-start:6px;padding:3px 7px;border-radius:var(--r-pill);background:color-mix(in srgb,var(--accent) 14%,var(--surface));color:var(--accent)}
+.fi-tag{font:600 11px/1 var(--sans);font-style:normal;vertical-align:2px;margin-inline-start:6px;padding:3px 7px;border-radius:var(--r-pill);background:color-mix(in srgb,var(--accent) 14%,var(--surface));color:var(--accent)}
 button.fab-item{border:0;background:none;font:inherit;text-align:start;width:100%}
 .dlg.share-dlg:focus{outline:none}
 .share-head{display:flex;align-items:center;gap:12px;padding:8px 10px 10px}
@@ -920,7 +921,7 @@ button.fab-item{border:0;background:none;font:inherit;text-align:start;width:100
 .sv-open{display:flex;flex-direction:column;gap:7px;text-decoration:none;color:inherit;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;border-radius:16px}
 .sv-thumb{position:relative;display:block;aspect-ratio:9/16;border-radius:16px;overflow:hidden;background:var(--chip);box-shadow:0 0 0 1px color-mix(in srgb,var(--line) 75%,transparent),var(--shadow-1);transition:transform .42s var(--spring),box-shadow .25s}
 .sv-thumb img{width:100%;height:100%;object-fit:contain;display:block;-webkit-touch-callout:none;pointer-events:none}
-.sv-thumb em{position:absolute;top:7px;inset-inline-start:7px;font:600 10.5px/1 var(--sans);font-style:normal;background:var(--accent);color:var(--on-accent);padding:5px 8px;border-radius:var(--r-pill);box-shadow:var(--glow)}
+.sv-thumb em{position:absolute;top:7px;inset-inline-start:7px;font:600 11px/1 var(--sans);font-style:normal;background:var(--accent);color:var(--on-accent);padding:5px 8px;border-radius:var(--r-pill);box-shadow:var(--glow)}
 .sv-open:active .sv-thumb{transform:scale(.96);transition-duration:.12s}
 .sv-open.pressing .sv-thumb{transform:scale(.92);transition:transform .48s cubic-bezier(.3,0,.4,1),box-shadow .48s;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 55%,transparent),var(--shadow-2)}
 @media (hover:hover){.sv-open:hover .sv-thumb{transform:translateY(-3px);box-shadow:0 0 0 1px color-mix(in srgb,var(--line) 75%,transparent),var(--shadow-2)}}

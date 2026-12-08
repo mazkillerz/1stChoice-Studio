@@ -13,6 +13,17 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 3.16.0 · 8 Dec 2026
+Easier on the eyes: reduce motion, zoom and small text checked everywhere.
+
+### Calmer with "Reduce motion"
+type: fix
+If your phone has **Reduce motion** on, Studio already stopped its slides and pops, but the dimmed background behind a pop-up still faded in (Board showed it). Now nothing moves there either. A new check opens every main screen with Reduce motion on and makes sure nothing slides, spins or loops.
+
+### Bigger small text
+type: improve
+The smallest labels were 10px: the slide numbers under Carousel's filmstrip, the times on Video's timeline, Create's size lines (1080×1920) and the little tags on cards. They're now at least 11px, so they're easier to read. Every main screen is also checked at 320px wide (a phone with zoom turned up) so nothing runs off the side.
+
 ## 3.15.0 · 8 Dec 2026
 Create and Video: tidier sheets and handles.
 
