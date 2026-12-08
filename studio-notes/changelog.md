@@ -13,48 +13,18 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
-Create: text effects for words.
+## 3.9.0 · 8 Dec 2026
+Reviews: go straight to the next design, and say what to change.
 
-### Shadow, Outline and Glow for text
-type: feature
-![before](assets/whatsnew/3.3.0-textfx-before.jpg)
-![after](assets/whatsnew/3.3.0-textfx-after.jpg)
-In Create, select some words and open **Font**: a new **Effect** row offers None, Shadow, Outline and Glow. Shadow adds a soft drop shadow, Outline draws a clean edge in the colour that stands out from the words, and Glow adds a soft light in the words' own colour. Each one is sized from the text, so it grows when the text grows and follows a new colour. Effects are kept in the design, undo in one step, and go with a saved text style.
-
-Saved: move designs between collections in one go.
-
-### Move to another collection
-type: feature
-![before](assets/whatsnew/3.4.0-move-before.jpg)
-![after](assets/whatsnew/3.4.0-move-after.jpg)
-In Saved, open a collection, tap **Select**, tick some designs and tap **Collection**: a new **Move** switch takes them out of the collection you're in while it adds them to the new one, so there is no second step with Take out. The collection you're in is no longer offered as a choice, and when there is only one other collection it is picked for you. Studio remembers the Move switch on your phone.
-
-### A tidier select bar
+### Review the next design straight away
 type: improve
-The icons in the select bar now sit on one line, even when **Save pictures** takes two lines on a small phone.
+When the owner reviews from **N waiting for your review**, tapping **Approve** or **Ask for changes** now opens the next design that is waiting, instead of going back to the list. The top of each one says how many are left after it ("2 more waiting after this one", "The last one waiting"). When none is left, the list shows that you are all caught up.
 
-Plan: less to read when there's nothing there yet.
-
-### A calmer empty Plan page
+### Ask for changes says what to change
 type: improve
-![before](assets/whatsnew/3.5.0-plan-before.jpg)
-![after](assets/whatsnew/3.5.0-plan-after.jpg)
-Two places on Plan said the same thing twice. In **Calendar**, a week with nothing planned no longer shows a row of day chips over the days (each day's own **+** does the same); it now just says "Tap + on a day to plan a post". In **Goals**, "Your numbers" shows one short line until you add numbers, instead of four empty tiles with dashes.
+**Ask for changes** now goes with a note. Whatever is typed in the note box is posted with it (on the spot you tapped, if you chose one), so the person who sent it knows what to do. If there is no note yet, Studio asks you to write one first.
 
-Video: save a cover picture with your video.
-
-### Cover picture for Instagram
-type: feature
-When your video is ready, a new **Save cover picture** button saves the frame under the playhead as a picture, at full Studio quality (2160×3840 PNG). Instagram asks for a cover when you post a reel; pick "Add from camera roll" and choose it. The button shows which moment it takes (for example "frame at 0:03"); move the playhead before saving to choose another one.
-
-Board: search your layers.
-
-### Search layers
-type: feature
-![before](assets/whatsnew/3.7.0-laysearch-before.jpg)
-![after](assets/whatsnew/3.7.0-laysearch-after.jpg)
-Board's **Layers** list now has a search field (an idea from Penpot). Type a layer's name, any words of a text layer, or a kind such as "text", "photo" or "rectangle": every match shows in one list, even inside groups, with the frame it sits in. Tap a result (or press Enter) to select it; Escape brings the full list back. Arabic words match too, with or without marks such as the shadda.
-
+## 3.8.0 · 8 Dec 2026
 Highlight covers: a Filled look and ten more icons.
 
 ### Filled covers
@@ -67,15 +37,52 @@ Highlight covers have a new choice under **Style → Behind the icon**: **Filled
 type: feature
 New icons for Highlight covers: Ice, Cup, Drinks, Beans, Fresh, FAQ, Info, Orders, Night and Home. They sit at the end of the icon list (tap **More icons**). Covers you already made keep their icons.
 
-Reviews: go straight to the next design, and say what to change.
+## 3.7.0 · 8 Dec 2026
+Board: search your layers.
 
-### Review the next design straight away
-type: improve
-When the owner reviews from **N waiting for your review**, tapping **Approve** or **Ask for changes** now opens the next design that is waiting, instead of going back to the list. The top of each one says how many are left after it ("2 more waiting after this one", "The last one waiting"). When none is left, the list shows that you are all caught up.
+### Search layers
+type: feature
+![before](assets/whatsnew/3.7.0-laysearch-before.jpg)
+![after](assets/whatsnew/3.7.0-laysearch-after.jpg)
+Board's **Layers** list now has a search field (an idea from Penpot). Type a layer's name, any words of a text layer, or a kind such as "text", "photo" or "rectangle": every match shows in one list, even inside groups, with the frame it sits in. Tap a result (or press Enter) to select it; Escape brings the full list back. Arabic words match too, with or without marks such as the shadda.
 
-### Ask for changes says what to change
+## 3.6.0 · 8 Dec 2026
+Video: save a cover picture with your video.
+
+### Cover picture for Instagram
+type: feature
+When your video is ready, a new **Save cover picture** button saves the frame under the playhead as a picture, at full Studio quality (2160×3840 PNG). Instagram asks for a cover when you post a reel; pick "Add from camera roll" and choose it. The button shows which moment it takes (for example "frame at 0:03"); move the playhead before saving to choose another one.
+
+## 3.5.0 · 8 Dec 2026
+Plan: less to read when there's nothing there yet.
+
+### A calmer empty Plan page
 type: improve
-**Ask for changes** now goes with a note. Whatever is typed in the note box is posted with it (on the spot you tapped, if you chose one), so the person who sent it knows what to do. If there is no note yet, Studio asks you to write one first.
+![before](assets/whatsnew/3.5.0-plan-before.jpg)
+![after](assets/whatsnew/3.5.0-plan-after.jpg)
+Two places on Plan said the same thing twice. In **Calendar**, a week with nothing planned no longer shows a row of day chips over the days (each day's own **+** does the same); it now just says "Tap + on a day to plan a post". In **Goals**, "Your numbers" shows one short line until you add numbers, instead of four empty tiles with dashes.
+
+## 3.4.0 · 8 Dec 2026
+Saved: move designs between collections in one go.
+
+### Move to another collection
+type: feature
+![before](assets/whatsnew/3.4.0-move-before.jpg)
+![after](assets/whatsnew/3.4.0-move-after.jpg)
+In Saved, open a collection, tap **Select**, tick some designs and tap **Collection**: a new **Move** switch takes them out of the collection you're in while it adds them to the new one, so there is no second step with Take out. The collection you're in is no longer offered as a choice, and when there is only one other collection it is picked for you. Studio remembers the Move switch on your phone.
+
+### A tidier select bar
+type: improve
+The icons in the select bar now sit on one line, even when **Save pictures** takes two lines on a small phone.
+
+## 3.3.0 · 8 Dec 2026
+Create: text effects for words.
+
+### Shadow, Outline and Glow for text
+type: feature
+![before](assets/whatsnew/3.3.0-textfx-before.jpg)
+![after](assets/whatsnew/3.3.0-textfx-after.jpg)
+In Create, select some words and open **Font**: a new **Effect** row offers None, Shadow, Outline and Glow. Shadow adds a soft drop shadow, Outline draws a clean edge in the colour that stands out from the words, and Glow adds a soft light in the words' own colour. Each one is sized from the text, so it grows when the text grows and follows a new colour. Effects are kept in the design, undo in one step, and go with a saved text style.
 
 ## 3.2.0 · 8 Dec 2026
 Collage: clean rounded corners with no gap.

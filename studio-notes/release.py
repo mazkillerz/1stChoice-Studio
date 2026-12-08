@@ -6,6 +6,9 @@ import sys, re, datetime
 v, entry = sys.argv[1], sys.argv[2]
 d = datetime.date.today(); date = f"{d.day} {d.strftime('%b')} {d.year}"
 e = open(entry).read().replace('{date}', date).strip() + '\n\n'
+# 3.9.0: an entry without its '## <version> · <date>' heading would land in the hidden intro (3.3.0–3.9.0 did): add it
+if not e.startswith('## '): e = f'## {v} · {date}\n' + e
+if not e.startswith(f'## {v} '): sys.exit(f'Not released: the entry starts with a heading for another version ({e.splitlines()[0]}).')
 # 2.99.0: the entry must use the page's own format (six cards once showed "before: whatsnew/x.jpg" as text)
 bad = [l for l in e.splitlines() if re.match(r'^(before|after):', l, re.I)] + [l for l in e.splitlines() if re.match(r'^type:', l, re.I) and l.split(':', 1)[1].strip().lower() not in ('feature', 'improve', 'fix')]
 for l in e.splitlines():
