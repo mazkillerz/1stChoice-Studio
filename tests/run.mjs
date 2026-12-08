@@ -69,7 +69,7 @@ const MAP=[
   [/sw\.js|manifest/,['share']],
   [/assets\/studio\.css/,['contrast','polish71-saved','polish71-bar','waiting-tag','simplify45','toolfix43']],[/\.css$/,['simplify45']],
   [/^lab\//,['lab','lab-pro','board-penpot','board-flex','board-stickers','board-touch','board-assets','board-flexwrap']],
-  [/assets\/templates\.|brands\//,['templates','postpresets','tplfav','reels-hub','feedlayouts']],
+  [/assets\/templates\.|brands\//,['templates','postpresets','tplfav','reels-hub','feedlayouts','tpl-peek']],
   [/tools\/create-templates|assets\/search\./,['postpresets','feedlayouts','create-fit']],
   [/assets\/welcome\./,['welcome']],
   [/assets\/brandkit\./,['brandpage','brandkit']],   // brandpage
@@ -100,7 +100,7 @@ if(names[0]==='--all'){ const sk=[...SKIP,...TWINS];
   names=fs.readdirSync(new URL('.',import.meta.url)).filter(f=>/\.mjs$/.test(f)&&!f.startsWith('_')).map(f=>f.slice(0,-4)).filter(n=>!sk.includes(n)).sort();
   names.forEach(n=>why[n]='all'); }
 const TOOL_SUITES=['save-ios','nav','idea-draft','igframe','simplify250','simplify255','simplify270','simplify275','autolight','hl-profile','hl-names','saveflow','teamassets','rules','captions','components','full','v5','polish','queue','queue-keep','copystyle','batch','home7-save','stickers','emoji-stickers','flip','simplify15','batch-saved','textstyles','brandkit','backgrounds','draft-pictures','simplify30','simplify40','font-ready','team-retry','toolfix43','drafts-queue','goldens','saved-versions','resave','tokens','lastlayout','pagedlayout'],
-      HUB_SUITES=['nav','idea-make','idea-draft','plantabs','search-plan','today-fresh','simplify215','ideas','ideas-unread','kpis','calpick','calendar','calspeed','ideas-thread','post-now','feed','review','captions','phrasebook','packs','hub-offline','hub-fixes','drafts-queue','home7-hub','home7-saved','pins','pinorder','fresh','peek','select','extra','cardnames','search','queue-keep','alltools-cam','simplify','quickpages','waiting-tag','simplify15','tplfav','batch-saved','brandkit','draft-pictures','saved-find','saved-sections','search-recent','reels-hub','simplify30','continue-clear','tplteam','simplify35','create-render','select-swipe','flags','who','reminders','brandpage'];
+      HUB_SUITES=['nav','idea-make','idea-draft','plantabs','search-plan','today-fresh','simplify215','ideas','ideas-unread','kpis','calpick','calendar','calspeed','ideas-thread','post-now','feed','review','captions','phrasebook','packs','hub-offline','hub-fixes','drafts-queue','home7-hub','home7-saved','pins','pinorder','fresh','peek','select','extra','cardnames','search','queue-keep','alltools-cam','simplify','quickpages','waiting-tag','simplify15','tplfav','batch-saved','brandkit','draft-pictures','saved-find','saved-sections','search-recent','tpl-peek','reels-hub','simplify30','continue-clear','tplteam','simplify35','create-render','select-swipe','flags','who','reminders','brandpage'];
 const sh=c=>execSync(c,{encoding:'utf8',stdio:['ignore','pipe','ignore']});
 const add=(set,list,r)=>expand(list).forEach(x=>{ if(!set.has(x)){ set.add(x); why[x]=r; } });
 /* the part of studio.js a set of changed lines falls in: tool(), home(), the VERSION line, or anything else */

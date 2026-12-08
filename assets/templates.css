@@ -138,3 +138,7 @@
 .tp-vid svg{width:14px;height:14px;display:block;margin-left:2px}
 .tp-mini .tp-vid{width:22px;height:22px;inset-inline-end:6px;bottom:6px}
 .tp-mini .tp-vid svg{width:11px;height:11px}
+
+/* 2.83.0: "See all N <category>" under the first cards of a category in All */
+.tp-see{display:flex;width:100%;min-height:var(--tap);justify-content:center;align-items:center;gap:.3em;margin-top:var(--sp-3)}
+.tp-seec{font-weight:400;color:var(--muted)}

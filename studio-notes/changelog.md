@@ -13,6 +13,15 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 2.83.0 · 8 Dec 2026
+Templates: a shorter first view.
+
+### Templates opens with a taste of each kind
+type: improve
+The Templates page used to list all 116 templates one after another, a very long scroll. Now **All** shows the first four of each kind, with a **See all 29 National Day** button under them that opens just that kind. Back brings you to the same place in All. Small kinds (five or fewer) still show everything, and Favourites and Recently used stay on top.
+![before](assets/whatsnew/2.83.0-peek-before.jpg)
+![after](assets/whatsnew/2.83.0-peek-after.jpg)
+
 ## 2.82.0 · 8 Dec 2026
 Board: flex stacks can wrap and fill the width.
 

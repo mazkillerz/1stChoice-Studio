@@ -90,6 +90,7 @@ function make(o){
   }
   const emptyHtml=()=>`<div class="tp-empty"><span class="tp-ei" aria-hidden="true">${ic('template')}</span><p>No templates here yet.</p></div>`;
   const skeleton=()=>`<ul class="tp-grid" aria-hidden="true">${'<li class="tp-li"><span class="tp-frame tp-story tp-wait"></span><span class="tp-tx"><span class="tp-bone"></span><span class="tp-bone short"></span></span></li>'.repeat(6)}</ul>`;
+  const PEEK=4;   // 2.83.0: cards per category in All (two rows)
   const sec=(c,list,body,noCount)=>`<section class="tp-sec" data-cat="${esc(c.id)}"><h2 class="tp-h"><span>${esc(c.label)}</span>${list.length&&!noCount?`<span class="tp-n">${list.length}</span>`:''}</h2>${body}</section>`;
 
   function drawChips(){
@@ -112,7 +113,9 @@ function make(o){
         if(rl.length) html+=sec({id:'recent',label:'Recently used'},rl,recentRow(rl),true);
       }
       groups.forEach(({c,list})=>{
-        if(list.length) html+=sec(c,list,grid(list));
+        /* 2.83.0: All shows the first PEEK of each category; "See all" opens the category (Back returns here) */
+        if(list.length>PEEK+1&&valid(c.id)) html+=sec(c,list,grid(list.slice(0,PEEK))+`<button type="button" class="mini tp-see" data-see="${esc(c.id)}">See all ${list.length} <span class="tp-seec">${esc(c.label)}</span></button>`);
+        else if(list.length) html+=sec(c,list,grid(list));
         else if(c.id==='team'){ const n=note(); if(n) html+=sec(c,list,noteHtml(n)); }
       });
       if(!data.length) html=emptyHtml()+html;   // nothing at all yet: say so, then the Team note if there is one
@@ -194,6 +197,7 @@ function make(o){
     const t=e.target; if(!t.closest) return;
     if(t.closest('.tp-back')){ hap('tick'); try{ o.onBack&&o.onBack(); }catch(err){ console.error(err); } return; }
     const chip=t.closest('.tp-chip'); if(chip){ hap('tick'); pick(chip.dataset.id); return; }
+    const see=t.closest('.tp-see'); if(see){ hap('tick'); pick(see.dataset.see); return; }
     if(t.closest('.tp-na')){ if(noteAct){ hap('tick'); try{ noteAct.run(); }catch(err){ console.error(err); } } return; }
     const st=t.closest('.tp-star'); if(st){ e.preventDefault(); toggleFav(st.dataset.fav,st); return; }
     const a=t.closest('.tp-card'); if(!a) return;
