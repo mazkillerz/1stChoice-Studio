@@ -87,7 +87,7 @@ for(const vp of [{name:'phone',width:390,height:844,touch:true},{name:'desktop',
     await part('color'); await pg.waitForTimeout(200);
     const sw=await pg.evaluate(()=>[...document.querySelectorAll('#inspColors [data-pal="col"] .sw-btn[data-c]:not(.sw-recent)')].map(x=>x.dataset.c).filter(c=>c&&c!=='none'));
     const pick=sw.find(c=>c.toUpperCase()!==(x.color||'').toUpperCase());
-    await pg.locator(`#inspColors .sw-btn[data-c="${pick}"]`).scrollIntoViewIfNeeded(); await tap(`#inspColors .sw-btn[data-c="${pick}"]`); await pg.waitForTimeout(300);
+    await pg.evaluate(()=>document.querySelector('#inspColors [data-palmore]')?.click()); await pg.waitForTimeout(150); await pg.locator(`#inspColors .sw-btn[data-c="${pick}"]`).scrollIntoViewIfNeeded(); await tap(`#inspColors .sw-btn[data-c="${pick}"]`); await pg.waitForTimeout(300);
     const c1=(await lay(id)).color||(await ext(id)).color;
     ok(N+'a brand colour recolours it',!!pick&&String(c1).toUpperCase()===pick.toUpperCase(),{pick,c1,brand:sw});
     const pressed=await pg.evaluate(()=>{ const on=document.querySelector('#inspColors .sw-btn[aria-pressed="true"]'), off=document.querySelector('#inspColors .sw-btn[aria-pressed="false"][data-c]'); return on&&off&&getComputedStyle(on).boxShadow!==getComputedStyle(off).boxShadow; });
@@ -97,7 +97,7 @@ for(const vp of [{name:'phone',width:390,height:844,touch:true},{name:'desktop',
     const c2=(await lay(id)).color||(await ext(id)).color;
     ok(N+'Undo brings the old colour back',String(c2).toUpperCase()!==pick.toUpperCase(),{c2,pick});
     if(await sel()!==id){ const q=await box(id); if(vp.touch) await pg.touchscreen.tap(q.cx,q.cy); else await pg.mouse.click(q.cx,q.cy); await pg.waitForTimeout(400); }
-    await part('color'); await pg.locator('#inspColors [data-chex]').scrollIntoViewIfNeeded(); await pg.locator('#inspColors [data-chex]').fill(GREEN); await pg.waitForTimeout(300);
+    await part('color'); await pg.evaluate(()=>document.querySelector('#inspColors [data-palmore]')?.click()); await pg.waitForTimeout(150); await pg.locator('#inspColors [data-chex]').scrollIntoViewIfNeeded(); await pg.locator('#inspColors [data-chex]').fill(GREEN); await pg.waitForTimeout(300);
     const c3=(await lay(id)).color||(await ext(id)).color; ok(N+'a custom colour (hex) recolours it',String(c3).toUpperCase()===GREEN,c3);
     /* opacity */
     await part(await pg.evaluate(()=>document.getElementById('inspOp').closest('[data-part]')?.dataset.part||'size')); const op=pg.locator('#inspOp'); if(await op.count()){ await op.scrollIntoViewIfNeeded(); await op.fill('0.5'); await pg.waitForTimeout(250); }

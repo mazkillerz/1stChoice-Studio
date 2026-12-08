@@ -13,6 +13,15 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 2.75.0 · 8 Dec 2026
+Simplify: a bigger preview while you change a colour.
+
+### Layer colours fold to one row
+type: improve
+Tap a word, button or shape → Colour now shows Auto, five colours and ⋯ on one row, like the Style sheets since 2.50.0; ⋯ opens the rest, your recent colours, the colour wheel and #hex. A colour you picked further down always stays in view, and the row stays open while you type a #hex. The panel is one row shorter, so the design above it is about 55 px taller on a phone. Taps for the first five colours are the same.
+![before](assets/whatsnew/2.75.0-inspcol-before.jpg)
+![after](assets/whatsnew/2.75.0-inspcol-after.jpg)
+
 ## 2.74.0 · 8 Dec 2026
 Create: Instagram's story frame over your story.
 

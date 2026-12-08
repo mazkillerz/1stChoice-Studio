@@ -61,7 +61,7 @@ const pal=await pg.evaluate(()=>[...document.querySelectorAll('#inspColors [data
 ok('inspector offers the brand palette in order',pal.join(',').includes('White,Ink,Grey,Panel,Cream,Brown,Blob,Gold,Passion yellow,Passion berry'),pal.join(','));
 await pg.evaluate(()=>document.querySelector('#inspColors [data-c="#BE2C5C"]').click()); await wait(100);
 ok('a palette colour applies',await pg.evaluate(()=>Studio.debug.S.layers[Studio.debug.S.sel].color==='#BE2C5C'));
-await pg.evaluate(()=>document.querySelector('.itab[data-part="color"]').click()); await wait(100); await pg.fill('#inspColors [data-chex]','#12ab34'); await wait(100);
+await pg.evaluate(()=>document.querySelector('.itab[data-part="color"]').click()); await wait(100); await pg.evaluate(()=>document.querySelector('#inspColors [data-palmore]')?.click()); await wait(100); await pg.fill('#inspColors [data-chex]','#12ab34'); await wait(100);
 ok('a custom hex applies',await pg.evaluate(()=>Studio.debug.S.layers[Studio.debug.S.sel].color==='#12AB34'));
 /* shapes: panel with outline, corners and opacity */
 await pg.goto(BASE+'tools/new-place.html'); await wait(1200);

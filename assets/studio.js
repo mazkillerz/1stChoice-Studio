@@ -13,7 +13,7 @@ const PHOTO_MAX_PX=12e6; // a photo is kept at full quality up to 12 megapixels 
 const LS_OK=(()=>{ try{ return 'letterSpacing' in document.createElement('canvas').getContext('2d'); }catch(_){ return false; } })();
 const PIN=new Path2D("M128 16a88.1 88.1 0 0 0-88 88c0 75.3 80 132.17 83.41 134.55a8 8 0 0 0 9.18 0C136 236.17 216 179.3 216 104a88.1 88.1 0 0 0-88-88Zm0 56a32 32 0 1 1-32 32a32 32 0 0 1 32-32Z");
 /* Studio's version: semantic (fix = 0.1.1, feature = 0.2.0). The What's New page (whats-new.html) shows the notes from studio-notes/changelog.md. */
-const VERSION='2.74.0';
+const VERSION='2.75.0';
 const ROOT=(document.currentScript&&document.currentScript.src)?document.currentScript.src.replace(/assets\/studio\.js.*$/,''):'../';
 const BRANDS={};
 /* installable app: the service worker caches the app shell (never Supabase calls) */
@@ -2131,9 +2131,12 @@ async function tool(cfg){
     /* colour: the brand palette (+ Custom) for everything that can take a colour; photos and cut-outs keep theirs */
     const canColor=!(isAsset&&ad&&ad.file&&!ad.tint);
     const cur=x&&!x.type?x.color:isShape?(l.color||x.color):l.color;
-    $('inspColors').innerHTML=canColor?`<span class="lbl">${isShape&&!ad.sticker?'Fill':kind==='pill'&&!comp?'Button colour':'Colour'}</span>`+palettePicker('col',cur,{auto:x&&!x.type?null:isShape?(ad.emoji?'Original':null):(isAsset?'Original':'Auto'),none:isShape&&!plain}):'';
+    const palOpen=!!$('inspColors').querySelector('.pal-fold.open')&&$('inspColors').dataset.for===id;   /* 2.75.0: folded like the sheets; stays open while the same layer is edited */
+    $('inspColors').dataset.for=id;
+    $('inspColors').innerHTML=canColor?`<span class="lbl">${isShape&&!ad.sticker?'Fill':kind==='pill'&&!comp?'Button colour':'Colour'}</span>`+palettePicker('col',cur,{auto:x&&!x.type?null:isShape?(ad.emoji?'Original':null):(isAsset?'Original':'Auto'),none:isShape&&!plain,fold:true}):'';
+    if(palOpen){ const pp=$('inspColors').querySelector('.pal-fold'); if(pp){ pp.classList.add('open'); const m=pp.querySelector('[data-palmore]'); if(m) m.setAttribute('aria-expanded','true'); } }
     $('inspShape').hidden=!isShape||plain;
-    if(isShape&&!plain){ if(!$('inspStroke').firstChild||$('inspStroke').dataset.for!==id){ $('inspStroke').innerHTML=palettePicker('stroke',x.stroke||'none',{none:true}); $('inspStroke').dataset.for=id; } else syncPalette($('inspStroke').firstChild,x.stroke||'none');
+    if(isShape&&!plain){ if(!$('inspStroke').firstChild||$('inspStroke').dataset.for!==id){ $('inspStroke').innerHTML=palettePicker('stroke',x.stroke||'none',{none:true,fold:true}); $('inspStroke').dataset.for=id; } else syncPalette($('inspStroke').firstChild,x.stroke||'none');
       if(document.activeElement!==$('inspSW')) $('inspSW').value=x.sw||0; $('inspRRow').hidden=ad.radius==null; if(document.activeElement!==$('inspR')) $('inspR').value=x.r!=null?x.r:ad.radius||0; }
     if(document.activeElement!==$('inspOp')) $('inspOp').value=l.op!=null?l.op:1;
     $('inspWH').hidden=!(isShape&&ad.free); if(isShape&&ad.free){ $('inspW').value=x.w; $('inspH').value=x.h||Math.round(x.w*ad.h/ad.w); }
@@ -2150,7 +2153,7 @@ async function tool(cfg){
     if(typ){ const al=l.align||''; document.querySelectorAll('#inspAlign [data-align]').forEach(bt=>bt.setAttribute('aria-pressed',String(bt.dataset.align===al)));
       if(document.activeElement!==$('inspLH')) $('inspLH').value=l.lh||1.2; if(document.activeElement!==$('inspLS')) $('inspLS').value=l.ls||0;
       $('inspShadow').checked=l.shadow!=null?!!l.shadow:!!b.shadow; const pill=!!(l.bg&&l.bg!=='none'); $('inspPill').checked=pill;
-      if($('inspPillPal').dataset.for!==id||!$('inspPillPal').firstChild){ $('inspPillPal').innerHTML=palettePicker('pill',l.bg||C.ink); $('inspPillPal').dataset.for=id; } else syncPalette($('inspPillPal').firstChild,l.bg||C.ink);
+      if($('inspPillPal').dataset.for!==id||!$('inspPillPal').firstChild){ $('inspPillPal').innerHTML=palettePicker('pill',l.bg||C.ink,{fold:true}); $('inspPillPal').dataset.for=id; } else syncPalette($('inspPillPal').firstChild,l.bg||C.ink);
       $('inspPillPal').hidden=!pill; }
     $('inspPasteStyle').hidden=!copiedStyle(); $('inspPasteAll').hidden=!copiedStyle()||allText().length<2;
     $('inspTStyles').hidden=!textish; $('inspSaveStyle').hidden=!textish; if(textish) paintStyles(id);   // Save this style sits beside Copy style (1.35.0: one row less)

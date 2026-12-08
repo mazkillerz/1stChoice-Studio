@@ -74,7 +74,7 @@ for(const vp of [{name:'phone',width:390,height:844,touch:true},{name:'desktop',
 
   /* 5. palette colour = silhouette, Original = back */
   const pick=await pg.evaluate(()=>{ const s=[...document.querySelectorAll('#inspColors .sw-btn[data-c^="#"]')].map(e=>e.dataset.c); return s.find(c=>{ const m=c.match(/[0-9a-f]{2}/gi).map(h=>parseInt(h,16)); return !(m[0]>180&&m[1]<90&&m[2]<100); })||s[0]; });
-  await pg.locator(`#inspColors .sw-btn[data-c="${pick}"]`).first().scrollIntoViewIfNeeded(); await tap(`#inspColors .sw-btn[data-c="${pick}"]`); await pg.waitForTimeout(400);
+  await pg.evaluate(()=>document.querySelector('#inspColors [data-palmore]')?.click()); await pg.waitForTimeout(150); await pg.locator(`#inspColors .sw-btn[data-c="${pick}"]`).first().scrollIntoViewIfNeeded(); await tap(`#inspColors .sw-btn[data-c="${pick}"]`); await pg.waitForTimeout(400);
   const p1=await pixels(pg,id), c1=(await ext(id)).color||(await pg.evaluate(id=>Studio.debug.S.layers[id]?.color,id));
   ok(N+'a palette colour draws a one-colour silhouette (no red left)',String(c1).toUpperCase()===pick.toUpperCase()&&p1.red<p0.red*0.05,{pick,c1,p0:p0.red,p1:p1.red});
   await part('color'); await pg.locator('#inspColors [data-c=""]').scrollIntoViewIfNeeded(); await tap('#inspColors [data-c=""]'); await pg.waitForTimeout(400);

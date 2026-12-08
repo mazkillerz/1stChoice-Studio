@@ -24,7 +24,7 @@ Owner's brief (8 Dec 2026): "a 50 session Improve Studio … go through basicall
 | 3 | 2.72.0 | Create | Page colours / fonts: "All pages" switch (#83) | done |
 | 4 | 2.73.0 | Plan (team) | Calendar: gaps in the week (days with nothing planned) with one-tap Plan | done |
 | 5 | 2.74.0 | Create | Story frame (Instagram bars) on Create's story pages (#82) | done |
-| 6 | 2.75.0 | Simplify | Inspector colour tab folded like the sheets (#86); More tab shorter | todo |
+| 6 | 2.75.0 | Simplify | Inspector colour tab folded like the sheets (#86); More tab shorter | done |
 | 7 | 2.76.0 | Tools (team) | Same layout as last time for Create (#71) | todo |
 | 8 | 2.77.0 | Tools | Highlight profile preview: cover names under circles (#84) | todo |
 | 9 | 2.78.0 | Saved | Saved: sort/group by month headings, or "Today / This week" sections | todo |
@@ -72,6 +72,8 @@ Owner's brief (8 Dec 2026): "a 50 session Improve Studio … go through basicall
 
 ## Log
 (newest first; one line per session: version, what shipped, suite, merged?)
+- 2.75.0 (Simplify): layer editor colour rows fold (Auto + 5 + ⋯); `simplify275` 26/0; v5/stickers/emoji-stickers/highlight-emoji tap ⋯ first.
+- Batch 2.70–2.74 merged to main (136 suites green, 21 min).
 - 2.74.0: Create Story frame (Konva overlay, shared studio:igframe); `create-igframe` 19/0.
 - 2.73.0: Calendar week summary + free-day chips; `cal-wsum` 19/0; calendar suite 111/0.
 - 2.72.0: Create Page colours/fonts 'On all N pages' switch; `create-allpages` 19/0.

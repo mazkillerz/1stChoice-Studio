@@ -89,7 +89,7 @@ for(const vp of [{name:'phone',width:390,height:844,touch:true},{name:'desktop',
       const sw=await pg.evaluate(()=>[...document.querySelectorAll('#inspColors .sw-btn[data-c]:not(.sw-recent)')].map(x=>x.dataset.c).filter(c=>c&&c!=='none'&&/^#/.test(c)));
       const chroma=c=>{ const v=[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)); return Math.max(...v)-Math.min(...v); };
       const pick=sw.filter(c=>/^#[0-9a-f]{6}$/i.test(c)).sort((a,b)=>chroma(b)-chroma(a))[0]||sw[0];   // the most colourful brand swatch, so "one colour" is easy to tell from the emoji's own colours
-      await pg.locator(`#inspColors .sw-btn[data-c="${pick}"]`).first().scrollIntoViewIfNeeded(); await tap(`#inspColors .sw-btn[data-c="${pick}"]`); await pg.waitForTimeout(450);
+      await pg.evaluate(()=>document.querySelector('#inspColors [data-palmore]')?.click()); await pg.waitForTimeout(150); await pg.locator(`#inspColors .sw-btn[data-c="${pick}"]`).first().scrollIntoViewIfNeeded(); await tap(`#inspColors .sw-btn[data-c="${pick}"]`); await pg.waitForTimeout(450);
       const rgb=[1,3,5].map(i=>parseInt(pick.slice(i,i+2),16)); const s2=await sat(160,rgb);
       ok(N+'a colour makes the emoji one colour (no other saturated colours in its middle)',!!pick&&s2.nr>3000&&s2.other<s2.nr*0.03,{pick,s2});
       const autoBtn=await pg.evaluate(()=>{ const e=[...document.querySelectorAll('#inspColors .sw-btn')].find(x=>/^(auto|original)$/i.test((x.textContent||x.getAttribute('aria-label')||x.title||'').trim())||x.dataset.c===''||x.dataset.c==='auto'); return e&&(e.dataset.c??'?'); });
