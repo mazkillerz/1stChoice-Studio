@@ -63,7 +63,7 @@ Owner's brief (8 Dec 2026): "a 50 session Improve Studio … go through basicall
 | 42 | 3.11.0 | Search | Search inside designs' words / dates polish | done |
 | 43 | 3.12.0 | Create | Create: layer panel (lock, rename, group) polish | done |
 | 44 | 3.13.0 | Tools | Carousel: panorama/continuity helpers | done |
-| 45 | 3.14.0 | Plan | Calendar ↔ Ideas links polish | todo |
+| 45 | 3.14.0 | Plan | Calendar ↔ Ideas links polish | done |
 | 46 | 3.15.0 | Simplify | Create + Video sheets second pass | todo |
 | 47 | 3.16.0 | Accessibility | Reduced motion / larger text check | todo |
 | 48 | 3.17.0 | Tests / infra | Test speed: split slow suites, flaky fixes | todo |
@@ -72,6 +72,7 @@ Owner's brief (8 Dec 2026): "a 50 session Improve Studio … go through basicall
 
 ## Log
 (newest first; one line per session: version, what shipped, suite, merged?)
+- 3.14.0 Calendar ⋯ → Open the idea (ideas loaded with the calendar); suite cal-idea
 - 3.13.0 Carousel swipe arrow (global toggle, never on the last slide); suite carousel-swipe
 - 3.12.0: Create Layers: chosen layer renames in place (#lyName, label) and moves forward/backward (data-mv); suite create-layers
 - 3.11.0: Saved search shows the matched words (findSnip, .sv-hit) and knows last week/this month/last month/month names; suite saved-find2

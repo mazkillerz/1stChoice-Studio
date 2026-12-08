@@ -13,7 +13,7 @@ const PHOTO_MAX_PX=12e6; // a photo is kept at full quality up to 12 megapixels 
 const LS_OK=(()=>{ try{ return 'letterSpacing' in document.createElement('canvas').getContext('2d'); }catch(_){ return false; } })();
 const PIN=new Path2D("M128 16a88.1 88.1 0 0 0-88 88c0 75.3 80 132.17 83.41 134.55a8 8 0 0 0 9.18 0C136 236.17 216 179.3 216 104a88.1 88.1 0 0 0-88-88Zm0 56a32 32 0 1 1-32 32a32 32 0 0 1 32-32Z");
 /* Studio's version: semantic (fix = 0.1.1, feature = 0.2.0). The What's New page (whats-new.html) shows the notes from studio-notes/changelog.md. */
-const VERSION='3.13.0';
+const VERSION='3.14.0';
 const ROOT=(document.currentScript&&document.currentScript.src)?document.currentScript.src.replace(/assets\/studio\.js.*$/,''):'../';
 const BRANDS={};
 /* installable app: the service worker caches the app shell (never Supabase calls) */
@@ -3359,7 +3359,7 @@ async function home(){
   /* the calendar module, started once (the calendar page and Home's Post button share it) */
   async function calLib(){
     const Cal=await lazy('calendar',{css:1}), root=$('calendarView');
-    if(!calApi) calApi=Cal.init({root,brand:B.id,tabs:'',shell:true,esc,haptic,store,icons:ICON,dialog,toast:hubToast,onBack:()=>goHome(),onPosted:()=>{ calHome(); },makeHref:(t,qs)=>TOOLS[t]?toolPage(t)+'?'+qs:null,
+    if(!calApi) calApi=Cal.init({openIdea:PLAN_ON?id=>openIdea(id):null,ideaIcon:IDEA_SVG,root,brand:B.id,tabs:'',shell:true,esc,haptic,store,icons:ICON,dialog,toast:hubToast,onBack:()=>goHome(),onPosted:()=>{ calHome(); },makeHref:(t,qs)=>TOOLS[t]?toolPage(t)+'?'+qs:null,
         cloud:getCloud, member:async()=>{ if(!loaded||!member){ await loadSaved(); } return member; }, signIn:async()=>{ const ok=await ensureMember(); if(ok) loadSaved(true); return ok; },
         netDown:e=>netDown(e), who:{author:()=>window.StudioWho?StudioWho.author():(whoRead().name||'').trim()||null,ask:   /* who.js may still be loading: read the stored name meanwhile, or a fast save lost its author */ async o2=>(await whoLib()).ask(o2)}});
     if(window.StudioWho===undefined) whoLib().catch(()=>{});

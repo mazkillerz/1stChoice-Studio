@@ -125,6 +125,7 @@ function make(o){
   const wide=()=>matchMedia('(min-width:821px)').matches;
   let C=null, mode=(['week','month','feed'/* 2.9.0 feed */].includes(rd('studio:calMode'))?rd('studio:calMode'):(wide()?'month':'week')), anchor=new Date();
   let stale=false, dataAt=0, ringDay=null, ringT=0;
+  let ideaOf={};   // 3.14.0: calendar_id -> {id,title} of the idea it came from
   let pool=[], win=null, fetchedAt=0, lastSig='', items=[], designs=[], designsFail=false, urls={}, state='loading', note='', run=0, slowT=0, built=false, toToday=false;
   const range=()=>{ if(mode==='feed') return window.StudioFeed?StudioFeed.range():[addDays(new Date(),-60),addDays(new Date(),90)]; /* 2.9.0 feed */
     if(mode==='week'){ const s=weekStart(anchor); return [s,addDays(s,6)]; }
@@ -174,7 +175,10 @@ function make(o){
       C=await o.cloud(); if(my!==run) return;
       if(!(await o.member())){ wr(CKEY,null); pool=[]; items=[]; stale=false; state='out'; draw(); return; }
       const w=winFor(a,b);
-      const [list,dl]=await Promise.all([C.calendar(o.brand,{from:w[0],to:w[1]}),C.designs?C.designs(o.brand).then(r=>{ designsFail=false; return r; },()=>{ designsFail=true; return designs; }):designs]); if(my!==run) return;
+      const [list,dl,il]=await Promise.all([C.calendar(o.brand,{from:w[0],to:w[1]}),C.designs?C.designs(o.brand).then(r=>{ designsFail=false; return r; },()=>{ designsFail=true; return designs; }):designs,
+        o.openIdea&&C.ideas?C.ideas(o.brand).catch(()=>null):null]); if(my!==run) return;
+      /* 3.14.0: which idea each post came from (an idea keeps calendar_id), so the post's menu can open it */
+      if(il){ ideaOf={}; il.forEach(x=>{ if(x&&x.calendar_id&&!x.deleted_at) ideaOf[x.calendar_id]={id:x.id,title:x.title||String(x.note||'').split('\n')[0].slice(0,60)}; }); }
       designs=dl||[];
       pool=shapeRows(list); win=w; fetchedAt=Date.now(); dataAt=fetchedAt; stale=false; saveCache(list,w);
       items=slice();
@@ -421,7 +425,7 @@ function make(o){
     if(!it||it.legacy||document.querySelector('dialog[open]')) return;
     const row=(a,icn,l,cls)=>`<button type="button" class="act-row${cls?' '+cls:''}" data-a="${a}">${icn}<span>${l}</span></button>`, posted=it.status==='posted';
     const d=o.dialog(`<div class="dlg-body cal-menu"><h3 id="calMH" dir="auto">${esc(it.title||'Untitled')}</h3><p class="small"><bdi>${esc(L(parse(it.day),{weekday:'long',day:'numeric',month:'long'}))}</bdi>${it.at?' · <bdi>'+esc(fmtTime(it.at))+'</bdi>':''} · ${esc(SLABEL[it.status]||it.status)}</p>
-      <div class="act-list">${!posted&&((it.design_ids||[]).length||capOf(it))?row('post',ic('share'),'Post now'):''}${row('mark',ic('check'),posted?'Mark as ready':'Mark as posted')}${capOf(it)?row('copy',ic('copy'),'Copy caption'):''}${canMake(it)?row('make',ic('pencil'),'Make the design'):''}${row('tomorrow',ic('move'),'Move to tomorrow')}${row('week',ic('repeat'),'Copy to next week')}${row('del',ic('trash'),'Delete','danger')}</div>
+      <div class="act-list">${!posted&&((it.design_ids||[]).length||capOf(it))?row('post',ic('share'),'Post now'):''}${row('mark',ic('check'),posted?'Mark as ready':'Mark as posted')}${capOf(it)?row('copy',ic('copy'),'Copy caption'):''}${canMake(it)?row('make',ic('pencil'),'Make the design'):''}${ideaOf[it.id]&&o.openIdea?row('idea',o.ideaIcon||'','Open the idea'):''}${row('tomorrow',ic('move'),'Move to tomorrow')}${row('week',ic('repeat'),'Copy to next week')}${row('del',ic('trash'),'Delete','danger')}</div>
       <button type="button" class="link" id="calMX">Close</button></div>`,'cal-dlg');
     d.setAttribute('aria-labelledby','calMH'); d.querySelector('#calMX').onclick=()=>d.close();
     d.querySelector('.act-list').addEventListener('click',e=>{ const b=e.target.closest('[data-a]'); if(!b) return; const a=b.dataset.a; d.close();
@@ -429,6 +433,7 @@ function make(o){
       if(a==='tomorrow') return move(it.id,iso(addDays(parse(it.day),1)));
       if(a==='week') return copyWeek(it);
       if(a==='make') return makeSheet(it);
+      if(a==='idea') return o.openIdea(ideaOf[it.id].id);
       if(a==='mark'){ it.status=posted?'approved':'posted'; persist(it,'Marked '+SLABEL[it.status].toLowerCase()+'.'); } });
   }
 

@@ -13,6 +13,13 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 3.14.0 · 8 Dec 2026
+Calendar: open the idea a post came from.
+
+### From the calendar back to the idea
+type: improve
+A post you planned from an idea now has **Open the idea** in its **⋯** menu on the Calendar. One tap takes you to the Ideas tab with that idea open, so its notes, links and pictures are right there while you make the post. (Ideas already showed their day on the calendar; now the link goes both ways.)
+
 ## 3.13.0 · 8 Dec 2026
 Carousel: a swipe arrow.
 
