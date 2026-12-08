@@ -38,6 +38,7 @@ Studio.tool({
     {id:'logo',type:'toggle',in:'style',label:'Logo on every slide',default:false,global:true},
     {id:'dots',type:'seg',in:'style',label:'Slide counter',options:[{v:'dots',l:'Dots'},{v:'num',l:'1 / 5'},{v:'none',l:'None'}],global:true},
     {id:'dotsPos',type:'seg',in:'style',label:'Counter place',options:[{v:'bottom',l:'Bottom'},{v:'top',l:'Top'}],global:true,when:{field:'dots',is:['dots','num']}},
+    {id:'swipe',type:'toggle',in:'style',label:'Swipe arrow on every slide but the last',default:false,global:true},   // 3.13.0
     {id:'grid',type:'toggle',in:'style',label:'Show the feed-grid guide (preview only)',default:false,global:true,frame:true},   // 2.55.0: switched by the top bar's frame button
     {id:'bg',type:'color',in:'style',label:'Background colour',default:null,auto:'Style colour',global:true},
     {...Studio.groundField(),global:true},
@@ -55,7 +56,14 @@ Studio.tool({
     const head=o.value('head'), small=o.value('small'), ink=dark?C.paper:C.ink, muted=dark?C.mutedOnDark:(C.brown||C.muted);
     const everyLogo=o.value('logo'), rtl=h.dir==='rtl', M=80;
     const counter=o.value('dots')||'dots', cTop=o.value('dotsPos')==='top';
+    /* 3.13.0: a small › on the edge says "keep swiping"; never on the last slide */
+    const swipeCue=onPhoto=>{
+      if(!o.value('swipe')||o.page>=o.pages-1) return; const r=38, cx=W-24-r, cy=H/2;
+      ctx.save(); ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.fillStyle=onPhoto?'rgba(0,0,0,.38)':(dark?'rgba(255,255,255,.14)':'rgba(0,0,0,.08)'); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(cx-8,cy-16); ctx.lineTo(cx+10,cy); ctx.lineTo(cx-8,cy+16); ctx.strokeStyle=onPhoto?'#fff':ink; ctx.lineWidth=7; ctx.lineCap='round'; ctx.lineJoin='round'; ctx.stroke(); ctx.restore();
+    };
     const drawCounter=onPhoto=>{
+      swipeCue(onPhoto);
       if(counter==='none') return; const y=cTop?54:H-54;
       if(counter==='num'){ const t=h.digits((o.page+1)+' / '+o.pages); ctx.save(); ctx.font='800 30px "'+h.brand.fonts.body+'"'; const w=ctx.measureText(t).width+36, x=rtl?M-20:W-M+20-w, yy=y-24;
         Studio.comp.panel(h,{x,y:yy,w,h:48,r:24,fill:onPhoto?'rgba(0,0,0,.45)':(dark?'rgba(255,255,255,.12)':'rgba(0,0,0,.07)')});

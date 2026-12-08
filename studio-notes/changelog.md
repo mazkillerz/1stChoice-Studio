@@ -13,6 +13,14 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 3.13.0 · 8 Dec 2026
+Carousel: a swipe arrow.
+
+### Swipe arrow
+type: feature
+![after](assets/whatsnew/3.13.0-swipe-after.jpg)
+In **Carousel → Style**, turn on **Swipe arrow on every slide but the last**. A small › sits on the right edge of each slide, so people know there's more and keep swiping. It's left off the last slide on its own, works on photo and plain slides, and goes well with Panorama slides that run across the swipe.
+
 ## 3.12.0 · 8 Dec 2026
 Create: rename and reorder in Layers.
 

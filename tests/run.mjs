@@ -77,7 +77,7 @@ const MAP=[
   [/assets\/brandkit\./,['brandpage','brandkit','brandkit-plus']],   // brandpage
   [/tools\/restock/,['restock-styles','backgrounds']],[/tools\/photo-story/,['photostory-styles','backgrounds']],[/tools\/collage/,['collage-grids','backgrounds','simplify40','collage-corners']],[/tools\/cinematic|tools\/new-place|tools\/offer/,['backgrounds','full']],
   [/tools\/(restock|photo-story|offer|carousel|collage|highlight)\.js/,['draw-edges']],
-  [/tools\/highlight|tools\/carousel/,['highlight','highlight-product','highlight-emoji','quickpages','batch','simplify40']],
+  [/tools\/highlight|tools\/carousel/,['highlight','highlight-product','highlight-emoji','quickpages','batch','simplify40','carousel-swipe']],
   [/assets\/batch\.js/,['batch','batch-saved']],
   [/assets\/render\.js/,['batch-saved','draft-pictures','reels-hub']],
   [/tools\/video/,['video','video-timeline','video-polish','video-fixes','video-logo']],
