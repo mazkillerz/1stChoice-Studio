@@ -108,3 +108,5 @@
 /* the "/" key hint (1.39.0, #45): only on a computer, only while the field is empty and not focused */
 .us-field .us-kbd{display:none;position:absolute;inset-inline-end:14px;top:50%;transform:translateY(-50%);min-width:22px;height:22px;padding:0 6px;box-sizing:border-box;align-items:center;justify-content:center;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;background:none;color:var(--muted);font-family:inherit;font-size:12px;font-weight:500;line-height:1;pointer-events:none}
 @media (hover:hover) and (pointer:fine){ .us-field input:placeholder-shown:not(:focus)~.us-kbd{display:inline-flex} }
+/* 2.79.0: "Instead" rows follow the no-result text closely */
+.us-empty:has(+ .us-sec){padding-bottom:var(--sp-2)}

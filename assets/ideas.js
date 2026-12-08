@@ -500,6 +500,7 @@ function make(o){
       <div class="status" id="idSt" role="status"></div>
       <button type="submit" class="btn" id="idSave">Save idea</button></form>`,'id-dlg id-capdlg');
     capOpen=d; d.setAttribute('aria-labelledby','idCH'); const $=s=>d.querySelector(s), st=t=>{ $('#idSt').textContent=t; }, ta=$('#idCT');
+    if(opt.text) ta.value=String(opt.text);   // 2.79.0: from the hub search's "Save as a new idea"
     const paintAtt=()=>{ let h='';
       if(S.img) h+=`<div class="id-att"><img alt="Picture added" src="${S.img.url}"><span>Picture</span><button type="button" class="id-attx" data-rm="img" aria-label="Remove the picture">${IC.x}</button></div>`;
       if(S.aud) h+=`<div class="id-att wide">${playerHtml('cap:a',S.aud.secs)}<button type="button" class="link" data-rerec>Re-record</button><button type="button" class="id-attx" data-rm="aud" aria-label="Remove the voice note">${IC.x}</button></div>`;

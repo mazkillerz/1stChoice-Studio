@@ -83,7 +83,7 @@ for(const vp of [{name:'phone',viewport:{width:390,height:844},isMobile:true,has
   ok(N+'the pinned tool is on the home page',(await pg.$$eval('#toolGrid a.tool-row',a=>a.map(x=>x.getAttribute('href')))).some(h=>/collage/.test(h)));
   /* the fresh look is the default for everyone since 0.7.0: no switch, so search has no "fresh look" action */
   await tap('#uq'); await type('fresh look');
-  const flt=await pg.$$eval('#usPanel .us-t',t=>t.map(x=>x.textContent));
+  const flt=await pg.$$eval('#usPanel section:not([data-k="none"]) .us-t',t=>t.map(x=>x.textContent));
   ok(N+'no "fresh look" result (the switch is gone)',!flt.some(x=>/fresh|classic look/i.test(x)),flt.join(' | '));
   /* the Saved designs action opens the Saved page (its own history entry: Back returns home) */
   await type('saved designs'); await tap('#usPanel .us-sec[data-k="action"] .us-row'); await pg.waitForTimeout(700);

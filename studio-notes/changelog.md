@@ -13,6 +13,15 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 2.79.0 · 8 Dec 2026
+Search: recent designs, and what to do when nothing is found.
+
+### Search starts with your recent designs
+type: improve
+Tap the search field and, under the shortcuts, you now see the last four designs the team opened or changed, with their pictures. One tap opens the design. When a search finds nothing, it now offers what to do instead: save the words as a new idea (they are typed in for you), start a new design in Create, or browse the templates.
+![before](assets/whatsnew/2.79.0-search-before.jpg)
+![after](assets/whatsnew/2.79.0-search-after.jpg)
+
 ## 2.78.0 · 8 Dec 2026
 Saved: sections by time.
 

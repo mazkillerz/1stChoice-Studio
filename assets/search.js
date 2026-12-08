@@ -1,5 +1,5 @@
 /* Studio universal search (brand-agnostic). One field on the home page finds tools, templates, saved designs,
-   unfinished stories and actions. The page hands in the data and helpers: StudioSearch.init({input,root,panel,cancel,esc,store,icons,entries,shortcuts,haptic}).
+   unfinished stories and actions. The page hands in the data and helpers: StudioSearch.init({input,root,panel,cancel,esc,store,icons,entries,shortcuts,recent,none,haptic}).
    Phone: opening makes a full-screen layer (one history entry, so Back closes it). Desktop: a dropdown card under the field. */
 (function(){
 'use strict';
@@ -99,11 +99,15 @@ function make(cfg){
     if(rec.length) h+=`<section class="us-sec"><div class="us-hrow"><h3 class="us-h">Recent searches</h3><button type="button" class="link us-clear" data-clear>Clear</button></div><div class="chips us-chips">${rec.map(r=>`<button type="button" class="chip us-chip" data-q="${esc(r)}"><span class="us-ci" aria-hidden="true">${ic('clock')}</span><span dir="auto">${esc(r)}</span></button>`).join('')}</div></section>`;
     let sc=[]; try{ sc=cfg.shortcuts()||[]; }catch(_){}
     if(sc.length) h+=`<section class="us-sec"><h3 class="us-h">Shortcuts</h3><div class="us-tiles">${sc.map((e,j)=>{ shown.push(e); return item(e,shown.length-1,[],true,j===0); }).join('')}</div></section>`;
+    let rc=[]; try{ rc=(cfg.recent&&cfg.recent())||[]; }catch(_){}   // 2.79.0: the last designs the team opened or changed
+    if(rc.length) h+=`<section class="us-sec" data-k="recent"><h3 class="us-h">Recent designs</h3>${rc.map(e=>{ shown.push(e); return item(e,shown.length-1,[]); }).join('')}</section>`;
     return h;
   }
   function emptyHtml(q){
     let t=''; try{ const e=(cfg.entries()||[]).find(x=>x.kind==='tool'); t=e?String(e.title):''; }catch(_){}
-    return `<div class="us-empty"><b>Nothing found for “<bdi>${esc(q.trim())}</bdi>”.</b><p>Try a tool name${t?`, like ${esc(t)},`:''} or a saved design’s name.</p></div>`;
+    let nx=[]; try{ nx=(cfg.none&&cfg.none(q))||[]; }catch(_){}   // 2.79.0: what to do instead
+    return `<div class="us-empty"><b>Nothing found for “<bdi>${esc(q.trim())}</bdi>”.</b><p>Try a tool name${t?`, like ${esc(t)},`:''} or a saved design’s name.</p></div>`
+      +(nx.length?`<section class="us-sec" data-k="none"><h3 class="us-h">Instead</h3>${nx.map(e=>{ shown.push(e); return item(e,shown.length-1,[]); }).join('')}</section>`:'');
   }
   function render(o){
     o=o||{}; const q=input.value, res=search(q); let html=''; shown=[];

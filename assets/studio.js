@@ -13,7 +13,7 @@ const PHOTO_MAX_PX=12e6; // a photo is kept at full quality up to 12 megapixels 
 const LS_OK=(()=>{ try{ return 'letterSpacing' in document.createElement('canvas').getContext('2d'); }catch(_){ return false; } })();
 const PIN=new Path2D("M128 16a88.1 88.1 0 0 0-88 88c0 75.3 80 132.17 83.41 134.55a8 8 0 0 0 9.18 0C136 236.17 216 179.3 216 104a88.1 88.1 0 0 0-88-88Zm0 56a32 32 0 1 1-32 32a32 32 0 0 1 32-32Z");
 /* Studio's version: semantic (fix = 0.1.1, feature = 0.2.0). The What's New page (whats-new.html) shows the notes from studio-notes/changelog.md. */
-const VERSION='2.78.0';
+const VERSION='2.79.0';
 const ROOT=(document.currentScript&&document.currentScript.src)?document.currentScript.src.replace(/assets\/studio\.js.*$/,''):'../';
 const BRANDS={};
 /* installable app: the service worker caches the app shell (never Supabase calls) */
@@ -3431,7 +3431,7 @@ async function home(){
   /* 2.24.0: search opens an idea's sheet, or the calendar on that day's week */
   async function openIdea(id){ if(curView()!=='ideas') openView('ideas'); try{ const a=await ideasLib(); if(a&&a.open) a.open(id); }catch(_){} }
   async function openCalDay(day){ if(curView()!=='calendar') openView('calendar'); try{ await calLib(); if(calApi&&calApi.show) setTimeout(()=>calApi.show({day}),60); }catch(_){} }
-  async function newIdea(mode){ try{ (await ideasLib()).capture({mode:mode||'text'}); }catch(err){ hubToast('Ideas did not open: '+(err.message||err)); } }
+  async function newIdea(mode,text){ try{ (await ideasLib()).capture({mode:mode||'text',text}); }catch(err){ hubToast('Ideas did not open: '+(err.message||err)); } }
   document.addEventListener('click',e=>{ if(e.target.closest('[data-new-idea]')){ e.preventDefault(); haptic('tick'); newIdea('text'); } });
 
   /* ---------- review (mega): approvals and comments behind the "team" preview (assets/review.js + review.css, lazy). Hooks: svCard chip, paint(),
@@ -3664,8 +3664,7 @@ async function home(){
     if(TOOLS.video) reelIds().forEach(id=>{ const m=reelMeta[id]; if(m===null) return; const d=reelDur(m);   // (m is undefined until Templates has been opened: the name then comes from the folder name)
       out.push({kind:'template',id:'reel:'+id,title:m?m.title:reelHuman(id),sub:'Template · Video'+(d?' · '+d+' s':''),keys:'reel reels video template '+id.replace(/[-_]+/g,' '),thumb:tplThumb('reel-'+id),shape:'story',icon:ICON.template,href:toolPage('video')+'?reel='+encodeURIComponent(id),opened:()=>tplUsed('r:'+id)}); });
     (B.presets||[]).forEach(p=>{ if(TOOLS[p.tool]) out.push({kind:'template',id:'pre:'+p.id,title:p.label,sub:'Template · '+TOOLS[p.tool].title,keys:'template '+TOOLS[p.tool].title+' '+(p.cat||''),thumb:tplThumb(p.id),shape:p.shape||toolShape(p.tool),icon:ICON.template,href:toolPage(p.tool)+'?preset='+encodeURIComponent(p.id),opened:()=>tplUsed('p:'+p.id)}); });
-    all.forEach(d=>{ const cn=d.collections.map(colName).filter(Boolean), tpl=d.kind==='template';
-      out.push({kind:tpl?'template':'design',id:'design:'+d.id,title:d.name,sub:(tpl?'Team template · ':'')+toolName(d.tool)+(cn.length?' · '+cn.join(', '):'')+' · '+ago(d.updated_at),keys:cn.join(' ')+' '+toolName(d.tool)+(tpl?' team template':' saved design')+' '+(d.words||''),thumb:urls[d.thumb_path]||null,thumbAsync:()=>thumbFor(d.thumb_path),icon:ICON.bookmark,run:()=>designSheet(d)}); });
+    all.forEach(d=>out.push(designEntry(d)));
     /* 2.24.0: ideas and planned posts, from the Plan pages' last data on this device (studio:plan:ideas / studio:plan:cal) */
     try{ const pi=store('studio:plan:ideas:'+B.id), TY={reel:'Reel',post:'Post',story:'Story',giveaway:'Giveaway',other:'Other'}, ST={inbox:'Idea',idea:'Idea',planned:'Planned',progress:'In progress',posted:'Posted'};
       const notes={}; ((pi&&pi.notes)||[]).forEach(n=>{ if(n.body) (notes[n.idea_id]=notes[n.idea_id]||[]).push(n.body); });
@@ -3676,6 +3675,15 @@ async function home(){
     cols.forEach(c=>out.push({kind:'design',id:'col:'+c.id,title:c.name,sub:'Collection · '+c.count+' design'+(c.count===1?'':'s'),keys:'collection folder',icon:ICON.bookmark,badge:'Collection',run:()=>{ goSaved(); setFilter('c:'+c.id); }}));
     return out.concat(searchActions());
   }
+  function designEntry(d){ const cn=d.collections.map(colName).filter(Boolean), tpl=d.kind==='template';
+    return {kind:tpl?'template':'design',id:'design:'+d.id,title:d.name,sub:(tpl?'Team template · ':'')+toolName(d.tool)+(cn.length?' · '+cn.join(', '):'')+' · '+ago(d.updated_at),keys:cn.join(' ')+' '+toolName(d.tool)+(tpl?' team template':' saved design')+' '+(d.words||''),thumb:urls[d.thumb_path]||null,thumbAsync:()=>thumbFor(d.thumb_path),icon:ICON.bookmark,run:()=>designSheet(d)}; }
+  /* 2.79.0: the empty search shows the last designs the team opened or changed; a search with no result offers what to do next */
+  const searchRecent=()=>all.filter(d=>d.kind!=='template').sort((a,b)=>lastUse(b)-lastUse(a)).slice(0,4).map(d=>Object.assign(designEntry(d),{id:'design:'+d.id,sub:toolName(d.tool)+' · '+ago(lastUse(d))}));
+  function searchNone(q){ const t=q.trim(), a=[];
+    if(PLAN_ON&&t.length>=3) a.push({kind:'action',id:'none:idea',title:'Save “'+t+'” as a new idea',sub:'It goes to the Ideas inbox',icon:IDEA_SVG,run:()=>newIdea('text',t)});
+    if(TOOLS.create) a.push({kind:'action',id:'none:create',title:'Start a new design',sub:'Pick a template in Create',icon:ICON.plus,href:toolPage('create')});
+    a.push({kind:'action',id:'none:tpl',title:'Browse templates',sub:'Ready-made stories, posts and covers',icon:ICON.template,run:()=>openView('templates')});
+    return a; }
   function searchActions(){ const a=[];
     flags.list().forEach(f=>a.push({kind:'action',id:'act:flag-'+f.id,title:(f.on?'Turn off preview: ':'Try preview: ')+f.label,sub:f.sub,keys:'preview try beta new feature '+f.label+' '+f.sub,icon:ICON.sparkle,run:()=>{ flags.set(f.id,!f.on); location.reload(); }}));
     if(flags.on('team')) a.push({kind:'action',id:'act:phrasebook',title:'Phrasebook',sub:'Approved lines, suggest a new one',keys:'phrasebook phrases words lines suggest approve arabic wording',icon:ICON.text||ICON.sparkle,run:pbOpen});
@@ -3707,7 +3715,7 @@ async function home(){
     s.push({kind:'action',id:'sc:saved',title:'Saved designs',icon:ICON.bookmark,run:goSaved});
     s.push({kind:'action',id:'sc:new',title:'What’s new',icon:ICON.sparkle,href:ROOT+'whats-new.html'});
     return s.slice(0,6); }
-  if(window.StudioSearch&&$('uq')) StudioSearch.init({input:$('uq'),root:$('uSearch'),panel:$('usPanel'),cancel:$('usCancel'),esc,store,icons:ICON,entries:searchEntries,shortcuts:searchShortcuts,haptic});
+  if(window.StudioSearch&&$('uq')) StudioSearch.init({input:$('uq'),root:$('uSearch'),panel:$('usPanel'),cancel:$('usCancel'),esc,store,icons:ICON,entries:searchEntries,shortcuts:searchShortcuts,recent:searchRecent,none:searchNone,haptic});
 
   /* ---------- Saved designs: the latest in a row on the home page (See all), and the Saved page: a picture grid with quick
      filters by type and collection. Tap a design to open it; press and hold (or ⋯, or right-click) for Duplicate, Rename, Delete… ---------- */
