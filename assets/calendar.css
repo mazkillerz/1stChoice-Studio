@@ -33,6 +33,15 @@
 
 /* week list */
 .cal-week{display:flex;flex-direction:column;gap:var(--sp-2)}
+/* 2.73.0: the week at a glance */
+.cal-wsum{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:0 2px var(--sp-3);font:400 var(--fs-s)/1.35 var(--sans);color:var(--muted)}
+.cal-wsum b{font-weight:500;color:var(--fg)}
+.cws-h{flex:1 1 100%}
+.cws-free{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.cws-l{color:var(--muted)}
+.cws-day{position:relative;min-height:44px;min-width:48px;padding:4px 12px;border-radius:var(--r-pill);border:1px dashed var(--line);background:transparent;color:var(--fg);font:500 var(--fs-s)/1 var(--sans);cursor:pointer}
+.cws-day:focus:not(:focus-visible){outline:none}
+@media (hover:hover){ .cws-day:hover{border-style:solid;border-color:var(--accent);color:var(--accent)} }
 .cal-day{scroll-margin-top:calc(var(--safe-t) + 120px);background:var(--surface);border-radius:var(--r-l);box-shadow:var(--shadow-1);padding:var(--sp-1) var(--sp-3) var(--sp-3);border:1.5px solid transparent;min-width:0}
 .cal-day.today{border-color:var(--accent)}
 .cal-day.cal-drop,.cal-cell.cal-drop{outline:2px dashed var(--accent);outline-offset:-3px}

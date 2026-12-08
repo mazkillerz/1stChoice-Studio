@@ -13,6 +13,14 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 2.73.0 · 8 Dec 2026
+The Calendar week at a glance.
+
+### See the week at a glance, and plan the free days
+type: improve
+Calendar → Week now starts with one quiet line: how many posts are planned this week and how many are ready, then the days from today on with nothing planned yet. Tap one of those days to plan a post on it. Past weeks show nothing extra; a week with a post every day says so.
+![after](assets/whatsnew/2.73.0-week-after.jpg)
+
 ## 2.72.0 · 8 Dec 2026
 Create: change a colour or a font on every page at once.
 

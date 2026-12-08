@@ -226,8 +226,15 @@ function make(o){
       </button>${ro?'':`<button type="button" class="ci-more" data-more="${esc(it.id)}" aria-label="Options for ${esc(it.title||'this item')}">${ic('more')}</button>${cap?`<button type="button" class="ci-copy" data-copy="${esc(it.id)}">Copy caption</button>`:''}`}</article>`; };
   const pill=it=>`<button type="button" class="cal-pill st-${it.status}${it.legacy?' ro':''}" data-open="${esc(it.id)}" data-id="${esc(it.id)}"${it.legacy?' disabled':' draggable="true"'} dir="auto"><i aria-hidden="true"></i>${esc(it.title||'Untitled')}</button>`;
   const byDay=()=>{ const m={}; items.forEach(x=>{ (m[x.day]=m[x.day]||[]).push(x); }); Object.values(m).forEach(l=>l.sort((a,b)=>(a.at||'').localeCompare(b.at||''))); return m; };
+  /* 2.73.0: the week at a glance. One quiet line over the days: how many posts are planned (and ready), and the days from today
+     on with nothing planned, each a chip that plans a post on that day (the day's + does the same). Past weeks show none. */
+  function weekSum(s,m,t){ const days=Array.from({length:7},(_,i)=>addDays(s,i)), live=days.filter(d=>iso(d)>=t); if(!live.length) return '';
+    const all=days.flatMap(d=>m[iso(d)]||[]).filter(x=>!x.legacy), n=all.length, ready=all.filter(x=>x.status==='approved'||x.status==='posted').length, free=live.filter(d=>!(m[iso(d)]||[]).length);
+    const head=n?`<b><bdi>${n}</bdi> planned</b>${ready?` · <bdi>${ready}</bdi> ready`:''}`:'<b>Nothing planned yet</b>';
+    const tail=free.length?`<span class="cws-l">${n?'Free:':'Plan a day:'}</span>${free.map(d=>`<button type="button" class="cws-day" data-add="${iso(d)}" aria-label="Plan a post on ${esc(L(d,{weekday:'long',day:'numeric',month:'long'}))}">${esc(L(d,{weekday:'short'}))}</button>`).join('')}`:`<span class="cws-l">Every day has a post</span>`;
+    return `<div class="cal-wsum" role="note"><span class="cws-h">${head}</span><span class="cws-free">${tail}</span></div>`; }
   function weekHtml(){ const s=weekStart(anchor), m=byDay(), t=todayIso();
-    return `<div class="cal-week">${Array.from({length:7},(_,i)=>{ const d=addDays(s,i), k=iso(d), list=m[k]||[];
+    return `${weekSum(s,m,t)}<div class="cal-week">${Array.from({length:7},(_,i)=>{ const d=addDays(s,i), k=iso(d), list=m[k]||[];
       return `<section class="cal-day${k===t?' today':''}" data-day="${k}" aria-label="${esc(L(d,{weekday:'long',day:'numeric',month:'long'}))}"${k===t?' aria-current="date"':''}>
         <header class="cd-head"><span class="cd-name">${esc(L(d,{weekday:'short'}))}</span><span class="cd-num">${d.getDate()}</span>${k===t?'<em class="cd-today">Today</em>':''}
           <button type="button" class="cd-add" data-add="${k}" aria-label="Add to ${esc(L(d,{weekday:'long',day:'numeric',month:'long'}))}">${ic('plus')}</button></header>
