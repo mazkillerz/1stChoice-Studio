@@ -213,7 +213,7 @@ Test what changed, fully; test the core flows quickly; test everything only ever
 | Board, lab (`lab/`), flex layout preview, Board stickers + text styles | `lab`, `lab-pro`, `board-penpot`, `board-flex`, `board-stickers`, `board-touch` |
 | Templates library (`assets/templates.*`, brand `presets`, `?preset=`), previews, Create post templates, favourites / Recently used | `templates`, `postpresets`, `tplfav`, `taste` (regenerate previews: `node tests/tplthumbs.mjs [ids]`) |
 | Welcome tour, Settings sheet (`assets/welcome.*`) | `welcome`, `taste` |
-| Restock / Photo story / Collage drawing (`tools/restock.js`, `photo-story.js`, `collage.js`) | `restock-styles`, `photostory-styles`, `collage-grids` (each compares the old styles pixel for pixel), `draw-edges` |
+| Restock / Photo story / Collage drawing (`tools/restock.js`, `photo-story.js`, `collage.js`) | `restock-styles`, `photostory-styles`, `collage-grids` (each compares the old styles pixel for pixel), `collage-corners`, `draw-edges` |
 | Photo looks, Swap two / Shuffle, Move tab (incl. Flip), styles with no photo (`tool()`) | `full`, `restock-styles`, `taste`, `flip` |
 | Save card on a computer (the dock), Done in sheets and hub dialogs, `.link` text buttons, Save the frame only, tool descriptions (`TOOLS` blurbs), the design menu's rows, "/" to search on a computer | `simplify15`, `simplify30`, `taste`, `home7-save` |
 | Backgrounds (`groundFx`, `h.ground`, the `gfx` field in Restock / Photo story) | `backgrounds`, `restock-styles`, `photostory-styles` |

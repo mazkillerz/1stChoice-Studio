@@ -89,10 +89,13 @@ Studio.tool({
     if(grid){
       let ax=0,ay=0,aw=W,ah=H;
       if(margin){ const m=Math.max(gap,V('edge',40)); ax=m; ay=m; aw=W-2*m; ah=(showLogo?H-260:H-m)-m; }
-      cellBoxes(grid,ax,ay,aw,ah,gap).forEach((b,i)=>{
-        if(!bw){ h.photo(i,b.x,b.y,b.w,b.h,{mode:'cover',r:rad}); return; }
+      /* 3.2.0: with no gap, only the grid's outer corners are rounded (one rounded card), so no notches of ground show where photos meet */
+      const cr=b=>{ if(gap>0||!rad) return rad; const L=b.x<=ax+.5, R=b.x+b.w>=ax+aw-.5, T=b.y<=ay+.5, B=b.y+b.h>=ay+ah-.5; return [T&&L?rad:0,T&&R?rad:0,B&&R?rad:0,B&&L?rad:0]; };
+      const less=(r,t)=>Array.isArray(r)?r.map(v=>Math.max(0,v-t)):Math.max(0,r-t);
+      cellBoxes(grid,ax,ay,aw,ah,gap).forEach((b,i)=>{ const r=cr(b);
+        if(!bw){ h.photo(i,b.x,b.y,b.w,b.h,{mode:'cover',r}); return; }
         const t=Math.min(bw,Math.max(0,(Math.min(b.w,b.h)-12)/2));   // a tiny cell never shrinks to nothing
-        frame(b.x,b.y,b.w,b.h,rad); h.photo(i,b.x+t,b.y+t,b.w-2*t,b.h-2*t,{mode:'cover',r:Math.max(0,rad-t),pad:t}); });
+        frame(b.x,b.y,b.w,b.h,r); h.photo(i,b.x+t,b.y+t,b.w-2*t,b.h-2*t,{mode:'cover',r:less(r,t),pad:t}); });
       if(margin) logoBelow(ay+ah); else if(showLogo){ const lw=170; h.logo((W-lw)/2,H-300,lw,'light'); }
       return;
     }

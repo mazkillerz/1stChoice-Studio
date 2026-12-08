@@ -13,6 +13,15 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 3.2.0 · 8 Dec 2026
+Collage: clean rounded corners with no gap.
+
+### One rounded card when the gap is 0
+type: improve
+![before](assets/whatsnew/3.2.0-corners-before.jpg)
+![after](assets/whatsnew/3.2.0-corners-after.jpg)
+In Collage's grids, setting **Gap** to 0 with a **Corner radius** used to round every photo, so little notches of background showed where four photos meet. Now, with no gap, only the four outer corners are rounded, and the grid looks like one rounded card. With a gap, every photo keeps its own rounded corners as before. Borders follow the same rule.
+
 ## 3.1.0 · 8 Dec 2026
 Photo story: a new Circle style.
 
