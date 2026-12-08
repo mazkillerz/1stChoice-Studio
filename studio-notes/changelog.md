@@ -13,6 +13,13 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 2.71.0 · 8 Dec 2026
+Make the design straight from a new planned post.
+
+### Make the design from a post you are planning
+type: improve
+Planning a new post on the Calendar, “Make the design” now shows as soon as you pick Post, Story or Reel. Tap it and the post is saved (day, time and caption) and the makers for that format open; save the design to the team and it lands on that post. Before, you had to save the post, open it again and then tap Make the design.
+
 ## 2.70.0 · 8 Dec 2026
 Simplify: shorter Style sheets, the words place and short choices on one row.
 

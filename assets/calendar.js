@@ -329,13 +329,13 @@ function make(o){
       <div class="cal-foot"><button type="submit" class="btn" id="calSave">Save</button>${isNew?'':'<button type="button" class="link danger-link" id="calDel">Delete this post</button>'}</div></form>`,'cal-dlg cal-edit');
     d.setAttribute('aria-labelledby','calEH'); const $=s=>d.querySelector(s), st=t=>{ $('#calSt').textContent=t; };
     const dayTxt=()=>{ const v=$('#calDay').value; $('#calDayTxt').innerHTML=/^\d{4}-\d{2}-\d{2}$/.test(v)?'<bdi>'+esc(L(parse(v),{weekday:'short',day:'numeric',month:'short'}))+'</bdi>':'Pick a day'; };
-    const paintTile=()=>{ $('#calPick').innerHTML=tileHtml(it); $('#calSkip').hidden=!it.design_ids.length; { const g=it.design_ids.map(designOf).find(Boolean), a=$('#calOpenD'); a.hidden=!(g&&g.tool); if(g&&g.tool) a.href=designHref(g.id,g.tool); } $('#calMake').hidden=!canMake(isNew?null:{...it,format:fmt}); fillThumbsIn(d); };
+    const paintTile=()=>{ $('#calPick').innerHTML=tileHtml(it); $('#calSkip').hidden=!it.design_ids.length; { const g=it.design_ids.map(designOf).find(Boolean), a=$('#calOpenD'); a.hidden=!(g&&g.tool); if(g&&g.tool) a.href=designHref(g.id,g.tool); } $('#calMake').hidden=!canMake(isNew?(fmt?{...it,format:fmt}:null):{...it,format:fmt}); fillThumbsIn(d); };   /* 2.71.0: a new post offers it as soon as it has a format (it is saved first) */
     const count=()=>{ const n=$('#calCap').value.length; const c=$('#calCount'); c.innerHTML=`<bdi>${n.toLocaleString('en')}</bdi> / ${MAXCAP.toLocaleString('en')}`; c.classList.toggle('over',n>MAXCAP); };
     const grow=()=>{ const t=$('#calCap'); t.style.height='auto'; t.style.height=Math.min(t.scrollHeight+2,Math.round(parseFloat(getComputedStyle(t).lineHeight||24)*8+24))+'px'; };
     dayTxt(); paintTile(); count(); setTimeout(grow,0);
     $('#calDay').addEventListener('input',dayTxt); $('#calDay').addEventListener('change',dayTxt);
     $('#calCap').addEventListener('input',()=>{ count(); grow(); });
-    d.querySelectorAll('[data-fmt]').forEach(b=>b.onclick=()=>{ fmt=b.dataset.fmt; const h=d.querySelector('#calEH'); if(h) h.textContent=(isNew?'Plan a ':'Edit ')+(FNAME[fmt]||'Post').toLowerCase(); d.querySelectorAll('[data-fmt]').forEach(x=>x.setAttribute('aria-pressed',String(x===b))); });
+    d.querySelectorAll('[data-fmt]').forEach(b=>b.onclick=()=>{ fmt=b.dataset.fmt; const h=d.querySelector('#calEH'); if(h) h.textContent=(isNew?'Plan a ':'Edit ')+(FNAME[fmt]||'Post').toLowerCase(); d.querySelectorAll('[data-fmt]').forEach(x=>x.setAttribute('aria-pressed',String(x===b))); paintTile(); });
     d.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{ it.status=b.dataset.st; d.querySelectorAll('[data-st]').forEach(x=>x.setAttribute('aria-pressed',String(x===b))); });
     d.querySelectorAll('[data-at]').forEach(b=>b.onclick=()=>{ const v=b.dataset.at, on=b.getAttribute('aria-pressed')==='true';
       d.querySelectorAll('[data-at]').forEach(x=>x.setAttribute('aria-pressed','false'));
@@ -346,17 +346,21 @@ function make(o){
       if(g&&!$('#calCap').value.trim()&&String(g.caption||'').trim()){ $('#calCap').value=g.caption+((g.hashtags||[]).length?'\n\n'+g.hashtags.join(' '):''); count(); grow(); }
       paintTile(); });
     $('#calSkip').onclick=()=>{ it.design_ids=[]; paintTile(); };
-    $('#calMake').onclick=()=>{ d.close(); makeSheet({...src,format:fmt||fmtOf(src)}); };
+    $('#calMake').onclick=async()=>{ if(!isNew){ d.close(); makeSheet({...src,format:fmt||fmtOf(src)}); return; }
+      const saved=await saveRow(true); if(saved){ d.close(); await load(); makeSheet(saved); } };   /* 2.71.0: a new post is saved first, so the design links back to it */
     $('#calCancel').onclick=()=>d.close();
     const del=$('#calDel'); if(del) del.onclick=()=>{ d.close(); confirmDelete(src); };
-    d.querySelector('form').addEventListener('submit',async e=>{ e.preventDefault();
+    let busy=false;
+    async function saveRow(forMake){
       const day=$('#calDay').value;
-      if(!/^\d{4}-\d{2}-\d{2}$/.test(day)) return st('Pick a day.'); if(!fmt) return st('Choose Post, Story or Reel.');
-      const sv=$('#calSave'); sv.disabled=true; st('Saving…');
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(day)){ st('Pick a day.'); return null; } if(!fmt){ st('Choose Post, Story or Reel.'); return null; }
+      if(busy) return null; busy=true;
+      const sv=$('#calSave'), mk=$('#calMake'); sv.disabled=true; mk.disabled=true; st('Saving…');
       await whoOnce();
       const caption=$('#calCap').value, row={...it,day,format:fmt,caption,hashtags:tagsOf(caption),author:it.author||authorName()||null}; row.title=titleFor({...row});
-      try{ await C.saveCalendarItem(keep(row)); d.close(); anchor=parse(day); o.toast('Saved'); hap('tick'); await load(); }
-      catch(err){ sv.disabled=false; st('Could not save: '+(err.message||err)+' Try again.'); } });
+      try{ const r=await C.saveCalendarItem(keep(row)); anchor=parse(day); if(!forMake){ d.close(); o.toast('Saved'); hap('tick'); await load(); } return {...row,...(r||{})}; }
+      catch(err){ busy=false; sv.disabled=false; mk.disabled=false; st('Could not save: '+(err.message||err)+' Try again.'); return null; } }
+    d.querySelector('form').addEventListener('submit',e=>{ e.preventDefault(); saveRow(false); });
     return d;
   }
   function fillThumbsIn(d){ d.querySelectorAll('img[data-path]').forEach(i=>{ const u=urls[i.dataset.path]; if(u&&i.getAttribute('src')!==u) i.src=u; }); }
