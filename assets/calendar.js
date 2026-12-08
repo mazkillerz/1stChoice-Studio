@@ -239,13 +239,23 @@ function make(o){
         <header class="cd-head"><span class="cd-name">${esc(L(d,{weekday:'short'}))}</span><span class="cd-num">${d.getDate()}</span>${k===t?'<em class="cd-today">Today</em>':''}
           <button type="button" class="cd-add" data-add="${k}" aria-label="Add to ${esc(L(d,{weekday:'long',day:'numeric',month:'long'}))}">${ic('plus')}</button></header>
         ${list.length?`<div class="cd-items">${list.map(card).join('')}</div>`:''}</section>`; }).join('')}</div>`; }
+  /* 2.98.0: the month at a glance, like the week: posts planned (and ready), free days left from today on, and the longest run of free
+     days in a row as one chip that plans a post on its first day (or the next free day when no two are free in a row). Past months show none. */
+  function monthSum(m,t){ const y=anchor.getFullYear(), mo=anchor.getMonth(), n0=new Date(y,mo+1,0).getDate(), days=Array.from({length:n0},(_,i)=>new Date(y,mo,i+1)), live=days.filter(d=>iso(d)>=t); if(!live.length) return '';
+    const all=days.flatMap(d=>m[iso(d)]||[]).filter(x=>!x.legacy), n=all.length, ready=all.filter(x=>x.status==='approved'||x.status==='posted').length, isFree=d=>!(m[iso(d)]||[]).length, free=live.filter(isFree);
+    let best=null, run=null; live.forEach(d=>{ if(isFree(d)){ run=run?{a:run.a,b:d,n:run.n+1}:{a:d,b:d,n:1}; if(!best||run.n>best.n) best=run; } else run=null; });
+    const head=n?`<b><bdi>${n}</bdi> planned</b>${ready?` · <bdi>${ready}</bdi> ready`:''}`:'<b>Nothing planned yet</b>', S=d=>esc(L(d,{weekday:'short'}))+' '+d.getDate(), LL=d=>esc(L(d,{weekday:'long',day:'numeric',month:'long'}));
+    const tail=!free.length?`<span class="cws-l">Every day has a post</span>`:`<span class="cws-l"><bdi>${free.length}</bdi> free ${free.length===1?'day':'days'} left${best.n>1?' · longest gap:':' · next:'}</span>`+
+      (best.n>1?`<button type="button" class="cws-day cws-gap" data-add="${iso(best.a)}" aria-label="Plan a post on ${LL(best.a)}, the first of ${best.n} free days in a row">${S(best.a)} – ${S(best.b)} <bdi class="cws-n">${best.n} days</bdi></button>`
+        :`<button type="button" class="cws-day" data-add="${iso(free[0])}" aria-label="Plan a post on ${LL(free[0])}">${S(free[0])}</button>`);
+    return `<div class="cal-wsum cal-msum" role="note"><span class="cws-h">${head}</span><span class="cws-free">${tail}</span></div>`; }
   function monthHtml(){ const [a]=range(), m=byDay(), t=todayIso(), cur=anchor.getMonth();
     const head=Array.from({length:7},(_,i)=>`<span>${esc(L(addDays(a,i),{weekday:'short'}))}</span>`).join('');
     const cells=Array.from({length:42},(_,i)=>{ const d=addDays(a,i), k=iso(d), list=m[k]||[], out=d.getMonth()!==cur;
       const dots=[...new Set(list.map(x=>x.status))].map(s=>`<i class="dot st-${s}"></i>`).join('');
       return `<div class="cal-cell${k===t?' today':''}${out?' out':''}" data-day="${k}"><button type="button" class="cc-num" data-week="${k}" aria-label="${esc(L(d,{weekday:'long',day:'numeric',month:'long'}))}${list.length?', '+list.length+(list.length===1?' item':' items'):''}">${d.getDate()}<span class="cc-dots" aria-hidden="true">${dots}</span></button>
         ${list.length?`<div class="cc-items">${list.slice(0,3).map(pill).join('')}${list.length>3?`<button type="button" class="cc-more" data-week="${k}">+${list.length-3} more</button>`:''}</div>`:''}</div>`; }).join('');
-    return `<div class="cal-month"><div class="cm-head" aria-hidden="true">${head}</div><div class="cm-grid">${cells}</div></div>`; }
+    return `${monthSum(m,t)}<div class="cal-month"><div class="cm-head" aria-hidden="true">${head}</div><div class="cm-grid">${cells}</div></div>`; }
   /* the frame (top bar with the sliding Week | Month | Feed pill, arrows, title) is built once; only its text and the body change */
   let navEls=[];
   function frame(){

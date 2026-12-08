@@ -13,6 +13,16 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 2.98.0 · 8 Dec 2026
+Calendar: the month at a glance, with its biggest gap.
+
+### See the gaps in your month
+type: improve
+before: whatsnew/2.98.0-month-before.jpg
+after: whatsnew/2.98.0-month-after.jpg
+The Week view already showed how many posts are planned and which days are free. Now **Month** does too, in one quiet line above the grid: posts planned (and how many are ready), how many free days are left, and the **longest gap**, for example "Fri 18 – Thu 31, 14 days". Tap it to plan a post on the first day of that gap.
+If no two free days come in a row, it shows the next free day instead. When every day has a post, it says so. Past months show nothing.
+
 ## 2.97.0 · 8 Dec 2026
 Create: line things up with the page, and set the same gap.
 

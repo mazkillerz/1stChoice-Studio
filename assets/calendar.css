@@ -223,3 +223,6 @@
 .cal-item:not(.ro),.cal-pill:not(.ro){-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .cal-ghost{position:fixed;z-index:60;margin:0;pointer-events:none;box-shadow:0 14px 32px rgba(0,0,0,.28);border-radius:var(--r-l);background:var(--raised,var(--surface));transform-origin:center}
 .cal-holding .cal-day,.cal-holding .cal-cell{transition:background .12s}
+/* 2.98.0 month at a glance: the longest gap chip (a date range and its length) */
+.cws-gap{display:inline-flex;align-items:center;gap:8px}
+.cws-n{color:var(--muted);font-weight:400}
