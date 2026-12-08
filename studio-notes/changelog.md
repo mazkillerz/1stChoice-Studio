@@ -13,6 +13,14 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 2.77.0 · 8 Dec 2026
+Highlight covers: their names on the profile preview.
+
+### Name your highlights in the profile preview
+type: improve
+Highlight covers → the profile preview (the grid button next to the covers) now has a name under each circle, as on Instagram. Tap a name and type it (up to 16 letters, Arabic too) to see how the whole row reads before you post. The names are kept with the design but never drawn on the covers.
+![after](assets/whatsnew/2.77.0-hlnames-after.jpg)
+
 ## 2.76.0 · 8 Dec 2026
 Auto light for dim shop photos.
 

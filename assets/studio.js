@@ -13,7 +13,7 @@ const PHOTO_MAX_PX=12e6; // a photo is kept at full quality up to 12 megapixels 
 const LS_OK=(()=>{ try{ return 'letterSpacing' in document.createElement('canvas').getContext('2d'); }catch(_){ return false; } })();
 const PIN=new Path2D("M128 16a88.1 88.1 0 0 0-88 88c0 75.3 80 132.17 83.41 134.55a8 8 0 0 0 9.18 0C136 236.17 216 179.3 216 104a88.1 88.1 0 0 0-88-88Zm0 56a32 32 0 1 1-32 32a32 32 0 0 1 32-32Z");
 /* Studio's version: semantic (fix = 0.1.1, feature = 0.2.0). The What's New page (whats-new.html) shows the notes from studio-notes/changelog.md. */
-const VERSION='2.76.0';
+const VERSION='2.77.0';
 const ROOT=(document.currentScript&&document.currentScript.src)?document.currentScript.src.replace(/assets\/studio\.js.*$/,''):'../';
 const BRANDS={};
 /* installable app: the service worker caches the app shell (never Supabase calls) */
@@ -1707,7 +1707,7 @@ async function tool(cfg){
     if(r.style&&(!cfg.styles||cfg.styles.some(s=>s.id===r.style))) S.style=r.style;
     if(r.count) S.count=Math.min(perPage,Math.max(minPhotos,r.count));
     const pages=(PG&&r.pages&&r.pages.length?r.pages:[{values:r.values,layers:r.layers,extras:r.extras}]).slice(0,PG?PG.max:1);
-    S.P=pages.map((pp,i)=>{ const np=newPage(i); Object.keys(pp.values||{}).forEach(k=>{ if(k in np.values) np.values[k]=clone(pp.values[k]); }); np.layers=clone(pp.layers||{}); np.extras=clone(pp.extras||[]); return np; });
+    S.P=pages.map((pp,i)=>{ const np=newPage(i); Object.keys(pp.values||{}).forEach(k=>{ if(k in np.values) np.values[k]=clone(pp.values[k]); }); np.layers=clone(pp.layers||{}); np.extras=clone(pp.extras||[]); if(pp.name) np.name=String(pp.name).slice(0,16); return np; });
     S.page=Math.min(S.P.length-1,Math.max(0,r.page||0));
     if(usesEmoji(S.P)&&!hasEmojiStickers()) emojiStickers().then(ok=>{ if(ok) render(); });   // an emoji sticker in it: load its shapes, then draw again
     S.P.forEach(pp=>{ extraN=pp.extras.reduce((m,x)=>Math.max(m,+(String(x.id).replace(/\D/g,''))||0),extraN); }); assetN=Math.max(assetN,extraN);
@@ -2840,14 +2840,19 @@ async function tool(cfg){
   }
   /* 2.57.0: a tool with seeAll:'circles' (Highlight covers) shows its set as a profile would: a mock profile header and each page
      cropped to the circle Instagram shows (centre, diameter = the width). Tap a circle to open that page. */
+  const scHint=(pp,i)=>{ const w=pp.values&&pp.values.word; return (w&&typeof w==='object'?w.text:typeof w==='string'?w:'')||'Name'; };
   function seeCircles(){
-    const n=S.P.length, d=dialog(`<div class="dlg-body sa-dlg sc-prof"><h3>On your profile</h3><p class="small">How the ${PN.set} looks on Instagram. Tap a ${PN.one} to open it.</p>
+    const n=S.P.length, d=dialog(`<div class="dlg-body sa-dlg sc-prof"><h3>On your profile</h3><p class="small">How the ${PN.set} looks on Instagram. Tap a ${PN.one} to open it, or a name to type it.</p>
       <div class="sc-head" aria-hidden="true"><i class="sc-av"></i><i class="sc-stats"><b></b><b></b><b></b></i></div><i class="sc-bio" aria-hidden="true"><b></b><b></b></i>
-      <div class="sc-row">${S.P.map((_,i)=>`<button type="button" class="sc-hl" data-i="${i}" aria-label="Open ${PN.one} ${i+1}"><span class="sc-ring"><canvas width="160" height="160"></canvas></span><span class="sc-n"><bdi>${i+1}</bdi></span></button>`).join('')}</div>
+      <div class="sc-row">${S.P.map((pp,i)=>`<div class="sc-cell"><button type="button" class="sc-hl" data-i="${i}" aria-label="Open ${PN.one} ${i+1}"><span class="sc-ring"><canvas width="160" height="160"></canvas></span></button><input type="text" class="sc-name" data-ni="${i}" dir="auto" maxlength="16" enterkeyhint="done" autocomplete="off" spellcheck="false" value="${esc(pp.name||'')}" placeholder="${esc(scHint(pp,i))}" aria-label="Name under ${PN.one} ${i+1}"></div>`).join('')}</div>
       <button type="button" class="link" data-x>Close</button></div>`);
     d.querySelectorAll('.sc-hl canvas').forEach((c,i)=>{ const x=c.getContext('2d'), k=c.width/W; x.fillStyle='#000'; x.fillRect(0,0,c.width,c.height); x.save(); x.beginPath(); x.arc(c.width/2,c.height/2,c.width/2,0,Math.PI*2); x.clip(); x.translate(0,-(H-W)/2*k);
       const keep=S.sel; S.sel=null; withPage(i,()=>draw(x,true,k,true)); S.sel=keep; x.restore(); });
     d.addEventListener('click',e=>{ if(e.target.closest('[data-x]')) return d.close(); const b=e.target.closest('[data-i]'); if(b){ d.close(); goPage(+b.dataset.i); } });
+    /* 2.77.0: the names under the circles (Instagram shows a highlight's name there). Typed here, kept with the design
+       (page.name), never drawn into a cover. */
+    d.addEventListener('input',e=>{ const t=e.target.closest('[data-ni]'); if(!t) return; const pp=S.P[+t.dataset.ni]; if(!pp) return; const v=t.value.replace(/\s+/g,' ').slice(0,16); if(v.trim()) pp.name=v; else delete pp.name; render(); });
+    d.addEventListener('keydown',e=>{ if(e.key==='Enter'&&e.target.closest('[data-ni]')){ e.preventDefault(); e.target.blur(); } });
     return n;
   }
   function seeAll(){ if(cfg.seeAll==='circles') return seeCircles();
