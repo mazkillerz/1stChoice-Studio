@@ -41,7 +41,7 @@ const MAP=[
   [/assets\/remind\.js|assets\/studio\.js|sw\.js/,['reminders','offline-tools']],
   /* round 3 (2.3.0) */
   [/assets\/teamassets\.|assets\/cutout-pro/,['teamassets','cutout-pro','cutout-pick']],[/tests\/fixtures\/cutout\/|tests\/cutout-pick/,['cutout-pick','cutout-pro']],[/assets\/ideas\./,['ideas','idea-pickday','ideas-thread','ideas-unread','voiceplay','r6-ideas','idea-make']],[/assets\/kpis\./,['kpis','kpi-pace','plantabs','instantplan']],[/assets\/cloud\.js|tests\/fakecloud\.js/,['teamassets','saveflow','idea-make','cloud-urlcache']],
-  [/tools\/create\.js|tools\/video\.js|tools\/video-ui\.js|lab\/board-ui\.js|assets\/search\.js|assets\/welcome\.js/,['nav','saveflow']],
+  [/tools\/create\.js|tools\/video\.js|tools\/video-ui\.js|lab\/board-ui\.js|assets\/search\.js|assets\/welcome\.js/,['nav','saveflow']],[/tools\/video\.css/,['create-handles','video-misc']],
   /* mega round, Wave 2-3 (1.55.0) */
   [/assets\/cutout|assets\/vendor\/cutout/,['cutout']],
   [/assets\/calendar\.|assets\/captions\./,['calendar','calspeed','captions','post-now','feed','feed-move','cal-move','cal-copy','cal-make','cal-make-new','cal-wsum','cal-msum','instantplan','cal-idea']],
@@ -50,7 +50,7 @@ const MAP=[
   [/assets\/components\.js|tools\/create-lib\.js/,['components','goldens']],[/tools\/offer\./,['offer-outline']],
   [/brands\/[\w-]+\/packs\/|tests\/kit\.mjs/,['packs','nd-templates','got-talent','gta6','goldens','templates']],
   [/tools\/create-import/,['create-import']],[/tools\/create-motion/,['create-motion']],[/tools\/create-resize/,['create-resize']],
-  [/tools\/create\.js|tools\/create-core\.js|tools\/create\.css/,['create-import','create-motion','create-resize','rules','create-colors','create-fonts','create-allpages','create-igframe']],
+  [/tools\/create\.js|tools\/create-core\.js|tools\/create\.css/,['create-import','create-motion','create-resize','rules','create-colors','create-fonts','create-allpages','create-igframe','create-handles']],
   [/assets\/cloud\.js|tests\/fakecloud\.js/,['calendar','review','captions','phrasebook']],
   [/^lab\/(board|lab)\.css$/,['fixes54']],
   [/^assets\/fonts\/|^assets\/studio\.css$|^brands\/[\w-]+\/fonts\/|^brands\/[\w-]+\/brand\.js$|^lab\/board\.html$/,['fonts-local']],

@@ -167,7 +167,7 @@ span.vt-th{background:transparent}
 .vd-sh-h .mini[hidden]{display:none}
 .vd-sh-b{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:var(--sp-1) var(--gutter-r) var(--sp-4) var(--gutter);display:flex;flex-direction:column;gap:var(--sp-4)}
 .vd-sec{display:flex;flex-direction:column;gap:var(--sp-2);min-width:0}
-.vd-sec h3{margin:0;font:600 var(--fs-m) var(--sans);color:var(--fg)}
+.vd-sec h3{margin:0;font:500 var(--fs-s) var(--sans);color:var(--muted)}   /* 3.15.0: a quiet group name, so it never reads as one more field label */
 .vd-idle{margin:0;color:var(--muted)}
 .vd-list{display:flex;flex-direction:column;gap:var(--sp-1)}
 .vd-item{position:relative;display:flex;align-items:center;gap:var(--sp-3);min-height:56px;padding:var(--sp-2) var(--sp-3);border:1px solid var(--line);border-radius:var(--r-m);background:var(--surface);color:var(--fg);text-align:start;font:inherit;cursor:pointer;overflow:hidden}

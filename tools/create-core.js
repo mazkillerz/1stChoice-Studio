@@ -172,16 +172,22 @@ const SIDE=['text','rect','image','line'];
 function select(list,opt){ list=(list||[]).filter(n=>n&&n.getStage&&n.getStage()&&n.isVisible()); S.sel=list;
   const t=list.filter(n=>!isLocked(n)); tr.nodes(t);
   const one=t.length===1?t[0]:null, k=one&&kind(one);
-  tr.enabledAnchors(!one?['top-left','top-right','bottom-left','bottom-right']:
+  S.anchors=!one?['top-left','top-right','bottom-left','bottom-right']:
     k==='text'?['top-left','top-right','bottom-left','bottom-right','middle-left','middle-right']:
     k==='line'?['middle-left','middle-right']:
-    (k==='rect'||k==='image'||one.getAttr('slot'))?['top-left','top-center','top-right','middle-right','middle-left','bottom-left','bottom-center','bottom-right']:['top-left','top-right','bottom-left','bottom-right']);
-  tr.rotateEnabled(true); tr.keepRatio(true);
+    (k==='rect'||k==='image'||one.getAttr('slot'))?['top-left','top-center','top-right','middle-right','middle-left','bottom-left','bottom-center','bottom-right']:['top-left','top-right','bottom-left','bottom-right'];
+  fitAnchors(); tr.rotateEnabled(true); tr.keepRatio(true);
   if(!list.length&&S.multi) S.multi=false;
   paintUI(); if(!(opt&&opt.quiet)) emit('select',list); }
 BD.select=select;
 BD.selectAll=()=>{ const f=activeFrame(); if(f) select(items(f).filter(n=>!isLocked(n)&&n.visible())); };
 BD.setMulti=v=>{ S.multi=!!v; paintUI(); emit('select',S.sel); };
+/* 3.15.0: on a small box the handles crowd (a short text line showed three circles stacked at each side):
+   middle handles show only when the box is tall / wide enough on screen to keep them apart; they come back as it grows or you zoom in */
+function fitAnchors(){ const want=S.anchors||[], n=tr.nodes(); if(n.length!==1||want.length<3){ tr.enabledAnchors(want); return; }
+  const r=n[0].getClientRect(), roomY=r.height>=T*3.2, roomX=r.width>=T*3.2;
+  const got=want.filter(a=>(roomY||!/^middle-/.test(a))&&(roomX||!/-center$/.test(a)));
+  if(got.join()!==tr.enabledAnchors().join()) tr.enabledAnchors(got); }
 /* the layer a tap lands on: the thing directly on the page (an element group is picked as one) */
 function hitAt(p){ const sh=main.getIntersection(p); if(!sh) return {empty:true};   // the design only: the selection box never hides what's under it
   const f=activeFrame(); let n=sh; while(n&&n.getParent()&&n.getParent()!==f) n=n.getParent();
@@ -196,7 +202,7 @@ function paintUI(){ multiBoxes.destroyChildren(); const k=stage.scaleX();
   if(f&&BD.showSafe){ const s=fsize(f); if(Math.abs(s.w/s.h-9/16)<.01){ const top=s.h*250/1920, bot=s.h*300/1920; safeG.add(new Konva.Rect({x:f.x(),y:f.y(),width:s.w,height:top,fill:'rgba(255,61,127,.10)'}),new Konva.Rect({x:f.x(),y:f.y()+s.h-bot,width:s.w,height:bot,fill:'rgba(255,61,127,.10)'})); } }
   if(f&&BD.showIg){ const s=fsize(f); if(Math.abs(s.w/s.h-9/16)<.01) igFrame(f,s); }
   if(f&&f.getAttr('round')){ const s=fsize(f); safeG.add(new Konva.Circle({x:f.x()+s.w/2,y:f.y()+s.h/2,radius:Math.min(s.w,s.h)/2,stroke:ACCENT,strokeWidth:1.5/k,dash:[8/k,6/k]})); }
-  tr.anchorSize(T); tr.forceUpdate(); ui.batchDraw(); }
+  tr.anchorSize(T); fitAnchors(); tr.forceUpdate(); ui.batchDraw(); }
 BD.paintUI=paintUI;
 /* 2.74.0: Story frame in Create (as the tool pages' top-bar frame since 2.49.0): Instagram's top bar (progress, name, ✕) and reply
    bar over a story page, in the overlay layer only, never in a saved picture. Same sizes as the tool pages' .ig-frame

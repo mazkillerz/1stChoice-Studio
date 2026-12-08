@@ -13,6 +13,18 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 3.15.0 · 8 Dec 2026
+Create and Video: tidier sheets and handles.
+
+### Handles that fit the box
+type: improve
+![after](assets/whatsnew/3.15.0-handles-after.jpg)
+In **Create**, a short line of words used to show three handles stacked at each side, all overlapping. Now a small box shows just its four corners; the side handles come back when the box is big enough on screen to keep them apart (make the words bigger or zoom in). The **Words** sheet also stops saying "Words" twice when there's only one text.
+
+### Video: clearer Text and Sound sheets
+type: improve
+In **Video**, the group names in the sheets (like the reel's name above its words, or **Mix**) are now a smaller grey line, so they don't look like one more field to fill in.
+
 ## 3.14.0 · 8 Dec 2026
 Calendar: open the idea a post came from.
 

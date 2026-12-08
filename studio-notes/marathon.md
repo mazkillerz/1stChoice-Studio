@@ -64,7 +64,7 @@ Owner's brief (8 Dec 2026): "a 50 session Improve Studio … go through basicall
 | 43 | 3.12.0 | Create | Create: layer panel (lock, rename, group) polish | done |
 | 44 | 3.13.0 | Tools | Carousel: panorama/continuity helpers | done |
 | 45 | 3.14.0 | Plan | Calendar ↔ Ideas links polish | done |
-| 46 | 3.15.0 | Simplify | Create + Video sheets second pass | todo |
+| 46 | 3.15.0 | Simplify | Create + Video sheets second pass | done |
 | 47 | 3.16.0 | Accessibility | Reduced motion / larger text check | todo |
 | 48 | 3.17.0 | Tests / infra | Test speed: split slow suites, flaky fixes | todo |
 | 49 | 3.18.0 | Brand / packs | Pack tooling polish (template pack page) | todo |
@@ -72,6 +72,7 @@ Owner's brief (8 Dec 2026): "a 50 session Improve Studio … go through basicall
 
 ## Log
 (newest first; one line per session: version, what shipped, suite, merged?)
+- 3.15.0 Create handles fit the box (fitAnchors), one-text Words sheet without the repeated label, Video sheet group names muted; suite create-handles
 - 3.14.0 Calendar ⋯ → Open the idea (ideas loaded with the calendar); suite cal-idea
 - 3.13.0 Carousel swipe arrow (global toggle, never on the last slide); suite carousel-swipe
 - 3.12.0: Create Layers: chosen layer renames in place (#lyName, label) and moves forward/backward (data-mv); suite create-layers

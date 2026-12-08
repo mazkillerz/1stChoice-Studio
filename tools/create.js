@@ -149,7 +149,7 @@ function selSheet(name,title,html,fn){ reopen=fn; return openSheet(name,title,ht
 
 /* Words: every text in the selected thing */
 function openWords(){ const list=sel(); if(!list.length) return; const texts=list.flatMap(textsIn); if(!texts.length) return;
-  const body=selSheet('words','Words',texts.map((t,i)=>`<label class="lbl" for="crW${i}">${esc(texts.length>1?(t.getAttr('label')||'Words '+(i+1)):'Words')}</label><textarea class="cr-words" id="crW${i}" data-i="${i}" dir="auto" rows="${Math.min(4,Math.max(1,(t.text()||'').split('\n').length))}">${esc(t.text())}</textarea>`).join('')+'<p class="small">New line: Enter. Close with Done.</p>',openWords);
+  const body=selSheet('words','Words',texts.map((t,i)=>`${texts.length>1?`<label class="lbl" for="crW${i}">${esc(t.getAttr('label')||'Words '+(i+1))}</label>`:''}<textarea class="cr-words" id="crW${i}" data-i="${i}"${texts.length>1?'':' aria-label="Words"'} dir="auto" rows="${Math.min(4,Math.max(1,(t.text()||'').split('\n').length))}">${esc(t.text())}</textarea>`).join('')+'<p class="small">New line: Enter. Close with Done.</p>',openWords);
   body.querySelectorAll('textarea').forEach(ta=>{ const t=texts[+ta.dataset.i];
     ta.addEventListener('input',()=>{ const r0=textBox(t); t.text(ta.value||' '); BD.prepText(t); if(t.getAttr('autoW')) t.width(undefined); fitText(t,r0); relayout(t); });
     ta.addEventListener('change',()=>BD.changed()); });
