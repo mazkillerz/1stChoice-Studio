@@ -1789,3 +1789,6 @@ body.on-plan{padding-bottom:0;overflow:hidden;overscroll-behavior:none}
 .sv-pending .sv-thumb img{opacity:.85}
 .sv-thumb em.sv-wait-b{display:inline-flex;align-items:center;gap:4px}
 .sv-thumb em.sv-wait-b svg{width:14px;height:14px;flex:none}
+/* 2.99.0: Settings → What's new says New until the update is opened (the same rule as the hub dot) */
+.set-end:has(.set-new){background:var(--accent);color:var(--on-accent,#fff)}
+.set-end .set-new{font-weight:600}

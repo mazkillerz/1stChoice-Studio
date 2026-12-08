@@ -38,6 +38,9 @@ async function wnChecks(pg,tag){
     await withShot.locator('.wn-fig img').first().scrollIntoViewIfNeeded(); await pg.waitForTimeout(500);
     ok(tag+': a screenshot in the latest version shows without a tap',await withShot.locator('.wn-fig img').first().evaluate(i=>i.complete&&i.naturalWidth>0&&i.getBoundingClientRect().height>40));
   }
+  /* 2.99.0: no picture line leaks into a note ("before: whatsnew/x.jpg" showed as text in six marathon cards), and every type line is one the page knows */
+  ok(tag+': no picture path shows as note text',await pg.$$eval('.wn-ln, .wn-lt',l=>l.every(x=>!/whatsnew\/|\b(before|after):/i.test(x.textContent))));
+  ok(tag+': every card type in the changelog is known',[...md.matchAll(/^type:\s*(\S+)/gmi)].every(m=>['feature','improve','design','fix','new','features','fixes','fixed','improved','improvement','simplify','polish'].includes(m[1].toLowerCase())));
   ok(tag+': titles and notes are dir=auto',await pg.$$eval('.wn-lt,.wn-ln',l=>l.length>0&&l.every(x=>x.getAttribute('dir')==='auto')));
   ok(tag+': no per-change expanders and no blocks anywhere',await pg.evaluate(()=>!document.querySelector('.wn-block,.wn-bbtn,.wn-lbtn,details,summary,.wn-line [aria-expanded],.wn-latest [aria-expanded]')));
   /* older versions: one row each, closed, built lazily */
@@ -108,6 +111,8 @@ for(const vp of [{name:'phone',width:390,height:844,touch:true},{name:'desktop',
   const tb=await pg.$$eval('#toolGrid .row-cam',l=>l.map(x=>x.getBoundingClientRect()).every(r=>r.height>=44&&r.width>=44&&r.right<=innerWidth+1));
   ok(vp.name+': the camera buttons are finger-sized and fit the screen',tb);
   ok(vp.name+': What\'s New dot shows for a new version',await pg.evaluate(()=>document.getElementById('wnBtn').classList.contains('has-new')));
+  const setNew=async()=>{ await pg.click('#setBtn'); await pg.waitForSelector('dialog[open] [data-set="new"]'); const r=await pg.$eval('dialog[open] [data-set="new"]',b=>{ const e=b.querySelector('.set-end'); return e?e.textContent.trim():''; }); await pg.click('dialog[open] [data-x]'); await pg.waitForTimeout(300); return r; };   // 2.99.0
+  ok(vp.name+': Settings → What\'s new says New for a new version',await setNew()==='New');
   await Promise.all([pg.waitForURL(/restock\.html/),pg.setInputFiles('input[data-quick="restock"]',S+'pair.jpg')]); await pg.waitForTimeout(2500);
   ok(vp.name+': Restock opens with the photo in',await real()===1);
   ok(vp.name+': it is a new draft, no old-draft banner',!!(await pg.evaluate(()=>Studio.debug.draftId()))&&!(await pg.isVisible('#draftBar')));
@@ -132,6 +137,7 @@ for(const vp of [{name:'phone',width:390,height:844,touch:true},{name:'desktop',
   pg.off('console',onCon); ok(vp.name+': What\'s New has no console errors',!cerr.length,cerr.join(' | '));
   await pg.goto(BASE+'index.html'); await pg.waitForTimeout(500);
   ok(vp.name+': dot is gone after reading',!(await pg.evaluate(()=>document.getElementById('wnBtn').classList.contains('has-new'))));
+  ok(vp.name+': Settings → What\'s new: no New after reading',await setNew()==='');
   await pg.route(/changelog\.md/,r=>r.abort()); await pg.goto(BASE+'whats-new.html'); await pg.waitForTimeout(800);
   ok(vp.name+': offline changelog shows a friendly error with Retry',await pg.isVisible('.wn-err button'));
   await ctx.close();

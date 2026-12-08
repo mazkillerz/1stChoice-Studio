@@ -13,13 +13,26 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 2.99.0 · 8 Dec 2026
+What's New: every card shows its pictures again; Settings says when there's news.
+
+### Pictures back on six update cards
+type: fix
+![before](assets/whatsnew/2.99.0-cards-before.jpg)
+![after](assets/whatsnew/2.99.0-cards-after.jpg)
+Six recent cards (2.93.0 to 2.98.0) showed the picture file names as text instead of the before and after pictures. They show the pictures now. The page also understands that way of writing a picture, so the mistake can't come back, and two cards that used an unknown type now count as Improved.
+
+### Settings says New
+type: improve
+In Settings, **What's new** now has a small **New** tag until you open the latest update, like the dot on the home screen.
+
 ## 2.98.0 · 8 Dec 2026
 Calendar: the month at a glance, with its biggest gap.
 
 ### See the gaps in your month
 type: improve
-before: whatsnew/2.98.0-month-before.jpg
-after: whatsnew/2.98.0-month-after.jpg
+![before](assets/whatsnew/2.98.0-month-before.jpg)
+![after](assets/whatsnew/2.98.0-month-after.jpg)
 The Week view already showed how many posts are planned and which days are free. Now **Month** does too, in one quiet line above the grid: posts planned (and how many are ready), how many free days are left, and the **longest gap**, for example "Fri 18 – Thu 31, 14 days". Tap it to plan a post on the first day of that gap.
 If no two free days come in a row, it shows the next free day instead. When every day has a post, it says so. Past months show nothing.
 
@@ -28,8 +41,8 @@ Create: line things up with the page, and set the same gap.
 
 ### Line up with the page, and the same gap
 type: improve
-before: whatsnew/2.97.0-align-before.jpg
-after: whatsnew/2.97.0-align-after.jpg
+![before](assets/whatsnew/2.97.0-align-before.jpg)
+![after](assets/whatsnew/2.97.0-align-after.jpg)
 With several things picked in Create, **Align** now asks what to line them up with: **Each other** (as before) or **The page**. With The page, Centre puts every one in the middle of the page, and Left or Bottom puts them on that edge. Your choice stays on this phone.
 **Spread out** with The page works with just two things and leaves the same space at the edges as between them. **Same gap** is a new slider: it starts at the gap they have now, and moving it puts exactly that space between each one, across or down, whichever way they run. Good for lists, price lines and stacked words. One undo puts everything back.
 
@@ -38,8 +51,8 @@ Restock: several shops in fewer taps.
 
 ### Save, then the next photo by itself
 type: improve
-before: whatsnew/2.96.0-shops-before.jpg
-after: whatsnew/2.96.0-shops-after.jpg
+![before](assets/whatsnew/2.96.0-shops-before.jpg)
+![after](assets/whatsnew/2.96.0-shops-after.jpg)
 When you pick several photos for Restock (one story per shop), each shop used to take three taps: Save, Save to my phone, then Next photo. Now the Save sheet has **Then open photo 2 of 3** under the Save button, and it's on. One save puts the picture in your Photos and opens the next photo with the same words and look, so each shop is just Save, then Save.
 The story you just saved stays in Continue editing if you want to change it later. Turn the box off and it stays off on this phone: you get the Next photo button back. Phone + Team works the same way, and it only moves on once the team save is done.
 
@@ -47,9 +60,9 @@ The story you just saved stays in Continue editing if you want to change it late
 Tools: "More settings" keeps rarely used options out of the way.
 
 ### More settings
-type: simplify
-before: whatsnew/2.95.0-more-before.jpg
-after: whatsnew/2.95.0-more-after.jpg
+type: improve
+![before](assets/whatsnew/2.95.0-more-before.jpg)
+![after](assets/whatsnew/2.95.0-more-after.jpg)
 Collage's Layout sheet had 14 rows. The ones people rarely change (Border, Border colour, Corner radius, Outer margin and Edge space) now sit at the end under **More settings**, with their names listed so you know what's there. Open it once and it stays open on this phone. The settings work exactly as before, and designs that use them look the same.
 Any tool can now put options there. Other tools were checked: folding one or two rows saves no space, so they stay as they are.
 
@@ -58,8 +71,8 @@ Brand kit: easier to find things and to try fonts.
 
 ### A shorter brand kit with tools that help
 type: improve
-before: whatsnew/2.94.0-brandkit-before.jpg
-after: whatsnew/2.94.0-brandkit-after.jpg
+![before](assets/whatsnew/2.94.0-brandkit-before.jpg)
+![after](assets/whatsnew/2.94.0-brandkit-after.jpg)
 Settings → Brand kit (or search "brand kit") was very long. Now:
 - **Chips at the top** (Logo, Colours, Fonts, Words, Assets, Looks) jump straight to each part.
 - **Colours** show an **Aa** in the text colour that reads best on them, and say "White text" or "Dark text" (or "big only" when even the best choice is weak). Tap a colour to copy its code, as before.
@@ -79,7 +92,7 @@ type: improve
 
 ### Updates are lighter
 type: improve
-after: whatsnew/2.93.0-update-after.jpg
+![after](assets/whatsnew/2.93.0-update-after.jpg)
 Before, every Studio update also threw away the pictures saved on your phone (tool pictures, sample photos, fonts, the cut-out tool's 15 MB model), so they all downloaded again. Now an update replaces only the code; pictures stay. When a new version arrives while Home is open, a note says **Studio has been updated** with a **Reload** button. Tool pages never interrupt you: they pick up the new version next time you open them. Toast buttons such as Undo and Reload are now a full 44 px tap.
 
 ## 2.92.0 · 8 Dec 2026
@@ -111,9 +124,9 @@ Nothing looks different, except the focus colour on Create's name box.
 Create: a much shorter Add sheet.
 
 ### Add is a quarter of the length
-type: simplify
-before: whatsnew/2.90.0-add-before.jpg
-after: whatsnew/2.90.0-add-after.jpg
+type: improve
+![before](assets/whatsnew/2.90.0-add-before.jpg)
+![after](assets/whatsnew/2.90.0-add-after.jpg)
 In Create, the Add sheet used to be one very long scroll (about 40 screens on a phone). Now:
 - **Recent** at the top repeats the last 8 things you added, so a second can, sticker or shape is one tap.
 - **Brand picture groups** fold to one row each (name, three small pictures, how many). Logo and Cans stay open; tap any other group to open it.
@@ -125,7 +138,7 @@ Goals: see if you're on track.
 
 ### Goals tell you if you're on track
 type: improve
-after: whatsnew/2.89.0-pace-after.jpg
+![after](assets/whatsnew/2.89.0-pace-after.jpg)
 This month's goal cards now say how you're doing. **On track · 10 to go** means you have posted enough for the days so far; **Behind · 11 to go in 24 days** means you need to catch up. A goal you've reached, a kind with no goal and past months show no line.
 
 ## 2.88.0 · 8 Dec 2026
