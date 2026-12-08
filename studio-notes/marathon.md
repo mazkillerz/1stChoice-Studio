@@ -72,6 +72,7 @@ Owner's brief (8 Dec 2026): "a 50 session Improve Studio … go through basicall
 
 ## Log
 (newest first; one line per session: version, what shipped, suite, merged?)
+- Batch 2.75–2.86 merged to main (sweep 190/191 on 2.79.0, the one test fixed; later sessions' suites green).
 - 2.86.0: outbox Send now names the design (Sending k of n: “name” · step); save-ios 54/0. Full sweep on 2.79.0: 190/191 (fresh test fixed), 37 min.
 - 2.85.0 (Simplify): design menu rows common-first (Rename, Duplicate, Select more, Team, Versions, Redraw cover, Delete); Settings checked, unchanged; home7-saved 54/0, saved-versions, select, review, r6-saved green.
 - 2.84.0: Home Calendar card Make pill for today's post without a design (StudioCalendar.makeNow); post-now 53/0; calendar 111, cal-make, cal-make-new, today-fresh, smoke green.
