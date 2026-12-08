@@ -14,7 +14,7 @@ const BASE=process.env.BASE||'http://127.0.0.1:8080/';
 const fake=fs.readFileSync(new URL('fakecloud.js',import.meta.url),'utf8');
 /* 24 designs so the Saved page scrolls on a phone */
 const SEED=seedDesigns();
-for(let i=8;i<24;i++){ const s=SEED.designs['seed'+(i%8)]; SEED.designs['seed'+i]={...s,id:'seed'+i,name:s.name+' '+i,cols:[],updated_at:new Date(Date.now()-(200+i*10)*3600e3).toISOString()}; }
+for(let i=8;i<24;i++){ const s=SEED.designs['seed'+(i%8)]; SEED.designs['seed'+i]={...s,id:'seed'+i,name:s.name+' '+i,cols:[],updated_at:new Date(Date.now()-(121+i)*3600e3).toISOString()}; }   // 2.78.0: all within this week, so no Saved section heading breaks the row maths
 const res=[]; const ok=(n,c,i)=>{ res.push((c?'PASS ':'FAIL ')+n+(i!==undefined&&i!==''?' ('+(typeof i==='string'?i:JSON.stringify(i))+')':'')); };
 const t0=Date.now(); const b=await chromium.launch(); const errs=[];
 process.on('uncaughtException',e=>{ console.log(res.join('\n')); console.log('CRASH after '+res.length+' checks: '+String(e&&e.message||e).split('\n').slice(0,4).join(' | ')); process.exit(1); });

@@ -13,7 +13,7 @@ const PHOTO_MAX_PX=12e6; // a photo is kept at full quality up to 12 megapixels 
 const LS_OK=(()=>{ try{ return 'letterSpacing' in document.createElement('canvas').getContext('2d'); }catch(_){ return false; } })();
 const PIN=new Path2D("M128 16a88.1 88.1 0 0 0-88 88c0 75.3 80 132.17 83.41 134.55a8 8 0 0 0 9.18 0C136 236.17 216 179.3 216 104a88.1 88.1 0 0 0-88-88Zm0 56a32 32 0 1 1-32 32a32 32 0 0 1 32-32Z");
 /* Studio's version: semantic (fix = 0.1.1, feature = 0.2.0). The What's New page (whats-new.html) shows the notes from studio-notes/changelog.md. */
-const VERSION='2.77.0';
+const VERSION='2.78.0';
 const ROOT=(document.currentScript&&document.currentScript.src)?document.currentScript.src.replace(/assets\/studio\.js.*$/,''):'../';
 const BRANDS={};
 /* installable app: the service worker caches the app shell (never Supabase calls) */
@@ -3767,6 +3767,10 @@ async function home(){
   }
   document.addEventListener('click',async e=>{ if(e.target.closest('[data-signin]')){ if(await ensureMember()) loadSaved(true); } else if(e.target.closest('[data-reload]')) loadSaved(true); });
   const lastUse=d=>Math.max(+new Date(d.used_at||0),+new Date(d.updated_at||0));
+  const svSec=t=>{ const n=new Date(), d0=new Date(n.getFullYear(),n.getMonth(),n.getDate()).getTime(), day=864e5, d=new Date(t);
+    if(t>=d0-6*day) return 'This week';   /* days would leave half-empty rows in a 3-column grid */
+    if(d.getFullYear()===n.getFullYear()&&d.getMonth()===n.getMonth()) return 'Earlier this month';
+    return d.toLocaleDateString('en-GB',d.getFullYear()===n.getFullYear()?{month:'long'}:{month:'long',year:'numeric'}); };
   /* the name on a card: an automatic name ("Restock – 24 Oct") shows only "Restock" when its date is the day under it anyway,
      so the name fits on one line (1.6.0); the full name stays in the menu, Peek, search and the tooltip */
   const cardName=d=>{ const m=/^(.+) – (\d{1,2} [A-Z][a-z]{2})$/.exec(d.name||''); return m&&m[1]===toolName(d.tool)&&m[2]===dayTag(lastUse(d)).replace(/ \d{4}$/,'')?m[1]:d.name; };
@@ -3820,7 +3824,10 @@ async function home(){
       :colOn&&!colOn.count
       ?note(ICON.folder,'“'+esc(colOn.name)+'” is empty','Tap ⋯ on a design, then Collections, to add it here.','<button type="button" class="btn slim ghost" data-showall>Show all designs</button>')
       :note(ICON.search,'No saved design matches that','Try another collection.','<button type="button" class="btn slim ghost" data-showall>Show all</button>');
-    $('savedGrid').innerHTML=list.map((d,i)=>svCard(d,i,true)).join('');
+    /* 2.78.0: sections by time (This week, Earlier this month, then each month) when sorted by time and there are
+       6+ designs in 2+ sections; a small heading across the grid, the cards keep their order and their index */
+    const secs=sortBy!=='name'&&list.length>=6?list.map(d=>svSec(lastUse(d))):null, many=secs&&new Set(secs).size>1;
+    $('savedGrid').innerHTML=list.map((d,i)=>(many&&(!i||secs[i]!==secs[i-1])?`<h3 class="sv-sec"${!i?' data-first':''}>${esc(secs[i])}</h3>`:'')+svCard(d,i,true)).join('');
     fillThumbs(list); paintSel();
   }
   /* Sort: a small sheet in Studio's style (not the browser's list), a tick on the choice; picking one closes it */
@@ -4021,7 +4028,7 @@ async function home(){
   const cardAt=(x,y)=>{ for(const el of document.elementsFromPoint(x,y)){ const c=el.closest&&el.closest('#savedGrid .sv-card'); if(c) return c; }
     /* in a gap between designs: the nearest one, so a finger between two columns or rows keeps the run going */
     const g=$('savedGrid').getBoundingClientRect(); if(x<g.left||x>g.right||y<g.top-12||y>g.bottom+12) return null; let best=null, bd=1e9;
-    for(const c of $('savedGrid').children){ const r=c.getBoundingClientRect(), d=Math.hypot(Math.max(r.left-x,0,x-r.right),Math.max(r.top-y,0,y-r.bottom)); if(d<bd){ bd=d; best=c; } }
+    for(const c of $('savedGrid').querySelectorAll('.sv-card')){ const r=c.getBoundingClientRect(), d=Math.hypot(Math.max(r.left-x,0,x-r.right),Math.max(r.top-y,0,y-r.bottom)); if(d<bd){ bd=d; best=c; } }
     return bd<=24?best:null; };
   function swPaint(){ if(!sw||!sel) return; const c=cardAt(sw.x,sw.y), i=c?shown.findIndex(d=>d.id===c.dataset.id):-1; if(i>=0) sw.cur=i;
     const lo=Math.min(sw.from,sw.cur), hi=Math.max(sw.from,sw.cur); let n=0;

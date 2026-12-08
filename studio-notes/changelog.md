@@ -13,6 +13,14 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 2.78.0 · 8 Dec 2026
+Saved: sections by time.
+
+### Saved is grouped by time
+type: improve
+When Saved is sorted by Recent (or Oldest) and holds designs from different weeks or months, small headings now split it: This week, Earlier this month, then each month. A long list is easier to scan for “that offer from October”. A to Z, a short list or a list from one week shows no headings, so nothing changes there.
+![after](assets/whatsnew/2.78.0-sections-after.jpg)
+
 ## 2.77.0 · 8 Dec 2026
 Highlight covers: their names on the profile preview.
 

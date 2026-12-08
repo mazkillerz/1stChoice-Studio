@@ -952,7 +952,10 @@ body.on-saved nav.top{display:none}
 .chip.col[aria-pressed="true"] svg{color:inherit}
 .sv-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 10px}
 @media (min-width:600px){.sv-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:24px 18px}}
-@media (min-width:1000px){.sv-grid{grid-template-columns:repeat(auto-fill,minmax(118px,1fr))}}   /* a computer: 7 a row instead of 6 */
+@media (min-width:1000px){.sv-grid{grid-template-columns:repeat(auto-fill,minmax(118px,1fr))}}
+/* 2.78.0: Saved sections by time */
+.sv-sec{grid-column:1/-1;margin:var(--sp-3) 2px calc(-1 * var(--sp-2));font:500 var(--fs-xs)/1.2 var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.sv-sec[data-first]{margin-top:0}   /* a computer: 7 a row instead of 6 */
 
 /* Select (Saved page): a Select button in the header; ticked designs get a ring and a filled tick; the actions bar takes the bottom bar's place */
 .sp-sel{flex:none;min-height:var(--tap);padding:0 16px;border-radius:var(--r-pill);border:0;background:var(--chip);color:var(--fg);font:600 var(--fs-m) var(--sans);cursor:pointer;white-space:nowrap;transition:transform .42s var(--spring),background-color .15s}
