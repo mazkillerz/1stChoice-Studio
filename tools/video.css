@@ -320,3 +320,7 @@ span.vt-th{background:transparent}
 .vd-logo b{font:500 var(--fs-s) var(--sans);overflow-wrap:anywhere}
 .vd-logo[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
 .vd-logo:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}
+
+/* 3.6.0: cover picture button on the ready sheet */
+.vd-cover{width:100%;min-height:48px;display:flex;align-items:center;justify-content:center;gap:8px}
+.vd-cover small{font-weight:400;color:var(--muted)}

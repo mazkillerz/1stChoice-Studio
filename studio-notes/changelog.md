@@ -41,6 +41,12 @@ type: improve
 ![after](assets/whatsnew/3.5.0-plan-after.jpg)
 Two places on Plan said the same thing twice. In **Calendar**, a week with nothing planned no longer shows a row of day chips over the days (each day's own **+** does the same); it now just says "Tap + on a day to plan a post". In **Goals**, "Your numbers" shows one short line until you add numbers, instead of four empty tiles with dashes.
 
+Video: save a cover picture with your video.
+
+### Cover picture for Instagram
+type: feature
+When your video is ready, a new **Save cover picture** button saves the frame under the playhead as a picture, at full Studio quality (2160×3840 PNG). Instagram asks for a cover when you post a reel; pick "Add from camera roll" and choose it. The button shows which moment it takes (for example "frame at 0:03"); move the playhead before saving to choose another one.
+
 ## 3.2.0 · 8 Dec 2026
 Collage: clean rounded corners with no gap.
 

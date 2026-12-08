@@ -463,6 +463,17 @@ async function benchmark(){
   const med=a=>a.slice().sort((x,y)=>x-y)[1]; return {draw:med(D),prep:med(Pr)};
 }
 const mb=n=>n>=1e6?(n/1e6).toFixed(1)+' MB':Math.max(1,Math.round(n/1e3))+' kB';
+/* 3.6.0: a cover picture for Instagram, from the frame under the playhead (the last frame shown counts as the end).
+   Full quality like every Studio picture: 2× the video size as PNG, then 1.5×, then 1× if the device can't make it. */
+const clockOf=t=>{ t=Math.max(0,Math.floor(t)); return Math.floor(t/60)+':'+String(t%60).padStart(2,'0'); };
+const coverAt=()=>Math.max(0,Math.min(dur()-0.5/fps(),st.t||0));
+async function coverBlob(t){
+  const P=st.P, W=P.W||1080, H=P.H||1920; try{ await P.prepare(t); }catch(_){}
+  for(const k of [2,1.5,1]){ const cv=document.createElement('canvas'); cv.width=Math.round(W*k); cv.height=Math.round(H*k);
+    try{ const cx=cv.getContext('2d'); if(!cx) throw new Error('no canvas'); P.draw(cx,t,{});
+      const b=await new Promise(r=>cv.toBlob(r,'image/png')); cv.width=cv.height=0; if(b&&b.size>1000) return {blob:b,k,w:Math.round(W*k),h:Math.round(H*k)}; }catch(_){ cv.width=cv.height=0; } }
+  throw new Error('This '+L.devWord()+' could not make the picture.');
+}
 async function openSave(){
   if(!st.ready||st.busy||V.empty()) return;
   pause(); stopSolo();
@@ -573,8 +584,18 @@ async function openSave(){
       <p class="vd-note"><bdi dir="auto">${esc(name)}</bdi> · <bdi>${mb(blob.size)}</bdi></p>
       ${ctl.teamNote?`<p class="vd-note ok" role="status" dir="auto">${esc(ctl.teamNote)}</p>`:''}
       <button type="button" class="btn" id="vsOut">${touch?'Share or save':'Download'}</button>
+      <button type="button" class="mini vd-cover" id="vsCover">Save cover picture <small>frame at <bdi>${clockOf(coverAt())}</bdi></small></button>
+      <p class="vd-note" id="vsCovSt" role="status"></p>
       <div class="dlg-actions"><button type="button" class="link" id="vsClose">Close</button></div>`;
     bind('vsClose',()=>d.close());
+    bind('vsCover',async()=>{ const b=body.querySelector('#vsCover'), s=body.querySelector('#vsCovSt'); b.disabled=true; s.textContent='Making the picture…'; L.haptic&&L.haptic('tick');
+      try{ const t=coverAt(), r=await coverBlob(t), cname=name.replace(/\.mp4$/,'')+' cover.png'; window.__videoCover={w:r.w,h:r.h,k:r.k,type:r.blob.type,size:r.blob.size,t};
+        try{ await st.P.prepare(st.t); }catch(_){}
+        s.textContent=r.k<2?'Saved at a smaller size ('+r.w+'×'+r.h+'): this '+L.devWord()+' could not make the full size.':'Cover picture ready · '+r.w+'×'+r.h+' PNG';
+        if(touch){ const x=await L.shareFiles([new File([r.blob],cname,{type:'image/png'})]); if(x!==false){ b.disabled=false; return; } }
+        const u=URL.createObjectURL(r.blob), a=document.createElement('a'); a.href=u; a.download=cname; document.body.appendChild(a); a.click(); setTimeout(()=>{ a.remove(); URL.revokeObjectURL(u); },60000); }
+      catch(err){ s.textContent=err.message||'Could not make the picture.'; }
+      b.disabled=false; });
     bind('vsOut',async()=>{ L.haptic&&L.haptic('tick');
       if(touch){ const r=await L.shareFiles([new File([blob],name,{type:blob.type||'video/mp4'})]); if(r!==false) return; }
       dl(); });

@@ -184,6 +184,12 @@ for(const scheme of ['light','dark'].filter(part)){
   ok(N+'while making: progress text changes ("Frame N of M"), no filled button',[...txts].some(t=>/Frame \d+ of \d+/.test(t))&&txts.size>=3&&f1===0,{f1,sample:[...txts].slice(0,4)});
   ok(N+'the MP4 is real: >100 kB, video/mp4, frames, mode',last.size>100000&&/mp4/.test(last.type)&&last.frames===300&&/webcodecs|recorder/.test(last.mode),last);
   ok(N+'done: "Your video is ready", one filled "Share or save" (touch), the file name',dn.h==='Your video is ready'&&dn.btn==='Share or save'&&f2===1&&/Winter-test \d{8}-\d{4}\.mp4/.test(dn.txt),{f2,btn:dn.btn,txt:dn.txt.slice(0,80)});
+  /* 3.6.0: a cover picture from the frame under the playhead, full quality (2160×3840 PNG) */
+  const cb=await pg.evaluate(()=>{ const b=document.getElementById('vsCover'); const r=b&&b.getBoundingClientRect(); return b?{t:b.textContent.replace(/\s+/g,' ').trim(),h:r.height,cls:b.className}:null; });
+  ok(N+'done: a "Save cover picture" button (not filled, >= 44px) with the frame time',!!cb&&/^Save cover picture frame at \d+:\d\d$/.test(cb.t)&&cb.h>=44&&!/\bbtn\b/.test(cb.cls),cb);
+  await pg.tap('#vsCover'); await pg.waitForFunction(()=>!!window.__videoCover,null,{timeout:30000}).catch(()=>{});
+  const cv=await pg.evaluate(()=>({c:window.__videoCover,st:(document.getElementById('vsCovSt')||{}).textContent}));
+  ok(N+'the cover picture is a 2160×3840 PNG and says so',!!cv.c&&cv.c.w===2160&&cv.c.h===3840&&cv.c.type==='image/png'&&cv.c.size>20000&&/2160×3840 PNG/.test(cv.st),cv);
   await pg.tap('#vsClose');
   ok(N+'no errors during the whole run',errs.length===0,errs.slice(0,3));
 
