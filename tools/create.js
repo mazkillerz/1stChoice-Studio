@@ -50,13 +50,16 @@ function openMenu(anchor,entries){ const m=$('crMenuBox'); m.innerHTML=entries.m
 
 /* ---------- sheets: tool sheets (the page stays usable) and big ones (Templates, Save, Add) ---------- */
 let sheet=null;   // {name,tool,onClose,sel}
-function openSheet(name,title,html,opt){ opt=opt||{}; closeSheet(true); sheet={name,tool:!!opt.tool,onClose:opt.onClose||null,sel:!!opt.sel};
+function openSheet(name,title,html,opt){ opt=opt||{};
+  /* 2.91.0 (keyboard + screen readers, as the tool pages): a sheet opened from the bar or the context bar takes focus on its title; closing it gives focus back */
+  const ae=document.activeElement, from=sheet&&$('crSheet').contains(ae)?sheet.from:(ae&&ae.closest&&ae.closest('#crBar,#crCtx,.cr-top')?ae:null);
+  closeSheet(true); sheet={name,tool:!!opt.tool,onClose:opt.onClose||null,sel:!!opt.sel,from};
   const el=$('crSheet'); el.classList.toggle('tool',!!opt.tool); el.classList.toggle('dock',!!opt.dock); el.dataset.name=name; $('crSheetT').textContent=title;
   /* a fresh body each time, so a sheet's click handlers never stay behind for the next sheet (1.31.0: they piled up, one Add tap added several) */
   const ob=$('crSheetB'), nb=ob.cloneNode(false); ob.replaceWith(nb); nb.innerHTML=html; el.hidden=false; $('crScrim').hidden=!!opt.tool; $('crSheetB').scrollTop=0;
   Studio.nav.push('crSheet',()=>{ if(st.saving&&sheet&&sheet.name==='save') return false; closeSheet(); });   /* r3-nav: Back closes the sheet (not while saving) */
-  syncBar(); requestAnimationFrame(padForSheet); return $('crSheetB'); }
-function closeSheet(quiet){ if(!sheet) return; const s=sheet; sheet=null; Studio.nav.drop('crSheet'); $('crSheet').hidden=true; $('crScrim').hidden=true; $('crSheetB').innerHTML=''; syncBar(); padForSheet(); if(s.onClose&&!quiet) s.onClose(); }
+  syncBar(); requestAnimationFrame(padForSheet); if(from) setTimeout(()=>{ if(sheet&&sheet.from===from&&!$('crSheet').contains(document.activeElement)) $('crSheetT').focus({preventScroll:true}); },60); return $('crSheetB'); }
+function closeSheet(quiet){ if(!sheet) return; const s=sheet, had=$('crSheet').contains(document.activeElement); sheet=null; Studio.nav.drop('crSheet'); $('crSheet').hidden=true; $('crScrim').hidden=true; $('crSheetB').innerHTML=''; syncBar(); padForSheet(); if(had&&!quiet&&s.from&&s.from.isConnected&&!s.from.closest('[hidden]')) s.from.focus({preventScroll:true}); if(s.onClose&&!quiet) s.onClose(); }
 /* the page moves up (phone) or left (computer) so a tool sheet never covers it */
 function padForSheet(){ const el=$('crSheet'); if(!sheet||!sheet.tool||el.hidden){ BD.setPad({bottom:16,right:16}); return; }
   if(isPhone()){ const top=innerHeight-(parseFloat(getComputedStyle(el).bottom)||0)-el.offsetHeight, m=$('crMain').getBoundingClientRect(); BD.setPad({bottom:Math.max(16,m.bottom-top+12),right:16}); }   /* r6-editor: from the sheet's own box, not its sliding one */ else BD.setPad({bottom:16,right:420}); }

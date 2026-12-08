@@ -14,7 +14,7 @@ body.cr input,body.cr textarea{user-select:text;-webkit-user-select:text}
 .cr-back .back-txt{font:600 14px var(--sans);color:var(--fg)}
 .cr-name{display:flex;align-items:center;flex:1 1 auto;min-width:0}
 .cr-name input{flex:1;min-width:0;height:40px;border:1px solid transparent;border-radius:12px;background:none;color:var(--fg);font:600 16px var(--sans);padding:0 8px;text-overflow:ellipsis}
-.cr-name input:focus{border-color:var(--line);background:var(--surface);outline:none}
+.cr-name input:focus{border-color:var(--focus);background:var(--surface);outline:none}
 .cr-saved{font:500 12px var(--sans);color:var(--muted);white-space:nowrap;padding:0 6px}
 .cr-saved:empty{display:none}
 .cr-acts{display:flex;gap:2px;flex:none}

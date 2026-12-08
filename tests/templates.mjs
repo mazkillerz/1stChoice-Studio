@@ -132,7 +132,10 @@ for(const scheme of ['light','dark']){
       const rg=document.createRange(); rg.selectNodeContents(tt); const r=rg.getBoundingClientRect(); return {t:getComputedStyle(tt).direction,s:getComputedStyle(s).direction,al:getComputedStyle(tt).textAlign,right:Math.round(f.right-r.right),left:Math.round(r.left-f.left),label:a.getAttribute('aria-label')}; };
     return {ar:t('r2'),ar2:t('r3'),ar3:t('s4'),en:t('r1')}; });
   ok(N+'Arabic titles read right to left and sit at the right edge; English ones left to right',dir.ar.t==='rtl'&&dir.ar2.t==='rtl'&&dir.ar3.t==='rtl'&&dir.en.t==='ltr'&&dir.ar.right<=6&&dir.en.left<=6,dir);
-  ok(N+'accessible name = title + sub (+ badge)',dir.en.label==='Restock, Story · Classic, New'&&dir.ar.label==='رجع متوفر, Story · Passion fruit',[dir.en.label,dir.ar.label]);
+  /* 2.91.0: the card is named by its own visible text (title, then the line under it), as the browser computes it */
+  const nm=async h=>((await pg.locator('.tp-card[href$="t='+h+'"]').ariaSnapshot()).match(/link "([^"]*)"/)||[])[1];
+  const nEn=await nm('r1'), nAr=await nm('r2');
+  ok(N+'accessible name = title + the line under it (badge first)',nEn==='Restock New Story · Classic'&&nAr==='رجع متوفر Story · Passion fruit',[nEn,nAr]);
   const clamp=await pg.evaluate(()=>{ const a=document.querySelector('.tp-card[href$="t=s2"]'), t=a.querySelector('.tp-t'), s=a.querySelector('.tp-s'); const lh=parseFloat(getComputedStyle(t).lineHeight); return {lines:Math.round(t.getBoundingClientRect().height/lh),subOne:s.getBoundingClientRect().height<=parseFloat(getComputedStyle(s).lineHeight)+1,ell:getComputedStyle(s).textOverflow,w:t.getBoundingClientRect().width<=a.getBoundingClientRect().width}; });
   ok(N+'a long title stops at 2 lines, a long sub at 1 line with an ellipsis',clamp.lines===2&&clamp.subOne&&clamp.ell==='ellipsis'&&clamp.w,clamp);
   /* since 1.16.0 the badge sits at the start of the line under the title, never on the preview (it covered post headlines) */

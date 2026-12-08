@@ -13,6 +13,20 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 2.91.0 · 8 Dec 2026
+Accessibility: better with a keyboard and a screen reader.
+
+### Keyboard and screen reader fixes
+type: fix
+An automatic accessibility check (axe) went over the hub and the tool pages, and a keyboard pass checked each focus stop. Fixed:
+- **Create:** a sheet opened from the bar now moves focus to its title, and Escape or Done gives it back to the button you came from (the tool pages already did this). The design name box shows a clear focus colour. The page has a proper title for screen readers, and its sheet header no longer counts as a second page header.
+- **Search:** the search box is announced as a search with suggestions, and the result sections use the right heading level.
+- **Home:** the Ideas and Goals buttons were hidden from screen readers after loading; now they are read out.
+- **Templates and Saved** are marked as the main part of the page, so "skip to main" works there.
+- **Template cards** are read by their own words (title, then the line under it), the same words you see.
+- **Video editor** has a page title for screen readers.
+Nothing looks different, except the focus colour on Create's name box.
+
 ## 2.90.0 · 8 Dec 2026
 Create: a much shorter Add sheet.
 

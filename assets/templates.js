@@ -67,14 +67,13 @@ function make(o){
   /* ---- drawing ---- */
   function card(e,i){
     const t=String(e.title==null?'':e.title), s=e.sub==null?'':String(e.sub), k=shown.push(e)-1;
-    const label=[t,e.video?'Video'+(secs(e)?', '+secs(e)+' s':''):'',s,e.badge].filter(Boolean).join(', ');
     const img=e.thumb?`<img class="tp-img" src="${esc(e.thumb)}" alt="" loading="lazy" decoding="async" draggable="false">`:'';
     /* the badge sits on the line under the title, never on the preview (it used to cover the headline of post previews) */
     const badge=e.badge?`<span class="tp-badge">${esc(e.badge)}</span>`:'';
     const fav=useFav&&e.id!=null, on=fav&&isFav(String(e.id));
     const star=fav?`<button type="button" class="tp-star" data-fav="${esc(e.id)}" aria-pressed="${on}" aria-label="${esc('Favourite: '+t)}" title="${on?'Remove from favourites':'Add to favourites'}">${STAR}</button>`:'';
     /* dir="auto" on the text block: the title decides, so title and line below always start on the same side */
-    return `<li class="tp-li${fav?' tp-fav':''}" role="listitem"${fav?` style="--ar:${AR[e.shape]||AR.story}"`:''}><a class="tp-card" href="${esc(e.href||'#')}" data-i="${k}" style="--i:${Math.min(i,14)}" aria-label="${esc(label)}"><span class="tp-frame tp-${e.shape} ${e.thumb?'tp-wait':'tp-none'}"><span class="tp-ph" aria-hidden="true">${ic('template')}</span>${img}${e.video?PLAY:''}</span><span class="tp-tx" dir="auto"><span class="tp-t">${esc(t)}</span>${s||badge||e.video?`<span class="tp-s">${badge}${e.video?'Video'+(s||secs(e)?' · ':''):''}${esc(s)}${secs(e)?(s?' · ':'')+'<bdi>'+secs(e)+' s</bdi>':''}</span>`:''}</span></a>${star}</li>`;
+    return `<li class="tp-li${fav?' tp-fav':''}" role="listitem"${fav?` style="--ar:${AR[e.shape]||AR.story}"`:''}><a class="tp-card" href="${esc(e.href||'#')}" data-i="${k}" style="--i:${Math.min(i,14)}"><span class="tp-frame tp-${e.shape} ${e.thumb?'tp-wait':'tp-none'}"><span class="tp-ph" aria-hidden="true">${ic('template')}</span>${img}${e.video?PLAY:''}</span><span class="tp-tx" dir="auto"><span class="tp-t">${esc(t)}</span>${s||badge||e.video?`<span class="tp-s">${badge}${e.video?'Video'+(s||secs(e)?' · ':''):''}${esc(s)}${secs(e)?(s?' · ':'')+'<bdi>'+secs(e)+' s</bdi>':''}</span>`:''}</span></a>${star}</li>`;
   }
   const grid=list=>`<ul class="tp-grid" role="list">${list.map(card).join('')}</ul>`;
   /* Recently used: one calm row of small previews, title only */

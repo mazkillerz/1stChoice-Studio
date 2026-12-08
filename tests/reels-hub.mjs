@@ -33,12 +33,12 @@ for(const scheme of ['light','dark']){
     const card=pg.locator('.tp-body .tp-card[href*="reel=winter-cat"]');
     ok('Winter cat card in Reels',await card.count()===1);
     const info=await card.evaluate(c=>{ const im=c.querySelector('.tp-img'), s=c.querySelector('.tp-s'), v=c.querySelector('.tp-vid'), bd=s&&s.querySelector('bdi'); const r=c.getBoundingClientRect();
-      return {t:c.querySelector('.tp-t').textContent,img:im?im.naturalWidth:0,src:im?im.getAttribute('src'):'',vid:!!v,vr:v?v.getBoundingClientRect().width:0,s:s?s.textContent:'',bdi:bd?bd.textContent:'',h:r.height,w:r.width,label:c.getAttribute('aria-label')}; });
+      return {t:c.querySelector('.tp-t').textContent,img:im?im.naturalWidth:0,src:im?im.getAttribute('src'):'',vid:!!v,vr:v?v.getBoundingClientRect().width:0,s:s?s.textContent:'',bdi:bd?bd.textContent:'',h:r.height,w:r.width,label:c.getAttribute('aria-label')||c.textContent.replace(/\s+/g,' ')}; });
     ok('title "Winter cat"',info.t==='Winter cat',info.t);
     ok('thumbnail loaded from tpl/reel-winter-cat.jpg',info.img>0&&/tpl\/reel-winter-cat\.jpg$/.test(info.src),info);
     ok('play glyph on the card',info.vid&&info.vr>=20,info);
     ok('sub says Video and has "10 s" in a bdi',/Video/.test(info.s)&&info.bdi==='10 s',info);
-    ok('aria-label mentions Video',/Video/.test(info.label),info.label);
+    ok('its spoken name mentions Video',/Video/.test(info.label),info.label);
     ok('card tappable (>= 48px)',info.h>=48&&info.w>=48);
     /* star */
     const star=pg.locator('.tp-body .tp-star[data-fav="r:winter-cat"]'); await star.tap(); await pg.waitForTimeout(400);

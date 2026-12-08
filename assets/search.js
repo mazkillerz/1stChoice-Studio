@@ -24,7 +24,7 @@ function make(cfg){
   const status=document.createElement('div'); status.className='sr-only'; status.setAttribute('role','status'); status.setAttribute('aria-live','polite'); root.appendChild(status);
   let isOpen=false, pushed=false, popRes=null, popT=0, closing=null, kb=-1, shown=[], view='', raf=0, stT=0, spacer=null, going=false;
   const expanded=new Set();
-  input.setAttribute('aria-controls',panel.id||(panel.id='usPanel')); input.setAttribute('aria-expanded','false');
+  input.setAttribute('role','combobox'); input.setAttribute('aria-autocomplete','list'); input.setAttribute('aria-controls',panel.id||(panel.id='usPanel')); input.setAttribute('aria-expanded','false');
   /* clear button: inside the field, right after the input; shown only while there is text */
   if(input.parentNode) input.parentNode.querySelectorAll(':scope>.us-x').forEach(x=>x.remove());
   const xb=document.createElement('button'); xb.type='button'; xb.className='us-x'; xb.hidden=true; xb.setAttribute('aria-label','Clear search'); xb.innerHTML=X_ICON; input.after(xb);
@@ -96,18 +96,18 @@ function make(cfg){
   }
   function idleHtml(){
     const rec=rd(); let h='';
-    if(rec.length) h+=`<section class="us-sec"><div class="us-hrow"><h3 class="us-h">Recent searches</h3><button type="button" class="link us-clear" data-clear>Clear</button></div><div class="chips us-chips">${rec.map(r=>`<button type="button" class="chip us-chip" data-q="${esc(r)}"><span class="us-ci" aria-hidden="true">${ic('clock')}</span><span dir="auto">${esc(r)}</span></button>`).join('')}</div></section>`;
+    if(rec.length) h+=`<section class="us-sec"><div class="us-hrow"><h2 class="us-h">Recent searches</h2><button type="button" class="link us-clear" data-clear>Clear</button></div><div class="chips us-chips">${rec.map(r=>`<button type="button" class="chip us-chip" data-q="${esc(r)}"><span class="us-ci" aria-hidden="true">${ic('clock')}</span><span dir="auto">${esc(r)}</span></button>`).join('')}</div></section>`;
     let sc=[]; try{ sc=cfg.shortcuts()||[]; }catch(_){}
-    if(sc.length) h+=`<section class="us-sec"><h3 class="us-h">Shortcuts</h3><div class="us-tiles">${sc.map((e,j)=>{ shown.push(e); return item(e,shown.length-1,[],true,j===0); }).join('')}</div></section>`;
+    if(sc.length) h+=`<section class="us-sec"><h2 class="us-h">Shortcuts</h2><div class="us-tiles">${sc.map((e,j)=>{ shown.push(e); return item(e,shown.length-1,[],true,j===0); }).join('')}</div></section>`;
     let rc=[]; try{ rc=(cfg.recent&&cfg.recent())||[]; }catch(_){}   // 2.79.0: the last designs the team opened or changed
-    if(rc.length) h+=`<section class="us-sec" data-k="recent"><h3 class="us-h">Recent designs</h3>${rc.map(e=>{ shown.push(e); return item(e,shown.length-1,[]); }).join('')}</section>`;
+    if(rc.length) h+=`<section class="us-sec" data-k="recent"><h2 class="us-h">Recent designs</h2>${rc.map(e=>{ shown.push(e); return item(e,shown.length-1,[]); }).join('')}</section>`;
     return h;
   }
   function emptyHtml(q){
     let t=''; try{ const e=(cfg.entries()||[]).find(x=>x.kind==='tool'); t=e?String(e.title):''; }catch(_){}
     let nx=[]; try{ nx=(cfg.none&&cfg.none(q))||[]; }catch(_){}   // 2.79.0: what to do instead
     return `<div class="us-empty"><b>Nothing found for “<bdi>${esc(q.trim())}</bdi>”.</b><p>Try a tool name${t?`, like ${esc(t)},`:''} or a saved design’s name.</p></div>`
-      +(nx.length?`<section class="us-sec" data-k="none"><h3 class="us-h">Instead</h3>${nx.map(e=>{ shown.push(e); return item(e,shown.length-1,[]); }).join('')}</section>`:'');
+      +(nx.length?`<section class="us-sec" data-k="none"><h2 class="us-h">Instead</h2>${nx.map(e=>{ shown.push(e); return item(e,shown.length-1,[]); }).join('')}</section>`:'');
   }
   function render(o){
     o=o||{}; const q=input.value, res=search(q); let html=''; shown=[];
@@ -117,7 +117,7 @@ function make(cfg){
     else GROUPS.forEach(([k,label,lim])=>{
       const g=res.groups[k]; if(!g||!g.length) return;
       const list=expanded.has(k)?g:g.slice(0,lim), more=g.length-list.length;
-      html+=`<section class="us-sec" data-k="${k}"><h3 class="us-h">${label}</h3>${list.map(x=>{ shown.push(x.e); return item(x.e,shown.length-1,res.words); }).join('')}${more>0?`<button type="button" class="mini us-more" data-more="${k}">Show ${more} more</button>`:''}</section>`;
+      html+=`<section class="us-sec" data-k="${k}"><h2 class="us-h">${label}</h2>${list.map(x=>{ shown.push(x.e); return item(x.e,shown.length-1,res.words); }).join('')}${more>0?`<button type="button" class="mini us-more" data-more="${k}">Show ${more} more</button>`:''}</section>`;
     });
     const top=o.keep?panel.scrollTop:0;
     if(v!==view) panel.setAttribute('data-anim',''); else panel.removeAttribute('data-anim');   // rows only fade in when the view changes, not on every keystroke
@@ -231,7 +231,7 @@ function make(cfg){
 
   return {
     open, close, refresh(){ if(isOpen) render({keep:true}); },
-    destroy(){ ac.abort(); status.remove(); xb.remove(); if(isOpen) hide(); input.removeAttribute('aria-controls'); input.removeAttribute('aria-expanded'); }
+    destroy(){ ac.abort(); status.remove(); xb.remove(); if(isOpen) hide(); input.removeAttribute('aria-controls'); input.removeAttribute('aria-expanded'); input.removeAttribute('role'); input.removeAttribute('aria-autocomplete'); }
   };
 }
 

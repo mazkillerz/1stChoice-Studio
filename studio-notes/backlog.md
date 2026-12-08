@@ -168,3 +168,4 @@ _Video editor follow-ups (30 Oct 2026): the owner saw a blank white preview on t
 | 86 | Folded colour lists in the inspector's colour tab too (layers), if the owner likes the sheets' fold | 2 | 2 | 1 | 1 | 4 | 2.50.0 folds the sheets only; tests that tap inspector swatches need a More tap. |
 | 87 | Words of old designs: owners with 120+ old designs fill them over several visits (120 per load); measure the recipe download size on mobile data | 2 | 1 | 1 | 1 | 3 | 2.53.0. |
 
+| 88 | Video timeline for keyboard and screen readers: clips sit inside the timeline slider (role=slider) and have tabindex=-1, so Tab never reaches them; split the scrubber from the clip rows (a toolbar of clips, arrows move between them) | 2 | 3 | 1 | 2 | 4 | Found by the 2.91.0 axe pass (nested-interactive). |
