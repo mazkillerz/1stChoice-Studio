@@ -15,7 +15,7 @@ const mk=async(o,init)=>{ const ctx=await b.newContext(Object.assign({viewport:{
   const pg=await ctx.newPage(); watch(pg,(o&&o.tag)||'phone'); return {ctx,pg}; };
 const start=async(pg,sel,wait)=>{ await pg.goto(BASE+'tools/create.html'); await ready(pg); if(sel){ await pg.tap(sel); await pg.waitForTimeout(wait||600); } };
 const tap=async(pg,s,w)=>{ await pg.tap(s); await pg.waitForTimeout(w||500); };
-const openAdd=async pg=>{ await tap(pg,'#crBar [data-cr="add"]',700); };
+const openAdd=async pg=>{ await tap(pg,'#crBar [data-cr="add"]',700); await pg.evaluate(()=>CR.stickersReady&&CR.stickersReady()).catch(()=>{}); await pg.evaluate(()=>document.querySelectorAll('#crSheet .cr-more').forEach(b=>b.click())); };   /* 2.90.0: long sections fold; Show all first */
 const nLayers=pg=>pg.evaluate(()=>BD.activeFrame().getChildren(c=>BD.util.isObj(c)).length);
 const rel=(pg)=>pg.evaluate(()=>{ const n=BD.S.sel[0], f=BD.activeFrame(), r=n.getClientRect({relativeTo:f,skipShadow:true}); return {x:r.x,y:r.y,w:r.width,h:r.height,cx:r.x+r.width/2,cy:r.y+r.height/2}; });
 const near=(a,b,t)=>Math.abs(a-b)<=t;

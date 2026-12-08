@@ -229,3 +229,19 @@ body.kb-open .cr-sheet.tool{bottom:var(--kb,0px)}
 .cr-pf .act-row small{margin-inline-start:auto;color:var(--muted)}
 .cr-pf-aa{width:32px;flex:none;font-size:20px;line-height:1;text-align:center}
 .cr-pf .act-row[aria-pressed="true"]{color:var(--accent)}
+/* 2.90.0 Add sheet: Recent row, folded brand groups, Show all */
+.cr-rec-row{display:flex;gap:var(--sp-2);overflow-x:auto;scrollbar-width:none;padding:2px 0 var(--sp-2)}
+.cr-rec-row>button.cr-rec-t{flex:none;width:76px;height:76px;min-height:0;padding:6px;aspect-ratio:auto;display:flex;align-items:center;justify-content:center;overflow:hidden;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);color:var(--fg);font-size:28px;line-height:1}
+.cr-rec-row>button.cr-rec-t>span:not(.im),.cr-rec-row>button.cr-rec-t>span.im+span{display:none}
+.cr-rec-row>button.cr-rec-t img,.cr-rec-row>button.cr-rec-t svg,.cr-rec-row>button.cr-rec-t .im{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}
+.cr-rec-row>button.cr-rec-t .im{display:flex;width:100%;height:100%;align-items:center;justify-content:center}
+.cr-rec-row>button.cr-rec-t svg{width:28px;height:28px}
+.cr-grp{display:flex;align-items:center;gap:var(--sp-2);width:100%;min-height:52px;margin:var(--sp-1) 0;padding:6px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--fg);font:600 14px var(--sans);text-align:start;cursor:pointer}
+.cr-grp-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cr-grp-p{display:flex;gap:4px}
+.cr-grp-p img{width:32px;height:32px;object-fit:contain;border-radius:6px;background:var(--surface-2)}
+.cr-grp[aria-expanded="true"] .cr-grp-p{display:none}
+.cr-grp-n{color:var(--muted);font-weight:500;font-size:13px}
+.cr-grp-c{width:10px;height:10px;border-inline-end:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin:-4px 4px 0;transition:transform .2s}
+.cr-grp[aria-expanded="true"] .cr-grp-c{transform:rotate(-135deg);margin-top:4px}
+.cr-more{display:block;width:100%;min-height:48px;margin:var(--sp-1) 0 var(--sp-2);border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--fg);font:600 14px var(--sans);cursor:pointer}

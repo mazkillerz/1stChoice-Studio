@@ -393,6 +393,9 @@ $('crCropZ').oninput=e=>BD.cropZoom(+e.target.value); BD.on('cropz',z=>{ $('crCr
 $('crCropDone').onclick=()=>{ $('crCrop').hidden=true; Studio.nav.drop('crCrop'); BD.endCrop(); };
 BD.on('crop',n=>{ if(!n){ $('crCrop').hidden=true; Studio.nav.drop('crCrop'); } });   // ended another way (Escape)
 
+/* Add sheet Recent (2.90.0): localStorage studio:crAddRecent:<brand> = [{k,id}], newest first, up to 8; k is the tile's data attribute */
+function addRecent(r){ const key='studio:crAddRecent:'+B.id; let l=[]; try{ l=JSON.parse(localStorage.getItem(key))||[]; }catch(_){}
+  if(r){ l=[r].concat(l.filter(x=>!(x.k===r.k&&x.id===r.id))).slice(0,8); try{ localStorage.setItem(key,JSON.stringify(l)); }catch(_){} } return l; }
 /* Add sheet: elements, brand pictures, shapes, lines, icons, emoji */
 function openAdd(){ reopen=null; const as=L.listedAssets();
   const els=CR.ELEMENTS.filter(e=>!e.when||e.when()).concat(CR.phraseEls());
@@ -403,26 +406,39 @@ function openAdd(){ reopen=null; const as=L.listedAssets();
   const groups={}; as.forEach(a=>{ (groups[a.group||'Brand']=groups[a.group||'Brand']||[]).push(a); });
   const tile=(attr,img,label)=>`<button type="button" class="asset-tile" ${attr} title="${esc(label)}">${img}<span dir="auto">${esc(label)}</span></button>`;
   const body=openSheet('add','Add',`${impRow()}<div class="cr-jump">${[['els','Elements'],['assets','Assets'],['shapes','Shapes'],['lines','Lines'],['icons','Icons'],['stickers','Stickers'],['emoji','Emoji']].map(([i,l])=>`<button type="button" data-j="${i}">${l}</button>`).join('')}</div>
-    <span class="lbl" id="j-els">Elements</span><div class="comp-grid cr-els">${els.map(e=>`<button type="button" class="comp-tile cr-el" data-el="${e.id}"><span class="im" data-prev="${e.id}"></span><span dir="auto">${esc(e.label)}</span></button>`).join('')}</div>
+    <div class="cr-rec" id="crRec" hidden><span class="lbl">Recent</span><div class="cr-rec-row" id="crRecRow"></div></div>
+    <span class="lbl" id="j-els">Elements</span><div class="comp-grid cr-els" data-fold="4" data-noun="elements">${els.map(e=>`<button type="button" class="comp-tile cr-el" data-el="${e.id}"><span class="im" data-prev="${e.id}"></span><span dir="auto">${esc(e.label)}</span></button>`).join('')}</div>
     <p class="small">Each element is ordinary layers: move, size, recolour, change the words (double-tap), or ungroup it.</p>
     <span class="lbl" id="j-assets">Team</span><div class="asset-grid"><button type="button" class="asset-tile" data-team="1">${I.plus}<span>Add or browse</span></button></div>
-    ${Object.entries(groups).map(([g,list])=>`<span class="lbl">${esc(g)}</span><div class="asset-grid">${list.map(a=>tile(`data-asset="${a.id}"`,`<img alt="" loading="lazy" src="${L.assetPrevUrl(a)}"${a.tint?' data-logo':''}>`,a.label)).join('')}</div>`).join('')}
-    <span class="lbl" id="j-shapes">Shapes</span><div class="asset-grid">${BD.SHAPES.map(s=>tile(`data-shape="${s.id}"`,shapeSvg(s.path||native[s.id]||native.rect),s.label)).join('')}</div>
+    ${Object.entries(groups).map(([g,list],gi)=>{ const open=gi<2;   /* 2.90.0: the first two groups open, the rest fold to one row each (tap to open) */
+      return `<button type="button" class="cr-grp" data-grp aria-expanded="${open}"><span class="cr-grp-t" dir="auto">${esc(g)}</span><span class="cr-grp-p" aria-hidden="true">${list.slice(0,3).map(a=>`<img alt="" loading="lazy" src="${L.assetPrevUrl(a)}"${a.tint?' data-logo':''}>`).join('')}</span><span class="cr-grp-n"><bdi>${list.length}</bdi></span><span class="cr-grp-c" aria-hidden="true"></span></button><div class="asset-grid"${open?'':' hidden'}>${list.map(a=>tile(`data-asset="${a.id}"`,`<img alt="" loading="lazy" src="${L.assetPrevUrl(a)}"${a.tint?' data-logo':''}>`,a.label)).join('')}</div>`; }).join('')}
+    <span class="lbl" id="j-shapes">Shapes</span><div class="asset-grid" data-fold="6" data-noun="shapes">${BD.SHAPES.map(s=>tile(`data-shape="${s.id}"`,shapeSvg(s.path||native[s.id]||native.rect),s.label)).join('')}</div>
     <span class="lbl" id="j-lines">Lines</span><div class="asset-grid">${BD.STROKES.map(s=>tile(`data-stroke="${s.id}"`,shapeSvg(s.path||native[s.id],true),s.label)).join('')}</div>
-    <span class="lbl" id="j-icons">Icons</span><div class="cr-icons">${CR.allIcons().map(i=>`<button type="button" data-icon="${i.id}" aria-label="${esc(i.id.replace(/-/g,' '))}" title="${esc(i.id.replace(/-/g,' '))}">${svg(`<path d="${i.d}"/>`,24)}</button>`).join('')}</div>
-    <span class="lbl" id="j-stickers">Drawn</span><div class="sticker-grid cr-stk" id="crStk">${CR.stickerTiles()}</div>
-    <span class="lbl" id="j-emoji">Emoji</span><div class="sticker-grid cr-emo" id="crEmo">${CR.emojiTiles()}</div>
-    <span class="lbl">Phone emoji</span><div class="cr-icons cr-kbd">${(Array.isArray(BD.EMOJI)?BD.EMOJI:String(BD.EMOJI||'').split(/\s+/)).filter(Boolean).map(e=>`<button type="button" data-emoji="${e}" aria-label="${e}">${e}</button>`).join('')}</div>
+    <span class="lbl" id="j-icons">Icons</span><div class="cr-icons" data-fold="12" data-noun="icons">${CR.allIcons().map(i=>`<button type="button" data-icon="${i.id}" aria-label="${esc(i.id.replace(/-/g,' '))}" title="${esc(i.id.replace(/-/g,' '))}">${svg(`<path d="${i.d}"/>`,24)}</button>`).join('')}</div>
+    <span class="lbl" id="j-stickers">Drawn</span><div class="sticker-grid cr-stk" id="crStk" data-fold="8" data-noun="drawn stickers">${CR.stickerTiles()}</div>
+    <span class="lbl" id="j-emoji">Emoji</span><div class="sticker-grid cr-emo" id="crEmo" data-fold="8" data-noun="emoji">${CR.emojiTiles()}</div>
+    <span class="lbl">Phone emoji</span><div class="cr-icons cr-kbd" data-fold="12" data-noun="phone emoji">${(Array.isArray(BD.EMOJI)?BD.EMOJI:String(BD.EMOJI||'').split(/\s+/)).filter(Boolean).map(e=>`<button type="button" data-emoji="${e}" aria-label="${e}">${e}</button>`).join('')}</div>
     <p class="small">Phone emoji look like your phone's own; the emoji above look the same everywhere.</p>`,{tool:true,dock:true});
-  CR.stickersReady().then(()=>{ const a=body.querySelector('#crStk'), b=body.querySelector('#crEmo'); if(a&&!a.children.length) a.innerHTML=CR.stickerTiles(); if(b&&!b.children.length) b.innerHTML=CR.emojiTiles(); });
+  CR.stickersReady().then(()=>{ const a=body.querySelector('#crStk'), b=body.querySelector('#crEmo'); if(a&&!a.children.length) a.innerHTML=CR.stickerTiles(); if(b&&!b.children.length) b.innerHTML=CR.emojiTiles(); [a,b].forEach(fold); paintRecent(); });
+  /* 2.90.0: long sections show their first rows and a "Show all N" button; Recent (per device) repeats the last things added, one tap */
+  function fold(g){ if(!g||g.dataset.open) return; const cap=+g.dataset.fold, kids=[...g.children], n=kids.length; let m=g.nextElementSibling; if(m&&m.classList.contains('cr-more')) m.remove();
+    if(n<=cap+2) return; kids.forEach((k,i)=>{ k.hidden=i>=cap; });
+    g.insertAdjacentHTML('afterend',`<button type="button" class="cr-more" data-more>Show all <bdi>${n}</bdi> ${esc(g.dataset.noun||'')}</button>`); }
+  function paintRecent(){ const row=body.querySelector('#crRecRow'); if(!row) return; const out=[];
+    addRecent().forEach(r=>{ const t=body.querySelector(`.cr-sh-body [data-${r.k}="${CSS.escape(r.id)}"]:not(.cr-rec *)`)||body.querySelector(`[data-${r.k}="${CSS.escape(r.id)}"]:not(.cr-rec *)`); if(!t) return; const c=t.cloneNode(true); c.hidden=false; c.removeAttribute('id'); c.classList.add('cr-rec-t'); if(!c.getAttribute('aria-label')) c.setAttribute('aria-label',(t.textContent||t.title||r.id).trim()); out.push(c); });
+    row.replaceChildren(...out); body.querySelector('#crRec').hidden=!out.length; }
+  body.querySelectorAll('[data-fold]').forEach(fold); paintRecent();
   body.querySelectorAll('[data-prev]').forEach(sp=>{ const e=CR.element(sp.dataset.prev); if(e&&e.asset){ const a=as.find(x=>x.id===e.asset); if(a) sp.innerHTML=`<img alt="" src="${L.assetPrevUrl(a)}">`; return; } const u=CR.preview(sp.dataset.prev); if(u) sp.innerHTML=`<img alt="" src="${u}">`; });
   body.addEventListener('click',async e=>{ const b=e.target.closest('button'); if(!b) return; const d=b.dataset, f=BD.activeFrame(), w=f?fsize(f).w:1080, c=CR.colors();
     if(d.import){ impPick(); return; }
+    if(d.more!==undefined){ const g=b.previousElementSibling; g.dataset.open='1'; [...g.children].forEach(k=>{ k.hidden=false; }); b.remove(); return; }
+    if(d.grp!==undefined){ const on=b.getAttribute('aria-expanded')!=='true'; b.setAttribute('aria-expanded',String(on)); b.nextElementSibling.hidden=!on; return; }
     if(d.j){ const t=body.querySelector('#j-'+d.j); if(t) body.scrollTo({top:t.offsetTop-56,behavior:'smooth'}); return; }
     if(d.photo){ closeSheet(); photoTapped(); return; }
     if(d.team){ closeSheet();   /* r3-assets: a team asset comes in as an ordinary image layer (stored like any photo) */
       try{ const T=await Studio.lazy('teamassets',{css:1,global:'StudioTeamAssets'}); T.open({brand:B.id,mode:'pick',onPick:async r=>{ BD.busy('Adding the picture…'); try{ const blob=await T.blobOf(r); await BD.addPhotos([new File([blob],(r.name||'asset')+'.png',{type:'image/png'})]); }catch(_){ toast('Could not add that picture. Check your connection.'); } finally{ BD.busy(null); } }}); }catch(_){ toast('Team assets did not open.'); } return; }
     if(!(d.el||d.asset||d.shape||d.stroke||d.icon||d.emoji||d.sticker)) return;
+    const k=['el','asset','shape','stroke','icon','sticker','emoji'].find(x=>d[x]); addRecent({k,id:d[k]});
     closeSheet(true);
     if(d.el) await CR.addElement(d.el);
     if(d.asset){ const a=as.find(x=>x.id===d.asset); if(a) await BD.addAsset(a); }

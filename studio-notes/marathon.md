@@ -39,7 +39,7 @@ Owner's brief (8 Dec 2026): "a 50 session Improve Studio … go through basicall
 | 18 | 2.87.0 | Tools | Offer / Carousel: a new useful style or layout option | done |
 | 19 | 2.88.0 | Plan | Ideas: filters / sort polish, quick stage change | done |
 | 20 | 2.89.0 | Goals | Goals (KPIs): progress chart / month compare | done |
-| 21 | 2.90.0 | Simplify | Create editor: shorter Add sheet, fewer taps for common edits | todo |
+| 21 | 2.90.0 | Simplify | Create editor: shorter Add sheet, fewer taps for common edits | done |
 | 22 | 2.91.0 | Accessibility | Keyboard + screen reader pass on hub and tool pages | todo |
 | 23 | 2.92.0 | Performance | Start-up and Saved speed: measure, cut the largest cost | todo |
 | 24 | 2.93.0 | PWA | Offline: open tools and drafts with no connection; update prompt | todo |
@@ -72,6 +72,7 @@ Owner's brief (8 Dec 2026): "a 50 session Improve Studio … go through basicall
 
 ## Log
 (newest first; one line per session: version, what shipped, suite, merged?)
+- 2.90.0: Create Add sheet 13,096→3,772 px (Recent row, folded brand groups, Show all); create-addfold 19/0; create-stickers 58/0 and r6-editor 21/0 updated; smoke 19/0.
 - 2.89.0: Goals pace line (On track / Behind · N to go); kpi-pace 11/0; kpis 36/0.
 - 2.88.0: Ideas Move to Planned → toast 'Pick a day' (quick calendar add, idea links); hubToast label param; idea-pickday 10/0; Ideas suites green. (Backlog #77/#79 were already done.)
 - 2.87.0: Offer Tiles Solid/Outline (comp.tile outline option); offer-outline 12/0; goldens 82, components, rules, simplify255/270 green.

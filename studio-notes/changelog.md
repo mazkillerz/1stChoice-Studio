@@ -13,6 +13,19 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 2.90.0 · 8 Dec 2026
+Create: a much shorter Add sheet.
+
+### Add is a quarter of the length
+type: simplify
+before: whatsnew/2.90.0-add-before.jpg
+after: whatsnew/2.90.0-add-after.jpg
+In Create, the Add sheet used to be one very long scroll (about 40 screens on a phone). Now:
+- **Recent** at the top repeats the last 8 things you added, so a second can, sticker or shape is one tap.
+- **Brand picture groups** fold to one row each (name, three small pictures, how many). Logo and Cans stay open; tap any other group to open it.
+- **Long sections** (Elements, Shapes, Icons, Drawn, Emoji, Phone emoji) show their first rows and a **Show all** button.
+The sheet is now about a quarter of its old length.
+
 ## 2.89.0 · 8 Dec 2026
 Goals: see if you're on track.
 

@@ -39,7 +39,7 @@ const T={}, C={};
   await pg.tap('#crBar [data-cr="add"]'); await pg.waitForTimeout(800); C.add=await geo(pg,'#crSheet','#crMain'.replace('#crMain','#crStage'));
   C.compTile=await tiles(pg,'.comp-grid .comp-tile'); C.assetTile=await tiles(pg,'.asset-grid .asset-tile[data-asset]');
   await pg.evaluate(()=>CR.stickersReady&&CR.stickersReady()); await pg.waitForTimeout(500);
-  C.stkTile=await tiles(pg,'#crStk .sticker-tile'); C.emoTile=await tiles(pg,'#crEmo .emoji-tile'); C.lbls=await lbls(pg,'#crSheetB .lbl');
+  C.stkTile=await tiles(pg,'#crStk .sticker-tile'); C.emoTile=await tiles(pg,'#crEmo .emoji-tile'); C.lbls=await lbls(pg,'#crSheetB .lbl, #crSheetB .cr-grp-t');   /* 2.90.0: brand groups are fold rows (.cr-grp-t) */
   C.frame=await pg.evaluate(()=>{ const r=BD.activeFrame().getClientRect(); const s=document.getElementById('crStage').getBoundingClientRect(); return {fb:Math.round(s.top+r.y+r.height)}; });
   await pg.tap('#crBar [data-cr="layers"]'); await pg.waitForTimeout(700); C.layers=await geo(pg,'#crSheet','#crStage');
   ok('create: Back closes a panel',await (async()=>{ await pg.goBack().catch(()=>{}); await pg.waitForTimeout(500); return pg.evaluate(()=>document.getElementById('crSheet').hidden); })());
