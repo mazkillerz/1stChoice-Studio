@@ -26,7 +26,7 @@ const MAP=[
   /* r6: one editor (Create panels = tool-page panels) */
   [/assets\/search\.js|assets\/templates\.js|^index\.html|tools\/create\.(js|html|css)|tools\/video\.html/,['a11y-pass']],
   [/tools\/collage\.js|assets\/studio\.(js|css)/,['tool-adv']],
-  [/^tools\/create|assets\/studio\.(js|css)|assets\/stickers\.js/,['r6-editor','create-addfold','create-align','create-textfx']],
+  [/^tools\/create|assets\/studio\.(js|css)|assets\/stickers\.js/,['r6-editor','create-addfold','create-align','create-textfx','create-layers']],
   /* r6: Back returns where you came from */
   [/assets\/back\.js|assets\/templates\.js|assets\/whatsnew\.js|tools\/[^/]+\.html|whats-new\.html|lab\/(index|board)\.html/,['r6-nav']],
   /* r6: linked drafts (Continue / resume) */

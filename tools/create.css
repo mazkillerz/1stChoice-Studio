@@ -108,6 +108,10 @@ body.cr input,body.cr textarea{user-select:text;-webkit-user-select:text}
 .cr-ly[aria-selected="true"]{background:color-mix(in srgb,#2f7bff 14%,var(--surface))}
 .cr-ly .nm{flex:1;min-width:0;font:500 14px var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cr-ly .kd{width:22px;color:var(--muted);display:flex}
+/* 3.12.0: the chosen layer's name box and its forward / backward buttons */
+.cr-ly .nm-in{height:44px;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:0 10px;color:var(--fg);min-width:0}
+.cr-ly .nm-in:focus{outline:2px solid var(--focus,#2f7bff);outline-offset:0}
+.cr-ly .ib:disabled{opacity:.3;cursor:default}
 .cr-ly.hid .nm{opacity:.45}
 .cr-ly .ib{width:44px;height:44px;border:0;border-radius:10px;background:none;color:var(--muted);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
 .cr-ly .ib[aria-pressed="true"]{color:var(--fg)}

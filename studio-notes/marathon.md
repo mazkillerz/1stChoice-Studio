@@ -61,7 +61,7 @@ Owner's brief (8 Dec 2026): "a 50 session Improve Studio … go through basicall
 | 40 | 3.9.0 | Team | Review / comments polish | done |
 | 41 | 3.10.0 | Simplify | Hub + Saved second pass | done |
 | 42 | 3.11.0 | Search | Search inside designs' words / dates polish | done |
-| 43 | 3.12.0 | Create | Create: layer panel (lock, rename, group) polish | todo |
+| 43 | 3.12.0 | Create | Create: layer panel (lock, rename, group) polish | done |
 | 44 | 3.13.0 | Tools | Carousel: panorama/continuity helpers | todo |
 | 45 | 3.14.0 | Plan | Calendar ↔ Ideas links polish | todo |
 | 46 | 3.15.0 | Simplify | Create + Video sheets second pass | todo |
@@ -72,6 +72,7 @@ Owner's brief (8 Dec 2026): "a 50 session Improve Studio … go through basicall
 
 ## Log
 (newest first; one line per session: version, what shipped, suite, merged?)
+- 3.12.0: Create Layers: chosen layer renames in place (#lyName, label) and moves forward/backward (data-mv); suite create-layers
 - 3.11.0: Saved search shows the matched words (findSnip, .sv-hit) and knows last week/this month/last month/month names; suite saved-find2
 - 3.10.0 Simplify: Saved card line shows the collection only where it fits (container query on .sv-txt) and never the one you're in; suite saved-meta
 - 3.9.0: review queue goes straight to the next waiting design (rvPos count); Ask for changes needs/posts a note; review.mjs updated

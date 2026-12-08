@@ -13,6 +13,15 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 3.12.0 · 8 Dec 2026
+Create: rename and reorder in Layers.
+
+### Rename and move layers
+type: feature
+![before](assets/whatsnew/3.12.0-layers-before.jpg)
+![after](assets/whatsnew/3.12.0-layers-after.jpg)
+In Create's **Layers** sheet, the layer you've chosen now shows its name in a box: type a new one and press Enter (clear it to get the automatic name back). Two arrows next to it move it forward or backward, so you can put words over a photo without opening Align. Names are kept with the design, and one undo takes back a move.
+
 ## 3.11.0 · 8 Dec 2026
 Saved search: see why a design matched, and search by month.
 
