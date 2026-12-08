@@ -13,6 +13,15 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 2.85.0 · 8 Dec 2026
+Simplify: the design menu puts the everyday actions first.
+
+### Rename and Duplicate come first
+type: improve
+In a saved design's menu (the ⋯ on its card), the rows are now in the order people use them: Rename, Duplicate, Select more, then Team and Versions, with Redraw cover (a repair you rarely need) just above Delete. Settings was checked too: its rows are already grouped and short, so it stays as it is.
+![before](assets/whatsnew/2.85.0-menu-before.jpg)
+![after](assets/whatsnew/2.85.0-menu-after.jpg)
+
 ## 2.84.0 · 8 Dec 2026
 Home: make today's post in one tap.
 
