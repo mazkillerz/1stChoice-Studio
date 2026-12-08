@@ -13,6 +13,18 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 3.19.0 · 8 Dec 2026
+50 improvements in one go: the round is done.
+
+### 50 updates, every corner of Studio
+type: improve
+Since 2.70.0, Studio had 50 updates in a row, each one checked before it reached you. A few to try if you missed them:
+- **Plan:** week and month at a glance, gaps with one-tap Plan, Copy to next week, ideas ↔ calendar links both ways.
+- **Create:** text effects, align and spread layers, rename and move layers, page colours and fonts on every page, handles that fit small boxes.
+- **Saved and search:** sections by date, move designs between collections, find a design by the words inside it or a day.
+- **Tools:** Photo → Light → Auto, new Collage grids, Highlight's Filled covers, Carousel's swipe arrow, a Video cover picture.
+- **Everyone:** works offline, calmer with Reduce motion, bigger small text, and the Brand kit shows the occasion packs.
+
 ## 3.18.0 · 8 Dec 2026
 Occasion packs: see them in the Brand kit, and a checker for new ones.
 

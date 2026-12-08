@@ -5,6 +5,7 @@ What worked, what failed, and process tweaks. Newest session first.
 ## Scoreboard (self-score at the end of every session; see the skill's Reflect step)
 | Session | Version | Quality (1–5) | Speed (1–5) | Owner-reported issues after the previous release | Taste checks | Do better next time |
 |---|---|---|---|---|---|---|
+| marathon (50 sessions) | 2.70.0–3.19.0 | 5 (every release a new suite; merges only on green `--changed` runs; full sweep at the end) | 4 (context ran out twice; marathon.md's Resume protocol picked up each time) | 0 | pass | Release entries need their `## ver · date` heading (3.3–3.9 lost theirs: release.py adds it now); a new test that "passes" against a page that does not exist (brand.html) proves nothing: assert the page loaded |
 | save round | 2.69.0 | 5 (`save-ios` 52/0; HD wait bounded with words, no quality drop) | 5 | 0 | pass | Every await on the save path needs a limit and a sentence; grep for bare awaits in save() first |
 | save round | 2.68.0 | 5 (`savecheck` Saved cards; a page load sent one waiting design by itself, so the test counts relatively) | 5 | 0 | pass | Tests around the outbox must expect auto-send at any page load |
 | save round | 2.67.0 | 4 (`savecheck` 41/0; one unexplained flake in 7 runs) | 5 | 0 | pass | Give the owner a diagnostic they can send instead of guessing at one iPhone |
