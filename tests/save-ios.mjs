@@ -222,9 +222,12 @@ for(const scheme of ['light','dark']){ const N='13. '+scheme+': ';
   h=await pg.evaluate(()=>({shown:!document.getElementById('obxBar').hidden,toast:(document.getElementById('planToast')||{}).textContent||''}));
   ok(N+'Send now with no signal: it stays, and says so',h.shown&&/stays on this phone/.test(h.toast),h);
   api.mode.offline=false;
+  await pg.evaluate(()=>{ window.__subs=[]; new MutationObserver(()=>window.__subs.push(document.getElementById('obxSub').textContent)).observe(document.getElementById('obxSub'),{childList:true,characterData:true,subtree:true}); });
   await pg.tap('#obxGo');
   const gone=await pg.waitForFunction(()=>document.getElementById('obxBar').hidden,null,{timeout:20000,polling:200}).then(()=>true,()=>false);
   ok(N+'Send now online: sent, the bar goes, the design is in the team',gone&&api.db.designs.some(d=>d.name==='Waiting one'),{gone,names:api.db.designs.map(d=>d.name)});
+  const subs=await pg.evaluate(()=>window.__subs);   /* 2.86.0: the bar names the design it is sending, then its progress */
+  ok(N+'while sending, the bar says which design, then its progress',subs.some(t=>/^Sending “Waiting one”/.test(t))&&subs.some(t=>/^Sending “Waiting one” · /.test(t))&&!subs.some(t=>/· Sending/.test(t)),subs);
   await ctx.close(); }
 
 /* ---- 14.–15. (2.65.0) Create and the Video editor use the same outbox ---- */

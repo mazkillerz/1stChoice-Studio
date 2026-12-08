@@ -13,7 +13,7 @@ const PHOTO_MAX_PX=12e6; // a photo is kept at full quality up to 12 megapixels 
 const LS_OK=(()=>{ try{ return 'letterSpacing' in document.createElement('canvas').getContext('2d'); }catch(_){ return false; } })();
 const PIN=new Path2D("M128 16a88.1 88.1 0 0 0-88 88c0 75.3 80 132.17 83.41 134.55a8 8 0 0 0 9.18 0C136 236.17 216 179.3 216 104a88.1 88.1 0 0 0-88-88Zm0 56a32 32 0 1 1-32 32a32 32 0 0 1 32-32Z");
 /* Studio's version: semantic (fix = 0.1.1, feature = 0.2.0). The What's New page (whats-new.html) shows the notes from studio-notes/changelog.md. */
-const VERSION='2.85.0';
+const VERSION='2.86.0';
 const ROOT=(document.currentScript&&document.currentScript.src)?document.currentScript.src.replace(/assets\/studio\.js.*$/,''):'../';
 const BRANDS={};
 /* installable app: the service worker caches the app shell (never Supabase calls) */
@@ -591,8 +591,10 @@ let obxBusy=null;
 function outboxFlush(brand,o){ if(obxBusy) return obxBusy; if(!outboxWaiting(brand).length||navigator.onLine===false) return Promise.resolve(0);
   return obxBusy=(async()=>{ let sent=0;
     try{ const C=await cloud(); if(!(await C.session())||!(await (C.checkMember||C.isMember)())) return 0;
-      for(const m of outboxList(brand)){ if(obxLive.has(m.id)||obxFresh(m)) continue;   // being sent by this page, or by another one right now
+      const todo=outboxList(brand).filter(m=>!obxLive.has(m.id)&&!obxFresh(m)); let k=0;   // not being sent by this page, or by another one right now
+      for(const m of todo){ k++;
         const x=await idb.get('outbox:'+m.id); if(!x){ outboxDrop(brand,m.id); continue; }
+        if(o&&o.onItem) try{ o.onItem(k,todo.length,m.name||'Your design'); }catch(_){}   // 2.86.0: "Sending 2 of 3"
         try{ await C.saveDesign({...x,onProgress:o&&o.onProgress}); outboxDrop(brand,m.id); sent++; if(!(o&&o.quiet)) ((o&&o.toast)||planToast)('“'+(m.name||'Your design')+'” is now saved to the team.'); }
         catch(e){ if(e&&e.offline) break; const l=outboxList(brand); const r=l.find(y=>y.id===m.id); if(r){ r.err=String(e&&e.message||e).slice(0,160); r.tries=(r.tries||0)+1; outboxSetList(brand,l); } } } }
     catch(_){}
@@ -2981,7 +2983,8 @@ async function home(){
     if(!obxSending) $('obxSub').textContent=bad?'The team has not taken '+(n===1?'it':'one')+'. Tap to see why.':navigator.onLine===false?(n===1?'It goes':'They go')+' to the team when the connection is back.':(n===1?'It goes':'They go')+' to the team by '+(n===1?'itself':'themselves')+', or tap Send now.';
     $('obxGo').disabled=obxSending; $('obxGo').textContent=obxSending?'Sending…':'Send now'; }
   async function obxSend(){ if(obxSending) return; obxSending=true; obxPaint(); $('obxSub').textContent='Sending…';
-    const n=await outboxFlush(B.id,{onProgress:x=>{ $('obxSub').textContent=saveWord(x); },onSent:()=>loadSaved(true)});
+    let pre='';   // 2.86.0: which one is going, when there are several
+    const n=await outboxFlush(B.id,{onItem:(k,t,name)=>{ pre=t>1?'Sending '+k+' of '+t+': “'+name+'”':'Sending “'+name+'”'; $('obxSub').textContent=pre+'…'; },onProgress:x=>{ const w=saveWord(x); $('obxSub').textContent=pre?pre+' · '+w.replace(/^Sending (the )?/,'').replace(/^Saving to the team…$/,'saving…'):w; },onSent:()=>loadSaved(true)});
     obxSending=false; obxPaint(); const left=outboxList(B.id).length;
     if(left) planToast(n?n+' sent. '+left+' still waiting.':navigator.onLine===false?'Still no connection. It stays on this '+devWord()+'.':'It could not be sent yet. It stays on this '+devWord()+'.'); haptic&&haptic(left?'warn':'success'); }
   function obxDetails(){ const l=outboxList(B.id); if(!l.length) return;

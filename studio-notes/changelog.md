@@ -13,6 +13,13 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 2.86.0 · 8 Dec 2026
+Saving: see which design is going to the team.
+
+### Clearer sending from the waiting bar
+type: improve
+When designs saved without a connection are sent from Home's “not sent yet” bar, it now says which one is going and how far it is: “Sending 2 of 3: “Offer” · photo 1 of 2…”, then the cover, then saving. Before, it only showed the step, so with several waiting you could not tell which one it was on.
+
 ## 2.85.0 · 8 Dec 2026
 Simplify: the design menu puts the everyday actions first.
 

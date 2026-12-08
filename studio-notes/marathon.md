@@ -29,13 +29,13 @@ Owner's brief (8 Dec 2026): "a 50 session Improve Studio … go through basicall
 | 8 | 2.77.0 | Tools | Highlight profile preview: cover names under circles (#84) | done |
 | 9 | 2.78.0 | Saved | Saved: sort/group by month headings, or "Today / This week" sections | done |
 | 10 | 2.79.0 | Search | Search: recent designs + "open last design" shortcut; better empty state | done |
-| 11 | 2.80.0 | Simplify + full sweep | Full sweep, contrast, tapscan; fix findings | wip |
+| 11 | 2.80.0 | Simplify + full sweep | Full sweep, contrast, tapscan; fix findings | done |
 | 12 | 2.81.0 | Video | Video editor: a polish pick (trim handles / clip snapping / preview sound) | done |
 | 13 | 2.82.0 | Board | Board flex follow-up: fill width / wrap (#30) | done |
 | 14 | 2.83.0 | Templates | Templates page: team template previews / a better first view | done |
 | 15 | 2.84.0 | Home (team) | Home: today's restock shortcut / quicker first action | done |
 | 16 | 2.85.0 | Simplify | Hub tidy: Settings + design menu rows, labels | done |
-| 17 | 2.86.0 | Save / offline | Save engine: clearer progress, retry states, outbox polish | todo |
+| 17 | 2.86.0 | Save / offline | Save engine: clearer progress, retry states, outbox polish | done |
 | 18 | 2.87.0 | Tools | Offer / Carousel: a new useful style or layout option | todo |
 | 19 | 2.88.0 | Plan | Ideas: filters / sort polish, quick stage change | todo |
 | 20 | 2.89.0 | Goals | Goals (KPIs): progress chart / month compare | todo |
@@ -72,6 +72,7 @@ Owner's brief (8 Dec 2026): "a 50 session Improve Studio … go through basicall
 
 ## Log
 (newest first; one line per session: version, what shipped, suite, merged?)
+- 2.86.0: outbox Send now names the design (Sending k of n: “name” · step); save-ios 54/0. Full sweep on 2.79.0: 190/191 (fresh test fixed), 37 min.
 - 2.85.0 (Simplify): design menu rows common-first (Rename, Duplicate, Select more, Team, Versions, Redraw cover, Delete); Settings checked, unchanged; home7-saved 54/0, saved-versions, select, review, r6-saved green.
 - 2.84.0: Home Calendar card Make pill for today's post without a design (StudioCalendar.makeNow); post-now 53/0; calendar 111, cal-make, cal-make-new, today-fresh, smoke green.
 - 2.83.0: Templates All shows 4 per category + See all N (Back returns); page 22000 → under 9000 px; tpl-peek 17/0; templates/tplfav/tplteam/reels-hub/packs green.
