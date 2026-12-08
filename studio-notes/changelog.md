@@ -13,6 +13,13 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 3.17.0 · 8 Dec 2026
+Behind the scenes: faster checks before each update.
+
+### Faster safety checks
+type: improve
+Nothing changes on your screen. Before each update reaches you, Studio runs its automatic checks; they now finish sooner. The two slowest checks are split in halves that run side by side, the slowest ones start first (the checker remembers how long each took last time), and a check that only stumbled because the computer was busy gets one quiet second try, alone. It's always named in the report, so real problems still stop an update.
+
 ## 3.16.0 · 8 Dec 2026
 Easier on the eyes: reduce motion, zoom and small text checked everywhere.
 

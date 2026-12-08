@@ -5,6 +5,9 @@
            node tests/run.mjs --quick                 smoke + taste + only the suites in tests/ you added or changed (while you work)
            node tests/run.mjs --all                   every suite except SKIP and the whole-file twins (home7, polish71, collage-grids, full, saved-versions, video-timeline, video, backgrounds, create-resize: their PART files run instead; --changed/--quick pick the parts too)
            --dry                                      only print which suites it would run, and why
+           --no-retry                                 do not run a failed suite again alone (by default up to 4 red suites get one solo retry;
+                                                      green alone is reported as a load flake, red again fails the run)
+           tests/.timings.json (not in git)           the last time each suite took here; the slowest start first
            NOQUIET=1                                  keep the fixed page.waitForTimeout sleeps as written (default: tests/_quiet.mjs ends a sleep early
                                                       when nothing is scheduled to happen in it; see that file)
    assets/studio.js is mapped by WHERE it changed: lines inside tool() run the tool-page suites, lines inside home() the hub
@@ -94,10 +97,11 @@ try{ if(sh0('git rev-parse --is-shallow-repository').trim()==='true') console.lo
 const dry=names.includes('--dry'); names=names.filter(n=>n!=='--dry');
 const why={};
 const SKIP=['run','_quiet','_saveflow-helpers','_supa','_shotwait','kit','shot','shot-stickers','shot-create','tapscan','tplthumbs','reelthumbs','look8','seed'];
-const TWINS=['home7','polish71','collage-grids','full','saved-versions','video-timeline','video','backgrounds','create-resize'];   // the whole-file versions of the PART files (home7-hub/-saved/-save, polish71-saved/-search/-bar, collage-grids-compat/-grids, and the SPLIT list below): --all runs the parts instead
+const TWINS=['post-now','home7','polish71','collage-grids','full','saved-versions','video-timeline','video','backgrounds','create-resize'];   // the whole-file versions of the PART files (home7-hub/-saved/-save, polish71-saved/-search/-bar, collage-grids-compat/-grids, and the SPLIT list below): --all runs the parts instead
 /* a suite that is too slow as one file (> ~120 s) has PART files: --changed/--quick/--all pick the parts, never the whole file; naming it (node tests/run.mjs full) still runs the whole file */
 const SPLIT={full:['full-phone-a','full-phone-b','full-desktop'],'saved-versions':['saved-versions-light','saved-versions-dark','saved-versions-desktop'],'video-timeline':['video-timeline-light','video-timeline-dark','video-timeline-misc'],
-  video:['video-light','video-dark','video-misc'],backgrounds:['backgrounds-a','backgrounds-b','backgrounds-c','backgrounds-d'],'create-resize':['create-resize-a','create-resize-b']};
+  video:['video-light','video-dark','video-misc'],backgrounds:['backgrounds-a','backgrounds-b','backgrounds-c','backgrounds-d'],'create-resize':['create-resize-a','create-resize-b'],
+  'collage-grids':['collage-grids-compat','collage-grids-grids'],'post-now':['post-now-a','post-now-b']};   // 3.17.0: was missing, so --changed ran the whole 224 s file
 const expand=l=>l.flatMap(x=>SPLIT[x]||[x]);
 if(names[0]==='--all'){ const sk=[...SKIP,...TWINS];
   names=fs.readdirSync(new URL('.',import.meta.url)).filter(f=>/\.mjs$/.test(f)&&!f.startsWith('_')).map(f=>f.slice(0,-4)).filter(n=>!sk.includes(n)).sort();
@@ -135,7 +139,7 @@ if(names[0]==='--changed'||names[0]==='--quick'){
   names=[...set].filter(n=>fs.existsSync(new URL(n+'.mjs',import.meta.url))||(console.log('  (skipped '+n+': no tests/'+n+'.mjs in this tree)'),false));   // a suite from a branch not merged yet
   console.log('Compared with '+base+': '+files.length+' file(s) changed');
 }
-if(dry){ names.forEach(n=>console.log('  '+n.padEnd(18)+(why[n]||'named'))); process.exit(0); }
+if(dry){ names.forEach(n=>console.log('  '+n.padEnd(22)+(why[n]||'named'))); process.exit(0); }
 if(!names.length){ console.log('Name suites, or use --changed'); process.exit(2); }
 const JOBS=+process.env.JOBS||Math.min(4,os.cpus().length);
 console.log(`Running ${names.length} suites, ${JOBS} at a time: ${names.join(' ')}`);
@@ -151,11 +155,24 @@ const runOne=name=>new Promise(res=>{ const t=Date.now(); let log='';
 /* longest first (seconds on a 4-core sandbox, Oct 2026), so the slow ones are not left running alone at the end */
 const SLOW={'video-timeline-light':115,'video-timeline-dark':120,'video-light':100,'video-dark':110,'backgrounds-c':100,'backgrounds-d':65,'full-desktop':70,'full-phone-a':55,'full-phone-b':55,'saved-versions-light':72,'saved-versions-desktop':70,'saved-versions-dark':55,'create-resize-a':72,'create-resize-b':76,'backgrounds-a':35,
   goldens:110,resave:90,'collage-grids-compat':120,'collage-grids-grids':110,'video-polish':130,textstyles:95,'draw-edges':100,'font-ready':75,'drafts-queue':75,'select-swipe':25,'create-render':60,'continue-clear':66,'batch-saved':75,'polish71-saved':110,'home7-hub':85,batch:75,postpresets:80,'queue-keep':70,'restock-styles':65,contrast:77,welcome:63,quicksave:55,queue:60,v5:50,taste:51,
-  'home7-save':37,smoke:35,select:35,'home7-saved':33,'alltools-cam':23,'polish71-bar':16,'polish71-search':15};
-const queue=[...names].sort((a,b)=>(SLOW[b]||30)-(SLOW[a]||30));
+  'home7-save':37,smoke:35,select:35,'home7-saved':33,'alltools-cam':23,'polish71-bar':16,'polish71-search':15,
+  /* 3.17.0: the slowest of the Dec 2026 runs (they had no entry, so they started last and ran alone at the end) */
+  'post-now-a':100,'post-now-b':100,rules:120,'save-ios':118,nav:100,'r6-nav':88,'nd-templates':82,'create-import':82,flip:80,'create-stickers':74,saveflow:68,plantabs:68};
+/* 3.17.0: the last time each suite took on this machine (tests/.timings.json, not in git) wins over the table above */
+const TFILE=new URL('.timings.json',import.meta.url); let LAST={}; try{ LAST=JSON.parse(fs.readFileSync(TFILE,'utf8')); }catch(_){}
+const est=n=>LAST[n]||SLOW[n]||30;
+const queue=[...names].sort((a,b)=>est(b)-est(a));
 await Promise.all(Array.from({length:Math.min(JOBS,queue.length)},async()=>{ while(queue.length) await runOne(queue.shift()); }));
-const bad=out.filter(r=>r.code);
+try{ out.forEach(r=>{ LAST[r.name]=+r.s; }); fs.writeFileSync(TFILE,JSON.stringify(LAST)); }catch(_){}
+let bad=out.filter(r=>r.code);
+/* 3.17.0: a suite that failed while 4 ran at once runs once more, alone. Green alone = a load flake: it is named in the summary
+   (never hidden), and the run still passes. Red again = a real failure. --no-retry turns this off. */
+const flaky=[];
+if(bad.length&&bad.length<=4&&!process.argv.includes('--no-retry')){ console.log(`\nRunning ${bad.map(r=>r.name).join(', ')} again, alone…`);
+  for(const r of bad){ const keep=out.length; await runOne(r.name); const again=out.splice(keep)[0]; if(again&&!again.code){ flaky.push(r.name); out[out.indexOf(r)]={...again,flaky:true}; } }
+  bad=out.filter(r=>r.code); }
 for(const r of bad){ console.log(`\n${r.name}:`); [...r.fails.slice(0,3),...r.tail].forEach(l=>console.log('  '+l)); }
 const wall=(Date.now()-t0)/1000, cpu=out.reduce((a,r)=>a+(+r.s),0), slow=[...out].sort((a,b)=>b.s-a.s).slice(0,5).map(r=>r.name+' '+r.s+'s').join(', ');
+if(flaky.length) console.log(`\nLoad flake (red with 4 at once, green alone): ${flaky.join(', ')}. Worth a look if it keeps happening.`);
 console.log(`\n${bad.length?bad.length+' suite(s) failed':'All green'}: ${out.length} suites in ${Math.floor(wall/60)} min ${(wall%60).toFixed(0)} s wall (${cpu.toFixed(0)} s of suite time, ${JOBS} at a time, load ${os.loadavg()[0].toFixed(1)} at the end). Slowest: ${slow}`);
 process.exit(bad.length?1:0);

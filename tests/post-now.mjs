@@ -32,6 +32,8 @@ const newPage=async ctx=>{ const pg=await ctx.newPage(); pg.on('pageerror',e=>er
 const stored=pg=>pg.evaluate(()=>JSON.parse(localStorage.getItem('fakecloud')));
 const settle=pg=>pg.waitForFunction(()=>!document.getAnimations().some(a=>a.playState==='running'),null,{timeout:4000}).catch(()=>{});
 
+/* 3.17.0: PART a = light runs + failure/cancel; PART b = dark runs + empty Home + computer (each ~half of the old 195 s) */
+const PART=process.env.PART||'', SCHEMES=PART==='a'?[false]:PART==='b'?[true]:[false,true], A=PART!=='b', B=PART!=='a';
 /* ---- seed: real recipes (story from restock, 4-slide carousel) ---- */
 const base={designs:{},files:{},cols:{}};
 { const ctx=await mk(PHONE,{db:base,stub:false}); const pg=await newPage(ctx); const pics=['shelf','closeup','hand','pair','window','tall','vase','foam']; const rec={};
@@ -50,7 +52,7 @@ const rows=pg=>pg.$$eval('.cal-menu .act-row',a=>a.map(x=>x.textContent.trim()))
 const gotoCal=async pg=>{ await pg.goto(BASE+'index.html#calendar'); await pg.waitForSelector('.cal-item',{timeout:10000}); if(await pg.$('.cal-seg [data-mode="month"][aria-pressed="true"]')) await pg.tap('.cal-seg [data-mode="week"]'); await pg.waitForSelector('[data-more="pStory"]'); await pg.waitForTimeout(400); };
 const clip=pg=>pg.evaluate(()=>navigator.clipboard.readText());
 
-for(const dark of [false,true]){ tag=dark?'dark: ':'light: ';
+for(const dark of SCHEMES){ tag=dark?'dark: ':'light: ';
   const ctx=await mk(PHONE,{db:DB,scheme:dark?'dark':'light'}); const pg=await newPage(ctx);
   await gotoCal(pg);
   /* 1 menu rows */
@@ -108,14 +110,14 @@ for(const dark of [false,true]){ tag=dark?'dark: ':'light: ';
 }
 
 /* 6/7 render failure + cancelled share (light) */
-{ tag='fail: '; const d2=withCal([item('pStory','09:00','draft','dStory',CAP,['#cold'],'story')]); d2.designs.dStory.tool='nonexistent-tool';
+if(A){ tag='fail: '; const d2=withCal([item('pStory','09:00','draft','dStory',CAP,['#cold'],'story')]); d2.designs.dStory.tool='nonexistent-tool';
   const ctx=await mk(PHONE,{db:d2}); const pg=await newPage(ctx); await gotoCal(pg);
   await openMenu(pg,'pStory'); await pg.tap('.cal-menu [data-a="post"]'); await pg.waitForSelector('.cal-post'); await pg.evaluate(()=>navigator.clipboard.writeText('old')); await pg.tap('#cpGo');
   await pg.waitForFunction(()=>/could not be made/i.test(document.querySelector('#cpNote').textContent),null,{timeout:45000});
   const n=await pg.evaluate(()=>({t:document.querySelector('#cpNote').textContent,go:document.querySelector('#cpGo').textContent,dis:document.querySelector('#cpGo').disabled}));
   ok('render failure: friendly note, caption still copied, Try again',/caption is copied/.test(n.t)&&n.go==='Try again'&&!n.dis&&/New batch/.test(await clip(pg)),n);
   await ctx.close(); }
-{ tag='cancel: '; const ctx=await mk(PHONE,{db:DB}); const pg=await newPage(ctx); await gotoCal(pg);
+if(A){ tag='cancel: '; const ctx=await mk(PHONE,{db:DB}); const pg=await newPage(ctx); await gotoCal(pg);
   await pg.evaluate(()=>{ window.__cancel=true; }); await openMenu(pg,'pStory'); await pg.tap('.cal-menu [data-a="post"]'); await pg.waitForSelector('.cal-post'); await pg.tap('#cpGo');
   await pg.waitForFunction(()=>/Not shared yet/.test(document.querySelector('#cpNote').textContent),null,{timeout:60000});
   ok('cancelled share: stays on Share picture, nothing marked',(await pg.textContent('#cpGo'))==='Share picture'&&(await stored(pg)).calendar.find(x=>x.id==='pStory').status==='draft');
@@ -124,7 +126,7 @@ for(const dark of [false,true]){ tag=dark?'dark: ':'light: ';
   await ctx.close(); }
 
 /* 8 Home pill */
-for(const dark of [false,true]){ tag=(dark?'dark':'light')+' home: ';
+for(const dark of SCHEMES){ tag=(dark?'dark':'light')+' home: ';
   const ctx=await mk(PHONE,{db:DB,scheme:dark?'dark':'light'}); const pg=await newPage(ctx);
   await pg.goto(BASE+'index.html'); await pg.waitForSelector('#calRow .cal-home-post',{timeout:12000}); await pg.waitForTimeout(500);
   const hp=await pg.evaluate(()=>{ const p=document.querySelector('#calRow .cal-home-post'), row=document.querySelector('.cal-home-row'), pr=p.getBoundingClientRect(), rr=row.getBoundingClientRect(), cs=getComputedStyle(p);
@@ -142,7 +144,7 @@ for(const dark of [false,true]){ tag=(dark?'dark':'light')+' home: ';
   /* the row itself still opens the calendar */
   await pg.tap('.cal-home-row'); await pg.waitForSelector('#calendarView .cal-body',{timeout:8000}); ok('Home: tapping the row opens the calendar',await pg.evaluate(()=>location.hash==='#calendar'));
   await ctx.close(); }
-{ tag='home none: '; const d3=withCal([item('pCap','09:00','draft',null,'Just words',[],'post'),item('pStory','10:00','draft','dStory',CAP,[],'story')]);
+if(B){ tag='home none: '; const d3=withCal([item('pCap','09:00','draft',null,'Just words',[],'post'),item('pStory','10:00','draft','dStory',CAP,[],'story')]);
   const ctx=await mk(PHONE,{db:d3}); const pg=await newPage(ctx); await pg.goto(BASE+'index.html'); await pg.waitForSelector('#calRow .cal-home-row.today',{timeout:12000}); await pg.waitForTimeout(800);
   /* 2.84.0: no design yet → a Make pill (same place and size) that opens Make the design */
   const mp=await pg.evaluate(()=>{ const p=document.querySelector('#calRow .cal-home-post'); if(!p) return null; const r=p.getBoundingClientRect(), t=document.querySelector('#calRow .ch-txt').getBoundingClientRect(); return {apart:r.left>=t.right-.5,make:p.dataset.make==='1',text:p.textContent.trim(),h:r.height,w:r.width,id:p.dataset.id}; });
@@ -159,7 +161,7 @@ for(const dark of [false,true]){ tag=(dark?'dark':'light')+' home: ';
   ok('Home: an old cache without ids still paints the row, no pill',/Old cache post/.test(await p5.textContent('#calRow .cal-home-row'))&&!(await p5.$('#calRow .cal-home-post'))); await c5.close(); }
 
 /* 9 computer */
-{ tag='desktop: '; const ctx=await mk(DESK,{touch:false,db:DB,stub:false}); const pg=await newPage(ctx);
+if(B){ tag='desktop: '; const ctx=await mk(DESK,{touch:false,db:DB,stub:false}); const pg=await newPage(ctx);
   await pg.goto(BASE+'index.html#calendar'); await pg.waitForSelector('.cal-pill,.cal-item',{timeout:10000}); await pg.waitForTimeout(600);
   ok('computer: no share sheet here',await pg.evaluate(()=>!navigator.canShare||!navigator.canShare({files:[new File(['x'],'x.png',{type:'image/png'})]})));
   await pg.click('.cal-pill[data-id="pStory"],.cal-item[data-id="pStory"]',{button:'right'}); await pg.waitForSelector('.cal-menu'); await settle(pg); await pg.click('.cal-menu [data-a="post"]'); await pg.waitForSelector('.cal-post');
