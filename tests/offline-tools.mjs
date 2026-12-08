@@ -49,14 +49,15 @@ const tool=await ctx.newPage(); watch(tool); await tool.goto(BASE+'tools/restock
 await pg.goto(BASE+'index.html'); await pg.waitForTimeout(1500);
 fs.writeFileSync(NEXT,SW.replace(/const VERSION='[^']+'/,"const VERSION='studio-v-test-next'"));
 await pg.evaluate(()=>navigator.serviceWorker.register('_sw-test-next.js',{scope:'./',updateViaCache:'none'}));
-await pg.waitForFunction(()=>{ const t=document.getElementById('hubToast'); return t&&!t.hidden&&/updated/.test(t.textContent); },null,{timeout:15000}).catch(()=>{});
+await pg.waitForFunction(()=>{ const t=document.getElementById('hubToast'); return t&&!t.hidden&&/updated/.test(t.textContent); },null,{timeout:45000,polling:100}).catch(()=>{});   // 3.0.0: the test SW precaches the whole shell; under a 4-at-a-time run that took more than 15 s
 const up=await pg.evaluate(()=>{ const t=document.getElementById('hubToast'); const bt=t&&t.querySelector('button'); return t?{text:t.querySelector('span').textContent,btn:bt&&bt.textContent,h:bt?bt.getBoundingClientRect().height:0,hid:t.hidden}:null; });
 ok('after an update Home offers Reload',!!up&&!up.hid&&up.text==='Studio has been updated.'&&up.btn==='Reload'&&up.h>=44,up);
 ok('a tool page shows nothing',await tool.evaluate(()=>!document.getElementById('hubToast')));
-await pg.waitForTimeout(1500);
+for(let i=0;i<80;i++){ if(await pg.evaluate(async k=>{ const l=await caches.keys(); return !l.includes(k)&&l.includes('studio-v-test-next'); },codeKey)) break; await pg.waitForTimeout(250); }   // the old code cache goes once the new worker has activated
 const c2=await pg.evaluate(async()=>{ const o={}; for(const k of await caches.keys()) o[k]=(await (await caches.open(k)).keys()).length; return o; });
 ok('the update keeps the media cache and its pictures; the old code cache is gone',c2['studio-media-1']>=media.length&&!c2[codeKey]&&!!c2['studio-v-test-next'],{c2,before:media.length,codeKey});
-await pg.tap('#hubToast button'); await pg.waitForLoadState('load'); await pg.waitForTimeout(800);
-ok('Reload reloads Home',await pg.evaluate(()=>!!document.getElementById('homeView')&&document.getElementById('hubToast')?.hidden!==false));
+await pg.evaluate(()=>{ window.__beforeReload=1; });
+await Promise.all([pg.waitForEvent('load',{timeout:20000}).catch(()=>{}),pg.tap('#hubToast button')]); await pg.waitForSelector('#homeView',{timeout:15000}).catch(()=>{});
+ok('Reload reloads Home',await pg.evaluate(()=>!!document.getElementById('homeView')&&!window.__beforeReload));   // a fresh page (the toast may show again if the test worker activates late)
 ok('no page errors',errs.length===0,errs.slice(0,4));
 console.log(res.join('\n')); const f=res.filter(r=>r.startsWith('FAIL')).length; console.log(`\noffline-tools: ${res.length-f} passed, ${f} failed`); await b.close(); process.exit(f?1:0);

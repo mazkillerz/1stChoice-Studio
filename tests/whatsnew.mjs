@@ -22,7 +22,7 @@ async function wnChecks(pg,tag){
   /* hero: newest version + summary */
   const badge=(await pg.textContent('.wn-latest .wn-badge')).replace(/\s+/g,' ');
   ok(tag+': hero card shows "Latest" and the newest version',badge.includes('Latest')&&badge.includes(N.version),badge);
-  const sum=(await pg.textContent('.wn-latest .wn-lintro').catch(()=>''))||'';
+  const sum=(await pg.textContent('.wn-latest .wn-lintro, .wn-latest .wn-msintro').catch(()=>''))||'';   // a milestone's lead line is in its banner
   const expect=N.lead||N.cards.map(c=>c.title).join(' · ');
   ok(tag+': hero shows the summary (lead line, else the titles joined)',!expect||sum.replace(/\s+/g,' ').trim()===expect.replace(/\s+/g,' ').trim(),sum.slice(0,60));
   ok(tag+': hero is under the chips, full width',await pg.evaluate(()=>{ const h=document.querySelector('.wn-latest').getBoundingClientRect(),c=document.querySelector('.wn-filters').getBoundingClientRect(); return h.top>=c.bottom-1&&h.width>Math.min(innerWidth,720)*.85; }));
