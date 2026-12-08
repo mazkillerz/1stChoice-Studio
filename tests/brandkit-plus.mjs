@@ -27,7 +27,7 @@ for(const scheme of ['light','dark']){
     const ag=[...d.querySelectorAll('.bk-gh')].map(g=>({open:g.getAttribute('aria-expanded'),hid:g.nextElementSibling.hidden,pics:g.querySelectorAll('.bk-gp img').length,h:g.getBoundingClientRect().height}));
     return {H,chips,sw,grps,ag}; });
   ok(T+'the page is far shorter (< 7000 px)',st.H<7000,st.H);
-  ok(T+'section chips, each >= 44px',st.chips.map(c=>c.t).join()==='Logo,Colours,Fonts,Words,Assets,Looks'&&st.chips.every(c=>c.h>=44),st.chips);
+  ok(T+'section chips, each >= 44px',st.chips.map(c=>c.t).join()==='Logo,Colours,Fonts,Words,Assets,Looks,Packs'&&st.chips.every(c=>c.h>=44),st.chips);   // 3.18.0: Packs (occasion packs)
   ok(T+'White swatch: dark "Aa", says Dark text; Ink swatch: white "Aa", says White text',st.sw.White&&st.sw.White.aa!=='rgb(255, 255, 255)'&&/^Dark text/.test(st.sw.White.rd)&&st.sw.Ink&&st.sw.Ink.aa==='rgb(255, 255, 255)'&&/^White text/.test(st.sw.Ink.rd),{w:st.sw.White,i:st.sw.Ink});
   const big=st.grps.filter(g=>g.n>5);
   ok(T+'word groups show 4 lines and Show all N',big.length>=1&&big.every(g=>g.shown===4&&g.more==='Show all '+g.n)&&st.grps.filter(g=>g.n<=5).every(g=>g.shown===g.n&&!g.more),st.grps);
