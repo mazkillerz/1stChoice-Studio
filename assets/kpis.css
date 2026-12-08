@@ -26,6 +26,7 @@
 .kp-empty>div{flex:1 1 200px;min-width:0}
 .kp-empty b{font:600 var(--fs-l) var(--sans)}
 .kp-empty p{margin:4px 0 0;color:var(--muted);font:400 var(--fs-m)/1.4 var(--sans)}
+.kp-none{margin:0;padding:var(--sp-3) var(--sp-4);border-radius:var(--r-l);background:var(--surface);color:var(--muted);font-size:14px;line-height:1.45}
 .kp-engrid{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-2)}
 .kp-eng{display:flex;flex-direction:column;gap:2px;padding:var(--sp-3) var(--sp-4);border-radius:var(--r-l);background:var(--surface);box-shadow:var(--shadow-1);min-width:0}
 .kp-val{font:600 var(--fs-2xl) var(--sans)}

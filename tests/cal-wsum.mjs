@@ -29,7 +29,7 @@ for(const scheme of ['light','dark']){
   await run(scheme,390,[],async pg=>{
     const days=await weekDays(pg), t=iso(today), live=days.filter(d=>d>=t);
     ok(T+'an empty week says Nothing planned yet',await pg.$eval('#calendarView .cal-wsum',e=>/Nothing planned yet/.test(e.textContent)));
-    ok(T+'an empty week: one chip per day from today on',(await pg.$$eval('#calendarView .cws-day',l=>l.map(x=>x.dataset.add))).join()===live.join());
+    ok(T+'3.5.0: an empty week: no chips (the days\' own + does it), a hint instead',(await pg.$$eval('#calendarView .cws-day',l=>l.length))===0&&await pg.$eval('#calendarView .cal-wsum',e=>/Tap \+ on a day/.test(e.textContent)));
   });
 }
 /* seeded weeks: compute from the page's own week */

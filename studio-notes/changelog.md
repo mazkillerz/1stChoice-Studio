@@ -33,6 +33,14 @@ In Saved, open a collection, tap **Select**, tick some designs and tap **Collect
 type: improve
 The icons in the select bar now sit on one line, even when **Save pictures** takes two lines on a small phone.
 
+Plan: less to read when there's nothing there yet.
+
+### A calmer empty Plan page
+type: improve
+![before](assets/whatsnew/3.5.0-plan-before.jpg)
+![after](assets/whatsnew/3.5.0-plan-after.jpg)
+Two places on Plan said the same thing twice. In **Calendar**, a week with nothing planned no longer shows a row of day chips over the days (each day's own **+** does the same); it now just says "Tap + on a day to plan a post". In **Goals**, "Your numbers" shows one short line until you add numbers, instead of four empty tiles with dashes.
+
 ## 3.2.0 · 8 Dec 2026
 Collage: clean rounded corners with no gap.
 

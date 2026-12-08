@@ -99,7 +99,7 @@ function init(o){
         ch=`<span class="kp-ch ${flat?'flat':up?'up':'down'}"><span aria-hidden="true">${flat?'●':up?'▲':'▼'}</span> <bdi>${txt}</bdi> <span class="kp-sr">${flat?'no change':up?'up':'down'}</span> vs ${esc(shortM(prev))}</span>`; }
       else if(e) ch=`<span class="kp-ch muted">No ${esc(shortM(prev))} number to compare</span>`;
       return `<div class="kp-eng"><span class="kp-lbl">${l}</span><b class="kp-val">${e?`<bdi>${fmtN(e.v)}</bdi>`:'–'}</b>${ch}<small class="kp-src">${e?(e.src==='instagram'?'From Instagram':'Entered by hand'):''}</small></div>`; }).join('');
-    return `<section class="kp-sec" aria-labelledby="kpEH"><div class="kp-sh"><h2 id="kpEH">Your numbers</h2><button type="button" class="link" data-kp-nums>${any?'Update numbers':'Add numbers'}</button></div><div class="kp-engrid">${cells}</div></section>`;
+    return `<section class="kp-sec" aria-labelledby="kpEH"><div class="kp-sh"><h2 id="kpEH">Your numbers</h2><button type="button" class="link" data-kp-nums>${any?'Update numbers':'Add numbers'}</button></div>${any?`<div class="kp-engrid">${cells}</div>`:`<p class="kp-none">No numbers for ${esc(Lm(month,{month:'long'}))} yet. Add reach, likes, saves and followers to see how they change.</p>`}</section>`;   /* 3.5.0: one line instead of four empty tiles */
   }
   function chartSvg(){
     const keys=Array.from({length:6},(_,i)=>shift(month,i-5)), vals=keys.map(k=>metric(k,chartKey));

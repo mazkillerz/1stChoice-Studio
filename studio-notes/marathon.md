@@ -54,7 +54,7 @@ Owner's brief (8 Dec 2026): "a 50 session Improve Studio … go through basicall
 | 33 | 3.2.0 | Collage | Collage: new grids / gap and corner polish | done |
 | 34 | 3.3.0 | Create | Create: text effects (outline/shadow presets) polish | done |
 | 35 | 3.4.0 | Saved (team) | Saved: multi-select actions polish (move, Save pictures) | done |
-| 36 | 3.5.0 | Simplify | Plan page tidy | todo |
+| 36 | 3.5.0 | Simplify | Plan page tidy | done |
 | 37 | 3.6.0 | Video | Video: templates / export polish | todo |
 | 38 | 3.7.0 | Board | Board: a Penpot-style idea port (e.g. align/distribute, layer search) | todo |
 | 39 | 3.8.0 | Highlight | Highlight covers: new icon set / style | todo |
@@ -72,6 +72,7 @@ Owner's brief (8 Dec 2026): "a 50 session Improve Studio … go through basicall
 
 ## Log
 (newest first; one line per session: version, what shipped, suite, merged?)
+- 3.5.0 Simplify: empty week has a hint, not 7 chips; Your numbers is one line until numbers exist (cal-wsum, kpis updated)
 - 3.4.0: Saved select Move (into another collection, out of this one) with a remembered switch; select-bar icons aligned; suite selmove
 - 3.3.0: Create text effects None/Shadow/Outline/Glow (sized from the text, kept in tfx, follows size/colour, in text styles); suite create-textfx
 - 3.2.0: Collage grids at gap 0 round only the outer corners (per-corner radii, borders too); suite collage-corners (fails on old code); collage-grids 48/48
