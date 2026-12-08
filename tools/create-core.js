@@ -321,15 +321,26 @@ act.group=()=>{ const list=S.sel.filter(n=>!isFrame(n)); if(list.length<2) retur
 act.ungroup=()=>{ const out=[]; S.sel.filter(n=>kind(n)==='group').forEach(gr=>{ const par=gr.getParent(); let z=gr.zIndex(); [...gr.getChildren()].forEach(c=>{ const m=c.getAbsoluteTransform().copy(); c.moveTo(par); const inv=par.getAbsoluteTransform().copy().invert(); inv.multiply(m); const d=inv.decompose(); c.setAttrs({x:d.x,y:d.y,rotation:d.rotation,scaleX:d.scaleX,scaleY:d.scaleY,skewX:d.skewX,skewY:d.skewY,role:undefined}); c.zIndex(Math.min(++z,par.children.length-1)); out.push(c); }); gr.destroy(); });
   if(out.length){ S.multi=out.length>1&&coarse(); select(out); changed(); emit('doc'); } };
 /* align to the page (one thing) or to each other (several) */
-act.align=how=>{ const list=S.sel.filter(n=>!isLocked(n)); if(!list.length) return; const f=activeFrame(), s=fsize(f);
-  const box=list.length>1?unionRect(list.map(n=>prect(n,f))):{x:0,y:0,width:s.w,height:s.h};
+act.align=(how,toPage)=>{ const list=S.sel.filter(n=>!isLocked(n)); if(!list.length) return; const f=activeFrame(), s=fsize(f);   // 2.97.0: toPage lines several up with the page
+  const box=list.length>1&&!toPage?unionRect(list.map(n=>prect(n,f))):{x:0,y:0,width:s.w,height:s.h};
   list.forEach(n=>{ const r=prect(n,f); let dx=0,dy=0;
     if(how==='left') dx=box.x-r.x; if(how==='hc') dx=box.x+box.width/2-(r.x+r.width/2); if(how==='right') dx=box.x+box.width-(r.x+r.width);
     if(how==='top') dy=box.y-r.y; if(how==='vc') dy=box.y+box.height/2-(r.y+r.height/2); if(how==='bottom') dy=box.y+box.height-(r.y+r.height);
     n.x(n.x()+dx); n.y(n.y()+dy); }); tr.forceUpdate(); paintUI(); changed(); };
-act.distribute=axis=>{ const list=S.sel.filter(n=>!isLocked(n)); if(list.length<3) return; const f=activeFrame(); const rs=list.map(n=>({n,r:prect(n,f)})).sort((a,b)=>axis==='h'?a.r.x-b.r.x:a.r.y-b.r.y);
-  const first=rs[0].r, last=rs[rs.length-1].r, total=rs.reduce((t,o)=>t+(axis==='h'?o.r.width:o.r.height),0), span=axis==='h'?last.x+last.width-first.x:last.y+last.height-first.y, gap=(span-total)/(rs.length-1);
-  let at=axis==='h'?first.x:first.y; rs.forEach(o=>{ if(axis==='h'){ o.n.x(o.n.x()+at-o.r.x); at+=o.r.width+gap; } else { o.n.y(o.n.y()+at-o.r.y); at+=o.r.height+gap; } }); tr.forceUpdate(); paintUI(); changed(); };
+/* spread out evenly: between the first and the last (3 or more), or with toPage (2.97.0) across the whole page, the same space at the edges as between */
+act.distribute=(axis,toPage)=>{ const list=S.sel.filter(n=>!isLocked(n)); if(list.length<(toPage?2:3)) return; const f=activeFrame(), s=fsize(f); const rs=list.map(n=>({n,r:prect(n,f)})).sort((a,b)=>axis==='h'?a.r.x-b.r.x:a.r.y-b.r.y);
+  const first=rs[0].r, last=rs[rs.length-1].r, total=rs.reduce((t,o)=>t+(axis==='h'?o.r.width:o.r.height),0), span=axis==='h'?last.x+last.width-first.x:last.y+last.height-first.y;
+  const gap=toPage?((axis==='h'?s.w:s.h)-total)/(rs.length+1):(span-total)/(rs.length-1);
+  let at=toPage?gap:axis==='h'?first.x:first.y; rs.forEach(o=>{ if(axis==='h'){ o.n.x(o.n.x()+at-o.r.x); at+=o.r.width+gap; } else { o.n.y(o.n.y()+at-o.r.y); at+=o.r.height+gap; } }); tr.forceUpdate(); paintUI(); changed(); };
+/* 2.97.0 same gap: the things in a row (or a column, whichever way they run) with exactly px between each, the first staying put.
+   axis 'h' | 'v' | omitted (the way they are spread most); base = [{n,r}] taken before a slider drag, so dragging never drifts */
+act.gapAxis=rs=>{ const cx=rs.map(r=>r.x+r.width/2), cy=rs.map(r=>r.y+r.height/2); return Math.max(...cx)-Math.min(...cx)>Math.max(...cy)-Math.min(...cy)?'h':'v'; };
+act.gapBase=()=>{ const list=S.sel.filter(n=>!isLocked(n)), f=activeFrame(); return list.map(n=>({n,r:prect(n,f)})); };
+act.gapNow=base=>{ if(!base||base.length<2) return 0; const axis=act.gapAxis(base.map(o=>o.r)), rs=base.slice().sort((a,b)=>axis==='h'?a.r.x-b.r.x:a.r.y-b.r.y); let t=0;
+  for(let i=1;i<rs.length;i++) t+=axis==='h'?rs[i].r.x-(rs[i-1].r.x+rs[i-1].r.width):rs[i].r.y-(rs[i-1].r.y+rs[i-1].r.height); return Math.round(t/(rs.length-1)); };
+act.gap=(px,base)=>{ base=base||act.gapBase(); if(base.length<2) return; const axis=act.gapAxis(base.map(o=>o.r)), f=activeFrame();
+  const rs=base.slice().sort((a,b)=>axis==='h'?a.r.x-b.r.x:a.r.y-b.r.y); let at=axis==='h'?rs[0].r.x:rs[0].r.y;
+  rs.forEach(o=>{ const r=prect(o.n,f); if(axis==='h'){ o.n.x(o.n.x()+at-r.x); at+=r.width+px; } else { o.n.y(o.n.y()+at-r.y); at+=r.height+px; } }); tr.forceUpdate(); paintUI(); };
 act.flip=()=>{ S.sel.filter(n=>!isLocked(n)).forEach(n=>{ const f=activeFrame(), r=prect(n,f), c=r.x+r.width/2; n.scaleX(-n.scaleX()); const r2=prect(n,f); n.x(n.x()+c-(r2.x+r2.width/2)); }); tr.forceUpdate(); changed(); };
 act.nudge=(dx,dy)=>{ S.sel.filter(n=>!isLocked(n)).forEach(n=>{ n.x(n.x()+dx); n.y(n.y()+dy); }); tr.forceUpdate(); paintUI(); changed(); };
 /* a photo covers the whole page */

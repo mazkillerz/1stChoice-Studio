@@ -280,14 +280,22 @@ function openSize(){ const list=sel().filter(n=>!U.isLocked(n)); if(!list.length
   body.querySelectorAll('input').forEach(i=>i.addEventListener('change',()=>{ BD.changed(); snapBase(); if(i.id==='sK'){ i.value=1; body.querySelector('#sKo').textContent='100%'; } })); }
 
 /* Arrange: layer order, align, spread out, flip */
-function openArrange(){ const list=sel(); if(!list.length) return; const many=list.length>1;
-  const body=selSheet('arrange',many?'Align':'Arrange',`<span class="lbl">${many?'Line them up':'On the page'}</span>
+/* 2.97.0: several things line up with each other or with the page (kept on this device); spread out across the page; the same gap */
+const AL_KEY='studio:crAlignTo', alPage=()=>{ try{ return localStorage.getItem(AL_KEY)==='page'; }catch(_){ return false; } };
+function openArrange(){ const list=sel(); if(!list.length) return; const many=list.length>1, page=many&&alPage(), free=list.filter(n=>!n.getAttr('locked')).length;
+  const spread=page?list.length>1:list.length>2, g0=many?BD.act.gapNow(BD.act.gapBase()):0, gMax=Math.max(240,Math.ceil(g0/40)*40);
+  const body=selSheet('arrange',many?'Align':'Arrange',`${many?`<div class="cr-row cr-alto"><span class="lbl" id="alToL">Line up with</span><div class="cr-seg" id="alTo" role="group" aria-labelledby="alToL"><button type="button" data-to="sel" aria-pressed="${!page}">Each other</button><button type="button" data-to="page" aria-pressed="${page}">The page</button></div></div>`:`<span class="lbl">On the page</span>`}
     <div class="cr-grid3">${[['left',I.al,'Left'],['hc',I.ahc,'Centre'],['right',I.ar,'Right'],['top',I.at,'Top'],['vc',I.avc,'Middle'],['bottom',I.ab,'Bottom']].map(([a,i,l])=>`<button type="button" class="cr-btn" data-al="${a}">${i}${l}</button>`).join('')}</div>
-    ${list.length>2?`<span class="lbl">Spread out evenly</span><div class="cr-grid3"><button type="button" class="cr-btn" data-di="h">${I.dh}Across</button><button type="button" class="cr-btn" data-di="v">${I.dv}Down</button></div>`:''}
+    ${spread?`<span class="lbl">${page?'Spread out across the page':'Spread out evenly'}</span><div class="cr-grid3"><button type="button" class="cr-btn" data-di="h">${I.dh}Across</button><button type="button" class="cr-btn" data-di="v">${I.dv}Down</button></div>`:''}
+    ${many&&free>1?`<div class="cr-row cr-gap"><label class="lbl" for="alGap">Same gap</label><input type="range" id="alGap" min="0" max="${gMax}" step="4" value="${Math.max(0,g0)}"><output id="alGapO" for="alGap">${Math.max(0,g0)}</output></div>`:''}
     <span class="lbl">Layer order</span><div class="cr-grid4">${[['front',I.front,'To front'],['up',I.up,'Forward'],['down',I.down,'Backward'],['back',I.back,'To back']].map(([a,i,l])=>`<button type="button" class="cr-btn" data-or="${a}">${i}${l}</button>`).join('')}</div>
     <div class="cr-row"><button type="button" class="cr-btn" data-fl="1">${I.flip}Flip</button>${many?`<button type="button" class="cr-btn" data-gr="1">${I.group}Group</button>`:''}${list.some(n=>kind(n)==='group')?`<button type="button" class="cr-btn" data-ug="1">${I.group}Ungroup</button>`:''}</div>`,openArrange);
   body.addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; const d=b.dataset;
-    if(d.al) BD.act.align(d.al); if(d.di) BD.act.distribute(d.di); if(d.or) BD.act.order(d.or); if(d.fl) BD.act.flip(); if(d.gr) BD.act.group(); if(d.ug) BD.act.ungroup(); }); }
+    if(d.to){ try{ localStorage.setItem(AL_KEY,d.to); }catch(_){} openArrange(); return; }
+    if(d.al) BD.act.align(d.al,page); if(d.di) BD.act.distribute(d.di,page); if((d.al||d.di)&&gap){ gb=BD.act.gapBase(); const v=Math.max(0,BD.act.gapNow(gb)); if(v>+gap.max) gap.max=Math.ceil(v/40)*40; gap.value=v; gapO.textContent=v; } if(d.or) BD.act.order(d.or); if(d.fl) BD.act.flip(); if(d.gr) BD.act.group(); if(d.ug) BD.act.ungroup(); });
+  const gap=body.querySelector('#alGap'), gapO=body.querySelector('#alGapO'); let gb=null;
+  if(gap){ gap.addEventListener('input',()=>{ if(!gb) gb=BD.act.gapBase(); BD.act.gap(+gap.value,gb); gapO.textContent=gap.value; after(); });
+    gap.addEventListener('change',()=>{ BD.changed(); gb=null; }); } }
 
 /* Page: size, copy as, add, duplicate, move, delete */
 const SIZES=[

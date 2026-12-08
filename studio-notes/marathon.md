@@ -46,7 +46,7 @@ Owner's brief (8 Dec 2026): "a 50 session Improve Studio … go through basicall
 | 25 | 2.94.0 | Brand kit | Brand kit page: copy colours/hex, font samples, phrase search | done |
 | 26 | 2.95.0 | Simplify | Tool sheets second pass (heights again) | done |
 | 27 | 2.96.0 | Tools (team) | Restock: faster several-shops flow polish | done |
-| 28 | 2.97.0 | Create | Create: alignment / distribute tools for several layers | todo |
+| 28 | 2.97.0 | Create | Create: alignment / distribute tools for several layers | done |
 | 29 | 2.98.0 | Calendar | Calendar: week summary / gaps ("no post on Thu") | todo |
 | 30 | 2.99.0 | What's New | What's New + Settings polish | todo |
 | 31 | 3.0.0 | Milestone (Simplify + full sweep + pattern review) | 3.0.0 banner, full sweep, skill/lesson review | todo |
@@ -72,6 +72,7 @@ Owner's brief (8 Dec 2026): "a 50 session Improve Studio … go through basicall
 
 ## Log
 (newest first; one line per session: version, what shipped, suite, merged?)
+- 2.97.0: Align: Line up with Each other | The page, spread across the page (2+), Same gap slider; suite create-align
 - 2.96.0: Then open photo N of T (on by default): Save saves and opens the next photo; suite queue-auto
 - 2.95.0: field flag adv → 'More settings' fold (studio:adv:<tool>); Collage style 5 rows folded (953→~770 px). Measured all sheets; 1–2 row folds gave no gain (reverted for carousel/highlight/photo-story/restock). tool-adv 14/0; collage-grids 47/47 and simplify40 34/0 updated; smoke, full, backgrounds, draw-edges green.
 - 2.94.0: Brand kit 20,330→~5,000 px: section chips, Aa readable text on swatches, Try your words, words fold (4 + Show all, search unfolds + count), asset groups fold. brandkit-plus 18/0; brandpage 48/0 (tap check skips hidden).

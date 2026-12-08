@@ -13,6 +13,16 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 2.97.0 · 8 Dec 2026
+Create: line things up with the page, and set the same gap.
+
+### Line up with the page, and the same gap
+type: improve
+before: whatsnew/2.97.0-align-before.jpg
+after: whatsnew/2.97.0-align-after.jpg
+With several things picked in Create, **Align** now asks what to line them up with: **Each other** (as before) or **The page**. With The page, Centre puts every one in the middle of the page, and Left or Bottom puts them on that edge. Your choice stays on this phone.
+**Spread out** with The page works with just two things and leaves the same space at the edges as between them. **Same gap** is a new slider: it starts at the gap they have now, and moving it puts exactly that space between each one, across or down, whichever way they run. Good for lists, price lines and stacked words. One undo puts everything back.
+
 ## 2.96.0 · 8 Dec 2026
 Restock: several shops in fewer taps.
 
