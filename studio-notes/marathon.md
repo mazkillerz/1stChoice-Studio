@@ -49,7 +49,7 @@ Owner's brief (8 Dec 2026): "a 50 session Improve Studio … go through basicall
 | 28 | 2.97.0 | Create | Create: alignment / distribute tools for several layers | done |
 | 29 | 2.98.0 | Calendar | Calendar: week summary / gaps ("no post on Thu") | done |
 | 30 | 2.99.0 | What's New | What's New + Settings polish | done |
-| 31 | 3.0.0 | Milestone (Simplify + full sweep + pattern review) | 3.0.0 banner, full sweep, skill/lesson review | wip |
+| 31 | 3.0.0 | Milestone (Simplify + full sweep + pattern review) | 3.0.0 banner, full sweep, skill/lesson review | done |
 | 32 | 3.1.0 | Tools | Photo story: a new style | todo |
 | 33 | 3.2.0 | Collage | Collage: new grids / gap and corner polish | todo |
 | 34 | 3.3.0 | Create | Create: text effects (outline/shadow presets) polish | todo |
@@ -72,7 +72,7 @@ Owner's brief (8 Dec 2026): "a 50 session Improve Studio … go through basicall
 
 ## Log
 (newest first; one line per session: version, what shipped, suite, merged?)
-- 3.0.0: What's New folds to 12 versions + Show older (23,423 → 2,736 px), milestone banner, skill pattern review; full sweep pending
+- 3.0.0: What's New folds to 12 versions + Show older (23,423 → 2,736 px), milestone banner, skill pattern review. Full sweep: 206 suites, 204 green first time; create-align (taps inside the 260 ms history window) fixed, create-motion passes alone (load). Contrast: no findings. Tapscan: clean. offline-tools made robust. Merged to main.
 - 2.99.0: fixed 6 cards with before:/after: text (parser accepts it too, test guards), simplify type alias, Settings What's new New tag
 - 2.98.0: Month view summary line: planned/ready, free days left, longest gap chip (plans its first day); week line existed since 2.73.0; suite cal-msum
 - 2.97.0: Align: Line up with Each other | The page, spread across the page (2+), Same gap slider; suite create-align

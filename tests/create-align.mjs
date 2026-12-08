@@ -26,7 +26,7 @@ for(const [scheme,vp] of [['light',{width:390,height:844}],['dark',{width:390,he
   const relink=()=>pg.evaluate(()=>{ const f=BD.util.frames()[0]; window.TT=TI.map(id=>f.findOne('#'+id)).filter(Boolean); BD.select(TT); });
   const rs=()=>pg.evaluate(()=>{ const f=BD.util.frames()[0]; window.TT=TI.map(id=>f.findOne('#'+id)).filter(Boolean); return TT; }).then(()=>pg.evaluate(()=>TT.map(n=>{ const r=n.getClientRect({relativeTo:BD.util.frames()[0],skipShadow:true}); return {x:r.x,y:r.y,w:r.width,h:r.height}; })));
   const sheet=async()=>{ await pg.evaluate(()=>document.querySelector('.cx[data-x="arrange"]').scrollIntoView({block:'nearest',inline:'center'})); await tap('.cx[data-x="arrange"]'); await pg.waitForSelector('#alTo, .cr-grid3',{timeout:5000}); await pg.waitForTimeout(350); };
-  const btn=async s=>{ await pg.evaluate(s=>document.querySelector(s).scrollIntoView({block:'center'}),s); await tap(s); await pg.waitForTimeout(250); };
+  const btn=async s=>{ await pg.evaluate(s=>document.querySelector(s).scrollIntoView({block:'center'}),s); await tap(s); await pg.waitForTimeout(450); };   // past Create's 260 ms history window, so each tap is its own undo step
   const SPEC=[['Cold',100,300,60],['Brew',500,900,120],['Classic',300,1400,90]];
   await place(SPEC); await sheet();
   const seg=await pg.$$eval('#alTo button',l=>l.map(x=>({t:x.textContent.trim(),on:x.getAttribute('aria-pressed'),h:x.getBoundingClientRect().height})));
