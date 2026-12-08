@@ -13,6 +13,14 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 2.87.0 · 8 Dec 2026
+Offer: outline tiles.
+
+### Offer tiles can be outlines
+type: new
+Offer's Style sheet has a new choice, **Tiles: Solid or Outline**. Outline draws each offer tile as a ring in the style's colour with the words inside, a lighter look that lets the background show. It works on White, Cream, Black and Full photo. Solid stays the default, so saved offers look the same.
+![after](assets/whatsnew/2.87.0-outline-after.jpg)
+
 ## 2.86.0 · 8 Dec 2026
 Saving: see which design is going to the team.
 

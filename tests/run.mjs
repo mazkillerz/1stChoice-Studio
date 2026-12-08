@@ -45,7 +45,7 @@ const MAP=[
   [/assets\/calendar\.|assets\/captions\./,['calendar','calspeed','captions','post-now','feed','feed-move','cal-move','cal-copy','cal-make','cal-make-new','cal-wsum','instantplan']],
   [/assets\/feed\./,['feed','feed-move','calendar','calspeed']],
   [/assets\/review\./,['review']],[/assets\/rules\./,['rules','captions']],[/assets\/phrasebook\./,['phrasebook']],
-  [/assets\/components\.js|tools\/create-lib\.js/,['components','goldens']],
+  [/assets\/components\.js|tools\/create-lib\.js/,['components','goldens']],[/tools\/offer\./,['offer-outline']],
   [/brands\/[\w-]+\/packs\/|tests\/kit\.mjs/,['packs','nd-templates','got-talent','gta6','goldens','templates']],
   [/tools\/create-import/,['create-import']],[/tools\/create-motion/,['create-motion']],[/tools\/create-resize/,['create-resize']],
   [/tools\/create\.js|tools\/create-core\.js|tools\/create\.css/,['create-import','create-motion','create-resize','rules','create-colors','create-fonts','create-allpages','create-igframe']],

@@ -51,9 +51,11 @@ function panel(hc,o){ o=o||{}; const e=env(hc,o), c=e.ctx, x=o.x||0, y=o.y||0, w
   return {x,y,w,h:hh}; }
 
 /* ---------- tile: a small top line and a big line on a rounded tile (the offer tile) ----------
-   o: {x,y,w:400,h:260,small,big (already in the brand's digits),bg,smallColor,bigColor,r:'sm',family (display),smallSize:44,bigSize:150,wt} */
+   o: {x,y,w:400,h:260,small,big (already in the brand's digits),bg,smallColor,bigColor,r:'sm',family (display),smallSize:44,bigSize:150,wt,outline (2.87.0: bg is the ring colour),sw} */
 function tile(hc,o){ o=o||{}; const e=env(hc,o), c=e.ctx, x=o.x||0, y=o.y||0, tw=o.w||400, th=o.h||260, small=o.small||'', big=o.big||'', fonts=e.brand.fonts||{};
-  c.save(); c.translate(x,y); c.fillStyle=o.bg||e.C.ink; c.beginPath(); e.rr(c,0,0,tw,th,tokRadius(e,o.r==null?'sm':o.r,40)); c.fill();
+  c.save(); c.translate(x,y); const rad=tokRadius(e,o.r==null?'sm':o.r,40);
+  if(o.outline){ const sw=o.sw||10; c.strokeStyle=o.bg||e.C.ink; c.lineWidth=sw; c.beginPath(); e.rr(c,sw/2,sw/2,tw-sw,th-sw,Math.max(0,rad-sw/2)); c.stroke(); }   // 2.87.0: a ring, no fill
+  else { c.fillStyle=o.bg||e.C.ink; c.beginPath(); e.rr(c,0,0,tw,th,rad); c.fill(); }
   c.direction=e.dir; c.textAlign='center'; c.textBaseline='alphabetic';
   if(small){ c.font='800 '+(o.smallSize||44)+'px "'+(o.smallFamily||fonts.body)+'"'; c.fillStyle=o.smallColor; c.fillText(small,tw/2,big?78:th/2+16,tw-40); }
   if(big){ const fam=o.family||fonts.display, wt=o.wt?o.wt+' ':''; let fs=o.bigSize||150; c.font=wt+fs+'px "'+fam+'"'; while(c.measureText(big).width>tw-44&&fs>60){ fs-=6; c.font=wt+fs+'px "'+fam+'"'; }

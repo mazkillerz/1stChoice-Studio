@@ -24,6 +24,7 @@ Studio.tool({
     {id:'dates',type:'dates',label:'Show the dates'},
     {id:'small',type:'chips',label:'Small line',options:b=>b.phrases.small,none:true,default:'__none'},
     {id:'place',type:'place',in:'style',cols:false,label:'Words place',default:'bottom-center',when:{style:'photo'}},
+    {id:'tlook',type:'seg',in:'style',label:'Tiles',options:[{v:'solid',l:'Solid'},{v:'outline',l:'Outline'}],default:'solid'},   // 2.87.0
     {id:'bg',type:'color',in:'style',label:'Background colour',default:null,auto:'Style colour',when:{style:['white','cream','black']}},
     Studio.groundField({style:['white','cream','black']}),
     {id:'pill',type:'text',label:'Show a button',toggle:true,default:b=>((b.defaults||{}).offer||{}).pill||b.phrases.buttons[0]}
@@ -39,7 +40,9 @@ Studio.tool({
     const smallR=small?mLines(h,small,{weight:'800',size:38,maxW:900}).h+30:0, datesR=dates?h.measure(dates,{weight:'800',size:40,maxW:900}).h+26:0;
     const drawTiles=y=>h.block('tiles','Offer tiles',(W-rowW)/2,y,rowW,th,(c,color)=>{
       tiles.forEach((t,i)=>{ const k=h.dir==='rtl'?n-1-i:i, x=k*(tw+tg);
-        Studio.comp.tile(h,{x,y:0,w:tw,h:th,small:h.digits(t.small),big:h.digits(t.big),bg:color||tileBg,smallColor:tileSmall,bigColor:tileBig});
+        const ol=o.value('tlook')==='outline';   // 2.87.0: an outline tile: the ring takes the tile colour, the words the page's ink and accent
+        Studio.comp.tile(h,ol?{x,y:0,w:tw,h:th,small:h.digits(t.small),big:h.digits(t.big),outline:true,bg:color||(full?C.paper:dark?C.accent:C.ink),smallColor:full||dark?ink:muted,bigColor:full?C.paper:dark?C.accent:C.ink}   /* light grounds: ink numbers (the gold accent is too pale on white) */
+          :{x,y:0,w:tw,h:th,small:h.digits(t.small),big:h.digits(t.big),bg:color||tileBg,smallColor:tileSmall,bigColor:tileBig});
       });
     });
     if(full){
