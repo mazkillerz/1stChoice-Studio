@@ -13,7 +13,7 @@ const PHOTO_MAX_PX=12e6; // a photo is kept at full quality up to 12 megapixels 
 const LS_OK=(()=>{ try{ return 'letterSpacing' in document.createElement('canvas').getContext('2d'); }catch(_){ return false; } })();
 const PIN=new Path2D("M128 16a88.1 88.1 0 0 0-88 88c0 75.3 80 132.17 83.41 134.55a8 8 0 0 0 9.18 0C136 236.17 216 179.3 216 104a88.1 88.1 0 0 0-88-88Zm0 56a32 32 0 1 1-32 32a32 32 0 0 1 32-32Z");
 /* Studio's version: semantic (fix = 0.1.1, feature = 0.2.0). The What's New page (whats-new.html) shows the notes from studio-notes/changelog.md. */
-const VERSION='3.10.0';
+const VERSION='3.11.0';
 const ROOT=(document.currentScript&&document.currentScript.src)?document.currentScript.src.replace(/assets\/studio\.js.*$/,''):'../';
 const BRANDS={};
 /* installable app: the service worker caches the app shell (never Supabase calls) */
@@ -3821,7 +3821,7 @@ async function home(){
   const savedCols=()=>{ const sv=savedOnly(); return cols.filter(c=>!tplOnlyCol(c.id)).map(c=>Object.assign({},c,{count:sv.filter(d=>d.collections.includes(c.id)).length})); };
   const svCard=(d,i,page)=>svCardOld(d,i,page);   /* page: the Saved page's cards also name their first collection (2.4.0) */
   const svCardOld=(d,i,page)=>{ const tpl=d.kind==='template';
-    return `<div class="sv-card${sel&&sel.has(d.id)?' picked':''}" data-id="${esc(d.id)}" style="--i:${Math.min(i,12)}"><a class="sv-open" href="${toolPage(d.tool)}?design=${encodeURIComponent(d.id)}" draggable="false" aria-label="${esc(d.name)}, ${esc(toolName(d.tool))}${tpl?', template':''}. Press and hold for more."><span class="sv-thumb">${thumbImg(d)}${tpl?'<em class="sv-badge">Template</em>':''}${rvChip(d)}<span class="sv-check" aria-hidden="true">${ICON.check}</span></span><span class="sv-txt" dir="auto"><b class="nm2" title="${esc(d.name)}">${esc(cardName(d))}</b><span><bdi>${esc(ago(lastUse(d)))}</bdi>${(()=>{ const c=page&&d.collections.find(x=>colName(x)&&'c:'+x!==filter); return c?`<span class="sv-colw"> · <bdi class="sv-col">${esc(colName(c))}</bdi></span>`:''; })()}</span></span></a><button type="button" class="sv-more" data-dmore="${esc(d.id)}" aria-label="More for ${esc(d.name)}">${ICON.more}</button></div>`; };
+    return `<div class="sv-card${sel&&sel.has(d.id)?' picked':''}" data-id="${esc(d.id)}" style="--i:${Math.min(i,12)}"><a class="sv-open" href="${toolPage(d.tool)}?design=${encodeURIComponent(d.id)}" draggable="false" aria-label="${esc(d.name)}, ${esc(toolName(d.tool))}${tpl?', template':''}. Press and hold for more."><span class="sv-thumb">${thumbImg(d)}${tpl?'<em class="sv-badge">Template</em>':''}${rvChip(d)}<span class="sv-check" aria-hidden="true">${ICON.check}</span></span><span class="sv-txt" dir="auto"><b class="nm2" title="${esc(d.name)}">${esc(cardName(d))}</b>${page?findSnip(d):''}<span><bdi>${esc(ago(lastUse(d)))}</bdi>${(()=>{ const c=page&&d.collections.find(x=>colName(x)&&'c:'+x!==filter); return c?`<span class="sv-colw"> · <bdi class="sv-col">${esc(colName(c))}</bdi></span>`:''; })()}</span></span></a><button type="button" class="sv-more" data-dmore="${esc(d.id)}" aria-label="More for ${esc(d.name)}">${ICON.more}</button></div>`; };
   const emptyNote=note(ICON.bookmark,'Nothing saved yet','Tap Save in any tool and your design lands here, for the whole team.','<button type="button" class="btn slim" data-new>Make a design</button>');
   function paint(){ if(window.StudioSearch) StudioSearch.refresh(); paintRow(); paintPage(); paintJump(); rvHome();   /* review (mega) hook */ if(tplApi&&curView()==='templates') tplApi.refresh(); }
   /* home: the latest designs in one row, and See all */
@@ -3856,7 +3856,7 @@ async function home(){
     if(!has){ endSelect(true); $('savedGrid').innerHTML=''; $('savedEmpty').hidden=false; $('savedEmpty').innerHTML=emptyNote; return; }
     const colOn=filter.startsWith('c:')&&cols.find(c=>'c:'+c.id===filter);
     $('savedEmpty').hidden=!!list.length; if(!list.length) $('savedEmpty').innerHTML=findQ
-      ?note(ICON.search,'No saved design matches “'+esc(findQ.trim())+'”','Try part of the name, a tool such as Restock, a collection, or a day: today, yesterday, this week.','<button type="button" class="btn slim ghost" data-clearfind>Clear search</button>')
+      ?note(ICON.search,'No saved design matches “'+esc(findQ.trim())+'”','Try part of the name, words on the design, a tool such as Restock, a collection, or a time: today, this week, last month, October.','<button type="button" class="btn slim ghost" data-clearfind>Clear search</button>')
       :colOn&&!colOn.count
       ?note(ICON.folder,'“'+esc(colOn.name)+'” is empty','Tap ⋯ on a design, then Collections, to add it here.','<button type="button" class="btn slim ghost" data-showall>Show all designs</button>')
       :note(ICON.search,'No saved design matches that','Try another collection.','<button type="button" class="btn slim ghost" data-showall>Show all</button>');
@@ -3894,13 +3894,25 @@ async function home(){
   /* Day words (1.32.0): "today", "yesterday" and "this week" (today and the 6 days before) match a design by the day it was
      last used, the date the sort uses. The brand kit can add words in its own language (B.findDates={today:[…],yesterday:[…],
      week:[…]}), folded like the rest. A design whose name has the word still matches by name ("Today's offer"). */
-  const DAY_WORDS={today:['today'],yesterday:['yesterday'],week:['this week']};
+  /* 3.11.0: also "last week" (7 to 13 days ago), "this month", "last month" and month names ("October", "Oct": the last 12 months) */
+  const DAY_WORDS={today:['today'],yesterday:['yesterday'],week:['this week'],lastweek:['last week'],month:['this month'],lastmonth:['last month']};
+  const MONTHS=['january','february','march','april','may','june','july','august','september','october','november','december'];
   let dayWords=null;
-  const getDayWords=()=>dayWords||(dayWords=Object.entries(DAY_WORDS).flatMap(([k,l])=>[...l,...(((B.findDates||{})[k])||[])].map(w=>[k,normText(w)]))
+  const getDayWords=()=>dayWords||(dayWords=[...Object.entries(DAY_WORDS).flatMap(([k,l])=>[...l,...(((B.findDates||{})[k])||[])].map(w=>[k,normText(w)])),
+      ...MONTHS.flatMap((m,i)=>[...new Set([m,m.slice(0,3),...((((B.findDates||{}).months)||[])[i]?[].concat(B.findDates.months[i]):[])])].map(w=>['m:'+i,normText(w)]))]
     .filter(([,w])=>w).sort((a,b)=>b[1].length-a[1].length));
   function onDay(d,k){ const t=lastUse(d), day=new Date(); day.setHours(0,0,0,0);
     const back=n=>{ const x=new Date(day); x.setDate(x.getDate()-n); return +x; };
-    return k==='today'?t>=+day:k==='yesterday'?t>=back(1)&&t<+day:t>=back(6); }
+    if(k.startsWith('m:')){ const x=new Date(t); return x.getMonth()===+k.slice(2)&&t>=back(365); }
+    const m0=new Date(day.getFullYear(),day.getMonth(),1), m1=new Date(day.getFullYear(),day.getMonth()-1,1);
+    return k==='today'?t>=+day:k==='yesterday'?t>=back(1)&&t<+day:k==='lastweek'?t>=back(13)&&t<back(6):k==='month'?t>=+m0:k==='lastmonth'?t>=+m1&&t<+m0:t>=back(6); }
+  /* 3.11.0: a design found by the words inside it (not its name, tool or collection) shows those words under its name, so you see why */
+  function findSnip(d){ if(!findQ.trim()||!d.words) return '';
+    let q=' '+normText(findQ)+' '; for(const [,w] of getDayWords()) q=q.split(' '+w+' ').join(' ');
+    const own=normText([d.name,toolName(d.tool),...d.collections.map(colName),...(d.author?[d.author]:[])].join(' ')), ws=q.split(' ').filter(w=>w&&!own.includes(w));
+    if(!ws.length) return ''; const M=normMap(d.words), i=M.n.indexOf(ws[0]); if(i<0) return '';
+    const raw=String(d.words), a=M.m[i], z=M.m[Math.min(M.m.length-1,i+ws[0].length-1)]+1, from=Math.max(0,raw.lastIndexOf(' ',a)+1), to=Math.min(raw.length,(raw.indexOf(' ',z+24)+1||raw.length+1)-1);   /* start at the word itself: a narrow card always shows the match */
+    return `<span class="sv-hit" dir="auto">${from>0?'…':''}${esc(raw.slice(from,a))}<mark>${esc(raw.slice(a,z))}</mark>${esc(raw.slice(z,to))}${to<raw.length?'…':''}</span>`; }
   /* 2.53.0: designs saved before 2.16.0 have no words in the list; this device works them out from their recipes in the background
      (20 at a time, up to 120 per load), keeps them in studio:words:<brand> by updated_at, and Saved / hub search then find them by
      the words inside. Read-only: nothing goes back to the cloud. */

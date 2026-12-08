@@ -142,7 +142,7 @@ for(const dark of [false,true]) await core({name:'phone',w:390,h:844,touch:true}
   ok(N+'15 hamza folded: "امس" finds yesterday\'s',await n('امس')===1);
   ok(N+'15 "هالأسبوع" -> 4',await n('هالأسبوع')===4);
   await names('xyzq');
-  ok(N+'15 the empty note mentions the day words',/today, yesterday, this week/.test(await txt(pg,'#savedEmpty')),await txt(pg,'#savedEmpty'));
+  ok(N+'15 the empty note mentions the day words',/today, this week, last month, October/.test(await txt(pg,'#savedEmpty')),await txt(pg,'#savedEmpty'));
   await ctx.close(); }
 
 await b.close();

@@ -13,6 +13,19 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 3.11.0 · 8 Dec 2026
+Saved search: see why a design matched, and search by month.
+
+### Search shows the words it found
+type: improve
+![before](assets/whatsnew/3.11.0-find-before.jpg)
+![after](assets/whatsnew/3.11.0-find-after.jpg)
+Searching in **Saved** already looked inside each design's words. Now, when a design is found that way (not by its name), the words appear under its name with the match marked, so you can see why it came up. Arabic reads right to left.
+
+### Search by month
+type: feature
+Saved search understands more time words: **last week**, **this month**, **last month**, and month names such as **October** or **Oct** (the last 12 months). A design whose name has the word is still found by its name.
+
 ## 3.10.0 · 8 Dec 2026
 Saved: tidier cards.
 
