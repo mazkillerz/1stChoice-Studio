@@ -986,6 +986,9 @@ body.selecting .hubbar,body.selecting .fab{display:none}
 .sel-act.danger{color:var(--danger)}
 .sel-act:disabled{opacity:.4;cursor:default}
 .sel-act[hidden]{display:none}
+/* 3.4.0: icons on one line even when a label takes two (Save pictures on a small phone) */
+.sel-act{justify-content:flex-start;padding-top:9px;line-height:1.15;text-align:center}
+.sc-move{margin-top:12px}
 body.selecting .saved-page{padding-bottom:110px}
 @media (prefers-reduced-motion:reduce){.sel-bar{animation:none}}
 

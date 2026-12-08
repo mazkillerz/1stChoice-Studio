@@ -13,7 +13,7 @@ const PHOTO_MAX_PX=12e6; // a photo is kept at full quality up to 12 megapixels 
 const LS_OK=(()=>{ try{ return 'letterSpacing' in document.createElement('canvas').getContext('2d'); }catch(_){ return false; } })();
 const PIN=new Path2D("M128 16a88.1 88.1 0 0 0-88 88c0 75.3 80 132.17 83.41 134.55a8 8 0 0 0 9.18 0C136 236.17 216 179.3 216 104a88.1 88.1 0 0 0-88-88Zm0 56a32 32 0 1 1-32 32a32 32 0 0 1 32-32Z");
 /* Studio's version: semantic (fix = 0.1.1, feature = 0.2.0). The What's New page (whats-new.html) shows the notes from studio-notes/changelog.md. */
-const VERSION='3.3.0';
+const VERSION='3.4.0';
 const ROOT=(document.currentScript&&document.currentScript.src)?document.currentScript.src.replace(/assets\/studio\.js.*$/,''):'../';
 const BRANDS={};
 /* installable app: the service worker caches the app shell (never Supabase calls) */
@@ -4018,20 +4018,28 @@ async function home(){
       try{ await eachDesign(list,st,'Deleting',async d=>{ await C.deleteDesign(d.id); done++; }); cf.close(); endSelect(true);
         all=all.filter(x=>!list.includes(x)); paint(); hubToast(one?'“'+list[0].name+'” deleted.':plural(list.length,'design')+' deleted.'); loadSaved(true); }
       catch(err){ st((done?plural(done,'design')+' deleted, then: ':'')+err.message); cf.querySelectorAll('button').forEach(x=>x.disabled=false); if(done) loadSaved(true); } }; });
-  $('selCol').addEventListener('click',()=>{ const list=picked(); if(!list.length) return; let pick=filter.startsWith('c:')?'':(cols[0]||{}).name||'';
-    const d=dialog(`<div class="dlg-body"><h3>Add ${plural(list.length,'design')} to a collection</h3><div class="chips" id="scChips"></div>
+  /* 3.4.0: inside a collection, the dialog can move them instead (add to the new one, take out of this one, in one go);
+     the collection you're in is not offered as a chip (they are already in it). The Move choice is kept per device. */
+  $('selCol').addEventListener('click',()=>{ const list=picked(); if(!list.length) return; const here=filter.startsWith('c:')&&cols.find(c=>'c:'+c.id===filter);
+    const others=cols.filter(c=>!here||c.id!==here.id); let pick=(here?(others.length===1?others[0].name:''):(others[0]||{}).name)||'', move=!!here&&localStorage.getItem('studio:selMove')==='1';
+    const d=dialog(`<div class="dlg-body"><h3 id="scH">Add ${plural(list.length,'design')} to a collection</h3><div class="chips" id="scChips"></div>
       <div class="inline"><input type="text" id="scNew" dir="auto" placeholder="New collection…" maxlength="40" aria-label="New collection"></div>
+      ${here?`<label class="check sc-move"><input type="checkbox" id="scMove"${move?' checked':''}><span class="check-txt" dir="auto">Move: take them out of “${esc(here.name)}”</span></label>`:''}
       <div class="status" id="scSt" role="status"></div>
       <div class="dlg-actions"><button type="button" class="mini" id="scX">Cancel</button><button type="button" class="btn" id="scGo">Add</button></div></div>`);
     const chips=d.querySelector('#scChips'), inp=d.querySelector('#scNew'), go=d.querySelector('#scGo'), st=t=>{ d.querySelector('#scSt').textContent=t; };
-    const draw=()=>{ chips.hidden=!cols.length; chips.innerHTML=cols.map(c=>`<button type="button" class="chip" dir="auto" data-n="${esc(c.name)}" aria-pressed="${!inp.value.trim()&&pick===c.name}">${esc(c.name)}</button>`).join('');
-      const name=inp.value.trim()||pick; go.disabled=!name; go.textContent=name?'Add to “'+name+'”':'Add'; };
+    const draw=()=>{ chips.hidden=!others.length; chips.innerHTML=others.map(c=>`<button type="button" class="chip" dir="auto" data-n="${esc(c.name)}" aria-pressed="${!inp.value.trim()&&pick===c.name}">${esc(c.name)}</button>`).join('');
+      const name=inp.value.trim()||pick, same=!!here&&name===here.name, verb=move?'Move':'Add';
+      d.querySelector('#scH').textContent=verb+' '+plural(list.length,'design')+' to a collection';
+      go.disabled=!name||same; go.textContent=name&&!same?verb+' to “'+name+'”':verb; };
+    const mv=d.querySelector('#scMove'); if(mv) mv.addEventListener('change',()=>{ move=mv.checked; localStorage.setItem('studio:selMove',move?'1':'0'); haptic('tick'); draw(); });
     chips.onclick=e=>{ const c=e.target.closest('[data-n]'); if(!c) return; pick=c.dataset.n; inp.value=''; haptic('tick'); draw(); };
     inp.addEventListener('input',draw); inp.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); go.click(); } });
     d.querySelector('#scX').onclick=()=>d.close();
-    go.onclick=async()=>{ const name=inp.value.trim()||pick; if(!name) return; d.querySelectorAll('button,input').forEach(x=>x.disabled=true);
-      try{ await eachDesign(list,st,'Adding',async x=>{ const names=x.collections.map(colName).filter(Boolean); if(!names.includes(name)) await C.setDesignCollections(B.id,x.id,[...names,name]); });
-        d.close(); endSelect(true); hubToast('Added '+plural(list.length,'design')+' to “'+name+'”.'); loadSaved(true); }
+    go.onclick=async()=>{ const name=inp.value.trim()||pick; if(!name||here&&name===here.name) return; const out=move&&here?here.name:null; d.querySelectorAll('button,input').forEach(x=>x.disabled=true);
+      try{ await eachDesign(list,st,out?'Moving':'Adding',async x=>{ const names=x.collections.map(colName).filter(Boolean), next=[...names.filter(n=>n!==out),...(names.includes(name)?[]:[name])];
+          if(next.length!==names.length||next.some((n,i)=>n!==names[i])) await C.setDesignCollections(B.id,x.id,next); });
+        d.close(); endSelect(true); hubToast((out?'Moved ':'Added ')+plural(list.length,'design')+' to “'+name+'”.'); loadSaved(true); }
       catch(err){ st(err.message); d.querySelectorAll('button,input').forEach(x=>x.disabled=false); draw(); loadSaved(true); } };
     draw(); if(!cols.length) setTimeout(()=>inp.focus(),60); });
   $('selOut').addEventListener('click',async()=>{ const list=picked(), col=filter.startsWith('c:')&&cols.find(c=>'c:'+c.id===filter); if(!list.length||!col) return;

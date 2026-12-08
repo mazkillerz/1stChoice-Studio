@@ -21,6 +21,18 @@ type: feature
 ![after](assets/whatsnew/3.3.0-textfx-after.jpg)
 In Create, select some words and open **Font**: a new **Effect** row offers None, Shadow, Outline and Glow. Shadow adds a soft drop shadow, Outline draws a clean edge in the colour that stands out from the words, and Glow adds a soft light in the words' own colour. Each one is sized from the text, so it grows when the text grows and follows a new colour. Effects are kept in the design, undo in one step, and go with a saved text style.
 
+Saved: move designs between collections in one go.
+
+### Move to another collection
+type: feature
+![before](assets/whatsnew/3.4.0-move-before.jpg)
+![after](assets/whatsnew/3.4.0-move-after.jpg)
+In Saved, open a collection, tap **Select**, tick some designs and tap **Collection**: a new **Move** switch takes them out of the collection you're in while it adds them to the new one, so there is no second step with Take out. The collection you're in is no longer offered as a choice, and when there is only one other collection it is picked for you. Studio remembers the Move switch on your phone.
+
+### A tidier select bar
+type: improve
+The icons in the select bar now sit on one line, even when **Save pictures** takes two lines on a small phone.
+
 ## 3.2.0 · 8 Dec 2026
 Collage: clean rounded corners with no gap.
 
