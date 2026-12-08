@@ -46,6 +46,15 @@ async function wnChecks(pg,tag){
   /* older versions: one row each, closed, built lazily */
   const rows=q('.wn-ver');
   ok(tag+': every older version is one row ('+(vers.length-1)+')',await rows.count()===vers.length-1);
+  /* 3.0.0 (simplify): the 12 newest earlier versions show; Show N older versions brings the rest (and focus moves to the first of them) */
+  if(vers.length-1>12){
+    const fold=await pg.evaluate(()=>{ const m=document.getElementById('wnMore'), r=m&&m.getBoundingClientRect(); return {vis:[...document.querySelectorAll('.wn-ver')].filter(v=>!v.hidden).length,txt:m&&!m.hidden?m.textContent:null,h:r?r.height:0,H:document.documentElement.scrollHeight}; });
+    ok(tag+': 12 earlier versions show, then "Show N older versions" (>= 48px)',fold.vis===12&&fold.txt==='Show '+(vers.length-13)+' older versions'&&fold.h>=48,fold);
+    ok(tag+': the page is short (< 6000 px)',fold.H<6000,fold.H);
+    await pg.click('#wnMore'); await pg.waitForTimeout(300);
+    const all=await pg.evaluate(()=>({vis:[...document.querySelectorAll('.wn-ver')].filter(v=>!v.hidden).length,more:document.getElementById('wnMore').hidden,f:document.activeElement&&document.activeElement.closest('.wn-ver')?.id}));
+    ok(tag+': Show older brings every version back, focus on the first new one',all.vis===vers.length-1&&all.more&&all.f==='v-'+vers[13].version,all);
+  }
   ok(tag+': rows are closed by default, finger-sized, and hold no body yet (built on first open)',await pg.$$eval('.wn-vbtn',l=>l.every(b=>b.getAttribute('aria-expanded')==='false'&&b.getBoundingClientRect().height>=56))&&await pg.$$eval('.wn-xi',l=>l.every(x=>!x.firstChild)));
   ok(tag+': closed rows load no screenshots',await pg.$$eval('.wn-ver img',l=>l.length)===0);
   const withShots=vers.slice(1).find(v=>v.cards.some(c=>c.shot)&&v.cards.length>=1)||vers[1];
@@ -138,6 +147,8 @@ for(const vp of [{name:'phone',width:390,height:844,touch:true},{name:'desktop',
   await pg.goto(BASE+'index.html'); await pg.waitForTimeout(500);
   ok(vp.name+': dot is gone after reading',!(await pg.evaluate(()=>document.getElementById('wnBtn').classList.contains('has-new'))));
   ok(vp.name+': Settings → What\'s new: no New after reading',await setNew()==='');
+  { const old=vers[vers.length-1].version; await pg.goto(BASE+'whats-new.html#v-'+old); await pg.waitForSelector('.wn-latest .wn-line'); await pg.waitForTimeout(900);   // 3.0.0: a link to a version behind Show older opens it
+    ok(vp.name+': a link to a folded older version opens it',await pg.evaluate(v=>{ const r=document.getElementById('v-'+v); return !!r&&!r.hidden&&r.querySelector('.wn-vbtn').getAttribute('aria-expanded')==='true'; },old)); }
   await pg.route(/changelog\.md/,r=>r.abort()); await pg.goto(BASE+'whats-new.html'); await pg.waitForTimeout(800);
   ok(vp.name+': offline changelog shows a friendly error with Retry',await pg.isVisible('.wn-err button'));
   await ctx.close();

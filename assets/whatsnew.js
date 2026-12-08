@@ -20,7 +20,7 @@
   ];
   /* words the changelog may use for a type */
   var ALIAS={features:'feature',"new":'feature',fixes:'fix',fixed:'fix',design:'improve',improved:'improve',improvement:'improve',simplify:'improve',polish:'improve'};
-  var filter='all',model=null,uid=0;
+  var filter='all',model=null,uid=0,showAll=false,FOLD_AT=12;
 
   function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
   function typeOf(id){for(var i=0;i<TYPES.length;i++)if(TYPES[i].id===id)return TYPES[i];return TYPES[0];}
@@ -197,7 +197,7 @@
 
   function render(vers){
     filter='all';
-    model={vers:[],byId:{},sech:null,total:0};
+    model={vers:[],byId:{},sech:null,total:0,more:null};showAll=false;
     list.textContent='';
     var idx=0;
     function enter(e){e.classList.add('wn-a');e.style.setProperty('--i',Math.min(idx++,6));return e;}
@@ -241,6 +241,10 @@
         model.vers.push(rec);model.byId[vr.id]=rec;wrap.appendChild(vr);
       });
       list.appendChild(wrap);
+      /* 3.0.0 (simplify): the 12 newest earlier versions show; the rest wait behind one button (the page was 23,000 px tall at 390) */
+      var more=el('button','wn-more');more.type='button';more.id='wnMore';model.more=more;
+      more.addEventListener('click',function(){var first=model.vers.find(function(r){return !r.hero&&r.folded;});showAll=true;apply();if(first&&first.btn)first.btn.focus({preventScroll:true});});   /* focus lands on the first row that was folded */
+      list.appendChild(more);
     }
     buildChips();
     apply();
@@ -258,6 +262,7 @@
   function goTo(id){
     var rec=model&&model.byId[id];if(!rec)return;
     if(filter!=='all')setFilter('all');            /* a filtered-out version would be hidden */
+    if(rec.folded){showAll=true;apply();}          /* 3.0.0: an older version behind Show older opens too */
     setRow(rec,true);
     setTimeout(function(){rec.el.scrollIntoView({block:'start',behavior:REDUCED()?'auto':'smooth'});},40);
   }
@@ -284,14 +289,17 @@
     filtersBox.hidden=false;
   }
   function apply(){
-    var n=0,anyOlder=false;
+    var n=0,anyOlder=false,shown=0,folded=0;
     model.vers.forEach(function(r){
       var k=r.v.cards.filter(matches).length;n+=k;
-      r.el.hidden=!k;
+      r.folded=false;
+      if(!r.hero&&k){ if(!showAll&&shown>=FOLD_AT){r.folded=true;folded++;} else shown++; }
+      r.el.hidden=!k||r.folded;
       if(!r.hero){paintChips(r.chips,r.v.cards);if(k)anyOlder=true;}
       applyRow(r);
     });
     if(model.sech)model.sech.hidden=!anyOlder;
+    if(model.more){model.more.hidden=!folded;model.more.textContent='Show '+folded+' older '+(folded===1?'version':'versions');}
     emptyBox.hidden=n>0;
     status.textContent=filter==='all'?'Showing all '+plural(n):'Showing '+plural(n)+': '+typeOf(filter).label;
   }

@@ -13,6 +13,20 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 3.0.0 · 8 Dec 2026
+milestone: Studio 3.0
+Thirty sessions in one go: faster saving, a tidier Create, offline that holds up, and a shorter What's New.
+
+### A What's New you can scroll
+type: improve
+![before](assets/whatsnew/3.0.0-older-before.jpg)
+![after](assets/whatsnew/3.0.0-older-after.jpg)
+What's New had grown to almost 200 versions, all in one very long list. Now it shows the 12 newest, then one **Show older versions** button for the rest, so the page is about a tenth as long. A link to an old version still opens it, and the New / Improved / Fixed filters still work.
+
+### Checked from end to end
+type: improve
+For 3.0, every test in Studio ran again (all the tools, Create, Board, Video, the calendar, Saved and the hub, in light and dark), along with the colour-contrast scan and the finger-size scan. The notes Studio's helper keeps about how things are built were brought up to date too.
+
 ## 2.99.0 · 8 Dec 2026
 What's New: every card shows its pictures again; Settings says when there's news.
 

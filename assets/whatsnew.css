@@ -178,3 +178,7 @@ html{scroll-padding-top:calc(var(--wnf,64px) + 8px)}
 .wn-sech{padding-inline:0}
 @media (max-width:420px){.wn-f{font-size:var(--fs-s)}}
 /* /r6-align */
+/* 3.0.0: Show N older versions (one full-width button under the 12 newest rows) */
+.wn-more{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;margin-top:var(--sp-3);padding:var(--sp-2) var(--sp-4);border:1px solid var(--line);border-radius:var(--r-xl);background:var(--surface);color:var(--fg);font:500 var(--fs-m,15px) var(--sans);cursor:pointer}
+.wn-more[hidden]{display:none}
+@media (hover:hover){.wn-more:hover{border-color:var(--accent);color:var(--accent)}}
