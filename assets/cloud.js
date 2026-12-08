@@ -122,7 +122,7 @@ async function signInTeam(password){
   if(error){ if(netErr(error)) fail(error); throw new Error(/invalid/i.test(error.message)?'Wrong password. Try again.':error.message); }
   memberCache=null;
 }
-async function signOut(){ const c=await client(); await c.auth.signOut({scope:'local'}); memberCache=null; }
+async function signOut(){ const c=await client(); await c.auth.signOut({scope:'local'}); memberCache=null; urlForget(); }
 function onAuth(fn){ client().then(c=>c.auth.onAuthStateChange((ev,s)=>fn(ev,s))); }
 
 /* ---------- team (the owner adds people) ---------- */
@@ -202,15 +202,24 @@ async function siteDoc(r){ if(!r||r.doc||!r.docSite) return; try{ const res=awai
 async function removeFiles(paths){ paths=(paths||[]).filter(p=>p&&!SHIPPED(p)); if(!paths.length) return; const c=await client(); const {error}=await c.storage.from(CFG.bucket).remove(paths); fail(error,'Remove images'); }
 /* every file stored for one design lives in <brand>/<design id>/ */
 async function listFolder(prefix){ const c=await client(); const {data,error}=await c.storage.from(CFG.bucket).list(prefix,{limit:1000}); fail(error,'Images'); return (data||[]).filter(f=>f.id).map(f=>prefix+f.name); }
-const urlCache=new Map();
+/* 2.92.0: signed picture links are kept on this device for their life (50 of their 60 minutes), not just for one page. A new link each visit is a
+   new address, so the browser could never reuse a cover it already had: every return to Home downloaded every cover again. Now the same
+   link comes back and the picture comes from the browser's cache. localStorage studio:urls = {path:[url,until]}, up to URL_MAX, cleared on Sign out. */
+const URL_KEY='studio:urls', URL_MAX=400, urlCache=new Map();
+try{ const o=JSON.parse(localStorage.getItem(URL_KEY)||'{}'), now=Date.now(); Object.entries(o).forEach(([p,[url,until]])=>{ if(until>now+60e3) urlCache.set(p,{url,until}); }); }catch(_){}
+let urlSaveT=0;
+function urlKeep(path,url){ urlCache.set(path,{url,until:Date.now()+50*60*1000});
+  clearTimeout(urlSaveT); urlSaveT=setTimeout(()=>{ try{ const now=Date.now(), l=[...urlCache].filter(([,h])=>h.until>now).sort((a,b)=>b[1].until-a[1].until).slice(0,URL_MAX);
+    localStorage.setItem(URL_KEY,JSON.stringify(Object.fromEntries(l.map(([p,h])=>[p,[h.url,h.until]])))); }catch(_){} },300); }
+function urlForget(){ urlCache.clear(); clearTimeout(urlSaveT); try{ localStorage.removeItem(URL_KEY); }catch(_){} }
 async function fileUrl(path){
   if(!path) return null; if(SHIPPED(path)) return siteUrl(path); const hit=urlCache.get(path); if(hit&&hit.until>Date.now()) return hit.url;
   const c=await client(); const {data,error}=await c.storage.from(CFG.bucket).createSignedUrl(path,3600); if(error) return null;
-  urlCache.set(path,{url:data.signedUrl,until:Date.now()+50*60*1000}); return data.signedUrl;
+  urlKeep(path,data.signedUrl); return data.signedUrl;
 }
 async function fileUrls(paths){
   const site={}; paths.filter(SHIPPED).forEach(p=>{ site[p]=siteUrl(p); }); paths=[...new Set(paths.filter(p=>p&&!SHIPPED(p)))]; const need=paths.filter(p=>!(urlCache.get(p)&&urlCache.get(p).until>Date.now()));
-  if(need.length){ const c=await client(); const {data}=await c.storage.from(CFG.bucket).createSignedUrls(need,3600); (data||[]).forEach(r=>{ if(r.signedUrl) urlCache.set(r.path,{url:r.signedUrl,until:Date.now()+50*60*1000}); }); }
+  if(need.length){ const c=await client(); const {data}=await c.storage.from(CFG.bucket).createSignedUrls(need,3600); (data||[]).forEach(r=>{ if(r.signedUrl) urlKeep(r.path,r.signedUrl); }); }
   const out={...site}; paths.forEach(p=>{ const h=urlCache.get(p); if(h) out[p]=h.url; }); return out;
 }
 async function download(path){ if(SHIPPED(path)){ const r=await fetch(siteUrl(path)); if(!r.ok) throw new Error('Photo: '+r.status); return r.blob(); } const c=await client(); const {data,error}=await c.storage.from(CFG.bucket).download(path); fail(error,'Photo'); return data; }

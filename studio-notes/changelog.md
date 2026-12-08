@@ -13,6 +13,17 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 2.92.0 · 8 Dec 2026
+Speed: less to download.
+
+### Pictures you've already seen load from your phone
+type: improve
+Every saved picture (covers, team pictures, calendar pictures) is opened with a private link that lasts an hour. Studio used to ask for a new link on every page, and a new link meant your phone downloaded the same picture again. Now each link is kept on your phone for its life, so going back to the Calendar, Team pictures, Create's design list or older designs shows pictures from your phone at once. Home's first 80 designs already did this; now everything does. Sign out clears the links.
+
+### A lighter Home page
+type: improve
+The small Studio mark at the top of Home was a 76 KB picture shown at 34 px. It is now a 3 KB copy that looks the same.
+
 ## 2.91.0 · 8 Dec 2026
 Accessibility: better with a keyboard and a screen reader.
 
