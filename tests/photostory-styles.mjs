@@ -28,7 +28,7 @@ let OLD=''; for(const c of git('log','--format=%H','--','tools/photo-story.js').
 if(!OLD) OLD=git('show','HEAD:tools/photo-story.js');
 if(git('rev-parse','--is-shallow-repository').trim()==='true') console.log('NOTE: shallow clone, so the file from before the new looks may be missing from history: git fetch --unshallow');
 
-const NEW=['whole','caption','poster','arch'], ALL=['full','white','cream','black',...NEW];
+const NEW=['whole','caption','poster','arch','circle'], ALL=['full','white','cream','black',...NEW];
 const newCtx=async(old)=>{
   const ctx=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true,serviceWorkers:'block',acceptDownloads:true});
   await ctx.route(/supabase\.co/,r=>r.abort()); await ctx.route(/assets\/cloud\.js/,r=>r.fulfill({contentType:'application/javascript',body:fake}));
@@ -62,7 +62,7 @@ const own=txt=>({pick:'__own',own:txt}), NONE={pick:'__none',own:''};
     for(const p of [a.pg,o.pg]) await p.evaluate(()=>{ const D=Studio.debug.S; ['pos','small','head','bg'].forEach(k=>{ const was={pos:'bottom-start',small:{pick:'خذلك كولد برو',own:''},head:{pick:'يسرسح ثلج',own:''},bg:null}[k]; if(k in D.values) D.values[k]=was; }); });
   }
   const nOld=await o.pg.evaluate(()=>document.querySelectorAll('#styles [data-style]').length), nNew=await a.pg.evaluate(()=>document.querySelectorAll('#styles [data-style]').length);
-  ok('the comparison page runs the previous file (4 looks) next to the new one (8 looks)',nOld===4&&nNew===8,{old:nOld,new:nNew});
+  ok('the comparison page runs the previous file (4 looks) next to the new one ('+ALL.length+' looks)',nOld===4&&nNew===ALL.length,{old:nOld,new:nNew});   // 3.1.0: Circle makes 9
   ok('old looks (Full photo, White / Cream / Black frame) draw the same as before, defaults and word places',same===cases.length,bad.length?bad.join(' | '):same+' of '+cases.length);
   await a.ctx.close(); await o.ctx.close();
 }
@@ -148,7 +148,7 @@ const shot=async s=>{ if(!SHOTS) return; fs.mkdirSync(SHOTS,{recursive:true}); c
   await pg.setInputFiles('#slots input[data-file="0"]',S+'pair.jpg'); await pg.waitForTimeout(1800);
   const real=await pg.evaluate(()=>Studio.debug.S.photos.filter(p=>p.img&&!p.sample).length);
   const panned={};
-  for(const s of ['arch','poster','caption']){
+  for(const s of ['arch','poster','caption','circle']){
     await look(pg,s,{});
     await pg.evaluate(()=>{ const p=Studio.debug.S.photos[0]; p.ox=0; p.oy=0; p.zoom=1.4; Studio.debug.render(); }); await pg.waitForTimeout(300);
     const box=(await reg()).find(r=>r.photo===0), vr=await pg.locator('#view').boundingBox(), k=vr.width/1080;
@@ -158,6 +158,7 @@ const shot=async s=>{ if(!SHOTS) return; fs.mkdirSync(SHOTS,{recursive:true}); c
   }
   ok('a real photo is in',real===1,real);
   ok('Arch: dragging the photo pans it (ox / oy change)',panned.arch.ox!==0||panned.arch.oy!==0,panned.arch);
+  ok('Circle (3.1.0): dragging the photo pans it',panned.circle.ox!==0||panned.circle.oy!==0,panned.circle);
   ok('Poster and Caption: dragging the photo pans it too',(panned.poster.ox!==0||panned.poster.oy!==0)&&(panned.caption.ox!==0||panned.caption.oy!==0),panned);
   for(const s of ALL){ await pg.evaluate(()=>{ const p=Studio.debug.S.photos[0]; p.ox=0; p.oy=0; p.zoom=1; }); await look(pg,s,{}); await shot('pair-'+s); }
 }

@@ -13,6 +13,14 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 3.1.0 · 8 Dec 2026
+Photo story: a new Circle style.
+
+### Circle
+type: feature
+![after](assets/whatsnew/3.1.0-circle-after.jpg)
+Photo story has a ninth style: **Circle**. Your photo sits in a big round window with a soft ring around it, the headline goes above, and the small line and the logo are centred below. It works on any ground colour, and you can drag the photo inside the circle to choose what shows. It's in the Style sheet and in Templates (Photo story · white).
+
 ## 3.0.0 · 8 Dec 2026
 milestone: Studio 3.0
 Thirty sessions in one go: faster saving, a tidier Create, offline that holds up, and a shorter What's New.

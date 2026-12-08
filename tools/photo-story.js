@@ -1,10 +1,10 @@
 /* Photo story: one photo as a story (1080×1920) with a headline, a small line and the logo.
    Four looks keep the words on the photo (Full photo, White / Cream / Black frame), Whole photo shows a wide or square
-   photo uncropped on a soft blurred copy of itself, and Caption, Poster and Arch put the photo on a calm solid ground. */
+   photo uncropped on a soft blurred copy of itself, and Caption, Poster, Arch and Circle (3.1.0) put the photo on a calm solid ground. */
 const psw=(bg,inner)=>`<span class="swatch" style="background:${bg}">${inner}</span>`;
 const PS_SIZE={s:.8,m:1,l:1.3};   // Headline size: Small · Medium (today's) · Large
 const PS_PHOTO=['full','white','cream','black','whole'];
-const PS_GROUNDS=['white','cream','black','caption','poster','arch'];
+const PS_GROUNDS=['white','cream','black','caption','poster','arch','circle'];
 
 /* the dark fade behind words that sit on a photo: from the top, a soft band, or from the bottom (fa scales it, 1 = full) */
 function psShade(h,vp,fa){
@@ -72,7 +72,8 @@ Studio.tool({
     {id:'whole',label:'Whole photo',swatch:psw('#8d7b68','<i style="left:4px;right:4px;top:14px;height:17px;border-radius:3px;background:#d9c7b0"></i>')},
     {id:'caption',label:'Caption',swatch:psw('#fff','<i style="left:0;right:0;top:0;height:30px"></i>')},
     {id:'poster',label:'Poster',swatch:psw('#fff','<i style="left:4px;right:4px;top:15px;bottom:6px;border-radius:4px"></i>')},
-    {id:'arch',label:'Arch',swatch:psw('var(--b-cream,#f4efe6)','<i style="left:6px;right:6px;top:5px;bottom:7px;border-radius:12px 12px 0 0"></i>')}
+    {id:'arch',label:'Arch',swatch:psw('var(--b-cream,#f4efe6)','<i style="left:6px;right:6px;top:5px;bottom:7px;border-radius:12px 12px 0 0"></i>')},
+    {id:'circle',label:'Circle',swatch:psw('#fff','<i style="left:50%;top:50%;width:22px;height:22px;margin:-10px 0 0 -11px;border-radius:50%"></i>')}   // 3.1.0
   ],
   fields:[
     {id:'head',type:'chips',label:'Headline',options:b=>b.phrases.headlines},
@@ -143,6 +144,20 @@ Studio.tool({
       h.photo(0,72,top,W-144,ph,{mode:'cover',r:40});
       h.text('head','Headline',head,W/2,290,{font:'display',size:psz,color:ink,align:'center',maxW:936});
       ft.paint(1580-ft.rowH);
+      return;
+    }
+    if(st==='circle'){
+      /* 3.1.0 circle: the headline on top, the photo in a big round window with a soft ring, the small line and the logo centred under it */
+      const hm=mLines(h,head,{font:'display',size,maxW:936});
+      const ft=psWords(h,{small,hp:'center',vp:'bottom',noHead:true,color:ink,sub:soft,shadow:false,tone,logo});
+      const top=290+hm.h+72, bot=1580-(ft.blockH?ft.blockH+64:0), d=Math.max(200,Math.min(880,bot-top-40)), cx=W/2, cy=Math.round((top+bot)/2);
+      ctx.fillStyle=dark?'rgba(255,255,255,.1)':isCream(ground)?(C.blob||'rgba(0,0,0,.06)'):'rgba(0,0,0,.05)';   // the soft ring, as behind the arch
+      ctx.beginPath(); ctx.arc(cx,cy,d/2+28,0,Math.PI*2); ctx.fill();
+      ctx.save(); ctx.beginPath(); ctx.arc(cx,cy,d/2,0,Math.PI*2); ctx.clip();
+      h.photo(0,cx-d/2,cy-d/2,d,d,{mode:'cover'});
+      ctx.restore();
+      h.text('head','Headline',head,W/2,290,{font:'display',size,color:ink,align:'center',maxW:936});
+      ft.paint(bot+64);
       return;
     }
     /* arch: the photo in an arch, the words centred under it, the logo last */

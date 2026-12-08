@@ -186,7 +186,8 @@ Studio.registerBrand({
     {id:'ps-whole',tool:'photo-story',cat:'story',label:'Whole photo',sub:'Photo story · wide photos',style:'whole',badge:'New',values:{head:'جربته؟'}},
     {id:'ps-caption',tool:'photo-story',cat:'story',label:'Caption',sub:'Photo story · words below',style:'caption',badge:'New',values:{head:'خذلك كولد برو'}},
     {id:'ps-poster',tool:'photo-story',cat:'story',label:'Poster',sub:'Photo story · big words',style:'poster',badge:'New',values:{head:'ما يتفوت'}},
-    {id:'ps-arch',tool:'photo-story',cat:'story',label:'Arch',sub:'Photo story · cream',style:'arch',badge:'New',values:{head:'روّق'}},
+    {id:'ps-arch',tool:'photo-story',cat:'story',label:'Arch',sub:'Photo story · cream',style:'arch',values:{head:'روّق'}},
+    {id:'ps-circle',tool:'photo-story',cat:'story',label:'Circle',sub:'Photo story · white',style:'circle',badge:'New',values:{head:'روّق'}},   // 3.1.0
     {id:'ps-frame',tool:'photo-story',cat:'story',label:'White frame',sub:'Photo story',style:'white',values:{head:'صباح الخير'}},
     {id:'co-grid',tool:'collage',cat:'story',label:'Collage 2 × 2',sub:'Collage · 4 photos',count:4,values:{lay4:'g-2-2'}},
     {id:'co-border',tool:'collage',cat:'story',label:'With borders',sub:'Collage · 3 photos',count:3,style:'cream',badge:'New',values:{lay3:'g-3-rows',border:16,gap:24}},
