@@ -87,8 +87,11 @@ function init(o){
       <span class="kp-lbl">${esc(label)}${done?`<i class="kp-check" aria-hidden="true">${ic('check')}</i><span class="kp-sr"> goal reached</span>`:''}</span>
       <span class="kp-big"><bdi>${cnt}</bdi>${t?` <small>of <bdi>${t}</bdi></small>`:''}</span>
       ${t?`<span class="kp-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${t}" aria-valuenow="${Math.min(cnt,t)}" aria-label="${esc(label)} progress"><i style="width:${pct}%"></i></span>`:'<span class="kp-bar none" aria-hidden="true"></span>'}
-      <span class="kp-sub">${t?delta:'No goal'}</span></button>`;
+      <span class="kp-sub">${t?delta:'No goal'}</span>${pace(t,cnt)}</button>`;
   }
+  /* 2.89.0: this month only, a goal not reached yet: on track (at least the share of the goal the days so far ask for) or behind, with what is left */
+  function pace(t,cnt){ if(!t||cnt>=t||month!==nowKey()) return ''; const day=new Date().getDate(), days=lastDay(month), left=t-cnt, dl=days-day+1, want=Math.floor(t*day/days), ok=cnt>=want;
+    return `<span class="kp-pace ${ok?'on':'behind'}">${ok?'On track':'Behind'} · <bdi>${left}</bdi> to go${ok?'':` in <bdi>${dl}</bdi> day${dl===1?'':'s'}`}</span>`; }
   function engHtml(){
     const prev=shift(month,-1), any=ENG.some(([k])=>eng(month,k));
     const cells=ENG.map(([k,l])=>{ const e=eng(month,k), p=eng(prev,k); let ch='<span class="kp-ch muted">No number yet</span>';

@@ -59,3 +59,8 @@
 .kp-num{width:150px;min-height:48px;font:600 18px var(--sans);text-align:end;padding:0 14px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--bg);color:var(--fg)}
 .kp-step.field .kp-src{flex-basis:100%;text-align:end;margin-top:-4px}
 .kp-dlg .link{min-height:44px}
+
+/* 2.89.0: pace on this month's goal cards */
+.kp-pace{display:block;margin-top:2px;font:500 var(--fs-xs)/1.35 var(--sans);color:var(--muted)}
+.kp-pace.on{color:var(--ok)}
+.kp-pace.behind{color:var(--danger)}

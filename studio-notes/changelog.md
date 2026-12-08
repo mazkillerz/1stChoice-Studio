@@ -13,6 +13,14 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 2.89.0 · 8 Dec 2026
+Goals: see if you're on track.
+
+### Goals tell you if you're on track
+type: improve
+after: whatsnew/2.89.0-pace-after.jpg
+This month's goal cards now say how you're doing. **On track · 10 to go** means you have posted enough for the days so far; **Behind · 11 to go in 24 days** means you need to catch up. A goal you've reached, a kind with no goal and past months show no line.
+
 ## 2.88.0 · 8 Dec 2026
 Ideas: from Planned to the calendar in one tap.
 
