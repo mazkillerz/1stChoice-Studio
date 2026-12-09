@@ -38,7 +38,7 @@ function open(o){
   const when=pk=>{ const on=o.season&&o.season(pk), ds=[].concat(pk.dates||[]).filter(x=>x&&x.from&&x.to);
     if(on) return {on:true,t:'In season now'}; if(!ds.length) return {t:'Always on'};
     if(!Array.isArray(pk.dates)) return {t:'Every year, '+dm(ds[0].from)+' – '+dm(ds[0].to)};
-    const today=new Date().toISOString().slice(0,10), next=ds.filter(x=>x.to>=today).sort((a,b)=>a.from.localeCompare(b.from))[0];
+    const n0=new Date(), today=n0.getFullYear()+'-'+String(n0.getMonth()+1).padStart(2,'0')+'-'+String(n0.getDate()).padStart(2,'0'), next=ds.filter(x=>x.to>=today).sort((a,b)=>a.from.localeCompare(b.from))[0];
     return {t:next?'Next: '+dm(next.from)+' – '+dm(next.to):'Season over'}; };
   const packs=(B.packList||[]).filter(pk=>pk&&pk.id);
   if(packs.length) h+=sec('packs','Occasion packs',`<div class="bk-packs">${packs.map(pk=>{ const w=when(pk), nt=(pk.templates||[]).length, na=(pk.assets||[]).filter(a=>!a.hidden).length, nr=(pk.reels||[]).length;

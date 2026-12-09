@@ -13,6 +13,17 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 3.19.1 · 9 Dec 2026
+A full check of Studio, and two small fixes.
+
+### Unfinished stories open even with a lost photo
+type: fix
+If your phone had cleared one photo of an unfinished story, the whole story used to stay shut: **Continue** did nothing. Now it opens with everything else in place, and you can add the photo again.
+
+### Occasion pack dates after midnight
+type: fix
+Between midnight and 4 a.m., the Brand kit could read the date as yesterday's and call a pack's season over a day early. It now uses your phone's own date.
+
 ## 3.19.0 · 8 Dec 2026
 50 improvements in one go: the round is done.
 
