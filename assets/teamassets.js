@@ -234,17 +234,17 @@ async function open(o){
   function paintOpts(){ const c=cur, host=A.querySelector('#taOpts'); if(!host) return;
     host.innerHTML=c.mode==='logo'?`<div class="ta-inrow" id="taIn" hidden></div>
       <label class="ta-row"><span class="lbl">Strength</span><input type="range" id="taTol" min="0" max="100" step="1" value="${c.tol}" aria-label="Strength"></label>
-      <div class="ta-pickrow"><button type="button" class="link ta-pick" id="taPick" aria-pressed="${c.picking}">${PIPETTE}<span>Pick the background</span></button>${c.picks.length?'<button type="button" class="link" id="taPickReset">Reset</button>':''}</div>
+      ${toolsRow(true)}
       <p class="small ta-pickhint" id="taPickHint" aria-live="polite">${esc(pickHint())}</p>
-      <div class="ta-swrow" id="taSw">${c.picks.map((q,i)=>`<span class="ta-swatch"><i style="background:rgb(${q.rgb.join(',')})"></i><button type="button" data-unpick="${i}" aria-label="Remove this colour">${ic('close')}</button></span>`).join('')}</div>
+      <div class="ta-swrow" id="taSw">${c.picks.map((q,i)=>`<span class="ta-swatch"><i style="background:rgb(${q.rgb.join(',')})"></i><button type="button" data-unpick="${i}" aria-label="Remove this colour">${ic('close')}</button></span>`).join('')}${c.picks.length?'<button type="button" class="link" id="taPickReset">Reset</button>':''}</div>
       <label class="ta-row ta-sw" id="taShRow" hidden><span>Keep the soft shadow<small class="small">It stays see-through under the picture</small></span><input type="checkbox" class="switch" id="taShadow" role="switch" ${c.shadow?'checked':''}></label>`
       :c.mode==='photo'?`<div class="ta-inrow" id="taIn" hidden></div>
       <label class="ta-row"><span class="lbl">Strength</span><input type="range" id="taTol" min="0" max="100" step="1" value="${c.tol}" aria-label="Strength"></label>
-      <p class="small">Best for a product or a person on a busy background. More strength trims the edge closer.</p>`:`<p class="small">${c.edit?'The picture stays exactly as it is.':'The picture is added exactly as it is.'}</p>`;
-    host.insertAdjacentHTML('beforeend',touchRow());
+      <p class="small">Best for a product or a person on a busy background. More strength trims the edge closer.</p>${toolsRow(false)}`:`<p class="small">${c.edit?'The picture stays exactly as it is.':'The picture is added exactly as it is.'}</p>${toolsRow(false)}`;
     syncInfo(); }
   /* 3.21.0 touch up: an Erase / Restore brush (assets/cutout-touch.js); its strokes replay on every new cut-out */
-  function touchRow(){ const n=cur.strokes.length; return `<div class="ta-pickrow ta-touchrow"><button type="button" class="link ta-pick" id="taTouch">${BRUSH}<span>Touch up</span></button>${n?`<span class="small ta-touchn">${n===1?'1 edit':n+' edits'}</span><button type="button" class="link" id="taTouchReset">Undo all</button>`:''}</div>`; }
+  /* 3.25.0: one row for the hand tools (Pick the background in Logo, Touch up everywhere); the edit count and Undo all wrap after them */
+  function toolsRow(pick){ const c=cur, n=c.strokes.length; return `<div class="ta-pickrow ta-touchrow ta-tools">${pick?`<button type="button" class="link ta-pick" id="taPick" aria-pressed="${c.picking}">${PIPETTE}<span>Pick the background</span></button>`:''}<button type="button" class="link ta-pick" id="taTouch">${BRUSH}<span>Touch up</span></button>${n?`<span class="ta-touchst"><span class="small ta-touchn">${n===1?'1 edit':n+' edits'}</span><button type="button" class="link" id="taTouchReset">Undo all</button></span>`:''}</div>`; }
   function derive(){ const c=cur; if(!c||!c.src) return; const T=window.StudioCutoutTouch, cut=c.mode!=='keep'&&!!c.P;
     c.full=c.strokes.length&&T?T.apply(c.src,c.base,c.strokes):c.src;
     c.result=cut?(c.picking?c.full:c.P.trim(c.full,8)):(c.P&&(c.strokes.length||(c.analysis&&c.analysis.hasAlpha))?c.P.trim(c.full,8):c.full); }
@@ -368,6 +368,7 @@ async function open(o){
   function finishAll(){
     const last=added[added.length-1];
     if(added.length&&o.onAdded){ try{ o.onAdded(added.slice()); }catch(_){} }
+    if(mode==='pick'&&last&&added.length===1){ closeAdd(); finishPick(last); return; }   /* 3.25.0: added from a design = used in it, no extra tap */
     if(mode==='pick'&&last){ adding=true; A.querySelector('.ta-add-in').innerHTML=`<div class="ta-bar"><span style="width:44px"></span><h3 id="taAH">Added</h3><span style="width:44px"></span></div><div class="ta-add-body ta-done"><div class="ta-thumb big"><img alt="" src="${esc(urls[last.prev_path||last.path]||'')}"></div><b dir="auto">${esc(last.name)}</b><p class="small">${added.length>1?added.length+' assets are now':'It is now'} in the team library.</p></div><div class="ta-add-foot"><button type="button" class="link" data-addback>Back to library</button><button type="button" class="btn slim" data-usenow>Use it now</button></div>`; A.hidden=false; return; }
     closeAdd(); if(added.length) toast(added.length>1?added.length+' assets added for the team.':'Added for the team.');
   }

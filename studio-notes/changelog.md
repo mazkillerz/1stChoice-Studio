@@ -13,6 +13,19 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 3.25.0 · 10 Dec 2026
+Adding a team asset fits one screen and takes a tap less from a design.
+
+### The Background step fits one screen
+type: improve
+![before](assets/whatsnew/3.25.0-bgstep-before.jpg)
+![after](assets/whatsnew/3.25.0-bgstep-after.jpg)
+**Pick the background** and **Touch up** now sit side by side, so the Background step fits a phone screen with no scrolling. Their icons line up with the text above them, and the colours you picked keep **Reset** right next to them.
+
+### Added from a design, placed in it
+type: improve
+Adding a new team asset from a design (Asset → Team → **Add or browse** → **Add**) now puts it straight into your design once it is added: 5 taps instead of 6, because the extra **Use it now** screen is gone. Adding several pictures at once still ends on that screen, so you can go back to the library and choose.
+
 ## 3.24.0 · 10 Dec 2026
 Send a picture to Team assets from your gallery or a chat, or drop it in on a computer.
 
