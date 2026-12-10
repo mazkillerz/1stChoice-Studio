@@ -13,7 +13,7 @@ const PHOTO_MAX_PX=12e6; // a photo is kept at full quality up to 12 megapixels 
 const LS_OK=(()=>{ try{ return 'letterSpacing' in document.createElement('canvas').getContext('2d'); }catch(_){ return false; } })();
 const PIN=new Path2D("M128 16a88.1 88.1 0 0 0-88 88c0 75.3 80 132.17 83.41 134.55a8 8 0 0 0 9.18 0C136 236.17 216 179.3 216 104a88.1 88.1 0 0 0-88-88Zm0 56a32 32 0 1 1-32 32a32 32 0 0 1 32-32Z");
 /* Studio's version: semantic (fix = 0.1.1, feature = 0.2.0). The What's New page (whats-new.html) shows the notes from studio-notes/changelog.md. */
-const VERSION='3.26.0';
+const VERSION='3.27.0';
 const ROOT=(document.currentScript&&document.currentScript.src)?document.currentScript.src.replace(/assets\/studio\.js.*$/,''):'../';
 const BRANDS={};
 /* installable app: the service worker caches the app shell (never Supabase calls) */
@@ -422,6 +422,22 @@ async function hdWait(say){ const list=[...ASSET_HD.values()]; let got=0; const 
   let t=0; const all=Promise.all([...list,EMOJI_P]).then(()=>true,()=>true);
   const r=await Promise.race([all,new Promise(res=>{ t=setTimeout(()=>res(false),HD_WAIT()); })]); clearTimeout(t); return r; }
 const TINTS=new Map();
+/* 3.27.0: a team picture in one colour (a partner's black or white logo, an icon) can take any colour on the design, like the brand logo.
+   Judged once per picture from a small copy: nearly all of its solid pixels share one colour (edges and see-through pixels don't count). */
+const MONO=new WeakMap();
+function monoOf(im){
+  if(!im||!im.width) return false; if(MONO.has(im)) return MONO.get(im);
+  let r=false;
+  try{ const k=Math.min(1,128/Math.max(im.width,im.height)), w=Math.max(1,Math.round(im.width*k)), h=Math.max(1,Math.round(im.height*k));
+    const c=document.createElement('canvas'); c.width=w; c.height=h; const x=c.getContext('2d',{willReadFrequently:true}); x.drawImage(im,0,0,w,h);
+    const d=x.getImageData(0,0,w,h).data; c.width=c.height=0; let n=0,mr=0,mg=0,mb=0;
+    for(let i=0;i<d.length;i+=4) if(d[i+3]>=200){ n++; mr+=d[i]; mg+=d[i+1]; mb+=d[i+2]; }
+    if(n>=24){ mr/=n; mg/=n; mb/=n; let near=0;
+      for(let i=0;i<d.length;i+=4) if(d[i+3]>=200){ const a=d[i]-mr,b=d[i+1]-mg,e=d[i+2]-mb; if(a*a+b*b+e*e<=48*48) near++; }
+      r=near/n>=.94; }
+  }catch(_){ r=false; }
+  MONO.set(im,r); return r;
+}
 function tinted(img,color){ const key=color; let m=TINTS.get(img); if(!m){ m={}; TINTS.set(img,m); } if(m[key]) return m[key];
   const c=document.createElement('canvas'); c.width=img.width; c.height=img.height; const x=c.getContext('2d'); x.drawImage(img,0,0); x.globalCompositeOperation='source-in'; x.fillStyle=color; x.fillRect(0,0,c.width,c.height); return m[key]=c; }
 
@@ -1146,7 +1162,7 @@ function makeHelpers(ctx,S,preview,reg,scale,off,perPage){
         const ol=x.stroke&&x.sw>0?x.stroke:null, r=ol?Math.min(STK_PAD,+x.sw):0, shd=!!L(x.id).shadow;   // 3.26.0 sticker look: the box grows by the outline
         layer(x.id,a.label,{x:x.x-x.w/2-r,y:x.y-hh/2-r,w:x.w+2*r,h:hh+2*r},color=>{
           const k=L(x.id).k; const c=color||x.color; const base=preview?prev(im):im;
-          let src=a.tint&&c?tinted(base,c):base;
+          let src=(a.tint||a.team)&&c?tinted(base,c):base;   // 3.27.0: a one-colour team picture takes a colour too
           ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality='high';
           const pic=preview?src:sharp(src,x.w*k*scale,hh*k*scale);
           if(ol||shd) stickerDraw(ctx,{src,pic,w:x.w,hh,r,col:ol,shadow:shd,px:k*scale,preview});
@@ -2228,7 +2244,7 @@ async function tool(cfg){
     if(x){ const i=S.extras.indexOf(x); $('inspBack').disabled=i<=0; $('inspFwd').disabled=i>=S.extras.length-1; }
     const C=B.colors, kind=b&&b.kind, isShape=isAsset&&ad&&!ad.file, plain=isShape&&!!(ad.line||ad.sticker), comp=x&&x.type==='comp'?COMP(x.comp):null;
     /* colour: the brand palette (+ Custom) for everything that can take a colour; photos and cut-outs keep theirs */
-    const canColor=!(isAsset&&ad&&ad.file&&!ad.tint);
+    const canColor=!(isAsset&&ad&&ad.file&&!ad.tint&&!monoTeam(x,ad,l));
     const cur=x&&!x.type?x.color:isShape?(l.color||x.color):l.color;
     const palOpen=!!$('inspColors').querySelector('.pal-fold.open')&&$('inspColors').dataset.for===id;   /* 2.75.0: folded like the sheets; stays open while the same layer is edited */
     $('inspColors').dataset.for=id;
@@ -2277,6 +2293,8 @@ async function tool(cfg){
   function autoGrow(){ const t=$('inspText'); t.style.height='auto'; t.style.height=Math.min(160,t.scrollHeight+2)+'px'; }
   $('inspText').addEventListener('keydown',e=>{ if(e.key!=='Enter') return; if(oneLine(S.sel)||e.ctrlKey||e.metaKey){ e.preventDefault(); e.target.blur(); } });
   const LL=id=>S.layers[id]||(S.layers[id]={dx:0,dy:0,k:1,color:null,hidden:false});
+  /* 3.27.0: a team picture in one colour (or one already given a colour) shows the Colour row; full-colour pictures keep theirs */
+  function monoTeam(x,ad,l){ if(!ad||!ad.team) return false; if(l&&l.color) return true; const got=ASSET_IMG.get(x.ref); return !!(got&&got.img&&monoOf(got.img)); }
   const setL=(k,v)=>{ const id=S.sel; if(!id) return; const l=LL(id); if(v==null) delete l[k]; else l[k]=v; syncInspector(); render(); };
   $('inspAlign').addEventListener('click',e=>{ const b=e.target.closest('[data-align]'); if(b) setL('align',(S.layers[S.sel]||{}).align===b.dataset.align?null:b.dataset.align); });
   $('inspLH').addEventListener('input',e=>setL('lh',+e.target.value===1.2?null:+e.target.value));
@@ -2369,7 +2387,7 @@ async function tool(cfg){
   }
   async function pasteStyle(id,st){
     const b=reg.find(r=>r.id===id), l=LL(id), x=extra(id), tx=textExtra(id), ad=x&&x.type==='asset'&&assetDef(x.ref);
-    const kind=b&&b.kind, textish=kind==='text'||kind==='pill', typ=kind==='text'&&b&&b.typ, shape=ad&&!ad.file, canColor=!(ad&&ad.file&&!ad.tint);
+    const kind=b&&b.kind, textish=kind==='text'||kind==='pill', typ=kind==='text'&&b&&b.typ, shape=ad&&!ad.file, canColor=!(ad&&ad.file&&!ad.tint&&!monoTeam(x,ad,l));
     if(canColor){ if(tx){ if(st.color) tx.color=st.color; } else if(shape){ if(st.color) l.color=st.color; } else if(st.color) l.color=st.color; else l.color=null; }
     if(textish){ if(st.font){ status('Loading font…'); await ensureFont(st.font); status(''); } if(st.font) l.font=st.font; else delete l.font; }
     if(typ){ ['align','lh','ls','bg'].forEach(k=>{ if(st[k]!=null) l[k]=st[k]; else delete l[k]; }); if(st.shadow!=null){ l.shadow=st.shadow; if(tx) tx.shadow=st.shadow; } }

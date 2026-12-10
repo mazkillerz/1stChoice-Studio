@@ -13,6 +13,15 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 3.27.0 · 10 Dec 2026
+One-colour team logos can take any colour on your design.
+
+### One-colour logos take any colour
+type: feature
+![before](assets/whatsnew/3.27.0-recolour-before.jpg)
+![after](assets/whatsnew/3.27.0-recolour-after.jpg)
+A team asset that is all one colour (a partner's black logo, a white icon) now gets a **Colour** row, like the brand logo. Tap it on your design, then **Colour**, and pick any colour: a black logo turns white for a dark photo in one tap, with smooth edges. **A** gives it back its own colour. The colour is saved with the design, comes out the same in the 2160×3840 picture, works with the sticker **Outline**, and **Paste style** passes it on. Pictures with more than one colour (two-colour logos, photo cut-outs) keep their own colours, so they only show the Outline.
+
 ## 3.26.0 · 10 Dec 2026
 Cut-outs can look like stickers: an outline in any colour and a soft shadow.
 
