@@ -13,6 +13,19 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 3.29.0 · 10 Dec 2026
+Crop and turn a picture before its background is removed.
+
+### Crop and rotate before cutting
+type: feature
+![before](assets/whatsnew/3.29.0-crop-before.jpg)
+![after](assets/whatsnew/3.29.0-crop-after.jpg)
+In the Background step of Team assets, tap **Crop** at the top. Drag across the picture to draw a frame around the part you want, or drag its corners and edges; **Rotate** turns a sideways picture and **Reset** brings the whole picture back. **Done** (or your phone's Back) cuts out only what is inside the frame, so a logo in a screenshot or on a table comes out without the bits around it, and Logo or Photo is suggested again for the part you kept. The original kept for **Edit picture** is the cropped part at full size, so a small logo in a big photo keeps every pixel. Inside areas you tapped and your Touch up strokes move and turn with the picture. **Edit picture** has **Crop** too, and ✕ leaves the picture as it was.
+
+### No shadow switch on a plain logo
+type: fix
+A big flat logo on white could show a **Keep the soft shadow** switch it did not need, because the soft edge around the logo was counted as a shadow. Now only a real shadow brings the switch.
+
 ## 3.28.0 · 10 Dec 2026
 Pick several team assets at once, and see when a picture is already in the library.
 

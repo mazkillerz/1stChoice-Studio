@@ -175,3 +175,7 @@
 .ta-chips:not([hidden]):dir(rtl){-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to left,#000 calc(100% - 28px),transparent)}
 .ta-chips:not([hidden])~.ta-sort{width:48px;min-width:48px;padding:0;justify-content:center}
 .ta-chips:not([hidden])~.ta-sort #taSortL{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* 3.29.0 Crop in the add flow's top bar (the crop view itself is assets/cutout-crop.css) */
+.ta-cropbtn{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 var(--sp-2);margin-inline-end:calc(-1 * var(--sp-2))}
+.ta-cropbtn svg{width:20px;height:20px;flex:none}
+.ta-cropbtn:focus:not(:focus-visible){outline:none}

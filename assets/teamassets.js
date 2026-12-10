@@ -67,6 +67,9 @@ async function readEdit(blob){
   return null; }
 const BRUSH='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18.4 2.6a2.2 2.2 0 0 1 3 3L12 15l-4 1 1-4Z"/><path d="M6 19c-1.7 0-3-1.3-3-3"/></svg>';
 async function touchMod(){ try{ return window.StudioCutoutTouch||await window.Studio.lazy('cutout-touch',{css:1}); }catch(_){ return null; } }
+/* 3.29.0 crop and rotate before the background goes (assets/cutout-crop.js) */
+const CROP='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg>';
+async function cropMod(){ try{ return window.StudioCutoutCrop||await window.Studio.lazy('cutout-crop',{css:1}); }catch(_){ return null; } }
 
 /* ---------- tag editor + folder picker (used by the add flow and the edit sheet) ---------- */
 function tagEditor(host,initial,suggest){
@@ -252,7 +255,7 @@ async function open(o){
   /* ---- the add flow: pick pictures -> background -> details -> upload (one overlay, no page jumps) ---- */
   const A=$('#taAdd'); let queue=[], qi=0, qTotal=0, cur=null, added=[], recomputeT=0, adding=false;
   const closeAdd=()=>{ A.hidden=true; A.innerHTML=''; cur=null; queue=[]; adding=false; d.classList.remove('ta-adding'); };
-  const newCur=o=>Object.assign({file:null,key:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),name:'',mode:'keep',tol:50,holes:false,spots:[],shadow:true,info:null,miss:false,strokes:[],picks:[],picking:false,raw:null,src:null,full:null,result:null,token:0,analysis:null,busy:true,ground:'checker',dirty:false},o);
+  const newCur=o=>Object.assign({file:null,key:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),name:'',mode:'keep',tol:50,holes:false,spots:[],shadow:true,info:null,miss:false,strokes:[],picks:[],picking:false,raw:null,src:null,full:null,result:null,token:0,analysis:null,busy:true,ground:'checker',dirty:false,whole:null,geo:null},o);
   const touched=()=>{ if(cur) cur.dirty=true; };   /* Edit picture saves only when something changed */
   const cutFlag=c=>c.mode!=='keep'||!!(c.analysis&&c.analysis.hasAlpha)||c.strokes.some(x=>x.m==='e');
   async function startFiles(files){
@@ -270,7 +273,7 @@ async function open(o){
     A.innerHTML=`<div class="ta-add-in"><div class="ta-bar"><button type="button" class="ta-x" data-addback aria-label="Close">${ic('close')}</button><h3 id="taAH">Add asset</h3><span class="small ta-add-count"></span></div><div class="ta-add-body"><div class="ta-stage"><p class="small">Opening picture…</p></div></div></div>`;
     paintAddHead();
     try{
-      const src=await (Lab.loadFile?Lab.loadFile(f):createImageBitmap(f)); cur.base=scaled(src,MAX_LONG); if(src.close) src.close();
+      const src=await (Lab.loadFile?Lab.loadFile(f):createImageBitmap(f)); cur.base=cur.whole=scaled(src,MAX_LONG); if(src.close) src.close();   /* whole = the uncropped picture, for Crop */
       const P=await cutoutPro(); cur.P=P;
       try{ cur.analysis=P?await P.analyse(cur.base):null; }catch(_){ cur.analysis=null; }
       const s=cur.analysis&&cur.analysis.suggest; cur.mode=!P?'keep':(s==='logo'||s==='photo')?s:'keep';
@@ -281,7 +284,7 @@ async function open(o){
   function bgStep(){
     const c=cur, hasP=!!c.P, an=c.analysis||{};
     const note=!hasP?'The background remover is not available right now. You can still add the picture as it is.':an.hasAlpha?'This picture already has a see-through background.':'';
-    A.querySelector('.ta-add-in').innerHTML=`<div class="ta-bar"><button type="button" class="ta-x" data-addback aria-label="Close">${ic('close')}</button><h3 id="taAH">${c.edit?'Edit picture':'Background'}</h3><span class="small ta-add-count"></span></div>
+    A.querySelector('.ta-add-in').innerHTML=`<div class="ta-bar"><button type="button" class="ta-x" data-addback aria-label="Close">${ic('close')}</button><h3 id="taAH">${c.edit?'Edit picture':'Background'}</h3><span class="small ta-add-count"></span><button type="button" class="link ta-cropbtn" id="taCrop" title="Crop or rotate">${CROP}<span>Crop</span></button></div>
       <div class="ta-add-body"><div class="ta-stage" data-ground="${c.ground}"><canvas id="taPrev" aria-label="Preview of the picture"></canvas></div>
       <div class="ta-grounds" role="group" aria-label="Preview ground">${GROUNDS.map(([k,l])=>`<button type="button" class="ta-gr" data-g="${k}" data-ground="${k}" aria-pressed="${c.ground===k}" aria-label="${l}"><i></i></button>`).join('')}</div>
       <div class="ta-seg" role="group" aria-label="Background">${[['keep','Keep'],['logo','Logo'],['photo','Photo']].map(([k,l])=>`<button type="button" data-mode="${k}" aria-pressed="${c.mode===k}"${!hasP&&k!=='keep'?' disabled':''}>${l}</button>`).join('')}</div>
@@ -321,6 +324,36 @@ async function open(o){
     const end=()=>{ c.touching=null; box.remove(); const b=A.querySelector('#taTouch'); if(b) b.focus({preventScroll:true}); };
     c.touching=T.open({host:box,base:c.base,src:c.src,strokes:c.strokes,ground:c.ground,
       onDone:s=>{ if(JSON.stringify(s)!==JSON.stringify(c.strokes)) c.dirty=true; c.strokes=s; end(); derive(); drawPrev(); paintOpts(); },onCancel:end}); }
+  /* 3.29.0 Crop: the frame and the turn are chosen on the whole picture; Done cuts the picture again from the full-size file, so a small
+     logo in a big photo keeps its sharpness. Taps, picked colours and Touch up strokes move with the picture; what falls outside goes. */
+  async function openCrop(){ const c=cur; if(!c||!c.whole||c.touching||c.cropping||c.cutting||c.saving) return;
+    const K=await cropMod(); if(cur!==c||c.touching||c.cropping) return; if(!K){ toast('Crop could not open. Check your connection and try again.'); return; }
+    if(c.picking){ c.picking=false; paintOpts(); syncPick(); if(c.raw){ applyResult(); drawPrev(); } }
+    const box=document.createElement('div'); box.className='ta-touch-host'; A.appendChild(box);
+    const end=()=>{ c.cropping=null; box.remove(); const b=A.querySelector('#taCrop'); if(b) b.focus({preventScroll:true}); };
+    c.cropping=K.open({host:box,src:c.whole,geo:c.geo,onDone:g=>{ end(); cropTo(c,g); },onCancel:end}); }
+  async function cropTo(c,g){ const K=window.StudioCutoutCrop; if(!K||cur!==c) return; const g0=c.geo||{r:0,x:0,y:0,w:1,h:1};
+    c.cutting=true; c.busy=true; ++c.token; clearTimeout(recomputeT);
+    const nx=A.querySelector('#taNext'), pr=A.querySelector('#taProg'); if(nx) nx.disabled=true; if(pr) pr.textContent='Cropping…';
+    let src=null, base=null;
+    try{ if(c.file) src=await (Lab.loadFile?Lab.loadFile(c.file):createImageBitmap(c.file)); }catch(_){ src=null; }
+    try{ base=K.render(src&&src.width?src:c.whole,g,MAX_LONG); }catch(_){ try{ base=K.render(c.whole,g,MAX_LONG); }catch(__){ base=null; } }
+    try{ if(src&&src.close) src.close(); }catch(_){}
+    if(cur!==c) return;
+    if(!base){ c.cutting=false; c.busy=false; if(pr) pr.textContent='The picture could not be cropped. Try again.'; if(nx) nx.disabled=!c.result; return; }
+    const m=K.map(g0,g), inn=q=>q[0]>-1e-3&&q[0]<1+1e-3&&q[1]>-1e-3&&q[1]<1+1e-3, cl=v=>+Math.min(1,Math.max(0,v)).toFixed(5);
+    const ow=c.base.width, oh=c.base.height, nw=base.width, nh=base.height;
+    c.spots=c.spots.map(q=>({at:m(q.at[0],q.at[1]),clear:q.clear})).filter(q=>inn(q.at)).map(q=>({at:[cl(q.at[0]),cl(q.at[1])],clear:q.clear}));
+    c.picks=c.picks.map(q=>({rgb:q.rgb,at:m(q.at[0],q.at[1])})).filter(q=>inn(q.at)).map(q=>({rgb:q.rgb,at:[cl(q.at[0]),cl(q.at[1])]}));
+    if(c.strokes.length){ const a=m(0,0), b=m(1,0), k=Math.hypot((b[0]-a[0])*nw,(b[1]-a[1])*nh)/ow;
+      c.strokes=c.strokes.map(st=>{ const p=[]; for(let i=0;i<st.p.length;i+=2){ const q=m(st.p[i]/ow,st.p[i+1]/oh); p.push(+(q[0]*nw).toFixed(1),+(q[1]*nh).toFixed(1)); } return {m:st.m,s:+(st.s*k).toFixed(2),p}; })
+        .filter(st=>{ const r=st.s/2; for(let i=0;i<st.p.length;i+=2){ if(st.p[i]>-r&&st.p[i]<nw+r&&st.p[i+1]>-r&&st.p[i+1]<nh+r) return true; } return false; }); }
+    c.geo=g; c.base=base; c.recrop=true; c.dirty=true; c.key='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+    c.raw=null; c.src=base; c.full=base; c.result=null; c.info=null; c.miss=false; c.tapped=false;
+    try{ c.analysis=c.P?await c.P.analyse(base):null; }catch(_){ c.analysis=null; }
+    if(cur!==c) return; c.cutting=false;
+    if(!c.modeSet&&c.P){ const s=c.analysis&&c.analysis.suggest; c.mode=s==='logo'||s==='photo'?s:'keep'; c.fresh=c.mode; c.tol=50; }   /* nothing chosen yet: the suggestion for the cropped picture */
+    bgStep(); }
   /* 3.20.0 keep the inside: what is inside the outline stays; a tap on an inside area clears it (or keeps it again) */
   function syncInfo(){ const c=cur, el=A.querySelector('#taIn'), st=A.querySelector('.ta-stage'); if(!c) return; const i=c.info, n=i?(i.inside||0)+(i.cleared||0):0, cl=i?i.cleared||0:0;
     /* the shadow switch only when there is a real shadow (more than 0.3% of the picture), or while it is off */
@@ -430,8 +463,9 @@ async function open(o){
       if(m){ try{ ed=await readEdit(await C.download(dir+'edit-'+m[1]+'.png')); }catch(e){ if(isNet(e)) throw e; ed=null; } }
       if(cur!==c) return;
       const blob=await C.download(ed&&ed.orig?dir+ed.orig:r.path); if(cur!==c) return; if(!blob) throw new Error('missing');
-      const src=await (Lab.loadFile?Lab.loadFile(new File([blob],'picture.'+(/jpe?g/i.test(blob.type||'')?'jpg':'png'),{type:blob.type||'image/png'})):createImageBitmap(blob));
-      c.base=scaled(src,MAX_LONG); if(src.close) src.close();
+      c.file=new File([blob],'picture.'+(/jpe?g/i.test(blob.type||'')?'jpg':'png'),{type:blob.type||'image/png'}); c.modeSet=true;
+      const src=await (Lab.loadFile?Lab.loadFile(c.file):createImageBitmap(blob));
+      c.base=c.whole=scaled(src,MAX_LONG); if(src.close) src.close();
       const P=await cutoutPro(); c.P=P; try{ c.analysis=P?await P.analyse(c.base):null; }catch(_){ c.analysis=null; }
       if(ed&&Array.isArray(ed.strokes)&&ed.strokes.length) await touchMod();
       if(ed){ c.origName=String(ed.orig||'').replace(/^.*\//,'')||null; restoreEdit(c,ed); } else c.legacy=true;
@@ -446,7 +480,8 @@ async function open(o){
     try{
       const res=c.result, v=Date.now().toString(36), blob=await toBlob(res), prevBlob=await toBlob(scaled(res,PREV_LONG)); if(!blob) throw new Error('png');
       const orig=c.origName||String(r.path).replace(/^.*\//,''), extra=[];   /* before 3.23.0: the old cut-out stands for the original from now on */
-      try{ extra.push({name:'edit-'+v+'.png',blob:await editPng(editData(c,orig))}); }catch(_){}
+      if(c.recrop) extra.push(...await keepOriginal(c,v));   /* 3.29.0: a new crop is a new original (the old one stays for older designs) */
+      if(!extra.length) try{ extra.push({name:'edit-'+v+'.png',blob:await editPng(editData(c,orig))}); }catch(_){}
       const p=await C.updateTeamAssetPicture(r,{v,blob,prevBlob,w:res.width,h:res.height,cutout:cutFlag(c),extra});
       Object.assign(r,p); try{ Object.assign(urls,await C.fileUrls([r.prev_path||r.path])); }catch(_){}
       if(cur===c) closeAdd(); selected=r.id; if(status==='ok') paint(); toast('Picture saved. Designs made before keep the old one.');
@@ -482,10 +517,11 @@ async function open(o){
     if(t.closest('[data-addback]')){ if(adding&&qi>=queue.length&&added.length){ closeAdd(); return; } closeAdd(); return; }
     if(t.closest('[data-usenow]')){ const r=added[added.length-1]; closeAdd(); if(r) finishPick(r); return; }
     if(t.closest('[data-stepback]')){ bgStep(); return; }
-    if(b=t.closest('.ta-seg [data-mode]')){ if(b.disabled) return; if(cur.mode!==b.dataset.mode) touched(); cur.mode=b.dataset.mode;   /* scoped: a tap inside Touch up must never switch the mode (3.23.0 fix) */ cur.tol=50; cur.picks=[]; cur.picking=false; cur.spots=[]; cur.holes=false; cur.info=null; cur.miss=false; syncPick(); A.querySelectorAll('.ta-seg [data-mode]').forEach(x=>x.setAttribute('aria-pressed',String(x===b))); paintOpts(); recompute(true); return; }
+    if(b=t.closest('.ta-seg [data-mode]')){ if(b.disabled) return; if(cur.mode!==b.dataset.mode) touched(); cur.mode=b.dataset.mode; cur.modeSet=true;   /* scoped: a tap inside Touch up must never switch the mode (3.23.0 fix) */ cur.tol=50; cur.picks=[]; cur.picking=false; cur.spots=[]; cur.holes=false; cur.info=null; cur.miss=false; syncPick(); A.querySelectorAll('.ta-seg [data-mode]').forEach(x=>x.setAttribute('aria-pressed',String(x===b))); paintOpts(); recompute(true); return; }
     if(b=t.closest('[data-g]')){ cur.ground=b.dataset.g; A.querySelector('.ta-stage').dataset.ground=cur.ground; A.querySelectorAll('[data-g]').forEach(x=>x.setAttribute('aria-pressed',String(x===b))); return; }
     if(t.closest('#taPick')){ cur.picking=!cur.picking; paintOpts(); syncPick(); if(cur.mode==='logo'&&cur.raw){ applyResult(); drawPrev(); } return; }
     if(t.closest('#taTouch')){ openTouch(); return; }
+    if(t.closest('#taCrop')){ openCrop(); return; }
     if(t.closest('#taTouchReset')){ touched(); cur.strokes=[]; derive(); drawPrev(); paintOpts(); return; }
     if(b=t.closest('[data-inall]')){ touched(); cur.holes=b.dataset.inall==='clear'?'all':false; cur.spots=[]; cur.miss=false; recompute(true); return; }
     if(t.id==='taPrev'&&cur&&!cur.picking&&cur.mode!=='keep'&&!cur.busy&&cur.info&&((cur.info.inside||0)+(cur.info.cleared||0))){ tapInside(e,t); return; }
@@ -507,14 +543,14 @@ async function open(o){
   const onPaste=e=>{ if(!d.isConnected||adding&&A.querySelector('#taAN')||cur&&cur.edit) return; const fs=[...(e.clipboardData&&e.clipboardData.files||[])].filter(f=>/^image\//.test(f.type)); if(fs.length&&(status==='ok'||status==='empty')){ e.preventDefault(); startFiles(fs); } };
   document.addEventListener('paste',onPaste);
   /* 3.24.0: drop pictures on the library (a computer) to add them, like paste; a dropped file never opens in the browser instead */
-  const dropOK=()=>(status==='ok'||status==='empty')&&!(cur&&(cur.edit||cur.touching));
+  const dropOK=()=>(status==='ok'||status==='empty')&&!(cur&&(cur.edit||cur.touching||cur.cropping));
   const hasFiles=e=>!!(e.dataTransfer&&[...(e.dataTransfer.types||[])].includes('Files'));
   let dragN=0; const dragOff=()=>{ dragN=0; d.classList.remove('ta-dragging'); };
   d.addEventListener('dragenter',e=>{ if(!hasFiles(e)) return; e.preventDefault(); dragN++; if(dropOK()) d.classList.add('ta-dragging'); });
   d.addEventListener('dragover',e=>{ if(!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect=dropOK()?'copy':'none'; });
   d.addEventListener('dragleave',e=>{ if(!hasFiles(e)) return; if(--dragN<=0) dragOff(); });
   d.addEventListener('drop',e=>{ if(!hasFiles(e)) return; e.preventDefault(); dragOff(); if(dropOK()) startFiles(e.dataTransfer.files); });
-  d.addEventListener('cancel',e=>{ if(cur&&cur.touching){ e.preventDefault(); cur.touching.close(true); return; } if(!A.hidden){ e.preventDefault(); closeAdd(); return; } if(chosen){ e.preventDefault(); endSel(); } });
+  d.addEventListener('cancel',e=>{ if(cur&&cur.cropping){ e.preventDefault(); cur.cropping.close(true); return; } if(cur&&cur.touching){ e.preventDefault(); cur.touching.close(true); return; } if(!A.hidden){ e.preventDefault(); closeAdd(); return; } if(chosen){ e.preventDefault(); endSel(); } });
   d.addEventListener('close',()=>{ dropSel(); document.removeEventListener('paste',onPaste); if(io) io.disconnect(); clearTimeout(recomputeT); clearTimeout(hold); if(o.onClose) o.onClose(); });
   paint(); load();
   return d;

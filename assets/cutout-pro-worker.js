@@ -292,7 +292,7 @@ function logo(bmp,o,id){ const T0=performance.now(),tm=[],lap=n=>tm.push(n+':'+M
   const band=morph(gs,W,H,2,true); lap('band');
   /* 3.20.0 soft zone: only pixels reached from the removed ground by SMOOTH steps (a soft shadow, a faint glow, a fading rim)
      may turn see-through. A hard edge stops it, so light or grey parts of the picture itself stay solid and untouched. */
-  const bg=[0,0,0], soft=new Uint8Array(n), sa=new Float32Array(n), keepShadow=o.shadow!==false, LONG=Math.max(W,H);
+  const bg=[0,0,0], soft=new Uint8Array(n), sa=new Float32Array(n), keepShadow=o.shadow!==false, LONG=Math.max(W,H); let shadowReal=0;
   const RS=Math.max(8,Math.round(.04*LONG)), RF=2, slope=.025, G0=Math.max(6,Math.round(.006*LONG)), gmin=Math.max(.003,.6*noise), tau=.05;
   /* Dg = px to the removed ground; s1 = d blurred 3x3 (its slope tells a soft gradient from a flat plateau) */
   const Dg=chamfer(gs,1,W,H), s1=new Float32Array(n), tb=new Float32Array(n); box(d,s1,tb,W,H,1);
@@ -310,7 +310,9 @@ function logo(bmp,o,id){ const T0=performance.now(),tm=[],lap=n=>tm.push(n+':'+M
         if(Math.abs(d[j]-d[p])>tau) return; }
       soft[j]=1; sa[j]=s; dist[j]=dp+1; q[qt++]=j; };
     for(let p=0;p<n;p++){ if(!gs[p]) continue; const x=p%W,y=(p/W)|0; if(x>0) tryIn(p,p-1,0); if(x<W-1) tryIn(p,p+1,0); if(y>0) tryIn(p,p-W,0); if(y<H-1) tryIn(p,p+W,0); }
-    while(qh<qt){ const p=q[qh++],dp=dist[p]; const x=p%W,y=(p/W)|0; if(x>0) tryIn(p,p-1,dp); if(x<W-1) tryIn(p,p+1,dp); if(y>0) tryIn(p,p-W,dp); if(y<H-1) tryIn(p,p+W,dp); } }
+    while(qh<qt){ const p=q[qh++],dp=dist[p]; const x=p%W,y=(p/W)|0; if(x>0) tryIn(p,p-1,dp); if(x<W-1) tryIn(p,p+1,dp); if(y>0) tryIn(p,p-W,dp); if(y<H-1) tryIn(p,p+W,dp); }
+    /* 3.29.0: a shadow worth a switch reaches past the faint edge ring (RF px); a big flat logo's smooth edge alone is not one */
+    for(let i=0;i<n;i++) if(soft[i]&&dist[i]>RF) shadowReal++; }
   lap('soft');
   /* strongest-ink neighbour (5x5) for the foreground colour reference */
   post(id,{progress:'Cleaning the edges…'});
@@ -345,7 +347,7 @@ function logo(bmp,o,id){ const T0=performance.now(),tm=[],lap=n=>tm.push(n+':'+M
   lap('alpha');
   let insideN=0,clearedN=0; for(let g=1;g<=gr.n;g++) if(!touch[g]&&gr.area[g]>pin){ if(clear[g]) clearedN++; else insideN++; }
   for(let k=1;k<=inner.n;k++){ if(innerClear[k]) clearedN++; else insideN++; }
-  return {w:W,h:H,buf:out.buffer,info:{tm:tm.join(' '),lo,kmin,noise,holes:gr.n,inside:insideN,cleared:clearedN,gaps:inner.n,spots:spotHit,shadow:shadowN,pins,...(dbg?{dbg:Array.from(dbg),dd:Array.from(d,v=>Math.round(v*1000))}:{})}};
+  return {w:W,h:H,buf:out.buffer,info:{tm:tm.join(' '),lo,kmin,noise,holes:gr.n,inside:insideN,cleared:clearedN,gaps:inner.n,spots:spotHit,shadow:shadowReal,pins,...(dbg?{dbg:Array.from(dbg),dd:Array.from(d,v=>Math.round(v*1000))}:{})}};
 }
 
 /* ---------- photo mode ---------- */

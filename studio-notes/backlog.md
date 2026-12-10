@@ -181,3 +181,4 @@ _Video editor follow-ups (30 Oct 2026): the owner saw a blank white preview on t
 
 | 125 | Pick several team assets into a design at once (Select in the library from a design → "Add 3 to the design", placed side by side) | 3 | 3 | 2 | 2 | 6 | 3.28.0 made Select move and remove; from a design it still places one at a time. Needs a layout for several new layers (a row, each ≤ 40% wide). |
 | 126 | "Already in the library?" for the Edit picture flow and for shared pictures from another phone (the fingerprint cache is per device; a shared fingerprint column would make the first check instant) | 2 | 2 | 1 | 2 | 3 | A column needs a migration and the owner's OK; today missing fingerprints come from at most 24 previews of the same shape. |
+| 127 | Crop: fixed shapes (square, 4:5, 9:16) and a small straighten angle for photos taken at a slant | 2 | 3 | 2 | 2 | 5 | 3.29.0 crops freely and turns in quarter turns; a slanted logo photo still needs a straighten |
