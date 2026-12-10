@@ -13,6 +13,23 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 3.24.0 · 10 Dec 2026
+Send a picture to Team assets from your gallery or a chat, or drop it in on a computer.
+
+### Share a picture to Team assets
+type: feature
+![before](assets/whatsnew/3.24.0-share-before.jpg)
+![after](assets/whatsnew/3.24.0-share-after.jpg)
+Got a partner's logo in a chat? On Android, with Studio installed, share the picture to **Studio** and pick **Team assets** under the photo tools. The background remover opens on it straight away, so it takes one choice instead of saving the picture, opening Team assets and finding it again. If you close it without adding, the picture waits on Home as **Your photo is in** until you use it. Several pictures at once are added one after another.
+
+### Drop pictures on Team assets
+type: feature
+On a computer, drag pictures from a folder onto Team assets to add them, the same as **Add** or paste. A dashed frame shows where to let go, and a dropped file never opens in the browser by mistake.
+
+### Names that mean something
+type: improve
+A picture straight from the camera or a chat (IMG_2041, IMG-20261210-WA0003, Screenshot 2026-12-10) no longer gets that as its name: **Details** starts empty and asks for one, so the team can find it by searching. A name you type is kept if you go Back to the background step.
+
 ## 3.23.0 · 10 Dec 2026
 Change a team asset's cut-out any time, from its original picture.
 

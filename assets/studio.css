@@ -888,6 +888,7 @@ body.us-open .fab{display:none}
 .fi-tag{font:600 11px/1 var(--sans);font-style:normal;vertical-align:2px;margin-inline-start:6px;padding:3px 7px;border-radius:var(--r-pill);background:color-mix(in srgb,var(--accent) 14%,var(--surface));color:var(--accent)}
 button.fab-item{border:0;background:none;font:inherit;text-align:start;width:100%}
 .dlg.share-dlg:focus{outline:none}
+.share-menu{max-height:calc(100dvh - 160px - var(--safe-b) - var(--safe-t));overflow-y:auto;overscroll-behavior:contain}   /* 3.24.0: six choices still fit a 640px phone (it scrolls inside) */
 .share-head{display:flex;align-items:center;gap:12px;padding:8px 10px 10px}
 .share-pics{display:flex;flex:none}
 .share-pics img{width:46px;height:58px;object-fit:cover;border-radius:12px;border:2px solid var(--raised);box-shadow:var(--shadow-1);transform:rotate(calc((var(--i) - 1) * 4deg))}

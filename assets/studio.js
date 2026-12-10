@@ -13,7 +13,7 @@ const PHOTO_MAX_PX=12e6; // a photo is kept at full quality up to 12 megapixels 
 const LS_OK=(()=>{ try{ return 'letterSpacing' in document.createElement('canvas').getContext('2d'); }catch(_){ return false; } })();
 const PIN=new Path2D("M128 16a88.1 88.1 0 0 0-88 88c0 75.3 80 132.17 83.41 134.55a8 8 0 0 0 9.18 0C136 236.17 216 179.3 216 104a88.1 88.1 0 0 0-88-88Zm0 56a32 32 0 1 1-32 32a32 32 0 0 1 32-32Z");
 /* Studio's version: semantic (fix = 0.1.1, feature = 0.2.0). The What's New page (whats-new.html) shows the notes from studio-notes/changelog.md. */
-const VERSION='3.23.0';
+const VERSION='3.24.0';
 const ROOT=(document.currentScript&&document.currentScript.src)?document.currentScript.src.replace(/assets\/studio\.js.*$/,''):'../';
 const BRANDS={};
 /* installable app: the service worker caches the app shell (never Supabase calls) */
@@ -3158,7 +3158,7 @@ async function home(){
     if(!fs.length){ hubToast('That photo did not come through. Share it again, or tap + to pick it.'); return; }
     const q=quickTools().filter(([,t])=>t.qi), urls=fs.slice(0,4).map(f=>{ try{ return URL.createObjectURL(f); }catch(_){ return ''; } });   // the five photo tools; Offer's, New place's and Cinematic's cameras are in All tools
     const many=fs.length>1, use=t=>!many?t.quick:t.multi?'Uses '+(fs.length>(t.max||9)?'the first ':'all ')+Math.min(fs.length,t.max||9)+' photos':t.queue?'A story from each, '+Math.min(fs.length,QUEUE_MAX)+' in a row':'Uses the first photo';
-    const d=dialog(`<div class="fab-menu share-menu"><div class="share-head"><span class="share-pics" aria-hidden="true">${urls.map((u,i)=>u?`<img alt="" src="${u}" style="--i:${i}" onerror="this.remove()">`:'').join('')}</span><span class="fi-txt"><b id="shareH">${many?fs.length+' photos are in':'Your photo is in'}</b><span>Pick what to make</span></span></div>${q.map(([id,t],i)=>`<button type="button" class="fab-item" data-share="${id}" style="--i:${q.length-i}"><span class="fi-ic">${ICON[t.icon]||ICON.camera}</span><span class="fi-txt"><b>${esc(t.title)}${lastTag(id)}</b><span>${esc(use(t))}</span></span></button>`).join('')}</div><button type="button" class="fab fab-x" aria-label="Close">${ICON.plus}</button>`,'fab-dlg share-dlg');
+    const d=dialog(`<div class="fab-menu share-menu"><div class="share-head"><span class="share-pics" aria-hidden="true">${urls.map((u,i)=>u?`<img alt="" src="${u}" style="--i:${i}" onerror="this.remove()">`:'').join('')}</span><span class="fi-txt"><b id="shareH">${many?fs.length+' photos are in':'Your photo is in'}</b><span>Pick what to make</span></span></div>${q.map(([id,t],i)=>`<button type="button" class="fab-item" data-share="${id}" style="--i:${q.length-i}"><span class="fi-ic">${ICON[t.icon]||ICON.camera}</span><span class="fi-txt"><b>${esc(t.title)}${lastTag(id)}</b><span>${esc(use(t))}</span></span></button>`).join('')}<span class="fab-sep" aria-hidden="true"></span><button type="button" class="fab-item" data-share-asset style="--i:0"><span class="fi-ic">${ICON.photo}</span><span class="fi-txt"><b>Team assets</b><span>${many?'Logos or cut-outs for the team':'A logo or cut-out for the team'}</span></span></button></div><button type="button" class="fab fab-x" aria-label="Close">${ICON.plus}</button>`,'fab-dlg share-dlg');
     d.setAttribute('aria-labelledby','shareH'); d.tabIndex=-1; d.focus(); haptic('tick');   // no focus ring on the first choice
     d.querySelector('.fab-x').onclick=()=>d.close();
     let picked=false;   // closed without a choice: the photo waits on Home as "Your photo is in" (1.48.0: before, only after a reload)
@@ -3169,6 +3169,12 @@ async function home(){
       if(ok===null&&!(await idb.get(quickKey(B.id,id)))){ b.classList.remove('busy'); picked=false; hubToast('That photo could not be opened here. Open the tool and add it there.'); return; }
       idb.del('studio:shared'); store('studio:lastQuick',id);
       location.href=toolPage(id)+'?quick=1'; });
+    /* 3.24.0: or keep it for the team: the library opens straight on the add flow; the photo is used up only once something
+       was added, so closing the library without adding brings back the "Your photo is in" row */
+    d.querySelector('[data-share-asset]').addEventListener('click',async()=>{ picked=true; d.close(); let n=0;
+      try{ (await lazy('teamassets',{css:1,global:'StudioTeamAssets'})).open({brand:B.id,mode:'manage',files:fs,
+        onAdded:r=>{ n+=r.length; idb.del('studio:shared'); },onClose:()=>{ if(!n) sharedWaiting(); }}); }
+      catch(_){ sharedWaiting(); hubToast('Team assets did not open. Check your connection.'); } });
   }
   { const sh=new URLSearchParams(location.search).get('shared'); if(sh!==null) openShared(+sh||0); else sharedWaiting(); }
   /* a shared photo whose pick-a-tool sheet was closed without a choice stays in IndexedDB: Home offers it again (1.3.0) */

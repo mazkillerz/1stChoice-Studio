@@ -45,7 +45,7 @@ const MAP=[
   /* 2.11.0 reminders */
   [/assets\/remind\.js|assets\/studio\.js|sw\.js/,['reminders','offline-tools']],
   /* round 3 (2.3.0) */
-  [/assets\/teamassets\.|assets\/cutout-pro/,['teamassets','teamassets-edit','cutout-pro','cutout-pick','cutout-touch']],[/assets\/cutout-touch\.|tests\/cutout-touch/,['cutout-touch','teamassets','teamassets-edit']],[/tests\/teamassets-edit|team_assets|lab\/board\.js/,['teamassets-edit','board-assets']],[/tests\/fixtures\/cutout\/|tests\/cutout-pick/,['cutout-pick','cutout-pro']],[/assets\/ideas\./,['ideas','idea-pickday','ideas-thread','ideas-unread','voiceplay','r6-ideas','idea-make']],[/assets\/kpis\./,['kpis','kpi-pace','plantabs','instantplan']],[/assets\/cloud\.js|tests\/fakecloud\.js/,['teamassets','saveflow','idea-make','cloud-urlcache']],
+  [/assets\/teamassets\.|assets\/cutout-pro/,['teamassets','teamassets-edit','share-assets','cutout-pro','cutout-pick','cutout-touch']],[/assets\/cutout-touch\.|tests\/cutout-touch/,['cutout-touch','teamassets','teamassets-edit']],[/tests\/teamassets-edit|team_assets|lab\/board\.js/,['teamassets-edit','board-assets']],[/tests\/fixtures\/cutout\/|tests\/cutout-pick/,['cutout-pick','cutout-pro']],[/assets\/ideas\./,['ideas','idea-pickday','ideas-thread','ideas-unread','voiceplay','r6-ideas','idea-make']],[/assets\/kpis\./,['kpis','kpi-pace','plantabs','instantplan']],[/assets\/cloud\.js|tests\/fakecloud\.js/,['teamassets','saveflow','idea-make','cloud-urlcache']],
   [/tools\/create\.js|tools\/video\.js|tools\/video-ui\.js|lab\/board-ui\.js|assets\/search\.js|assets\/welcome\.js/,['nav','saveflow']],[/tools\/video\.css/,['create-handles','video-misc']],
   /* mega round, Wave 2-3 (1.55.0) */
   [/assets\/cutout|assets\/vendor\/cutout/,['cutout']],
@@ -73,7 +73,7 @@ const MAP=[
   [/assets\/search\./,['search','polish71-search','create-search','tplteam','select-swipe','search-recent']],[/tools\/video-tl\.|tools\/video\.css/,['video-tip']],
   [/^tests\/goldens\//,['goldens']],[/tools\/create|^templates\//,['goldens','nd-templates','text-fill','create','create-search','tplfav','create-stickers','tplteam','create-render','create-fit','create-fixes']],
   [/changelog\.md|whatsnew/,['whatsnew','r6-whatsnew']],
-  [/sw\.js|manifest/,['share','offline-tools']],
+  [/sw\.js|manifest/,['share','share-assets','offline-tools']],
   [/assets\/studio\.css/,['contrast','polish71-saved','polish71-bar','waiting-tag','simplify45','toolfix43']],[/\.css$/,['simplify45']],
   [/^lab\//,['lab','lab-pro','board-penpot','board-flex','board-stickers','board-touch','board-assets','board-flexwrap','board-laysearch']],
   [/assets\/templates\.|brands\//,['templates','postpresets','tplfav','reels-hub','feedlayouts','tpl-peek']],
@@ -108,7 +108,7 @@ if(names[0]==='--all'){ const sk=[...SKIP,...TWINS];
   names=fs.readdirSync(new URL('.',import.meta.url)).filter(f=>/\.mjs$/.test(f)&&!f.startsWith('_')).map(f=>f.slice(0,-4)).filter(n=>!sk.includes(n)).sort();
   names.forEach(n=>why[n]='all'); }
 const TOOL_SUITES=['save-ios','draft-broken','nav','idea-draft','igframe','simplify250','simplify255','simplify270','simplify275','autolight','hl-profile','hl-names','saveflow','teamassets','rules','captions','components','full','v5','polish','queue','queue-keep','queue-auto','copystyle','batch','home7-save','stickers','emoji-stickers','flip','simplify15','batch-saved','textstyles','brandkit','backgrounds','draft-pictures','simplify30','simplify40','font-ready','team-retry','toolfix43','drafts-queue','goldens','saved-versions','resave','tokens','lastlayout','pagedlayout'],
-      HUB_SUITES=['nav','idea-make','idea-draft','plantabs','search-plan','today-fresh','simplify215','ideas','ideas-unread','kpis','kpi-pace','calpick','calendar','calspeed','ideas-thread','post-now','feed','review','captions','phrasebook','packs','hub-offline','hub-fixes','drafts-queue','home7-hub','home7-saved','pins','pinorder','fresh','peek','select','extra','cardnames','search','queue-keep','alltools-cam','simplify','quickpages','waiting-tag','simplify15','tplfav','batch-saved','brandkit','draft-pictures','saved-find','saved-sections','search-recent','tpl-peek','reels-hub','simplify30','continue-clear','tplteam','simplify35','create-render','select-swipe','flags','who','reminders','brandpage'];
+      HUB_SUITES=['nav','share-assets','idea-make','idea-draft','plantabs','search-plan','today-fresh','simplify215','ideas','ideas-unread','kpis','kpi-pace','calpick','calendar','calspeed','ideas-thread','post-now','feed','review','captions','phrasebook','packs','hub-offline','hub-fixes','drafts-queue','home7-hub','home7-saved','pins','pinorder','fresh','peek','select','extra','cardnames','search','queue-keep','alltools-cam','simplify','quickpages','waiting-tag','simplify15','tplfav','batch-saved','brandkit','draft-pictures','saved-find','saved-sections','search-recent','tpl-peek','reels-hub','simplify30','continue-clear','tplteam','simplify35','create-render','select-swipe','flags','who','reminders','brandpage'];
 const sh=c=>execSync(c,{encoding:'utf8',stdio:['ignore','pipe','ignore']});
 const add=(set,list,r)=>expand(list).forEach(x=>{ if(!set.has(x)){ set.add(x); why[x]=r; } });
 /* the part of studio.js a set of changed lines falls in: tool(), home(), the VERSION line, or anything else */

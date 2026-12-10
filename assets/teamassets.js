@@ -19,6 +19,11 @@ const SORTS=[['new','Newest'],['name','Name A–Z'],['used','Most used on this d
 
 /* ---------- small helpers ---------- */
 const cleanName=f=>String(f||'').replace(/\.[a-z0-9]{2,5}$/i,'').replace(/[_\-.]+/g,' ').replace(/\s+/g,' ').trim().slice(0,60);
+/* 3.24.0: a camera or chat app's file name (IMG_2041, IMG-20261210-WA0003, Screenshot 2026-12-10 at 10.22, 1000012345) is no
+   name for the team's library: the Details step starts empty and asks for one instead */
+const CAMERA_NAME=/^(?:img|image|dsc|dscn|dcim|pxl|photo|picture|pic|screenshot|screen shot|whatsapp image|unnamed|download|mmexport|received|fb img|snapchat|telegram)?(?:\s*(?:\d+|\(\d+\)|wa\d+|at|am|pm))*\s*$/i;
+const autoName=f=>{ const n=cleanName(f); return CAMERA_NAME.test(n)?'':n; };
+const fine=()=>{ try{ return matchMedia('(pointer:fine)').matches; }catch(_){ return false; } };
 const cleanTags=a=>{ const seen=new Set(), out=[]; (a||[]).forEach(t=>{ t=String(t||'').replace(/\s+/g,' ').trim().slice(0,30); const k=nrm(t); if(t&&!seen.has(k)){ seen.add(k); out.push(t); } }); return out.slice(0,12); };
 const toBlob=(c,type,q)=>new Promise(r=>c.toBlob(r,type||'image/png',q));
 function scaled(src,long){ const w=src.naturalWidth||src.width, h=src.naturalHeight||src.height, k=Math.min(1,long/Math.max(w,h));
@@ -95,6 +100,7 @@ async function open(o){
   o=o||{}; const Lab=L(), brandObj=Lab.brand&&Lab.brand(), brand=o.brand||(brandObj&&brandObj.id)||'brand', mode=o.mode==='pick'?'pick':'manage';
   const dlg=Lab.dialog||(h=>{ const d=document.createElement('dialog'); d.className='dlg'; d.innerHTML=h; document.body.appendChild(d); d.showModal(); return d; });
   let rows=[], status='loading', q='', folder='', sort=ls('studio:ta:sort')||'new', selected=null, C=null, urls={}, busyAdd=false;
+  let pend=o.files&&o.files.length?[...o.files]:null;   /* 3.24.0: pictures handed over (shared from another app): the add flow starts once the library is in */
   if(!SORTS.some(s=>s[0]===sort)) sort='new';
   const d=dlg(`<div class="ta-wrap">
     <div class="ta-top"><div class="ta-bar"><button type="button" class="ta-x" data-back aria-label="Back">${ic('back')}</button><h3 id="taTitle">Team assets</h3><button type="button" class="btn slim ta-addbtn" data-add>${ic('plus')}<span>Add</span></button></div>
@@ -102,7 +108,8 @@ async function open(o){
       <div class="ta-filters"><div class="chips ta-chips" id="taChips" role="group" aria-label="Folder"></div><button type="button" class="link ta-sort" data-sort aria-haspopup="dialog">${ic('sort')}<span id="taSortL">Newest</span></button></div></div>
     <div class="ta-body" id="taBody" aria-live="polite"></div>
     <input type="file" id="taFile" accept="image/*" multiple hidden>
-    <div class="ta-add" id="taAdd" hidden></div></div>`,'ta-dlg ta-full');
+    <div class="ta-add" id="taAdd" hidden></div>
+    <div class="ta-drop" aria-hidden="true"><span class="ta-drop-in">${ic('plus')}<b>Drop to add for the team</b></span></div></div>`,'ta-dlg ta-full');
   d.setAttribute('aria-labelledby','taTitle'); const $=s=>d.querySelector(s);
   const toast=m=>{ const t=document.createElement('div'); t.className='ta-toast'; t.setAttribute('role','status'); t.textContent=m; $('.ta-wrap').appendChild(t); setTimeout(()=>t.remove(),3800); };
 
@@ -128,10 +135,10 @@ async function open(o){
     const body=$('#taBody'); const live=status==='ok';
     $('.ta-addbtn').hidden=!live;   /* r6: an empty library has one Add (in the note), not two */ $('.ta-search').hidden=!live; $('.ta-filters').hidden=!live;
     if(status==='loading'){ body.innerHTML='<div class="ta-grid ta-skel" aria-label="Loading">'+'<div class="ta-sk"></div>'.repeat(9)+'</div>'; return; }
-    if(status==='signedout'){ body.innerHTML=msg('user','Sign in to see the team’s assets','Everything the team adds is shared here.','<button type="button" class="btn slim" data-signin>Sign in</button>'); return; }
+    if(status==='signedout'){ body.innerHTML=pend?msg('user','Sign in to add it for the team','Your picture waits here until you sign in.','<button type="button" class="btn slim" data-signin>Sign in</button>'):msg('user','Sign in to see the team’s assets','Everything the team adds is shared here.','<button type="button" class="btn slim" data-signin>Sign in</button>'); return; }
     if(status==='off'){ body.innerHTML=msg('lab','Team assets are switched on by the owner once','Ask them to approve it. Nothing is lost, and the brand assets keep working.'); return; }
     if(status==='offline'){ body.innerHTML=msg('clock','No connection','Team assets need the internet to load.','<button type="button" class="btn slim" data-retry>Try again</button>'); return; }
-    if(status==='empty'){ body.innerHTML=msg('photo','No team assets yet','Add a logo or a cut-out and everyone on the team can use it.','<button type="button" class="btn slim" data-add>'+ic('plus')+'<span>Add</span></button>'); return; }
+    if(status==='empty'){ body.innerHTML=msg('photo','No team assets yet','Add a logo or a cut-out and everyone on the team can use it.'+(fine()?' You can also drop or paste pictures here.':''),'<button type="button" class="btn slim" data-add>'+ic('plus')+'<span>Add</span></button>'); return; }
     paintChips(); const list=shown();
     if(!list.length){ body.innerHTML=`<p class="small ta-none">No assets match. Clear the search or pick All.</p>`; return; }
     body.innerHTML='<div class="ta-grid">'+list.map(r=>`<div class="ta-tile${selected===r.id?' sel':''}" data-id="${esc(r.id)}"><button type="button" class="ta-pic" data-tile="${esc(r.id)}" aria-label="${esc((mode==='pick'?'Use ':'Details for ')+r.name)}"><img alt="" decoding="async" data-path="${esc(r.prev_path||r.path)}"${urls[r.prev_path||r.path]?` src="${esc(urls[r.prev_path||r.path])}"`:''}></button><span class="ta-cap"><span class="ta-capt"><b class="ta-nm" dir="auto">${esc(r.name)}</b><small class="ta-tg" dir="auto">${esc((r.tags||[]).join(' · '))||'&nbsp;'}</small></span><button type="button" class="ta-more" data-more="${esc(r.id)}" aria-label="Options for ${esc(r.name)}">${ic('more')}</button></span></div>`).join('')+'</div>';
@@ -143,6 +150,7 @@ async function open(o){
       if(!(await C.session())||!(await R.call(C))){ status='signedout'; paint(); return; }
       if(!(await C.teamAssetsReady())){ status='off'; paint(); return; }
       rows=await C.teamAssets(brand); status=rows.length?'ok':'empty'; paint();
+      if(pend){ const f=pend; pend=null; startFiles(f); }
     }catch(e){ status=(C&&C.netErr&&C.netErr(e))||/network|fetch|abort|timeout|offline/i.test(String(e&&e.message))?'offline':'offline'; paint(); }
   }
 
@@ -193,7 +201,7 @@ async function open(o){
   function paintAddHead(){ const t=A.querySelector('.ta-add-count'); if(t) t.textContent=qTotal>1?(qi+1)+' of '+qTotal:''; }
   async function nextItem(){
     if(qi>=queue.length){ finishAll(); return; }
-    const f=queue[qi]; cur=newCur({file:f,name:cleanName(f.name)});
+    const f=queue[qi]; cur=newCur({file:f,name:autoName(f.name)});
     A.innerHTML=`<div class="ta-add-in"><div class="ta-bar"><button type="button" class="ta-x" data-addback aria-label="Close">${ic('close')}</button><h3 id="taAH">Add asset</h3><span class="small ta-add-count"></span></div><div class="ta-add-body"><div class="ta-stage"><p class="small">Opening picture…</p></div></div></div>`;
     paintAddHead();
     try{
@@ -288,13 +296,14 @@ async function open(o){
   function detailsStep(){
     const c=cur, last=ls('studio:ta:folder')||'', def=c.fresh==='logo'&&c.mode==='logo'?'Logos':(last||''), fs=folders(); if(def&&!fs.includes(def)) fs.push(def);
     A.querySelector('.ta-add-in').innerHTML=`<div class="ta-bar"><button type="button" class="ta-x" data-stepback aria-label="Back">${ic('back')}</button><h3 id="taAH">Details</h3><span class="small ta-add-count"></span></div>
-      <div class="ta-add-body"><div class="ta-edit-top"><span class="ta-thumb big"><canvas id="taThumb"></canvas></span><div class="field"><label class="lbl" for="taAN">Name</label><input type="text" id="taAN" dir="auto" maxlength="60" required autocomplete="off" value="${esc(c.name)}"></div></div>
+      <div class="ta-add-body"><div class="ta-edit-top"><span class="ta-thumb big"><canvas id="taThumb"></canvas></span><div class="field"><label class="lbl" for="taAN">Name</label><input type="text" id="taAN" dir="auto" maxlength="60" required autocomplete="off" placeholder="Give it a name" value="${esc(c.name)}"></div></div>
       <div class="field"><span class="lbl">Folder</span><div id="taAF"></div></div>
       <div class="field"><span class="lbl">Tags <span class="lbl-opt">optional</span></span><div id="taAT"></div></div>
       <p class="small ta-prog" id="taProg" role="status" aria-live="polite"></p></div>
       <div class="ta-add-foot"><button type="button" class="link" data-addback>Cancel</button><button type="button" class="btn slim" id="taGo">Add for the team</button></div>`;
     paintAddHead(); const cv=A.querySelector('#taThumb'), r=c.result, k=Math.min(1,160/Math.max(r.width,r.height)); cv.width=Math.round(r.width*k)||1; cv.height=Math.round(r.height*k)||1; cv.getContext('2d').drawImage(r,0,0,cv.width,cv.height);
     c.fp=folderPicker(A.querySelector('#taAF'),fs,def); c.tg=tagEditor(A.querySelector('#taAT'),[],allTags());
+    if(!c.name){ const n=A.querySelector('#taAN'); if(n) setTimeout(()=>{ if(n.isConnected&&!n.value) n.focus({preventScroll:true}); },80); }   /* a camera name (IMG_2041) was not kept: name it first */
   }
   async function upload(){
     const c=cur, name=A.querySelector('#taAN').value.replace(/\s+/g,' ').trim(), go=A.querySelector('#taGo'), pr=A.querySelector('#taProg');
@@ -358,6 +367,7 @@ async function open(o){
   }
   function finishAll(){
     const last=added[added.length-1];
+    if(added.length&&o.onAdded){ try{ o.onAdded(added.slice()); }catch(_){} }
     if(mode==='pick'&&last){ adding=true; A.querySelector('.ta-add-in').innerHTML=`<div class="ta-bar"><span style="width:44px"></span><h3 id="taAH">Added</h3><span style="width:44px"></span></div><div class="ta-add-body ta-done"><div class="ta-thumb big"><img alt="" src="${esc(urls[last.prev_path||last.path]||'')}"></div><b dir="auto">${esc(last.name)}</b><p class="small">${added.length>1?added.length+' assets are now':'It is now'} in the team library.</p></div><div class="ta-add-foot"><button type="button" class="link" data-addback>Back to library</button><button type="button" class="btn slim" data-usenow>Use it now</button></div>`; A.hidden=false; return; }
     closeAdd(); if(added.length) toast(added.length>1?added.length+' assets added for the team.':'Added for the team.');
   }
@@ -388,10 +398,11 @@ async function open(o){
     if(b=t.closest('[data-unpick]')){ touched(); cur.picks.splice(+b.dataset.unpick,1); paintOpts(); recompute(true); return; }
     if(t.id==='taPrev'&&cur&&cur.picking&&cur.mode==='logo'){ if(cur.picks.length>=3){ const h=A.querySelector('#taPickHint'); if(h) h.textContent=pickHint(); return; }
       const r=t.getBoundingClientRect(), q=pickAt(cur,(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height); if(q){ touched(); cur.picks.push(q); paintOpts(); const sw=A.querySelector('#taSw'); if(sw&&sw.scrollIntoView) sw.scrollIntoView({block:'nearest'}); recompute(true); } return; }
-    if(t.closest('#taNext')){ if(cur.edit){ saveEdit(); return; } if(!cur.busy&&cur.result){ if(cur.picking){ cur.picking=false; applyResult(); } cur.name=cur.name||cleanName(cur.file.name); detailsStep(); } return; }
+    if(t.closest('#taNext')){ if(cur.edit){ saveEdit(); return; } if(!cur.busy&&cur.result){ if(cur.picking){ cur.picking=false; applyResult(); } detailsStep(); } return; }
     if(t.closest('#taGo')){ upload(); return; } });
   d.addEventListener('input',e=>{ const t=e.target;
     if(t.id==='taQ'){ q=t.value; paint(); }
+    else if(t.id==='taAN'&&cur){ cur.name=t.value; }
     else if(t.id==='taTol'){ touched(); cur.tol=+t.value; recompute(false); } });
   d.addEventListener('change',e=>{ if(e.target.id==='taShadow'){ touched(); cur.shadow=e.target.checked; recompute(true); } else if(e.target.id==='taFile') startFiles(e.target.files); });
   /* press and hold a tile opens its details (pick mode: a tap picks) */
@@ -400,6 +411,14 @@ async function open(o){
   d.addEventListener('click',e=>{ if(held&&e.target.closest('[data-tile]')){ held=false; e.stopImmediatePropagation(); e.preventDefault(); } },true);
   const onPaste=e=>{ if(!d.isConnected||adding&&A.querySelector('#taAN')||cur&&cur.edit) return; const fs=[...(e.clipboardData&&e.clipboardData.files||[])].filter(f=>/^image\//.test(f.type)); if(fs.length&&(status==='ok'||status==='empty')){ e.preventDefault(); startFiles(fs); } };
   document.addEventListener('paste',onPaste);
+  /* 3.24.0: drop pictures on the library (a computer) to add them, like paste; a dropped file never opens in the browser instead */
+  const dropOK=()=>(status==='ok'||status==='empty')&&!(cur&&(cur.edit||cur.touching));
+  const hasFiles=e=>!!(e.dataTransfer&&[...(e.dataTransfer.types||[])].includes('Files'));
+  let dragN=0; const dragOff=()=>{ dragN=0; d.classList.remove('ta-dragging'); };
+  d.addEventListener('dragenter',e=>{ if(!hasFiles(e)) return; e.preventDefault(); dragN++; if(dropOK()) d.classList.add('ta-dragging'); });
+  d.addEventListener('dragover',e=>{ if(!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect=dropOK()?'copy':'none'; });
+  d.addEventListener('dragleave',e=>{ if(!hasFiles(e)) return; if(--dragN<=0) dragOff(); });
+  d.addEventListener('drop',e=>{ if(!hasFiles(e)) return; e.preventDefault(); dragOff(); if(dropOK()) startFiles(e.dataTransfer.files); });
   d.addEventListener('cancel',e=>{ if(cur&&cur.touching){ e.preventDefault(); cur.touching.close(true); return; } if(!A.hidden){ e.preventDefault(); closeAdd(); } });
   d.addEventListener('close',()=>{ document.removeEventListener('paste',onPaste); if(io) io.disconnect(); clearTimeout(recomputeT); clearTimeout(hold); if(o.onClose) o.onClose(); });
   paint(); load();

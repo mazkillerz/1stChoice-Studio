@@ -213,7 +213,7 @@ Test what changed, fully; test the core flows quickly; test everything only ever
 | Create (`tools/create*`, incl. team template stars, stickers and emoji in Create) | `create`, `text-fill`, `create-search`, `tplteam`, `create-stickers`, `create-render`, `create-fit`, `create-fixes` |
 | National Day / label reveal templates (brand `layout:'doc'` templates, `templateCats`, hidden assets) | `nd-templates` (previews: `node tests/tplthumbs.mjs <ids>`) |
 | What's New, changelog | `whatsnew` |
-| Share target, `sw.js`, manifest, the + menu, the shared-photo row on Home | `share` (runs with the service worker on), `peek`, `drafts-queue` |
+| Share target, `sw.js`, manifest, the + menu, the shared-photo row on Home (incl. its Team assets choice) | `share` (runs with the service worker on), `share-assets`, `peek`, `drafts-queue` |
 | Colours, tokens, type, Arabic text handling | `contrast`, `polish71-saved`, `polish71-bar`, `fresh` |
 | Board, lab (`lab/`), flex layout preview, Board stickers + text styles | `lab`, `lab-pro`, `board-penpot`, `board-flex`, `board-stickers`, `board-touch`, `board-laysearch` |
 | Templates library (`assets/templates.*`, brand `presets`, `?preset=`), previews, Create post templates, favourites / Recently used | `templates`, `postpresets`, `tplfav`, `taste` (regenerate previews: `node tests/tplthumbs.mjs [ids]`) |
@@ -237,7 +237,7 @@ Test what changed, fully; test the core flows quickly; test everything only ever
 | Create resize / import / motion (`tools/create-resize.js`, `create-import.js`, `create-motion.*`) | `create-resize`, `create-import`, `create-motion`, `create`, `create-render`, `goldens` |
 | Back / Done, sheets, dialogs, menus, views (`NAV`, `dialog()`, `openSheet`, overlays in Create / Video / Board) | `nav`, `smoke`, `full`, `select`, `search`, `calendar` |
 | Save sheet and where it goes (`#saveWhere`, collections, Create / Video save) | `resave`, `saveflow`, `smoke`, `quicksave`, `home7-save`, `simplify`, `team-retry`, `collections-save`, `saved-versions` |
-| Team assets, the asset remover, Touch up brush, Edit picture (`assets/teamassets.*`, `cutout-pro*`, `cutout-touch.*`, `team_assets`, `teamRef`) | `teamassets`, `teamassets-edit`, `cutout-pro`, `cutout-pick`, `cutout-touch`, `cloud-api`, `stickers`, `board-assets` |
+| Team assets, the asset remover, Touch up brush, Edit picture (`assets/teamassets.*`, `cutout-pro*`, `cutout-touch.*`, `team_assets`, `teamRef`) | `teamassets`, `teamassets-edit`, `share-assets`, `cutout-pro`, `cutout-pick`, `cutout-touch`, `cloud-api`, `stickers`, `board-assets` |
 | Post now, Feed, Reminders (`calendar.js` postNow, `feed.*`, `remind.js`, the sw.js notificationclick) | `post-now`, `feed`, `reminders`, `calendar`, `home7-hub`, `share` |
 | Saved words, Brand kit page (`recipeWords`, `findHit`, `brandkit.*`) | `saved-words`, `saved-find`, `search`, `brandpage`, `brandkit` |
 | Plan: Ideas, Goals, Add to calendar, design shape, Home's Plan row + placeholders, the tab glide (`assets/ideas.*`, `kpis.*`, `calendar.js` quick/pick, `planDesign`, `designs.format`, `calHome`, `planSwitch`) | `ideas`, `kpis`, `calpick`, `calendar`, `home7-saved`, `saveflow` |

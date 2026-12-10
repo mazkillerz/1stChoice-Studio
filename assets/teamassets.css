@@ -131,3 +131,8 @@
 @media (hover:hover){.ta-more:hover{background:var(--chip);color:var(--fg)}}
 .ta-nm{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;text-overflow:clip}
 /* /r6-saved */
+/* 3.24.0: drop pictures on the library (a computer) to add them */
+.ta-drop{display:none;position:absolute;inset:var(--sp-3);z-index:6;border:2px dashed var(--accent);border-radius:var(--r-xl);background:color-mix(in srgb,var(--bg) 84%,var(--accent));align-items:center;justify-content:center;pointer-events:none}
+.ta-dragging .ta-drop{display:flex}
+.ta-drop-in{display:flex;flex-direction:column;align-items:center;gap:var(--sp-2);color:var(--accent);font:600 var(--fs-l) var(--sans)}
+.ta-drop-in svg{width:36px;height:36px}
