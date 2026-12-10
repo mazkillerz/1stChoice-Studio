@@ -47,7 +47,11 @@ ok('keep the inside: the middle of the O stays solid by default, the outside is 
 await pg.screenshot({path:SHOTS+'/03-add-background-light.png'});
 await pg.tap('[data-g="black"]'); await pg.waitForTimeout(100);
 ok('the ground switch changes the preview ground',await pg.getAttribute('.ta-stage','data-ground')==='black');
-await pg.tap('[data-mode="keep"]'); await pg.waitForSelector('#taNext:not([disabled])'); await pg.tap('[data-mode="logo"]'); await pg.waitForSelector('#taNext:not([disabled])'); await pg.fill('#taTol','70'); await pg.waitForTimeout(500); await pg.waitForSelector('#taNext:not([disabled])');
+await pg.tap('[data-mode="keep"]'); await pg.waitForSelector('#taNext:not([disabled])'); await pg.tap('[data-mode="logo"]'); await pg.waitForSelector('#taNext:not([disabled])');
+/* 3.22.0: Photo has Strength too (it moves the edge); Strength starts in the middle again after a mode change */
+await pg.fill('#taTol','70'); await pg.waitForTimeout(300); await pg.waitForSelector('#taNext:not([disabled])'); await pg.tap('[data-mode="photo"]'); await pg.waitForSelector('#taNext:not([disabled])',{timeout:15000});
+ok('Photo shows Strength too, back in the middle after a mode change',await pg.isVisible('#taTol')&&await pg.inputValue('#taTol')==='50'&&/trims the edge/.test(await pg.textContent('#taOpts')));
+await pg.tap('[data-mode="logo"]'); await pg.waitForSelector('#taNext:not([disabled])'); await pg.fill('#taTol','70'); await pg.waitForTimeout(500); await pg.waitForSelector('#taNext:not([disabled])');
 const hint=()=>pg.textContent('#taInHint');
 await pg.tap('#taPrev'); await pg.waitForFunction(()=>/cleared/.test(document.querySelector('#taInHint')?.textContent||''),null,{timeout:8000}); await pg.waitForSelector('#taNext:not([disabled])');
 ok('a tap on the inside area clears it ("'+await hint()+'")',await prevA(.5,.5)===0&&/inside area is cleared/.test(await hint()));

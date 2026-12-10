@@ -13,6 +13,20 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 3.22.0 · 10 Dec 2026
+Cleaner edges on every cut-out, and Strength works on photos too.
+
+### Cleaner edges, no white rim
+type: improve
+![before](assets/whatsnew/3.22.0-edges-before.jpg)
+![after](assets/whatsnew/3.22.0-edges-after.jpg)
+A cut-out could keep a thin light rim or white specks along its edge, most visible on a dark design. The remover now cleans the edge itself: it reads the background right next to each edge, takes away what still belongs to it and keeps the colour of your picture. This works in **Logo** and **Photo**, with no new button.
+
+### Strength works for photos too
+type: improve
+![after](assets/whatsnew/3.22.0-photostrength-after.jpg)
+**Photo** now has the same **Strength** slider as Logo: more strength trims the edge closer to your product or person, less keeps a little more around it. Moving it, or tapping an inside area, now takes about a second instead of a few, because the outline found the first time is kept while you adjust. Strength starts in the middle again whenever you switch between Logo and Photo.
+
 ## 3.21.0 · 10 Dec 2026
 Fix any cut-out by hand with a brush.
 

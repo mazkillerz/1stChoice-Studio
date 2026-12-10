@@ -160,7 +160,7 @@ async function open(o){
   function paintAddHead(){ const t=A.querySelector('.ta-add-count'); if(t) t.textContent=qTotal>1?(qi+1)+' of '+qTotal:''; }
   async function nextItem(){
     if(qi>=queue.length){ finishAll(); return; }
-    const f=queue[qi]; cur={file:f,name:cleanName(f.name),mode:'keep',tol:50,holes:false,spots:[],shadow:true,info:null,miss:false,strokes:[],picks:[],picking:false,raw:null,src:null,full:null,result:null,token:0,analysis:null,busy:true,ground:'checker'};
+    const f=queue[qi]; cur={file:f,key:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),name:cleanName(f.name),mode:'keep',tol:50,holes:false,spots:[],shadow:true,info:null,miss:false,strokes:[],picks:[],picking:false,raw:null,src:null,full:null,result:null,token:0,analysis:null,busy:true,ground:'checker'};
     A.innerHTML=`<div class="ta-add-in"><div class="ta-bar"><button type="button" class="ta-x" data-addback aria-label="Close">${ic('close')}</button><h3 id="taAH">Add asset</h3><span class="small ta-add-count"></span></div><div class="ta-add-body"><div class="ta-stage"><p class="small">Opening picture…</p></div></div></div>`;
     paintAddHead();
     try{
@@ -196,7 +196,9 @@ async function open(o){
       <p class="small ta-pickhint" id="taPickHint" aria-live="polite">${esc(pickHint())}</p>
       <div class="ta-swrow" id="taSw">${c.picks.map((q,i)=>`<span class="ta-swatch"><i style="background:rgb(${q.rgb.join(',')})"></i><button type="button" data-unpick="${i}" aria-label="Remove this colour">${ic('close')}</button></span>`).join('')}</div>
       <label class="ta-row ta-sw" id="taShRow" hidden><span>Keep the soft shadow<small class="small">It stays see-through under the picture</small></span><input type="checkbox" class="switch" id="taShadow" role="switch" ${c.shadow?'checked':''}></label>`
-      :c.mode==='photo'?'<div class="ta-inrow" id="taIn" hidden></div><p class="small">Best for a product or a person on a busy background.</p>':'<p class="small">The picture is added exactly as it is.</p>';
+      :c.mode==='photo'?`<div class="ta-inrow" id="taIn" hidden></div>
+      <label class="ta-row"><span class="lbl">Strength</span><input type="range" id="taTol" min="0" max="100" step="1" value="${c.tol}" aria-label="Strength"></label>
+      <p class="small">Best for a product or a person on a busy background. More strength trims the edge closer.</p>`:'<p class="small">The picture is added exactly as it is.</p>';
     host.insertAdjacentHTML('beforeend',touchRow());
     syncInfo(); }
   /* 3.21.0 touch up: an Erase / Restore brush (assets/cutout-touch.js); its strokes replay on every new cut-out */
@@ -240,7 +242,7 @@ async function open(o){
       try{ let res;
         if(c.mode==='keep'||!c.P){ res=c.base; if(pr&&!(c.analysis&&c.analysis.hasAlpha)&&!c.P) {} }
         else{ if(pr) pr.textContent=c.mode==='photo'?'Working on the edges…':'Cutting out…';
-          res=await c.P.run(c.base,{mode:c.mode,tolerance:c.tol,holes:c.holes,...(c.spots.length?{spots:c.spots.slice()}:{}),...(c.mode==='logo'&&!c.shadow?{shadow:false}:{}),...(c.mode==='logo'&&c.picks.length?{ground:c.picks.map(q=>q.rgb),seeds:c.picks.map(q=>q.at)}:{}),onProgress:t=>{ if(cur===c&&c.token===tok){ const p=A.querySelector('#taProg'); if(p) p.textContent=t; } }}); }
+          res=await c.P.run(c.base,{mode:c.mode,tolerance:c.tol,holes:c.holes,key:c.key,...(c.spots.length?{spots:c.spots.slice()}:{}),...(c.mode==='logo'&&!c.shadow?{shadow:false}:{}),...(c.mode==='logo'&&c.picks.length?{ground:c.picks.map(q=>q.rgb),seeds:c.picks.map(q=>q.at)}:{}),onProgress:t=>{ if(cur===c&&c.token===tok){ const p=A.querySelector('#taProg'); if(p) p.textContent=t; } }}); }
         if(cur!==c||c.token!==tok) return;
         c.raw=c.mode==='keep'||!c.P?null:res; c.src=res; derive();
         c.info=c.raw&&c.raw.info||null; const hits=c.info&&c.info.spots; c.miss=false;
@@ -294,7 +296,7 @@ async function open(o){
     if(t.closest('[data-addback]')){ if(adding&&qi>=queue.length&&added.length){ closeAdd(); return; } closeAdd(); return; }
     if(t.closest('[data-usenow]')){ const r=added[added.length-1]; closeAdd(); if(r) finishPick(r); return; }
     if(t.closest('[data-stepback]')){ bgStep(); return; }
-    if(b=t.closest('[data-mode]')){ if(b.disabled) return; cur.mode=b.dataset.mode; cur.picks=[]; cur.picking=false; cur.spots=[]; cur.holes=false; cur.info=null; cur.miss=false; syncPick(); A.querySelectorAll('[data-mode]').forEach(x=>x.setAttribute('aria-pressed',String(x===b))); paintOpts(); recompute(true); return; }
+    if(b=t.closest('[data-mode]')){ if(b.disabled) return; cur.mode=b.dataset.mode; cur.tol=50; cur.picks=[]; cur.picking=false; cur.spots=[]; cur.holes=false; cur.info=null; cur.miss=false; syncPick(); A.querySelectorAll('[data-mode]').forEach(x=>x.setAttribute('aria-pressed',String(x===b))); paintOpts(); recompute(true); return; }
     if(b=t.closest('[data-g]')){ cur.ground=b.dataset.g; A.querySelector('.ta-stage').dataset.ground=cur.ground; A.querySelectorAll('[data-g]').forEach(x=>x.setAttribute('aria-pressed',String(x===b))); return; }
     if(t.closest('#taPick')){ cur.picking=!cur.picking; paintOpts(); syncPick(); if(cur.mode==='logo'&&cur.raw){ applyResult(); drawPrev(); } return; }
     if(t.closest('#taTouch')){ openTouch(); return; }

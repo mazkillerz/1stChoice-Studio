@@ -55,7 +55,7 @@
       mode=a.suggest;
     }
     const o={tolerance:opt.tolerance==null?50:opt.tolerance,holes:opt.holes===false?false:opt.holes==='all'?'all':true,maxSide:MAX};
-    if(opt.ground) o.ground=opt.ground; if(opt.seeds) o.seeds=opt.seeds; if(Array.isArray(opt.spots)&&opt.spots.length) o.spots=opt.spots; if(opt.shadow===false) o.shadow=false; if(opt.debug) o.debug=true;
+    if(opt.ground) o.ground=opt.ground; if(opt.seeds) o.seeds=opt.seeds; if(Array.isArray(opt.spots)&&opt.spots.length) o.spots=opt.spots; if(opt.shadow===false) o.shadow=false; if(opt.debug) o.debug=true; if(opt.clean===false) o.clean=false; if(opt.key) o.key=String(opt.key);
     if(mode==='photo'){ say(warmed()?'Starting…':'First time only: this downloads about '+MB+', then it works offline.'); }
     else say('Cutting it out…');
     const r=await call(mode==='photo'?'photo':'logo',await bitmap(source),o,say);

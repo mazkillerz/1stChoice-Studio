@@ -157,6 +157,25 @@ const ring=await pg.evaluate(async()=>{ const k=document.createElement('canvas')
   return {model:await run({}),keep:await run({holes:false}),tap:await run({holes:false,spots:[{at:at(400,300),clear:true}]}),miss:await run({holes:false,spots:[{at:at(400,130),clear:true}]}),all:await run({holes:'all'})}; });
 ok('photo taps: the model sees the ring\'s hole; keep the inside fills it',ring.model.hole===0&&ring.keep.hole===255&&ring.keep.ring===255&&ring.keep.out===0&&ring.keep.info.inside>=1,ring);
 ok('photo taps: a tap clears the hole, a tap on the ring itself misses, Clear all clears it',ring.tap.hole===0&&ring.tap.info.spots.join()==='1'&&ring.tap.info.cleared>=1&&ring.miss.hole===255&&ring.miss.info.spots.join()==='0'&&ring.all.hole===0&&ring.all.ring===255,ring);
+/* 3.22.0 edges: the model's outline is kept per picture (key), Strength moves a photo's edge, cleaner edges, a picked ground inside a frame goes */
+const ed=await pg.evaluate(async()=>{
+  const ld=s=>new Promise((r,j)=>{ const i=new Image(); i.onload=()=>r(i); i.onerror=j; i.src=s; }); const img=await ld('../tests/fixtures/cutout-can.jpg');
+  const mass=c=>{ const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data; let m=0; for(let i=3;i<d.length;i+=4) m+=d[i]; return m/255; };
+  const same=(a,b)=>{ const x=a.getContext('2d').getImageData(0,0,a.width,a.height).data, y=b.getContext('2d').getImageData(0,0,b.width,b.height).data; if(x.length!==y.length) return false; for(let i=0;i<x.length;i++) if(x[i]!==y[i]) return false; return true; };
+  const key='t'+Date.now(); let t=performance.now(); const a50=await StudioCutoutPro.run(img,{mode:'photo',holes:false,key}); const first=performance.now()-t;
+  t=performance.now(); const b50=await StudioCutoutPro.run(img,{mode:'photo',holes:false,key}); const again=performance.now()-t;
+  const a80=await StudioCutoutPro.run(img,{mode:'photo',holes:false,key,tolerance:80}), a20=await StudioCutoutPro.run(img,{mode:'photo',holes:false,key,tolerance:20}), plain=await StudioCutoutPro.run(img,{mode:'photo',holes:false});
+  return {first:Math.round(first),again:Math.round(again),same:same(a50,b50),samePlain:same(a50,plain),m50:mass(a50),m80:mass(a80),m20:mass(a20)}; });
+ok('photo: the outline is kept for the same picture (again in '+ed.again+' ms vs '+ed.first+' ms) with the same pixels as a fresh run',ed.same&&ed.samePlain&&ed.again<ed.first*.8,ed);
+ok('photo Strength: more trims the edge, less keeps more, 50 is the model\'s edge (alpha mass '+[ed.m20,ed.m50,ed.m80].map(Math.round).join(' > ')+')',ed.m20>ed.m50&&ed.m50>ed.m80&&ed.m80>ed.m50*.95,ed);
+const cl=await pg.evaluate(async()=>{ const out={}; for(const [name,mode] of [['brandCan','photo'],['phoneLogo','photo'],['paperColour','logo']]){ const c=await CutoutCases.make(name), W=c.truth.width, H=c.truth.height, T=c.truth.getContext('2d').getImageData(0,0,W,H).data;
+  const err=async o=>{ const r=await StudioCutoutPro.run(c.img,Object.assign({mode,holes:false},o)), d=r.getContext('2d').getImageData(0,0,W,H).data; let e=0,n=0;
+    for(let y=3;y<H-3;y++) for(let x=3;x<W-3;x++){ const i=y*W+x, ta=T[i*4+3]>127; let edge=false; for(const q of [i-3,i+3,i-3*W,i+3*W]) if((T[q*4+3]>127)!==ta){ edge=true; break; } if(edge){ e+=Math.abs(d[i*4+3]-T[i*4+3])/255; n++; } } return +(e/n).toFixed(4); };
+  out[name]={on:await err({}),off:await err({clean:false})}; } return out; });
+ok('clean edges: a light rim along the edge goes, closer to the truth ('+Object.entries(cl).map(([k,v])=>k+' '+v.off+' -> '+v.on).join(', ')+')',Object.values(cl).every(v=>v.on<v.off*.97),cl);
+const fr=await pg.evaluate(async()=>{ const k=document.createElement('canvas'); k.width=600; k.height=400; const x=k.getContext('2d'); x.fillStyle='#efe8d8'; x.fillRect(0,0,600,400); x.strokeStyle='#2f8f8a'; x.lineWidth=60; x.strokeRect(30,30,540,340); x.fillStyle='#c8321e'; x.beginPath(); x.roundRect(180,120,240,160,30); x.fill();
+  const r=await StudioCutoutPro.run(k,{mode:'logo',holes:false,ground:[[239,232,216]],seeds:[[100/599,200/399]]}), d=r.getContext('2d'), a=(px,py)=>d.getImageData(px,py,1,1).data[3]; return {cream:a(100,200),frame:a(10,200),red:a(300,200)}; });
+ok('Pick the background: a picked ground inside a frame is removed with holes:false (3.20.0 kept it)',fr.cream===0&&fr.frame===255&&fr.red===255,fr);
 ok('no page errors',errs.length===0,errs);
 await b.close();
 const fails=res.filter(r=>r.startsWith('FAIL')); console.log(res.join('\n')); console.log('\n'+(res.length-fails.length)+' passed, '+fails.length+' failed'); process.exit(fails.length?1:0);
