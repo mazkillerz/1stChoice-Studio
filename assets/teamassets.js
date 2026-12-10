@@ -160,7 +160,7 @@ async function open(o){
   function paintAddHead(){ const t=A.querySelector('.ta-add-count'); if(t) t.textContent=qTotal>1?(qi+1)+' of '+qTotal:''; }
   async function nextItem(){
     if(qi>=queue.length){ finishAll(); return; }
-    const f=queue[qi]; cur={file:f,name:cleanName(f.name),mode:'keep',tol:50,holes:true,picks:[],picking:false,raw:null,result:null,token:0,analysis:null,busy:true,ground:'checker'};
+    const f=queue[qi]; cur={file:f,name:cleanName(f.name),mode:'keep',tol:50,holes:false,spots:[],shadow:true,info:null,miss:false,picks:[],picking:false,raw:null,result:null,token:0,analysis:null,busy:true,ground:'checker'};
     A.innerHTML=`<div class="ta-add-in"><div class="ta-bar"><button type="button" class="ta-x" data-addback aria-label="Close">${ic('close')}</button><h3 id="taAH">Add asset</h3><span class="small ta-add-count"></span></div><div class="ta-add-body"><div class="ta-stage"><p class="small">Opening picture…</p></div></div></div>`;
     paintAddHead();
     try{
@@ -190,12 +190,33 @@ async function open(o){
   function pickAt(c,fx,fy){ const b=c.base, w=b.width, h=b.height, x0=Math.min(w-1,Math.max(0,Math.round(fx*(w-1)))), y0=Math.min(h-1,Math.max(0,Math.round(fy*(h-1)))), a=Math.max(0,x0-2), t=Math.max(0,y0-2), bw=Math.min(w,x0+3)-a, bh=Math.min(h,y0+3)-t;
     const d=b.getContext('2d').getImageData(a,t,bw,bh).data; let r=0,g=0,bl=0,n=0; for(let i=0;i<d.length;i+=4){ if(d[i+3]<128) continue; r+=d[i]; g+=d[i+1]; bl+=d[i+2]; n++; } if(!n) return null; return {rgb:[Math.round(r/n),Math.round(g/n),Math.round(bl/n)],at:[+fx.toFixed(4),+fy.toFixed(4)]}; }
   function paintOpts(){ const c=cur, host=A.querySelector('#taOpts'); if(!host) return;
-    host.innerHTML=c.mode==='logo'?`<label class="ta-row"><span class="lbl">Strength</span><input type="range" id="taTol" min="0" max="100" step="1" value="${c.tol}" aria-label="Strength"></label>
-      <label class="ta-row ta-sw"><span>Clear inside areas<small class="small">Letters like O and A</small></span><input type="checkbox" class="switch" id="taHoles" role="switch" ${c.holes?'checked':''}></label>
+    host.innerHTML=c.mode==='logo'?`<div class="ta-inrow" id="taIn" hidden></div>
+      <label class="ta-row"><span class="lbl">Strength</span><input type="range" id="taTol" min="0" max="100" step="1" value="${c.tol}" aria-label="Strength"></label>
       <div class="ta-pickrow"><button type="button" class="link ta-pick" id="taPick" aria-pressed="${c.picking}">${PIPETTE}<span>Pick the background</span></button>${c.picks.length?'<button type="button" class="link" id="taPickReset">Reset</button>':''}</div>
       <p class="small ta-pickhint" id="taPickHint" aria-live="polite">${esc(pickHint())}</p>
-      <div class="ta-swrow" id="taSw">${c.picks.map((q,i)=>`<span class="ta-swatch"><i style="background:rgb(${q.rgb.join(',')})"></i><button type="button" data-unpick="${i}" aria-label="Remove this colour">${ic('close')}</button></span>`).join('')}</div>`
-      :c.mode==='photo'?'<p class="small">Best for a product or a person on a busy background.</p>':'<p class="small">The picture is added exactly as it is.</p>'; }
+      <div class="ta-swrow" id="taSw">${c.picks.map((q,i)=>`<span class="ta-swatch"><i style="background:rgb(${q.rgb.join(',')})"></i><button type="button" data-unpick="${i}" aria-label="Remove this colour">${ic('close')}</button></span>`).join('')}</div>
+      <label class="ta-row ta-sw" id="taShRow" hidden><span>Keep the soft shadow<small class="small">It stays see-through under the picture</small></span><input type="checkbox" class="switch" id="taShadow" role="switch" ${c.shadow?'checked':''}></label>`
+      :c.mode==='photo'?'<div class="ta-inrow" id="taIn" hidden></div><p class="small">Best for a product or a person on a busy background.</p>':'<p class="small">The picture is added exactly as it is.</p>';
+    syncInfo(); }
+  /* 3.20.0 keep the inside: what is inside the outline stays; a tap on an inside area clears it (or keeps it again) */
+  function syncInfo(){ const c=cur, el=A.querySelector('#taIn'), st=A.querySelector('.ta-stage'); if(!c) return; const i=c.info, n=i?(i.inside||0)+(i.cleared||0):0, cl=i?i.cleared||0:0;
+    /* the shadow switch only when there is a real shadow (more than 0.3% of the picture), or while it is off */
+    const sh=A.querySelector('#taShRow'); if(sh) sh.hidden=!(c.mode==='logo'&&(!c.shadow||i&&(i.shadow||0)>.003*c.base.width*c.base.height));
+    if(st) st.dataset.tap=c.mode!=='keep'&&!c.picking&&n?'1':'0';
+    if(!el) return; if(c.mode==='keep'||!i||(!n&&!c.miss)){ el.hidden=true; el.innerHTML=''; return; }
+    const txt=c.miss?'Tap a closed area inside the picture, like the middle of an O.'
+      :!cl?(n===1?'The inside area stays. Tap it to clear it.':'Inside areas stay. Tap one on the picture to clear it.')
+      :cl===n?(n===1?'The inside area is cleared. Tap it to keep it.':'All '+n+' inside areas are cleared. Tap one to keep it.')
+      :cl+' of '+n+' inside areas cleared. Tap one to change it.';
+    const all=n>=2?(cl?'<button type="button" class="link" data-inall="keep">Keep all</button>':'<button type="button" class="link" data-inall="clear">Clear all</button>'):'';
+    el.hidden=false; el.innerHTML=`<p class="small" id="taInHint" aria-live="polite">${esc(txt)}</p>${all}`; }
+  /* the tap lands on the trimmed preview: map it back to the full picture through the trim box */
+  function tapInside(e,cv){ const c=cur, res=c.result, raw=c.raw; if(!res||!raw) return; const r=cv.getBoundingClientRect(), bx=res.box||{x:0,y:0,w:res.width,h:res.height};
+    const W=raw.width, H=raw.height, x=Math.min(W-1,Math.max(0,Math.floor(bx.x+(e.clientX-r.left)/r.width*bx.w))), y=Math.min(H-1,Math.max(0,Math.floor(bx.y+(e.clientY-r.top)/r.height*bx.h)));
+    const a=raw.getContext('2d').getImageData(x,y,1,1).data[3];
+    c.spots.push({at:[+(x/Math.max(1,W-1)).toFixed(5),+(y/Math.max(1,H-1)).toFixed(5)],clear:a>=128}); if(c.spots.length>24) c.spots.shift(); c.tapped=true;
+    const st=A.querySelector('.ta-stage'); if(st){ const sr=st.getBoundingClientRect(), dot=document.createElement('span'); dot.className='ta-tapdot'; dot.style.left=(e.clientX-sr.left)+'px'; dot.style.top=(e.clientY-sr.top)+'px'; st.appendChild(dot); setTimeout(()=>dot.remove(),600); }
+    recompute(true); }
   function syncPick(){ const st=A.querySelector('.ta-stage'); if(st) st.dataset.picking=cur&&cur.picking?'1':'0'; }
   function applyResult(){ const c=cur; if(!c.raw) return; c.result=c.picking?c.raw:c.P.trim(c.raw,8); }
   function drawPrev(){ const cv=A.querySelector('#taPrev'); if(!cv||!cur.result) return; const r=cur.result, k=Math.min(1,900/Math.max(r.width,r.height)); cv.width=Math.max(1,Math.round(r.width*k)); cv.height=Math.max(1,Math.round(r.height*k)); const x=cv.getContext('2d'); x.clearRect(0,0,cv.width,cv.height); x.imageSmoothingQuality='high'; x.drawImage(r,0,0,cv.width,cv.height); }
@@ -204,12 +225,14 @@ async function open(o){
       try{ let res;
         if(c.mode==='keep'||!c.P){ res=c.base; if(pr&&!(c.analysis&&c.analysis.hasAlpha)&&!c.P) {} }
         else{ if(pr) pr.textContent=c.mode==='photo'?'Working on the edges…':'Cutting out…';
-          res=await c.P.run(c.base,{mode:c.mode,tolerance:c.tol,holes:c.holes,...(c.mode==='logo'&&c.picks.length?{ground:c.picks.map(q=>q.rgb),seeds:c.picks.map(q=>q.at)}:{}),onProgress:t=>{ if(cur===c&&c.token===tok){ const p=A.querySelector('#taProg'); if(p) p.textContent=t; } }}); }
+          res=await c.P.run(c.base,{mode:c.mode,tolerance:c.tol,holes:c.holes,...(c.spots.length?{spots:c.spots.slice()}:{}),...(c.mode==='logo'&&!c.shadow?{shadow:false}:{}),...(c.mode==='logo'&&c.picks.length?{ground:c.picks.map(q=>q.rgb),seeds:c.picks.map(q=>q.at)}:{}),onProgress:t=>{ if(cur===c&&c.token===tok){ const p=A.querySelector('#taProg'); if(p) p.textContent=t; } }}); }
         if(cur!==c||c.token!==tok) return;
         c.result=(c.mode==='keep'||!c.P)?res:c.P.trim(res,8); if(c.mode==='keep'&&c.P&&c.analysis&&c.analysis.hasAlpha) c.result=c.P.trim(res,8);
         c.raw=c.mode==='keep'||!c.P?null:res; if(c.raw&&c.mode==='logo'&&c.picking) c.result=res;
-        if(pr) pr.textContent=c.analysis&&c.analysis.hasAlpha&&c.mode==='keep'?'This picture already has a see-through background.':''; c.busy=false; drawPrev(); if(nx) nx.disabled=false;
-      }catch(err){ if(cur!==c||c.token!==tok) return; c.mode='keep'; c.result=c.base; c.busy=false; paintOpts(); A.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode==='keep')));
+        c.info=c.raw&&c.raw.info||null; const hits=c.info&&c.info.spots; c.miss=false;
+        if(Array.isArray(hits)&&hits.length===c.spots.length){ c.miss=!!c.tapped&&!hits[hits.length-1]; c.spots=c.spots.filter((_,k)=>hits[k]); } c.tapped=false;
+        if(pr) pr.textContent=c.analysis&&c.analysis.hasAlpha&&c.mode==='keep'?'This picture already has a see-through background.':''; c.busy=false; drawPrev(); syncInfo(); if(nx) nx.disabled=false;
+      }catch(err){ if(cur!==c||c.token!==tok) return; c.mode='keep'; c.result=c.base; c.info=null; c.spots=[]; c.busy=false; paintOpts(); A.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode==='keep')));
         if(pr) pr.textContent='The background could not be removed here, so the picture stays as it is.'; drawPrev(); if(nx) nx.disabled=false; } };
     if(now) go(); else recomputeT=setTimeout(go,240);
   }
@@ -257,9 +280,11 @@ async function open(o){
     if(t.closest('[data-addback]')){ if(adding&&qi>=queue.length&&added.length){ closeAdd(); return; } closeAdd(); return; }
     if(t.closest('[data-usenow]')){ const r=added[added.length-1]; closeAdd(); if(r) finishPick(r); return; }
     if(t.closest('[data-stepback]')){ bgStep(); return; }
-    if(b=t.closest('[data-mode]')){ if(b.disabled) return; cur.mode=b.dataset.mode; cur.picks=[]; cur.picking=false; syncPick(); A.querySelectorAll('[data-mode]').forEach(x=>x.setAttribute('aria-pressed',String(x===b))); paintOpts(); recompute(true); return; }
+    if(b=t.closest('[data-mode]')){ if(b.disabled) return; cur.mode=b.dataset.mode; cur.picks=[]; cur.picking=false; cur.spots=[]; cur.holes=false; cur.info=null; cur.miss=false; syncPick(); A.querySelectorAll('[data-mode]').forEach(x=>x.setAttribute('aria-pressed',String(x===b))); paintOpts(); recompute(true); return; }
     if(b=t.closest('[data-g]')){ cur.ground=b.dataset.g; A.querySelector('.ta-stage').dataset.ground=cur.ground; A.querySelectorAll('[data-g]').forEach(x=>x.setAttribute('aria-pressed',String(x===b))); return; }
     if(t.closest('#taPick')){ cur.picking=!cur.picking; paintOpts(); syncPick(); if(cur.mode==='logo'&&cur.raw){ applyResult(); drawPrev(); } return; }
+    if(b=t.closest('[data-inall]')){ cur.holes=b.dataset.inall==='clear'?'all':false; cur.spots=[]; cur.miss=false; recompute(true); return; }
+    if(t.id==='taPrev'&&cur&&!cur.picking&&cur.mode!=='keep'&&!cur.busy&&cur.info&&((cur.info.inside||0)+(cur.info.cleared||0))){ tapInside(e,t); return; }
     if(t.closest('#taPickReset')){ cur.picks=[]; cur.picking=false; paintOpts(); syncPick(); recompute(true); return; }
     if(b=t.closest('[data-unpick]')){ cur.picks.splice(+b.dataset.unpick,1); paintOpts(); recompute(true); return; }
     if(t.id==='taPrev'&&cur&&cur.picking&&cur.mode==='logo'){ if(cur.picks.length>=3){ const h=A.querySelector('#taPickHint'); if(h) h.textContent=pickHint(); return; }
@@ -268,9 +293,8 @@ async function open(o){
     if(t.closest('#taGo')){ upload(); return; } });
   d.addEventListener('input',e=>{ const t=e.target;
     if(t.id==='taQ'){ q=t.value; paint(); }
-    else if(t.id==='taTol'){ cur.tol=+t.value; recompute(false); }
-    else if(t.id==='taHoles'){ cur.holes=t.checked; recompute(false); } });
-  d.addEventListener('change',e=>{ if(e.target.id==='taHoles'){ cur.holes=e.target.checked; recompute(false); } else if(e.target.id==='taFile') startFiles(e.target.files); });
+    else if(t.id==='taTol'){ cur.tol=+t.value; recompute(false); } });
+  d.addEventListener('change',e=>{ if(e.target.id==='taShadow'){ cur.shadow=e.target.checked; recompute(true); } else if(e.target.id==='taFile') startFiles(e.target.files); });
   /* press and hold a tile opens its details (pick mode: a tap picks) */
   let hold=0, held=false; d.addEventListener('pointerdown',e=>{ const b=e.target.closest('[data-tile]'); if(!b||mode!=='pick') return; held=false; hold=setTimeout(()=>{ held=true; const r=rows.find(x=>x.id===b.dataset.tile); if(r){ try{ navigator.vibrate&&navigator.vibrate(8); }catch(_){} editSheet(r); } },550); });
   ['pointerup','pointercancel','pointerleave'].forEach(n=>d.addEventListener(n,()=>clearTimeout(hold)));

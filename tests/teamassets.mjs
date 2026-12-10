@@ -40,11 +40,22 @@ await pg.tap('#assetTeam [data-team-browse]'); await pg.waitForSelector('.ta-dlg
 ok('an empty library says so and offers Add',/No team assets yet/.test(await pg.textContent('.ta-dlg .ta-note'))&&await pg.isVisible('.ta-dlg .ta-note [data-add]')&&!(await pg.isVisible('.ta-dlg .ta-addbtn')));   /* r6: one Add, not two */
 await pg.screenshot({path:SHOTS+'/02-library-empty-light.png'});
 await pg.setInputFiles('#taFile',[logo]); await pg.waitForSelector('#taNext:not([disabled])',{timeout:15000});
-ok('the background step starts on Logo for a flat ground, with strength and inside-areas controls',await pg.getAttribute('[data-mode="logo"]','aria-pressed')==='true'&&await pg.isVisible('#taTol')&&await pg.isChecked('#taHoles'));
+ok('the background step starts on Logo for a flat ground, with strength and the inside-areas line (no switch)',await pg.getAttribute('[data-mode="logo"]','aria-pressed')==='true'&&await pg.isVisible('#taTol')&&await pg.isVisible('#taIn')&&/inside area stays/i.test(await pg.textContent('#taInHint'))&&!(await pg.locator('#taHoles').count()));
+/* 3.20.0: the inside stays by default (the owner's bug: a white inside was cleared); a tap clears it, a tap again keeps it, a tap on the picture misses */
+const prevA=(fx,fy)=>pg.evaluate(([fx,fy])=>{ const c=document.querySelector('#taPrev'); return c.getContext('2d').getImageData(Math.round(fx*(c.width-1)),Math.round(fy*(c.height-1)),1,1).data[3]; },[fx,fy]);
+ok('keep the inside: the middle of the O stays solid by default, the outside is see-through',await prevA(.5,.5)===255&&await prevA(0,0)===0);
 await pg.screenshot({path:SHOTS+'/03-add-background-light.png'});
 await pg.tap('[data-g="black"]'); await pg.waitForTimeout(100);
 ok('the ground switch changes the preview ground',await pg.getAttribute('.ta-stage','data-ground')==='black');
 await pg.tap('[data-mode="keep"]'); await pg.waitForSelector('#taNext:not([disabled])'); await pg.tap('[data-mode="logo"]'); await pg.waitForSelector('#taNext:not([disabled])'); await pg.fill('#taTol','70'); await pg.waitForTimeout(500); await pg.waitForSelector('#taNext:not([disabled])');
+const hint=()=>pg.textContent('#taInHint');
+await pg.tap('#taPrev'); await pg.waitForFunction(()=>/cleared/.test(document.querySelector('#taInHint')?.textContent||''),null,{timeout:8000}); await pg.waitForSelector('#taNext:not([disabled])');
+ok('a tap on the inside area clears it ("'+await hint()+'")',await prevA(.5,.5)===0&&/inside area is cleared/.test(await hint()));
+await pg.tap('#taPrev'); await pg.waitForFunction(()=>/stays/.test(document.querySelector('#taInHint')?.textContent||''),null,{timeout:8000}); await pg.waitForSelector('#taNext:not([disabled])');
+ok('a second tap keeps it again',await prevA(.5,.5)===255);
+const pb=await pg.locator('#taPrev').boundingBox(); await pg.tap('#taPrev',{position:{x:pb.width*.12,y:pb.height*.5}}); await pg.waitForFunction(()=>/closed area/.test(document.querySelector('#taInHint')?.textContent||''),null,{timeout:8000}); await pg.waitForSelector('#taNext:not([disabled])');
+ok('a tap on the picture itself changes nothing and says where to tap',await prevA(.5,.5)===255&&await prevA(.12,.5)===255);
+await pg.tap('#taPrev'); await pg.waitForFunction(()=>/cleared/.test(document.querySelector('#taInHint')?.textContent||''),null,{timeout:8000}); await pg.waitForSelector('#taNext:not([disabled])');
 await pg.tap('#taNext'); await pg.waitForSelector('#taAN');
 ok('details: the name is filled from the file name, the Logos folder is picked',await pg.inputValue('#taAN')==='partner bakery logo'&&await pg.getAttribute('#taAF [data-f="Logos"]','aria-pressed')==='true');
 await pg.fill('#taAN','Partner Bakery'); await pg.fill('.ta-taginp','bakery,'); await pg.fill('.ta-taginp','collab'); await pg.press('.ta-taginp','Enter');

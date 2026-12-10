@@ -24,7 +24,20 @@
     glow(x){ x.save(); x.shadowColor='rgba(255,60,120,.85)'; x.shadowBlur=30; const gr=x.createLinearGradient(0,150,0,450); gr.addColorStop(0,'#ff8a00'); gr.addColorStop(1,'#e8007a'); wordmark(x,gr,'GLOW',W/2,H/2,250); x.restore(); },
     framed(x){ x.strokeStyle='#2f8f8a'; x.lineWidth=70; x.strokeRect(35,35,W-70,H-70); wordmark(x,'#111','BOOM',W/2,H/2,230); },
     plug(x){ x.fillStyle='#161616'; x.beginPath(); x.roundRect(150,110,700,420,40); x.fill(); x.globalCompositeOperation='destination-out'; for(const cx of [250,500,750]){ x.beginPath(); x.arc(cx,320,14,0,7); x.fill(); } x.globalCompositeOperation='source-over'; },
-    multi(x){ wordmark(x,'#1f5fd1','LOGO',W/2,200,200); x.fillStyle='#e23a2e'; x.beginPath(); x.arc(250,450,110,0,7); x.fill(); x.fillStyle='#f2b01e'; x.fillRect(420,350,200,200); wordmark(x,'#111','o',780,450,260); }
+    multi(x){ wordmark(x,'#1f5fd1','LOGO',W/2,200,200); x.fillStyle='#e23a2e'; x.beginPath(); x.arc(250,450,110,0,7); x.fill(); x.fillStyle='#f2b01e'; x.fillRect(420,350,200,200); wordmark(x,'#111','o',780,450,260); },
+    /* 3.20.0 keep the inside: white or light parts INSIDE the picture must stay solid (truth = opaque everywhere inside the outline) */
+    cup(x){ const ink='#3b2416'; x.lineJoin='round'; x.lineCap='round'; x.strokeStyle=ink;
+      x.lineWidth=10; for(const sx of [420,500,580]){ x.beginPath(); x.moveTo(sx,150); x.bezierCurveTo(sx-25,120,sx+25,95,sx,62); x.stroke(); }
+      x.lineWidth=12; x.fillStyle='#fff'; x.beginPath(); x.arc(700,330,70,-Math.PI/2,Math.PI/2); x.closePath(); x.fill(); x.stroke();
+      x.fillStyle='#fff'; x.beginPath(); x.roundRect(300,170,400,320,[14,14,80,80]); x.fill(); x.stroke();
+      x.fillStyle='#2f8f8a'; x.fillRect(306,262,388,78); x.fillStyle='#fff'; x.beginPath(); x.moveTo(500,328); x.bezierCurveTo(462,300,466,276,486,276); x.bezierCurveTo(497,276,500,286,500,292); x.bezierCurveTo(500,286,503,276,514,276); x.bezierCurveTo(534,276,538,300,500,328); x.fill();
+      x.fillStyle='#fff'; x.beginPath(); x.ellipse(500,522,280,40,0,0,Math.PI*2); x.fill(); x.stroke(); },
+    greyInk(x){ wordmark(x,'#8a8a8a','GREY',W/2,230,190); x.fillStyle='#d2d2d2'; x.beginPath(); x.roundRect(200,380,600,70,35); x.fill(); x.fillStyle='#6f6f6f'; x.beginPath(); x.arc(500,540,46,0,7); x.fill(); },
+    gapRing(x){ x.fillStyle='#fff'; x.beginPath(); x.arc(W/2,H/2,230,0,7); x.fill(); x.strokeStyle='#222'; x.lineWidth=5; x.beginPath(); x.arc(W/2,H/2,230,-Math.PI/2+.0065,Math.PI*1.5-.0065); x.stroke();
+      x.fillStyle='#d6252b'; x.beginPath(); x.arc(W/2,H/2,60,0,7); x.fill(); },
+    product(x){ x.save(); x.shadowColor='rgba(0,0,0,.38)'; x.shadowBlur=18; x.shadowOffsetY=16; x.fillStyle='#c8202a'; x.beginPath(); x.roundRect(400,70,200,500,[30,30,26,26]); x.fill(); x.restore();
+      x.fillStyle='#c8202a'; x.beginPath(); x.roundRect(400,70,200,500,[30,30,26,26]); x.fill();
+      x.fillStyle='#e4e4e4'; x.beginPath(); x.roundRect(400,70,200,70,[30,30,0,0]); x.fill(); x.fillStyle='#fff'; x.fillRect(418,260,164,130); x.fillStyle='#c8202a'; x.beginPath(); x.arc(500,325,34,0,7); x.fill(); }
   };
   const SPEC={
     wordmark:{ground:'#ffffff',note:'black wordmark on white'},
@@ -47,7 +60,13 @@
     phoneLogo:{brand:'logo.png',ground:'#efe8d8',paper:true,blur:1.2,noise:5,jpeg:.6,note:'brand logo printed on paper, soft focus, noise, uneven light, JPEG 0.6'},
     brandLogo:{brand:'logo.png',ground:'#ffffff',jpeg:.7,note:'the real brand logo on white, JPEG 0.7'},
     brandLogoCream:{brand:'logo.png',ground:'#f3ead7',jpeg:.8,note:'the real brand logo on cream, JPEG 0.8'},
-    brandCan:{brand:'assets/classic_can.png',ground:'#2f8f8a',jpeg:.85,note:'the real can cut-out on a teal ground, JPEG 0.85'}
+    brandCan:{brand:'assets/classic_can.png',ground:'#2f8f8a',jpeg:.85,note:'the real can cut-out on a teal ground, JPEG 0.85'},
+    /* 3.20.0 keep the inside (run with holes:false) */
+    cup:{ground:'#ffffff',note:'a white cup with a dark outline: its white inside stays'},
+    cupJpeg:{base:'cup',ground:'#ffffff',jpeg:.7,note:'the white cup, JPEG 0.7'},
+    greyInk:{ground:'#ffffff',note:'grey and light grey parts stay solid grey (not see-through black)'},
+    gapRing:{ground:'#ffffff',note:'a white disc whose thin ring has a small gap: the inside stays'},
+    product:{ground:'#ffffff',note:'a can with a light grey cap, a white label and a soft shadow, on white'}
   };
   const loadImg=u=>new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=()=>rej(new Error('no '+u)); i.src=u; });
   async function make(name){

@@ -198,9 +198,36 @@ function shade(data,j,l,a,b,bg){
   labToRgb(l,a,b,bg); const sr=data[j]/255/Math.max(bg[0],.02),sg=data[j+1]/255/Math.max(bg[1],.02),sb=data[j+2]/255/Math.max(bg[2],.02),mx=Math.max(sr,sg,sb),mn=Math.min(sr,sg,sb);
   if(mx-mn>.07) return -1; const s=(sr+sg+sb)/3; return s>1?0:s<.3?-1:1-s;
 }
+/* 3.20.0 keep the inside: a part of a border-connected ground area that is reached only through a gap narrower than about 2r px
+   and is wide behind it (the inside of a shape whose outline has a small gap: JPEG, a thin or broken line) is INSIDE, not outside.
+   Returns {lab,n,area}: lab[i] = 1..n for such pixels. Narrow channels (the space between two letters) stay outside. */
+function behindGap(X,gr,touch,w,h,r,minArea){
+  const n=w*h,G=new Uint8Array(n),out={lab:new Int32Array(n),n:0,area:[0]}; let any=0;
+  for(let i=0;i<n;i++){ const g=gr.lab[i]; if(g&&touch[g]&&!X[i]){ G[i]=1; any=1; } }
+  if(!any) return out;
+  /* the ground shrunk by r: a gap narrower than 2r+1 px closes, and the wide parts fall apart */
+  const E=morph(G,w,h,r,false), EL=label(E,1,w,h,false), edge=new Uint8Array(EL.n+1);
+  for(let x=0;x<w;x++){ edge[EL.lab[x]]=1; edge[EL.lab[(h-1)*w+x]]=1; } for(let y=0;y<h;y++){ edge[EL.lab[y*w]]=1; edge[EL.lab[y*w+w-1]]=1; }
+  let inner=0; for(let k=1;k<=EL.n;k++) if(!edge[k]) inner++;
+  if(!inner) return out;
+  /* every ground pixel joins the wide part nearest to it along the ground (a step never jumps a thin line),
+     so a gap is cut across its middle, not in steps at its mouth */
+  const own=new Int32Array(n), q=new Int32Array(n); let qh=0,qt=0;
+  for(let i=0;i<n;i++) if(EL.lab[i]){ own[i]=EL.lab[i]; q[qt++]=i; }
+  while(qh<qt){ const p=q[qh++],k=own[p],x=p%w,y=(p/w)|0;
+    if(x>0&&G[p-1]&&!own[p-1]){ own[p-1]=k; q[qt++]=p-1; } if(x<w-1&&G[p+1]&&!own[p+1]){ own[p+1]=k; q[qt++]=p+1; }
+    if(y>0&&G[p-w]&&!own[p-w]){ own[p-w]=k; q[qt++]=p-w; } if(y<h-1&&G[p+w]&&!own[p+w]){ own[p+w]=k; q[qt++]=p+w; } }
+  /* the parts that never reach the picture's edge, wide and big enough, are inside */
+  const wide=new Int32Array(EL.n+1), area=new Int32Array(EL.n+1);
+  for(let i=0;i<n;i++){ const k=own[i]; if(k&&!edge[k]){ area[k]++; if(E[i]) wide[k]++; } }
+  const map=new Int32Array(EL.n+1); for(let k=1;k<=EL.n;k++) if(!edge[k]&&wide[k]>=Math.max(4,r*r)&&area[k]>=minArea){ map[k]=++out.n; out.area.push(area[k]); }
+  if(out.n) for(let i=0;i<n;i++){ const k=own[i]; if(k&&map[k]) out.lab[i]=map[k]; }
+  return out;
+}
 /* ---------- logo mode ---------- */
 function logo(bmp,o,id){ const T0=performance.now(),tm=[],lap=n=>tm.push(n+':'+Math.round(performance.now()-T0));
-  const t=Math.max(0,Math.min(100,o.tolerance==null?50:o.tolerance))/100, holes=o.holes!==false;
+  /* holes: true = clear enclosed areas with thin walls (letter holes; the old default), false = keep every inside area, 'all' = clear every one */
+  const t=Math.max(0,Math.min(100,o.tolerance==null?50:o.tolerance))/100, holes=o.holes!==false, all=o.holes==='all';
   const {data,W,H}=decode(bmp,o.maxSide||2048,true), n=W*H; post(id,{progress:'Finding the ground…'});
   lap('decode'); const lab=toLab(data,n),{L,A,B}=lab; lap('lab'); const picks=pickedPicks(o.ground), gf=picks?pickedField(lab,n,picks):groundField(lab,W,H,fitPlanes(lab,W,H)), {gL,gA,gB}=gf; lap('ground');
   /* distance to the local ground */
@@ -227,10 +254,15 @@ function logo(bmp,o,id){ const T0=performance.now(),tm=[],lap=n=>tm.push(n+':'+M
     if(hit) touch[hit]=1; }
   const pin=Math.max(3,Math.min(9,Math.round(2e-6*n))); let pins=0;
   for(let i=0;i<n;i++){ const k=gr.lab[i]; if(k&&!touch[k]&&gr.area[k]<=pin){ X[i]=1; pins++; } }
+  /* 3.20.0 keep the inside (holes:false): an inside area whose outline has a small gap is not flooded through the gap */
+  const inner=holes&&!all?{lab:new Int32Array(0),n:0,area:[0]}:behindGap(X,gr,touch,W,H,Math.max(1,Math.round(.002*Math.max(W,H))),Math.max(64,Math.round(5e-4*n)));
+  const inn=i=>inner.n?inner.lab[i]:0;
+  lap('gap');
   /* holes: an enclosed ground-coloured region is a counter (cleared) when the ink around it is not much
      thicker than the hole is wide: thick ink around a small hole (white text on a badge) is design and is kept */
   const clear=new Uint8Array(gr.n+1);
-  let cand=0; if(holes) for(let g=1;g<=gr.n;g++) if(!touch[g]&&gr.area[g]>pin){ cand=1; break; }
+  if(all) for(let g=1;g<=gr.n;g++) if(!touch[g]&&gr.area[g]>pin) clear[g]=1;
+  let cand=0; if(holes&&!all) for(let g=1;g<=gr.n;g++) if(!touch[g]&&gr.area[g]>pin){ cand=1; break; }
   if(cand){
     const dtI=chamfer(X,0,W,H),T=new Float32Array(gr.n+1),Tm=new Float32Array(ink.n+1);
     for(let i=0;i<n;i++){ const k=ink.lab[i]; if(k&&X[i]&&dtI[i]>Tm[k]) Tm[k]=dtI[i]; }
@@ -243,18 +275,49 @@ function logo(bmp,o,id){ const T0=performance.now(),tm=[],lap=n=>tm.push(n+':'+M
     const K=4.5, thin=.0035*Math.max(W,H); for(let g=1;g<=gr.n;g++) if(!touch[g]&&gr.area[g]>pin&&(T[g]*K>=par[g]||T[g]<=thin)) clear[g]=1;
   }
   lap('holes');
-  /* ground set = outside + cleared holes */
-  const gs=new Uint8Array(n); for(let i=0;i<n;i++){ const g=gr.lab[i]; if(g&&!X[i]&&(touch[g]||clear[g])) gs[i]=1; }
+  /* spots (3.20.0): taps on the picture, [{at:[fx,fy],clear}]: the inside area under each one is cleared (clear:true) or kept;
+     the last tap on an area wins. spotHit[k] = 1 when tap k landed on an inside area (0 = on the picture itself or the outside). */
+  const spotHit=[], innerClear=new Int8Array(inner.n+1); if(all) innerClear.fill(1);
+  if(Array.isArray(o.spots)) for(const sp of o.spots.slice(-24)){ let hit=0;
+    if(sp&&Array.isArray(sp.at)){ const sx=Math.min(W-1,Math.max(0,Math.round(sp.at[0]*(W-1)))),sy=Math.min(H-1,Math.max(0,Math.round(sp.at[1]*(H-1))));
+      for(let r=0;r<=3&&!hit;r++) for(let dy=-r;dy<=r&&!hit;dy++) for(let dx=-r;dx<=r;dx++){ const x=sx+dx,y=sy+dy; if(x<0||y<0||x>=W||y>=H) continue; const i=y*W+x; if(X[i]) continue;
+        const k=inn(i); if(k){ innerClear[k]=sp.clear?1:0; hit=1; break; }
+        const g=gr.lab[i]; if(g&&!touch[g]){ clear[g]=sp.clear?1:0; hit=1; break; } } }
+    spotHit.push(hit); }
+  /* ground set = outside + cleared inside areas */
+  const gs=new Uint8Array(n); for(let i=0;i<n;i++){ if(X[i]) continue; const k=inn(i); if(k){ if(innerClear[k]) gs[i]=1; continue; } const g=gr.lab[i]; if(g&&(touch[g]||clear[g])) gs[i]=1; }
   const band=morph(gs,W,H,2,true); lap('band');
+  /* 3.20.0 soft zone: only pixels reached from the removed ground by SMOOTH steps (a soft shadow, a faint glow, a fading rim)
+     may turn see-through. A hard edge stops it, so light or grey parts of the picture itself stay solid and untouched. */
+  const bg=[0,0,0], soft=new Uint8Array(n), sa=new Float32Array(n), keepShadow=o.shadow!==false, LONG=Math.max(W,H);
+  const RS=Math.max(8,Math.round(.04*LONG)), RF=2, slope=.025, G0=Math.max(6,Math.round(.006*LONG)), gmin=Math.max(.003,.6*noise), tau=.05;
+  /* Dg = px to the removed ground; s1 = d blurred 3x3 (its slope tells a soft gradient from a flat plateau) */
+  const Dg=chamfer(gs,1,W,H), s1=new Float32Array(n), tb=new Float32Array(n); box(d,s1,tb,W,H,1);
+  const grad=i=>{ const x=i%W,y=(i/W)|0; if(x<2||y<2||x>W-3||y>H-3) return 0; const gx=(s1[i+2]-s1[i-2])/4,gy=(s1[i+2*W]-s1[i-2*W])/4; return Math.sqrt(gx*gx+gy*gy); };
+  { const q=new Int32Array(n), dist=new Uint16Array(n); let qh=0,qt=0;
+    /* faint pixels (JPEG ringing, the last of a glow) right next to the removed ground join; a stronger one only as a SHADOW:
+       the ground darkened evenly and visibly, darkening gradually away from the ground (never a jump: an object's edge), and
+       not a flat plateau right next to the ground (an object's light part). Everything else inside the outline is untouched. */
+    const tryIn=(p,j,dp)=>{ if(soft[j]||!X[j]||gs[j]) return; const yy=(j/W)|0, xx=j-yy*W; if(xx<1||yy<1||xx>W-2||yy>H-2) return;
+      const s=shade(data,j*4,gL[j],gA[j],gB[j],bg);
+      if(!(d[j]<kmin&&dp<RF)){
+        if(s<.03||dp>=RS) return;
+        if(d[j]>lo+slope*Math.max(0,Dg[j]-1)+2*noise) return;
+        if(Dg[j]<G0&&grad(j)<gmin) return;
+        if(Math.abs(d[j]-d[p])>tau) return; }
+      soft[j]=1; sa[j]=s; dist[j]=dp+1; q[qt++]=j; };
+    for(let p=0;p<n;p++){ if(!gs[p]) continue; const x=p%W,y=(p/W)|0; if(x>0) tryIn(p,p-1,0); if(x<W-1) tryIn(p,p+1,0); if(y>0) tryIn(p,p-W,0); if(y<H-1) tryIn(p,p+W,0); }
+    while(qh<qt){ const p=q[qh++],dp=dist[p]; const x=p%W,y=(p/W)|0; if(x>0) tryIn(p,p-1,dp); if(x<W-1) tryIn(p,p+1,dp); if(y>0) tryIn(p,p-W,dp); if(y<H-1) tryIn(p,p+W,dp); } }
+  lap('soft');
   /* strongest-ink neighbour (5x5) for the foreground colour reference */
   post(id,{progress:'Cleaning the edges…'});
   const hi=new Int32Array(n); for(let y=0;y<H;y++){ const row=y*W; for(let x=0;x<W;x++){ let bi=row+x,bd=d[bi]; const a=Math.max(0,x-2),b=Math.min(W-1,x+2); for(let q=a;q<=b;q++){ const j=row+q; if(d[j]>bd){ bd=d[j]; bi=j; } } hi[row+x]=bi; } }
-  lap('hi');const out=new Uint8ClampedArray(n*4), bg=[0,0,0], kRGB=1.73*kmin;
+  lap('hi');const out=new Uint8ClampedArray(n*4), kRGB=1.73*kmin, dbg=o.debug?new Uint8Array(n):null; let shadowN=0;
   for(let y=0;y<H;y++) for(let x=0;x<W;x++){
-    const i=y*W+x,j=i*4; let al=1,sa,r=data[j],g=data[j+1],b=data[j+2];
+    const i=y*W+x,j=i*4; let al=1,r=data[j],g=data[j+1],b=data[j+2];
     if(gs[i]) al=0;
     else if(!X[i]) al=1;
-    else if(x>1&&y>1&&x<W-2&&y<H-2&&Math.min(Math.abs(d[i+2]-d[i-2]),Math.abs(d[i+2*W]-d[i-2*W]))<=.06&&(sa=shade(data,j,gL[i],gA[i],gB[i],bg))>=0){ al=sa<.03?0:sa; r=g=b=0; }
+    else if(soft[i]&&sa[i]>=0){ shadowN++; al=!keepShadow||sa[i]<.03?0:sa[i]; r=g=b=0; }
     else if(band[i]){
       let bi=hi[i],bd=d[bi]; const y0=Math.max(0,y-2),y1=Math.min(H-1,y+2); for(let q=y0;q<=y1;q++){ const c=hi[q*W+x]; if(d[c]>bd){ bd=d[c]; bi=c; } }
       labToRgb(gL[i],gA[i],gB[i],bg); const fr=data[bi*4]/255,fg=data[bi*4+1]/255,fb=data[bi*4+2]/255,ux=fr-bg[0],uy=fg-bg[1],uz=fb-bg[2];
@@ -264,11 +327,14 @@ function logo(bmp,o,id){ const T0=performance.now(),tm=[],lap=n=>tm.push(n+':'+M
       const px=vx-p*ux,py=vy-p*uy,pz=vz-p*uz,rho=Math.sqrt(px*px+py*py+pz*pz), s=smooth(.07,.22,rho); al=1-(1-p)*(1-s);
       if(al<.03) al=0;
       else if(al<1){ const k=1/al; r=((cr-(1-al)*bg[0])*k)*255; g=((cg-(1-al)*bg[1])*k)*255; b=((cb-(1-al)*bg[2])*k)*255; if(al<.12){ const m=smooth(.03,.12,al); r=fr*255*(1-m)+r*m; g=fg*255*(1-m)+g*m; b=fb*255*(1-m)+b*m; } }
-    } else if(d[i]<kmin) al=Math.max(d[i]/kmin,.35);
+    } else if(soft[i]&&d[i]<kmin) al=Math.max(d[i]/kmin,.35);
     out[j]=r; out[j+1]=g; out[j+2]=b; out[j+3]=al*255+.5;
+    if(dbg) dbg[i]=gs[i]?0:!X[i]?1:soft[i]&&sa[i]>=0?2:band[i]?3:soft[i]&&d[i]<kmin?4:5;
   }
   lap('alpha');
-  return {w:W,h:H,buf:out.buffer,info:{tm:tm.join(' '),lo,kmin,noise,holes:gr.n,cleared:clear.reduce((a,v)=>a+v,0)}};
+  let insideN=0,clearedN=0; for(let g=1;g<=gr.n;g++) if(!touch[g]&&gr.area[g]>pin){ if(clear[g]) clearedN++; else insideN++; }
+  for(let k=1;k<=inner.n;k++){ if(innerClear[k]) clearedN++; else insideN++; }
+  return {w:W,h:H,buf:out.buffer,info:{tm:tm.join(' '),lo,kmin,noise,holes:gr.n,inside:insideN,cleared:clearedN,gaps:inner.n,spots:spotHit,shadow:shadowN,pins,...(dbg?{dbg:Array.from(dbg),dd:Array.from(d,v=>Math.round(v*1000))}:{})}};
 }
 
 /* ---------- photo mode ---------- */
@@ -337,6 +403,23 @@ async function photo(bmp,o,id){
   else fa=al;
   fa=guided(gray(data,n),fa,W,H,Math.max(2,Math.round(Math.max(W,H)/600)),.0012);
   for(let i=0;i<n;i++) fa[i]=smooth(.1,.9,fa[i]);
+  /* 3.20.0 keep the inside (holes:false): everything within the outline is solid (light or white parts of the subject too);
+     only a thin rim along the outer edge stays soft. holes:true keeps the model's own see-through areas. */
+  /* holes:false keeps the inside; holes:'all' (or true) keeps the model's see-through holes; taps toggle single holes either way */
+  const info={inside:0,cleared:0,spots:[]}, tapped=Array.isArray(o.spots)&&o.spots.length>0;
+  if(o.holes===false||o.holes==='all'||tapped){ const bin=new Uint8Array(n); for(let i=0;i<n;i++) bin[i]=fa[i]>=.5?1:0;
+    const bgl=label(bin,0,W,H,false), tch=new Uint8Array(bgl.n+1);
+    for(let x=0;x<W;x++){ tch[bgl.lab[x]]=1; tch[bgl.lab[(H-1)*W+x]]=1; } for(let y=0;y<H;y++){ tch[bgl.lab[y*W]]=1; tch[bgl.lab[y*W+W-1]]=1; }
+    /* spots: a tap on a see-through hole inside the subject (the gap between an arm and the body) clears it; the last tap on a hole wins */
+    const clr=new Int8Array(bgl.n+1); if(o.holes!==false) clr.fill(1);
+    if(tapped) for(const sp of o.spots.slice(-24)){ let hit=0;
+      if(sp&&Array.isArray(sp.at)){ const sx=Math.min(W-1,Math.max(0,Math.round(sp.at[0]*(W-1)))),sy=Math.min(H-1,Math.max(0,Math.round(sp.at[1]*(H-1))));
+        for(let r=0;r<=3&&!hit;r++) for(let dy=-r;dy<=r&&!hit;dy++) for(let dx=-r;dx<=r;dx++){ const x=sx+dx,y=sy+dy; if(x<0||y<0||x>=W||y>=H) continue;
+          const k=bgl.lab[y*W+x]; if(k&&!tch[k]){ clr[k]=sp.clear?1:0; hit=1; break; } } }
+      info.spots.push(hit); }
+    const minA=Math.max(64,Math.round(5e-4*n)); for(let k=1;k<=bgl.n;k++) if(!tch[k]&&bgl.area[k]>=minA){ if(clr[k]) info.cleared++; else info.inside++; }
+    const outer=new Uint8Array(n); let any=0; for(let i=0;i<n;i++){ const k=bgl.lab[i]; if(k&&(tch[k]||clr[k])){ outer[i]=1; any=1; } }
+    if(any){ const D=chamfer(outer,1,W,H), rim=Math.max(2,Math.round(Math.max(W,H)/400)); for(let i=0;i<n;i++) if(!outer[i]&&D[i]>rim) fa[i]=1; } }
   post(id,{progress:'Cleaning the edges…'});
   /* blur-fusion foreground estimate (removes the old ground colour from edge pixels) */
   const R=Math.max(3,Math.round(Math.max(W,H)/260)),t=new Float32Array(n),w1=new Float32Array(n),w0=new Float32Array(n),bw1=new Float32Array(n),bw0=new Float32Array(n);
@@ -347,7 +430,7 @@ async function photo(bmp,o,id){
     for(let i=0;i<n;i++) src[i]=data[i*4+ch]/255*w0[i]; box(src,bb,t,W,H,R);
     for(let i=0;i<n;i++){ const a=fa[i],C=data[i*4+ch]/255; let F=C; if(a<.995){ const F0=bw1[i]>1e-4?fb[i]/bw1[i]:C,B0=bw0[i]>1e-4?bb[i]/bw0[i]:C; F=F0+a*(C-a*F0-(1-a)*B0); F=F<0?0:F>1?1:F; if(a<.08) F=F0; } res[i*4+ch]=F*255; } }
   for(let i=0;i<n;i++) res[i*4+3]=fa[i]*255+.5;
-  return {w:W,h:H,buf:res.buffer};
+  return {w:W,h:H,buf:res.buffer,info};
 }
 
 onmessage=async e=>{

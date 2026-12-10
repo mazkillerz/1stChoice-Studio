@@ -35,7 +35,14 @@ const measure=(name,opts)=>pg.evaluate(async ([name,opts])=>{
   let wk=0,wn=0; for(let i=0;i<n;i++) if(td[i*4+3]>250&&td[i*4]>235&&td[i*4+1]>235&&td[i*4+2]>235){ wn++; if(rd[i*4+3]>240) wk++; }
   /* thin strokes: truth alpha > .5 pixels that survive */
   let tk=0,tn=0; for(let i=0;i<n;i++) if(td[i*4+3]>128){ tn++; if(rd[i*4+3]>128) tk++; }
-  return {ms:Math.round(ms),mae:err/n,outside,halo,holes:comps.length,holeAlpha:hn?hs/hn:null,whiteN:wn,whiteKept:wn?wk/wn:null,strokeKeep:tn?tk/tn:null,W,H,info:c.note};
+  /* 3.20.0: truth-opaque pixels that lost alpha, and the colour change of those that kept it (grey must stay grey, not see-through black) */
+  let so=0,sl=0,ce=0,cn=0; for(let i=0;i<n;i++) if(td[i*4+3]>250){ so++; if(rd[i*4+3]<250) sl++; else { ce+=(Math.abs(rd[i*4]-td[i*4])+Math.abs(rd[i*4+1]-td[i*4+1])+Math.abs(rd[i*4+2]-td[i*4+2]))/3; cn++; } }
+  /* outside pixels open to the picture's edge once gaps up to 4 px are closed (with holes:false a counter, or one behind a hairline gap, may stay) */
+  const open=new Uint8Array(n); { let sp=0; const sd=i=>{ if(!gr[i]&&!open[i]){ open[i]=1; stack[sp++]=i; } };
+    for(let x=0;x<W;x++){ sd(x); sd((H-1)*W+x); } for(let y=0;y<H;y++){ sd(y*W); sd(y*W+W-1); }
+    while(sp){ const p=stack[--sp],x=p%W,y=(p/W)|0; if(x>0) sd(p-1); if(x<W-1) sd(p+1); if(y>0) sd(p-W); if(y<H-1) sd(p+W); } }
+  let outsideOpen=0; for(let i=0;i<n;i++) if(open[i]&&rd[i*4+3]>25) outsideOpen++;
+  return {ms:Math.round(ms),mae:err/n,outside,outsideOpen,halo,holes:comps.length,holeAlpha:hn?hs/hn:null,whiteN:wn,whiteKept:wn?wk/wn:null,strokeKeep:tn?tk/tn:null,solidLost:so?sl/so:0,colourErr:cn?ce/cn:0,W,H,info:c.note,run:out.info&&{inside:out.info.inside,cleared:out.info.cleared,gaps:out.info.gaps,shadow:out.info.shadow}};
 },[name,opts]);
 
 const FLAT=['wordmark','badge','whiteOnDark','thin','cropped','brandLogo','brandLogoCream','brandCan'], SOFT=['jpeg','jpegColour','gradient','paper','paperColour','twoTone','shadow','phoneLogo'];
@@ -62,6 +69,31 @@ const keepB=await measure('badge',{holes:false});
 ok('holes:false on the badge keeps its white text too',keepB.whiteKept>=.9,keepB);
 const keepL=await measure('brandLogo',{holes:false});
 ok('holes:false on the brand logo keeps the counters',keepL.holeAlpha>=.95,keepL);
+/* 3.20.0 keep the inside (holes:false, the add flow's default): only the ground joined to the picture's edge goes */
+const KI={};
+for(const n of ['cup','cupJpeg','greyInk','gapRing','product']) KI[n]=await measure(n,{holes:false});
+ok('keep inside: a white cup with a dark outline keeps its white body, heart and saucer ('+(KI.cup.whiteKept*100).toFixed(2)+'% of white kept, mae '+KI.cup.mae.toFixed(4)+')',KI.cup.whiteKept>=.995&&KI.cup.mae<=.01&&KI.cup.outside<=6,KI.cup);
+ok('keep inside: the same cup as a JPEG keeps its white inside too ('+(KI.cupJpeg.whiteKept*100).toFixed(2)+'%, '+KI.cupJpeg.outside+' px outside)',KI.cupJpeg.whiteKept>=.99&&KI.cupJpeg.mae<=.01&&KI.cupJpeg.outside<=20,KI.cupJpeg);
+ok('keep inside: grey and light grey parts stay solid and keep their colour (lost '+(KI.greyInk.solidLost*100).toFixed(2)+'%, colour change '+KI.greyInk.colourErr.toFixed(2)+')',KI.greyInk.solidLost<=.01&&KI.greyInk.colourErr<=3&&KI.greyInk.mae<=.01,KI.greyInk);
+ok('keep inside: a thin outline with a small gap does not let the outside in ('+(KI.gapRing.whiteKept*100).toFixed(1)+'% of the white disc kept, '+KI.gapRing.run?.gaps+' gap found)',KI.gapRing.whiteKept>=.98&&KI.gapRing.run?.gaps>=1&&KI.gapRing.outside<=6,KI.gapRing);
+ok('keep inside: a can keeps its light grey cap and white label solid ('+(KI.product.solidLost*100).toFixed(2)+'% lost)',KI.product.solidLost<=.01&&KI.product.whiteKept>=.995,KI.product);
+ok('keep inside: its soft shadow is still found and stays see-through (black '+KI.product.halo['#000000'].all.toFixed(2)+', magenta '+KI.product.halo['#ff00ff'].all.toFixed(2)+', '+KI.product.run?.shadow+' px)',KI.product.run?.shadow>3000&&KI.product.halo['#000000'].all<=3&&KI.product.halo['#ff00ff'].all<=3&&KI.product.mae<=.02,KI.product);
+const KO={}; for(const n of ['wordmark','badge','thin','jpeg','jpegColour','shadow','paperColour','brandLogo']) KO[n]=await measure(n,{holes:false});
+ok('keep inside: the outside is still clean on the old cases ('+Object.entries(KO).map(([k,v])=>k+' '+v.outsideOpen).join(', ')+' px)',Object.entries(KO).every(([k,v])=>v.outsideOpen<=(k==='jpegColour'||k==='paperColour'?25:8)),Object.fromEntries(Object.entries(KO).map(([k,v])=>[k,v.outsideOpen])));
+ok('keep inside: letter holes, a badge\'s white text and grey parts are kept with holes:false',KO.wordmark.holeAlpha>=.95&&KO.badge.whiteKept>=.9&&KO.thin.strokeKeep>=.9,{w:KO.wordmark.holeAlpha,b:KO.badge.whiteKept,t:KO.thin.strokeKeep});
+/* spots: a tap clears or keeps the inside area under it; the last tap on an area wins; a tap on the picture itself does nothing */
+const SP=await pg.evaluate(async()=>{ const c=await CutoutCases.make('cup'), W=c.img.width-1, H=c.img.height-1, at=(x,y)=>[x/W,y/H];
+  const run=async o=>{ const r=await StudioCutoutPro.run(c.img,Object.assign({mode:'logo',holes:false},o)), x=r.getContext('2d'), a=(px,py)=>x.getImageData(px,py,1,1).data[3]; return {body:a(500,420),saucer:a(500,540),heart:a(500,300),top:a(500,210),info:{inside:r.info.inside,cleared:r.info.cleared,spots:r.info.spots}}; };
+  return {base:await run({}),one:await run({spots:[{at:at(500,420),clear:true}]}),back:await run({spots:[{at:at(500,420),clear:true},{at:at(500,420),clear:false}]}),onInk:await run({spots:[{at:at(500,300),clear:true},{at:at(420,301),clear:true}]}),
+    holesKeep:await run({holes:true,spots:[{at:at(500,420),clear:false}]}),shadowOff:await (async()=>{ const p=await CutoutCases.make('product'); const a=await StudioCutoutPro.run(p.img,{mode:'logo',holes:false}), b=await StudioCutoutPro.run(p.img,{mode:'logo',holes:false,shadow:false});
+      const semi=cv=>{ const d=cv.getContext('2d').getImageData(0,560,cv.width,60).data; let k=0; for(let i=3;i<d.length;i+=4) if(d[i]>12&&d[i]<243) k++; return k; }; return {on:semi(a),off:semi(b)}; })()}; });
+ok('spots: by default every inside area stays (body, saucer, heart, '+SP.base.info.inside+' areas)',SP.base.body===255&&SP.base.saucer===255&&SP.base.heart===255&&SP.base.top===255&&SP.base.info.inside>=4&&SP.base.info.cleared===0,SP.base);
+ok('spots: a tap clears the inside area under it and nothing else',SP.one.body===0&&SP.one.saucer===255&&SP.one.top===255&&SP.one.info.cleared===1&&SP.one.info.spots.join()==='1',SP.one);
+ok('spots: tapping the same area again keeps it (the last tap wins)',SP.back.body===255&&SP.back.info.cleared===0,SP.back);
+ok('spots: a tap on the picture itself (the heart is enclosed by the band; the band is ink) clears only an inside area',SP.onInk.body===255&&SP.onInk.info.spots.length===2,SP.onInk);
+ok('spots: with holes:true a tap with clear:false keeps an area that would be cleared',SP.holesKeep.body===255&&SP.holesKeep.saucer===0,SP.holesKeep);
+ok('shadow:false removes the soft shadow under the can ('+SP.shadowOff.on+' see-through px with it, '+SP.shadowOff.off+' without)',SP.shadowOff.on>2000&&SP.shadowOff.off<SP.shadowOff.on/10,SP.shadowOff);
+
 /* tolerance: higher removes at least as much */
 const tl=await pg.evaluate(async()=>{ const c=await CutoutCases.make('paper'),f=async t=>{ const o=await StudioCutoutPro.run(c.img,{mode:'logo',tolerance:t}),d=o.getContext('2d').getImageData(0,0,o.width,o.height).data; let s=0; for(let i=3;i<d.length;i+=4) s+=d[i]; return s; }; return [await f(10),await f(50),await f(90)]; });
 ok('tolerance is monotonic (alpha mass '+tl.map(v=>Math.round(v/255)).join(' >= ')+')',tl[0]>=tl[1]-255&&tl[1]>=tl[2]-255,tl);
@@ -107,12 +139,24 @@ const ph=await pg.evaluate(async()=>{
     for(let y=2;y<H-2;y++) for(let x=2;x<W-2;x++){ const i=(y*W+x)*4+3; const a=d[i]>127; if(a!==(d[i-4]>127)||a!==(d[i+4]>127)||a!==(d[i-W*4]>127)||a!==(d[i+W*4]>127)){ gs+=Math.max(Math.abs(d[i+4]-d[i-4]),Math.abs(d[i+W*4]-d[i-W*4]))/255; gn++; } }
     return {iou:I/U,bandErr:e/n,tr,op,sharp:gs/Math.max(1,gn),w:c.width,h:c.height}; };
   const t0=performance.now(); const notes=[]; const a=await StudioCutoutPro.run(img,{mode:'photo',onProgress:s=>notes.push(s)}); const ms=performance.now()-t0; const o=await StudioCutout.run(img);
-  return {pro:score(a),old:score(o),ms:Math.round(ms),notes,W,H}; });
+  /* 3.20.0 keep the inside: with holes:false the whole silhouette is solid (only its rim stays soft) */
+  const k=await StudioCutoutPro.run(img,{mode:'photo',holes:false}), kd=k.getContext('2d').getImageData(0,0,W,H).data; let core=0,soft=0;
+  for(let y=6;y<H-6;y++) for(let x=6;x<W-6;x++){ let inn=true; for(let dy=-6;dy<=6&&inn;dy+=2) for(let dx=-6;dx<=6;dx+=2) if(gd[((y+dy)*W+x+dx)*4]<=127){ inn=false; break; } if(!inn) continue; core++; if(kd[(y*W+x)*4+3]<250) soft++; }
+  return {pro:score(a),old:score(o),keep:Object.assign(score(k),{core,soft}),ms:Math.round(ms),notes,W,H}; });
 ok('photo: a canvas of the right size with transparent and opaque areas ('+ph.pro.w+'x'+ph.pro.h+', '+ph.ms+' ms)',ph.pro.w===ph.W&&ph.pro.h===ph.H&&ph.pro.tr>1e4&&ph.pro.op>1e4,ph.pro);
 ok('photo: IoU against the known can alpha >= 0.97 ('+ph.pro.iou.toFixed(4)+')',ph.pro.iou>=.97,ph.pro);
 ok('photo: edge band error is lower than StudioCutout.run ('+ph.pro.bandErr.toFixed(3)+' vs '+ph.old.bandErr.toFixed(3)+')',ph.pro.bandErr<ph.old.bandErr,ph);
 ok('photo: edge sharpness (mean alpha gradient on the boundary) is higher than StudioCutout.run ('+ph.pro.sharp.toFixed(3)+' vs '+ph.old.sharp.toFixed(3)+')',ph.pro.sharp>ph.old.sharp,ph);
 ok('photo: reports progress text',ph.notes.length>0,ph.notes);
+ok('photo, keep the inside: nothing inside the silhouette is see-through ('+ph.keep.soft+' of '+ph.keep.core+' inner px under 250) and IoU stays >= 0.97 ('+ph.keep.iou.toFixed(4)+')',ph.keep.core>1e4&&ph.keep.soft<=ph.keep.core*.001&&ph.keep.iou>=.97,ph.keep);
+/* photo mode taps: a ring's hole is kept (filled) by default, a tap clears it, a tap on the ring changes nothing */
+const ring=await pg.evaluate(async()=>{ const k=document.createElement('canvas'); k.width=800; k.height=600; const x=k.getContext('2d'); let s=7; const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
+  x.fillStyle='#c9d6c2'; x.fillRect(0,0,800,600); for(let i=0;i<60;i++){ x.fillStyle=`hsl(${rnd()*360},30%,${55+rnd()*25}%)`; x.beginPath(); x.arc(rnd()*800,rnd()*600,20+rnd()*60,0,7); x.fill(); }
+  x.lineWidth=90; x.strokeStyle='#e0762b'; x.beginPath(); x.arc(400,300,170,0,7); x.stroke(); x.lineWidth=8; x.strokeStyle='#8a3d10'; for(const r of [215,125]){ x.beginPath(); x.arc(400,300,r,0,7); x.stroke(); }
+  const at=(px,py)=>[px/799,py/599], run=async o=>{ const c=await StudioCutoutPro.run(k,Object.assign({mode:'photo'},o)), d=c.getContext('2d'), a=(px,py)=>d.getImageData(px,py,1,1).data[3]; return {hole:a(400,300),ring:a(400,130),out:a(30,30),info:c.info}; };
+  return {model:await run({}),keep:await run({holes:false}),tap:await run({holes:false,spots:[{at:at(400,300),clear:true}]}),miss:await run({holes:false,spots:[{at:at(400,130),clear:true}]}),all:await run({holes:'all'})}; });
+ok('photo taps: the model sees the ring\'s hole; keep the inside fills it',ring.model.hole===0&&ring.keep.hole===255&&ring.keep.ring===255&&ring.keep.out===0&&ring.keep.info.inside>=1,ring);
+ok('photo taps: a tap clears the hole, a tap on the ring itself misses, Clear all clears it',ring.tap.hole===0&&ring.tap.info.spots.join()==='1'&&ring.tap.info.cleared>=1&&ring.miss.hole===255&&ring.miss.info.spots.join()==='0'&&ring.all.hole===0&&ring.all.ring===255,ring);
 ok('no page errors',errs.length===0,errs);
 await b.close();
 const fails=res.filter(r=>r.startsWith('FAIL')); console.log(res.join('\n')); console.log('\n'+(res.length-fails.length)+' passed, '+fails.length+' failed'); process.exit(fails.length?1:0);

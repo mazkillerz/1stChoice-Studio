@@ -13,6 +13,24 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 3.20.0 · 10 Dec 2026
+The background remover keeps the inside of your picture.
+
+### The remover keeps the inside
+type: fix
+![before](assets/whatsnew/3.20.0-keepinside-before.jpg)
+![after](assets/whatsnew/3.20.0-keepinside-after.jpg)
+Adding a team asset with a white background now removes only the background around the picture. White and light parts inside it (a white cup, a label, the middle of a logo) stay exactly as they were, even when the outline has a tiny gap. Light grey parts no longer turn see-through or dark either. Before, **Clear inside areas** was on and took the inside away too.
+
+### Tap to clear one inside area
+type: improve
+![after](assets/whatsnew/3.20.0-tapclear-after.jpg)
+Want the middle of an O or a cup's handle gone? Tap it on the picture, and tap again to keep it. **Clear all** does every one at once. This replaces the Clear inside areas switch, so there is one switch less and keeping a white inside takes no tap at all. **Photo** works the same way: the whole subject stays solid, and a tap clears a gap, say between an arm and the body.
+
+### A soft shadow is your choice
+type: improve
+A product's soft shadow stays see-through, so it looks natural on any background. When a picture has one, **Keep the soft shadow** appears under the picture: switch it off to take the shadow away.
+
 ## 3.19.0 · 8 Dec 2026
 50 improvements in one go: the round is done.
 
