@@ -13,6 +13,15 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 3.26.0 · 10 Dec 2026
+Cut-outs can look like stickers: an outline in any colour and a soft shadow.
+
+### Sticker look for cut-outs
+type: feature
+![before](assets/whatsnew/3.26.0-sticker-before.jpg)
+![after](assets/whatsnew/3.26.0-sticker-after.jpg)
+Tap a cut-out on your design (a team asset, a can or a picture logo), then **Colour**. Pick an **Outline** colour and it gets a sticker edge that follows its shape, holes and thin parts included. **Outline width** makes the edge thinner or thicker, and **Soft shadow** lifts the cut-out off the photo. Both are saved with the design, look the same in the saved 2160×3840 picture, and come along with **Copy style** → **Paste style**. Pick **None** to take the outline off again; a cut-out you never touch looks exactly as before.
+
 ## 3.25.0 · 10 Dec 2026
 Adding a team asset fits one screen and takes a tap less from a design.
 

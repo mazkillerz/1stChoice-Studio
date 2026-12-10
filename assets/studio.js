@@ -13,7 +13,7 @@ const PHOTO_MAX_PX=12e6; // a photo is kept at full quality up to 12 megapixels 
 const LS_OK=(()=>{ try{ return 'letterSpacing' in document.createElement('canvas').getContext('2d'); }catch(_){ return false; } })();
 const PIN=new Path2D("M128 16a88.1 88.1 0 0 0-88 88c0 75.3 80 132.17 83.41 134.55a8 8 0 0 0 9.18 0C136 236.17 216 179.3 216 104a88.1 88.1 0 0 0-88-88Zm0 56a32 32 0 1 1-32 32a32 32 0 0 1 32-32Z");
 /* Studio's version: semantic (fix = 0.1.1, feature = 0.2.0). The What's New page (whats-new.html) shows the notes from studio-notes/changelog.md. */
-const VERSION='3.25.0';
+const VERSION='3.26.0';
 const ROOT=(document.currentScript&&document.currentScript.src)?document.currentScript.src.replace(/assets\/studio\.js.*$/,''):'../';
 const BRANDS={};
 /* installable app: the service worker caches the app shell (never Supabase calls) */
@@ -808,7 +808,80 @@ function sharp(im,tw,th){
   const key=tw+'x'+th; let cache=SHARP.get(im); if(!cache){cache={};SHARP.set(im,cache);} if(cache[key]) return cache[key];
   return cache[key]=stepDown(im,tw,th);
 }
-function freeSharp(){ SHARP.forEach(c=>Object.values(c).forEach(cv=>{cv.width=cv.height=0;})); SHARP=new Map(); }
+function freeSharp(){ SHARP.forEach(c=>Object.values(c).forEach(cv=>{cv.width=cv.height=0;})); SHARP=new Map(); STKX.forEach(m=>m.forEach(c=>{c.width=c.height=0;})); STKX=new Map(); }
+
+/* ---------- 3.26.0 sticker look: an outline around a cut-out (any colour; width in the layer's own units) and a soft shadow.
+   The outline is the picture's shape grown by a true distance (an exact distance map, Felzenszwalb), so thin parts and holes stay
+   round. In the preview the distance map is kept per picture, so dragging the width only re-colours it; saving builds it again at
+   the saved size (freed with the sharp copies). A layer without an outline or a shadow draws exactly as before. ---------- */
+const STK=new WeakMap(), STK_PAD=40;   // STK_PAD: the widest outline the slider gives, in the layer's own units
+let STKX=new Map();                    // the saved picture's outlines, emptied by freeSharp()
+function stkEdt1(f,n,d,v,z){
+  let k=0; v[0]=0; z[0]=-1e20; z[1]=1e20;
+  for(let q=1;q<n;q++){ let s=((f[q]+q*q)-(f[v[k]]+v[k]*v[k]))/(2*q-2*v[k]);
+    while(s<=z[k]){ k--; s=((f[q]+q*q)-(f[v[k]]+v[k]*v[k]))/(2*q-2*v[k]); }
+    k++; v[k]=q; z[k]=s; z[k+1]=1e20; }
+  k=0; for(let q=0;q<n;q++){ while(z[k+1]<q) k++; const r=q-v[k]; d[q]=r*r+f[v[k]]; }
+}
+/* squared distance from every cell to the nearest cell of the picture (alpha ≥ 50%), in place */
+function stkEdt(f,w,h){
+  const n=Math.max(w,h), t=new Float64Array(n), d=new Float64Array(n), v=new Int32Array(n), z=new Float64Array(n+1);
+  for(let x=0;x<w;x++){ for(let y=0;y<h;y++) t[y]=f[y*w+x]; stkEdt1(t,h,d,v,z); for(let y=0;y<h;y++) f[y*w+x]=d[y]; }
+  for(let y=0;y<h;y++){ const o=y*w; for(let x=0;x<w;x++) t[x]=f[o+x]; stkEdt1(t,w,d,v,z); for(let x=0;x<w;x++) f[o+x]=d[x]; }
+}
+function stkField(src,w,hh,pad,q){
+  const gw=Math.max(1,Math.ceil((w+2*pad)*q)), gh=Math.max(1,Math.ceil((hh+2*pad)*q));
+  const c=document.createElement('canvas'); c.width=gw; c.height=gh; const x=c.getContext('2d',{willReadFrequently:true});
+  x.imageSmoothingEnabled=true; x.imageSmoothingQuality='high'; x.drawImage(src,pad*q,pad*q,w*q,hh*q);
+  const a=x.getImageData(0,0,gw,gh).data; c.width=c.height=0;
+  const f=new Float32Array(gw*gh); for(let i=0,j=3;i<f.length;i++,j+=4) f[i]=a[j]>=128?0:1e10;
+  stkEdt(f,gw,gh); return {f,gw,gh,q,pad};
+}
+let STK_RGB=null;
+function stkRgb(col){ const x=STK_RGB||(STK_RGB=document.createElement('canvas').getContext('2d')); x.fillStyle='#000'; x.fillStyle=String(col||'#fff'); const v=x.fillStyle;
+  if(v[0]==='#') return [1,3,5].map(i=>parseInt(v.slice(i,i+2),16)); const m=v.match(/[\d.]+/g)||[0,0,0]; return [+m[0],+m[1],+m[2]]; }
+/* the outline: a solid shape where the distance is ≤ r (soft over its last pixel) */
+function stkPaint(fld,r,col){
+  const {f,gw,gh,q}=fld, c=document.createElement('canvas'); c.width=gw; c.height=gh; const x=c.getContext('2d');
+  const img=x.createImageData(gw,gh), p=img.data, R=r*q+.5, lim=(R+1)*(R+1), [cr,cg,cb]=stkRgb(col);
+  for(let i=0,j=0;i<f.length;i++,j+=4){ const dd=f[i]; if(dd>=lim) continue; const a=R-Math.sqrt(dd); if(a<=0) continue; p[j]=cr; p[j+1]=cg; p[j+2]=cb; p[j+3]=a>=1?255:Math.round(a*255); }
+  x.putImageData(img,0,0); return c;
+}
+/* pixels per unit for the outline: the drawn size, in √2 steps in the preview (a pinch rarely rebuilds it), never more than ~1.2M
+   cells in the preview and ~4M when saving (a flat colour scaled up a little still has a clean edge) */
+function stkQ(px,w,hh,pad,preview){ let q=px; if(preview) q=Math.pow(2,Math.ceil(Math.log2(Math.max(q,1/64))*2)/2);
+  return Math.max(1/64,Math.min(q,Math.sqrt((preview?1.2e6:4e6)/((w+2*pad)*(hh+2*pad))))); }
+let STK_N=0;   // distance maps built (the tests read it: two copies of one picture must not rebuild each other's every frame)
+const stkCap=(m,n)=>{ while(m.size>n){ const k0=m.keys().next().value, v=m.get(k0); m.delete(k0); (v.cvs||new Map([[0,v]])).forEach(c=>{ c.width=c.height=0; }); } };
+function stkBack(src,w,hh,r,col,px,preview){
+  if(preview){ let m=STK.get(src); if(!m){ m=new Map(); STK.set(src,m); }   // per picture: one map per drawn size, one outline per width + colour
+    const fk=w+'|'+hh, q=stkQ(px,w,hh,STK_PAD,true); let e=m.get(fk);
+    if(!e||e.fld.q<q){ if(e) e.cvs.forEach(c=>{ c.width=c.height=0; }); e={fld:stkField(src,w,hh,STK_PAD,q),cvs:new Map()}; STK_N++; }   // a smaller drawing reuses a finer map
+    m.delete(fk); m.set(fk,e); stkCap(m,4);
+    const pk=r+'|'+col; let cv=e.cvs.get(pk); if(!cv) cv=stkPaint(e.fld,r,col); e.cvs.delete(pk); e.cvs.set(pk,cv); stkCap(e.cvs,4);
+    return {cv,pad:STK_PAD}; }
+  const pad=Math.ceil(r)+1, q=stkQ(px,w,hh,pad,false), key=w+'|'+hh+'|'+r+'|'+col+'|'+q;
+  let m=STKX.get(src); if(!m){ m=new Map(); STKX.set(src,m); }
+  if(!m.has(key)){ m.set(key,stkPaint(stkField(src,w,hh,pad,q),r,col)); STK_N++; }
+  return {cv:m.get(key),pad};
+}
+/* draw a picture with its sticker look inside a layer box (0,0)-(w+2r,hh+2r); px = output pixels per unit (k × scale) */
+let STK_TMP=null;
+function stickerDraw(ctx,o){
+  const {src,pic,w,hh,r,px}=o, back=o.col&&r>0?stkBack(src,w,hh,r,o.col,px,o.preview):null;
+  const shade=c=>{ if(!o.shadow) return; const m=Math.max(w,hh)+2*r; c.shadowColor='rgba(0,0,0,.34)'; c.shadowBlur=Math.min(160,m*.035*px); c.shadowOffsetX=0; c.shadowOffsetY=m*.014*px; };
+  ctx.save(); ctx.translate(r,r);
+  if(back&&ctx.globalAlpha<1){   // see-through layer: put the outline and the picture together first, so the outline never shows through
+    const P=back.pad, cw=Math.max(1,Math.ceil((w+2*P)*px)), ch=Math.max(1,Math.ceil((hh+2*P)*px));
+    const c=STK_TMP||(STK_TMP=document.createElement('canvas')); if(c.width<cw||c.height<ch){ c.width=Math.max(c.width,cw); c.height=Math.max(c.height,ch); }
+    const x=c.getContext('2d'); x.clearRect(0,0,cw,ch); x.imageSmoothingEnabled=true; x.imageSmoothingQuality='high';
+    x.drawImage(back.cv,0,0,cw,ch); x.drawImage(pic,P*px,P*px,w*px,hh*px);
+    shade(ctx); ctx.drawImage(c,0,0,cw,ch,-P,-P,cw/px,ch/px);
+    if(!o.preview){ c.width=c.height=0; STK_TMP=null; }
+  } else if(back){ ctx.save(); shade(ctx); ctx.drawImage(back.cv,-back.pad,-back.pad,w+2*back.pad,hh+2*back.pad); ctx.restore(); ctx.drawImage(pic,0,0,w,hh); }
+  else { shade(ctx); ctx.drawImage(pic,0,0,w,hh); }
+  ctx.restore();
+}
 
 /* ---------- photo looks: a few calm colour moods for a photo, drawn as blend layers over it (same result at any size,
    so the saved 2160×3840 picture matches the preview). fx = {look:'warm', light:-1…1}; kept per photo in the design. ---------- */
@@ -1070,11 +1143,14 @@ function makeHelpers(ctx,S,preview,reg,scale,off,perPage){
         if(!got||got.then){ loadAsset(x.ref).then(()=>{ if(preview&&onAssetLoad) onAssetLoad(); }); reg.push({id:x.id,label:a.label,empty:true}); return; }
         if(got.missing){ reg.push({id:x.id,label:a.label,empty:true}); return; }
         const im=got.img, hh=x.w*im.height/im.width;
-        layer(x.id,a.label,{x:x.x-x.w/2,y:x.y-hh/2,w:x.w,h:hh},color=>{
+        const ol=x.stroke&&x.sw>0?x.stroke:null, r=ol?Math.min(STK_PAD,+x.sw):0, shd=!!L(x.id).shadow;   // 3.26.0 sticker look: the box grows by the outline
+        layer(x.id,a.label,{x:x.x-x.w/2-r,y:x.y-hh/2-r,w:x.w+2*r,h:hh+2*r},color=>{
           const k=L(x.id).k; const c=color||x.color; const base=preview?prev(im):im;
           let src=a.tint&&c?tinted(base,c):base;
           ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality='high';
-          ctx.drawImage(preview?src:sharp(src,x.w*k*scale,hh*k*scale),0,0,x.w,hh);
+          const pic=preview?src:sharp(src,x.w*k*scale,hh*k*scale);
+          if(ol||shd) stickerDraw(ctx,{src,pic,w:x.w,hh,r,col:ol,shadow:shd,px:k*scale,preview});
+          else ctx.drawImage(pic,0,0,x.w,hh);
         },{kind:'asset',noFlip:!!(a.tint||a.noFlip),aid:x.ref});
       } else {
         const sw=x.w, sh=a.free&&x.h?x.h:x.w*a.h/a.w;
@@ -1259,7 +1335,8 @@ async function tool(cfg){
           <label class="check"><input type="checkbox" id="inspPill"> Background pill</label><div id="inspPillPal"></div></div></div>
         <div class="insp-part insp-col" data-part="color"><div id="inspColors" role="group" aria-label="Colour"></div>
           <div id="inspShape" hidden><span class="lbl">Outline</span><div id="inspStroke"></div><div class="insp-row" id="inspSWRow"><label class="lbl" for="inspSW">Outline width</label><input type="range" id="inspSW" min="0" max="40" step="1" value="0"></div>
-            <div class="insp-row" id="inspRRow"><label class="lbl" for="inspR">Corners</label><input type="range" id="inspR" min="0" max="300" step="2" value="0"></div></div>
+            <div class="insp-row" id="inspRRow"><label class="lbl" for="inspR">Corners</label><input type="range" id="inspR" min="0" max="300" step="2" value="0"></div>
+            <label class="check" id="inspAShRow" hidden><input type="checkbox" id="inspAShadow"> Soft shadow</label></div>
           <div class="insp-row"><label class="lbl" for="inspOp">Opacity</label><input type="range" id="inspOp" min="0.05" max="1" step="0.05" value="1"></div></div>
         <div class="insp-part insp-col" data-part="more"><div class="insp-row btns"><button type="button" class="mini" id="inspReset">Reset</button><button type="button" class="mini" id="inspHide">Hide</button><button type="button" class="mini" id="inspDup" hidden>Duplicate</button><button type="button" class="mini danger" id="inspDelete" hidden>Delete</button></div>
           <div class="insp-row btns" id="inspStyleRow"><button type="button" class="mini" id="inspCopyStyle">${ICON.copy}<span>Copy style</span></button><button type="button" class="mini" id="inspSaveStyle">${ICON.bookmark}<span>Save this style</span></button><button type="button" class="mini" id="inspPasteStyle" hidden>${ICON.paint}<span>Paste style</span></button><button type="button" class="mini" id="inspPasteAll" hidden>${ICON.paint}<span>Paste on all text</span></button></div>
@@ -2157,9 +2234,11 @@ async function tool(cfg){
     $('inspColors').dataset.for=id;
     $('inspColors').innerHTML=canColor?`<span class="lbl">${isShape&&!ad.sticker?'Fill':kind==='pill'&&!comp?'Button colour':'Colour'}</span>`+palettePicker('col',cur,{auto:x&&!x.type?null:isShape?(ad.emoji?'Original':null):(isAsset?'Original':'Auto'),none:isShape&&!plain,fold:true}):'';
     if(palOpen){ const pp=$('inspColors').querySelector('.pal-fold'); if(pp){ pp.classList.add('open'); const m=pp.querySelector('[data-palmore]'); if(m) m.setAttribute('aria-expanded','true'); } }
-    $('inspShape').hidden=!isShape||plain;
-    if(isShape&&!plain){ if(!$('inspStroke').firstChild||$('inspStroke').dataset.for!==id){ $('inspStroke').innerHTML=palettePicker('stroke',x.stroke||'none',{none:true,fold:true}); $('inspStroke').dataset.for=id; } else syncPalette($('inspStroke').firstChild,x.stroke||'none');
-      if(document.activeElement!==$('inspSW')) $('inspSW').value=x.sw||0; $('inspRRow').hidden=ad.radius==null; if(document.activeElement!==$('inspR')) $('inspR').value=x.r!=null?x.r:ad.radius||0; }
+    const stk=isAsset&&!!ad&&!!ad.file;   // 3.26.0: a cut-out or a picture logo takes an outline and a soft shadow (the sticker look)
+    $('inspShape').hidden=!(isShape&&!plain)&&!stk; $('inspAShRow').hidden=!stk;
+    if((isShape&&!plain)||stk){ if(!$('inspStroke').firstChild||$('inspStroke').dataset.for!==id){ $('inspStroke').innerHTML=palettePicker('stroke',x.stroke||'none',{none:true,fold:true}); $('inspStroke').dataset.for=id; } else syncPalette($('inspStroke').firstChild,x.stroke||'none');
+      if(document.activeElement!==$('inspSW')) $('inspSW').value=x.sw||0; $('inspRRow').hidden=stk||ad.radius==null; if(!stk&&document.activeElement!==$('inspR')) $('inspR').value=x.r!=null?x.r:ad.radius||0;
+      if(stk) $('inspAShadow').checked=!!l.shadow; }
     if(document.activeElement!==$('inspOp')) $('inspOp').value=l.op!=null?l.op:1;
     $('inspWH').hidden=!(isShape&&ad.free); if(isShape&&ad.free){ $('inspW').value=x.w; $('inspH').value=x.h||Math.round(x.w*ad.h/ad.w); }
     const textish=kind==='text'||kind==='pill';
@@ -2205,14 +2284,18 @@ async function tool(cfg){
   $('inspShadow').addEventListener('change',e=>setL('shadow',e.target.checked));
   $('inspPill').addEventListener('change',e=>setL('bg',e.target.checked?B.colors.ink:null));
   $('inspOp').addEventListener('input',e=>setL('op',+e.target.value>=1?null:+e.target.value));
-  $('inspSW').addEventListener('input',e=>{ const x=extra(S.sel); if(!x) return; x.sw=+e.target.value; if(x.sw&&!x.stroke) x.stroke=B.colors.ink; syncInspector(); render(); });
+  $('inspSW').addEventListener('input',e=>{ const x=extra(S.sel); if(!x) return; x.sw=+e.target.value; if(x.sw&&!x.stroke) x.stroke=stkFile(x)?B.colors.paper||'#ffffff':B.colors.ink; syncInspector(); render(); });
+  $('inspAShadow').addEventListener('change',e=>setL('shadow',e.target.checked||null));
+  /* a cut-out's first outline: white (the brand's paper) and about 2% of its size, like a sticker */
+  const stkFile=x=>{ const a=x&&x.type==='asset'&&assetDef(x.ref); return !!(a&&a.file); };
+  const stkWidth=x=>{ const got=ASSET_IMG.get(x.ref), im=got&&got.img, hh=im?x.w*im.height/im.width:x.w; return Math.max(6,Math.min(STK_PAD,Math.round(Math.max(x.w,hh)*.02))); };
   $('inspR').addEventListener('input',e=>{ const x=extra(S.sel); if(x){ x.r=+e.target.value; render(); } });
   $('inspW').addEventListener('input',e=>{ const x=extra(S.sel), a=x&&assetDef(x.ref); if(!a) return; if(!x.h) x.h=Math.round(x.w*a.h/a.w); x.w=+e.target.value; render(); });
   $('inspH').addEventListener('input',e=>{ const x=extra(S.sel); if(x){ x.h=+e.target.value; render(); } });
   /* every colour in the layer bar comes from the same palette picker */
   wirePalettes($('sh-insp'),(key,v)=>{ const id=S.sel; if(!id) return; const x=extra(id);
     if(key==='col'){ const tx=textExtra(id); if(tx){ tx.color=v||B.colors.paper; tx.shadow=!(v&&!isLight(v)); } else LL(id).color=v||null; }
-    else if(key==='stroke'&&x){ x.stroke=v==='none'?null:v; if(x.stroke&&!x.sw) x.sw=6; }
+    else if(key==='stroke'&&x){ x.stroke=v==='none'?null:v; if(x.stroke&&!x.sw) x.sw=stkFile(x)?stkWidth(x):6; }
     else if(key==='pill') LL(id).bg=v||B.colors.ink;
     syncInspector(); render(); });
   $('inspFont').addEventListener('change',async e=>{ const id=S.sel; if(!id) return; const fam=e.target.value||null; const l=S.layers[id]||(S.layers[id]={dx:0,dy:0,k:1,color:null,hidden:false});
@@ -2281,6 +2364,7 @@ async function tool(cfg){
     ['font','align','lh','ls','bg','op'].forEach(k=>{ if(l[k]!=null) st[k]=l[k]; });
     const b=reg.find(r=>r.id===id), sh=l.shadow!=null?l.shadow:tx?tx.shadow:b&&b.typ?b.shadow:null; if(sh!=null) st.shadow=!!sh;
     if(ad&&!ad.file&&!ad.line&&!ad.sticker){ if(x.stroke){ st.stroke=x.stroke; st.sw=x.sw||6; } if(x.r!=null) st.r=x.r; }
+    if(ad&&ad.file&&x.stroke&&x.sw>0){ st.stroke=x.stroke; st.sw=x.sw; }   // 3.26.0: a cut-out's outline
     return st;
   }
   async function pasteStyle(id,st){
@@ -2291,6 +2375,7 @@ async function tool(cfg){
     if(typ){ ['align','lh','ls','bg'].forEach(k=>{ if(st[k]!=null) l[k]=st[k]; else delete l[k]; }); if(st.shadow!=null){ l.shadow=st.shadow; if(tx) tx.shadow=st.shadow; } }
     if(st.op!=null) l.op=st.op; else delete l.op;
     if(shape&&!ad.line&&!ad.sticker){ x.stroke=st.stroke||null; x.sw=st.stroke?st.sw||6:0; if(st.r!=null&&ad.radius!=null) x.r=st.r; }
+    if(ad&&ad.file){ x.stroke=st.stroke||null; if(st.stroke) x.sw=Math.min(STK_PAD,st.sw||6); if(st.shadow) l.shadow=true; else delete l.shadow; }   // 3.26.0: the sticker look
   }
   $('inspCopyStyle').addEventListener('click',()=>{ const id=S.sel; if(!id) return; store(STYLE_KEY,styleOf(id)); haptic('tick'); syncInspector(); status('Style copied. Tap another layer, then More → Paste style.',2600); });
   $('inspPasteStyle').addEventListener('click',async()=>{ const id=S.sel, st=copiedStyle(); if(!id||!st) return; await pasteStyle(id,st); haptic('tick'); syncInspector(); render(); status('Style pasted. Tap undo to bring the old one back.',2600); });
@@ -2976,7 +3061,7 @@ async function tool(cfg){
   if(q.get('render')==='1') Studio.renderer={ok:design?design.kind!=='template':!!draftId,missing:cfg.allowSamples?[]:missingPhotos(),pages:pageCount(),W,H,
     async page(pg,max){ await assetsHD(); await saveFonts();   // the same waits as Save
       for(const K of [EXPORT_SCALE,1.5,1]){ if(max&&K>max) continue; const blob=await renderPage(pg,K,true); if(blob) return {blob,K}; } return null; }};   // the same steps down as Save
-  Studio.debug={S,reg:()=>reg,recipe,render,syncUI:()=>syncUI(),draftId:()=>draftId,rulesDesign:a=>rulesDesign(a||[]),teamSave:o=>teamSave(o)};   /* r3-save: teamSave for the engine-guard test */   // used by the automated tests
+  Studio.debug={S,reg:()=>reg,recipe,render,stkBuilds:()=>STK_N,syncUI:()=>syncUI(),draftId:()=>draftId,rulesDesign:a=>rulesDesign(a||[]),teamSave:o=>teamSave(o)};   /* r3-save: teamSave for the engine-guard test */   // used by the automated tests
   // web fonts can finish after the first drawing: draw again so the preview uses the right font
   if(document.fonts&&document.fonts.addEventListener) document.fonts.addEventListener('loadingdone',()=>render());
 }
