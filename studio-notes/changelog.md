@@ -13,6 +13,21 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 3.28.0 · 10 Dec 2026
+Pick several team assets at once, and see when a picture is already in the library.
+
+### Select several team assets
+type: feature
+![before](assets/whatsnew/3.28.0-select-before.jpg)
+![after](assets/whatsnew/3.28.0-select-after.jpg)
+In Team assets, tap **Select** next to the folders, then tap the pictures you want. **Folder** moves them all into one folder (or takes them out of their folders), and **Remove** takes them out of the library in one go; designs that already use them keep them. **Select all** picks every picture on show, so open a folder or search first to pick just those. ✕ or your phone's Back stops selecting. The sort button is now an icon while folders are shown, so the folders and **Select** fit one row on a phone.
+
+### Already in the library?
+type: feature
+![before](assets/whatsnew/3.28.0-dup-before.jpg)
+![after](assets/whatsnew/3.28.0-dup-after.jpg)
+When you add a picture that looks the same as one already in Team assets (the same logo sent twice, or saved again under another name), the Details step now says so and shows the one you have. From a design, **Use that one** puts the saved one in your design instead; from Settings, **Show it** opens it in the library; when you add several pictures at once, **Skip this one** moves on to the next. The same logo in another colour is not flagged, and **Add** still adds it if you want both.
+
 ## 3.27.0 · 10 Dec 2026
 One-colour team logos can take any colour on your design.
 

@@ -95,18 +95,49 @@ function folderPicker(host,folders,initial){
   return {get:()=>creating?(inp.value.replace(/\s+/g,' ').trim().slice(0,30)||cur):cur};
 }
 
+/* ---------- 3.28.0: is this picture already in the library? ----------
+   A fingerprint of a cut-out's 256 px preview (the PNG every asset has): a 64-bit difference hash of it on mid grey (its outline and
+   inside), its aspect and the mean colour of its solid pixels, as "hash|aspect|rrggbb". Same aspect (within 6%), hash within 6 bits
+   and colour within 48 = the same picture (a black and a white version of a logo are two pictures). The library's fingerprints are
+   kept per preview file on this device (studio:ta:fp:<brand>); only previews with the same shape are ever fetched to make one. */
+const FP_BITS=6, FP_ASPECT=.06, FP_COLOUR=48;
+const fpKey=b=>'studio:ta:fp:'+b;
+const fpStore=b=>{ try{ return JSON.parse(ls(fpKey(b))||'{}')||{}; }catch(_){ return {}; } };
+function fpSave(b,m){ const k=Object.keys(m); if(k.length>400) k.slice(0,k.length-400).forEach(x=>delete m[x]); ls(fpKey(b),JSON.stringify(m)); }
+function fingerprint(src){
+  const w=src.width||src.naturalWidth, h=src.height||src.naturalHeight; if(!w||!h) return null;
+  const s=document.createElement('canvas'); s.width=36; s.height=32; const x=s.getContext('2d',{willReadFrequently:true});
+  x.imageSmoothingEnabled=true; x.imageSmoothingQuality='high'; x.drawImage(src,0,0,36,32);
+  const raw=x.getImageData(0,0,36,32).data; let n=0,R=0,G=0,Bl=0; for(let i=0;i<raw.length;i+=4) if(raw[i+3]>=128){ n++; R+=raw[i]; G+=raw[i+1]; Bl+=raw[i+2]; }
+  const g=document.createElement('canvas'); g.width=9; g.height=8; const y=g.getContext('2d',{willReadFrequently:true});
+  y.fillStyle='#808080'; y.fillRect(0,0,9,8); y.imageSmoothingEnabled=true; y.imageSmoothingQuality='high'; y.drawImage(s,0,0,9,8);
+  const d=y.getImageData(0,0,9,8).data, L=i=>.299*d[i]+.587*d[i+1]+.114*d[i+2]; let hex='';
+  for(let r=0;r<8;r++){ let v=0; for(let c=0;c<8;c++){ const i=(r*9+c)*4; v=v*2+(L(i)>L(i+4)?1:0); } hex+=v.toString(16).padStart(2,'0'); }
+  const col=n?[R/n,G/n,Bl/n].map(v=>Math.round(v).toString(16).padStart(2,'0')).join(''):'';
+  return hex+'|'+(w/h).toFixed(3)+'|'+col;
+}
+/* how far apart two fingerprints are (bits of the hash), or Infinity when the shape or colour says they are different pictures */
+function fpDist(a,b){ if(!a||!b) return Infinity; const [ha,ra,ca]=a.split('|'), [hb,rb,cb]=b.split('|');
+  if(!(+rb>0)||Math.abs(+ra/+rb-1)>FP_ASPECT) return Infinity;
+  if(ca||cb){ if(!ca||!cb) return Infinity; const p=t=>[0,2,4].map(i=>parseInt(t.substr(i,2),16)), u=p(ca), v=p(cb); if(Math.hypot(u[0]-v[0],u[1]-v[1],u[2]-v[2])>FP_COLOUR) return Infinity; }
+  let bits=0; for(let i=0;i<16;i+=2){ let x=parseInt(ha.substr(i,2),16)^parseInt(hb.substr(i,2),16); while(x){ bits+=x&1; x>>=1; } }
+  return bits; }
+const plural=(n,w)=>n+' '+w+(n===1?'':'s');
+
 /* ---------- the library ---------- */
 async function open(o){
   o=o||{}; const Lab=L(), brandObj=Lab.brand&&Lab.brand(), brand=o.brand||(brandObj&&brandObj.id)||'brand', mode=o.mode==='pick'?'pick':'manage';
   const dlg=Lab.dialog||(h=>{ const d=document.createElement('dialog'); d.className='dlg'; d.innerHTML=h; document.body.appendChild(d); d.showModal(); return d; });
   let rows=[], status='loading', q='', folder='', sort=ls('studio:ta:sort')||'new', selected=null, C=null, urls={}, busyAdd=false;
+  let chosen=null;   /* 3.28.0: a Set of ids while selecting several, else null */
   let pend=o.files&&o.files.length?[...o.files]:null;   /* 3.24.0: pictures handed over (shared from another app): the add flow starts once the library is in */
   if(!SORTS.some(s=>s[0]===sort)) sort='new';
   const d=dlg(`<div class="ta-wrap">
     <div class="ta-top"><div class="ta-bar"><button type="button" class="ta-x" data-back aria-label="Back">${ic('back')}</button><h3 id="taTitle">Team assets</h3><button type="button" class="btn slim ta-addbtn" data-add>${ic('plus')}<span>Add</span></button></div>
       <label class="ta-search"><span class="sr-only">Search team assets</span>${ic('search')}<input type="search" id="taQ" dir="auto" autocomplete="off" placeholder="Search by name or tag" enterkeyhint="search"></label>
-      <div class="ta-filters"><div class="chips ta-chips" id="taChips" role="group" aria-label="Folder"></div><button type="button" class="link ta-sort" data-sort aria-haspopup="dialog">${ic('sort')}<span id="taSortL">Newest</span></button></div></div>
+      <div class="ta-filters"><div class="chips ta-chips" id="taChips" role="group" aria-label="Folder"></div><button type="button" class="link ta-sort" data-sort aria-haspopup="dialog">${ic('sort')}<span id="taSortL">Newest</span></button><button type="button" class="link ta-selbtn" data-select aria-pressed="false" hidden>Select</button></div></div>
     <div class="ta-body" id="taBody" aria-live="polite"></div>
+    <div class="ta-selbar" id="taSelBar" role="toolbar" aria-label="Selected assets" hidden><button type="button" class="ta-selact" data-selfolder disabled>${ic('folder')}<span>Folder</span></button><button type="button" class="ta-selact ta-danger" data-selrm disabled>${ic('trash')}<span>Remove</span></button></div>
     <input type="file" id="taFile" accept="image/*" multiple hidden>
     <div class="ta-add" id="taAdd" hidden></div>
     <div class="ta-drop" aria-hidden="true"><span class="ta-drop-in">${ic('plus')}<b>Drop to add for the team</b></span></div></div>`,'ta-dlg ta-full');
@@ -129,20 +160,53 @@ async function open(o){
     return list; }
   function paintChips(){ const fs=folders(); if(folder&&!fs.includes(folder)) folder='';
     $('#taChips').innerHTML=`<button type="button" class="chip" data-folder="" aria-pressed="${!folder}">All</button>`+fs.map(f=>`<button type="button" class="chip" data-folder="${esc(f)}" aria-pressed="${folder===f}" dir="auto">${esc(f)}</button>`).join('');
-    $('#taChips').hidden=!fs.length; $('#taSortL').textContent=(SORTS.find(s=>s[0]===sort)||SORTS[0])[1].replace(' on this device',''); }
+    $('#taChips').hidden=!fs.length; const sl=(SORTS.find(s=>s[0]===sort)||SORTS[0])[1].replace(' on this device',''); $('#taSortL').textContent=sl; $('[data-sort]').title='Sort: '+sl; }
   function msg(icon,title,text,btns){ return `<div class="ta-note"><div class="ta-note-ic">${ic(icon)}</div><b>${esc(title)}</b><p>${esc(text)}</p>${btns||''}</div>`; }
   function paint(){
-    const body=$('#taBody'); const live=status==='ok';
-    $('.ta-addbtn').hidden=!live;   /* r6: an empty library has one Add (in the note), not two */ $('.ta-search').hidden=!live; $('.ta-filters').hidden=!live;
+    const body=$('#taBody'); const live=status==='ok'; if(!live) dropSel();
+    $('.ta-addbtn').hidden=!live;   /* r6: an empty library has one Add (in the note), not two */ $('.ta-search').hidden=!live; $('.ta-filters').hidden=!live; syncSel();
     if(status==='loading'){ body.innerHTML='<div class="ta-grid ta-skel" aria-label="Loading">'+'<div class="ta-sk"></div>'.repeat(9)+'</div>'; return; }
     if(status==='signedout'){ body.innerHTML=pend?msg('user','Sign in to add it for the team','Your picture waits here until you sign in.','<button type="button" class="btn slim" data-signin>Sign in</button>'):msg('user','Sign in to see the team’s assets','Everything the team adds is shared here.','<button type="button" class="btn slim" data-signin>Sign in</button>'); return; }
     if(status==='off'){ body.innerHTML=msg('lab','Team assets are switched on by the owner once','Ask them to approve it. Nothing is lost, and the brand assets keep working.'); return; }
     if(status==='offline'){ body.innerHTML=msg('clock','No connection','Team assets need the internet to load.','<button type="button" class="btn slim" data-retry>Try again</button>'); return; }
     if(status==='empty'){ body.innerHTML=msg('photo','No team assets yet','Add a logo or a cut-out and everyone on the team can use it.'+(fine()?' You can also drop or paste pictures here.':''),'<button type="button" class="btn slim" data-add>'+ic('plus')+'<span>Add</span></button>'); return; }
-    paintChips(); const list=shown();
+    paintChips(); const list=shown(); syncSel();
     if(!list.length){ body.innerHTML=`<p class="small ta-none">No assets match. Clear the search or pick All.</p>`; return; }
-    body.innerHTML='<div class="ta-grid">'+list.map(r=>`<div class="ta-tile${selected===r.id?' sel':''}" data-id="${esc(r.id)}"><button type="button" class="ta-pic" data-tile="${esc(r.id)}" aria-label="${esc((mode==='pick'?'Use ':'Details for ')+r.name)}"><img alt="" decoding="async" data-path="${esc(r.prev_path||r.path)}"${urls[r.prev_path||r.path]?` src="${esc(urls[r.prev_path||r.path])}"`:''}></button><span class="ta-cap"><span class="ta-capt"><b class="ta-nm" dir="auto">${esc(r.name)}</b><small class="ta-tg" dir="auto">${esc((r.tags||[]).join(' · '))||'&nbsp;'}</small></span><button type="button" class="ta-more" data-more="${esc(r.id)}" aria-label="Options for ${esc(r.name)}">${ic('more')}</button></span></div>`).join('')+'</div>';
+    body.innerHTML='<div class="ta-grid">'+list.map(r=>`<div class="ta-tile${selected===r.id?' sel':''}${chosen&&chosen.has(r.id)?' picked':''}" data-id="${esc(r.id)}"><button type="button" class="ta-pic" data-tile="${esc(r.id)}" aria-label="${esc(chosen?r.name:(mode==='pick'?'Use ':'Details for ')+r.name)}"${chosen?` role="checkbox" aria-checked="${chosen.has(r.id)}"`:''}><img alt="" decoding="async" data-path="${esc(r.prev_path||r.path)}"${urls[r.prev_path||r.path]?` src="${esc(urls[r.prev_path||r.path])}"`:''}><i class="ta-check" aria-hidden="true">${ic('check')}</i></button><span class="ta-cap"><span class="ta-capt"><b class="ta-nm" dir="auto">${esc(r.name)}</b><small class="ta-tg" dir="auto">${esc((r.tags||[]).join(' · '))||'&nbsp;'}</small></span><button type="button" class="ta-more" data-more="${esc(r.id)}" aria-label="Options for ${esc(r.name)}">${ic('more')}</button></span></div>`).join('')+'</div>';
     watchImgs(); if(selected){ const t=body.querySelector('.ta-tile.sel'); if(t&&t.scrollIntoView) t.scrollIntoView({block:'nearest'}); } }
+  /* 3.28.0: select several, like Saved: the title counts, ✕ stops, Select all / Clear, and the bar's Folder and Remove act on all of them */
+  function syncSel(){ const on=!!chosen, n=on?chosen.size:0, live=status==='ok', back=$('.ta-top .ta-bar [data-back]');
+    if(back.dataset.on!==String(on)){ back.dataset.on=String(on); back.innerHTML=ic(on?'close':'back'); back.setAttribute('aria-label',on?'Stop selecting':'Back'); }
+    $('#taTitle').textContent=on?(n?n+' selected':'Select assets'):'Team assets';
+    const sb=$('[data-select]'), list=on?shown():[], every=on&&list.length>0&&list.every(r=>chosen.has(r.id));
+    sb.textContent=on?(every?'Clear':'Select all'):'Select'; sb.setAttribute('aria-pressed',String(on)); sb.hidden=!live||(!on&&rows.length<2);
+    $('[data-sort]').hidden=on; if(on) $('.ta-addbtn').hidden=true;
+    $('#taSelBar').hidden=!on; $('#taSelBar').querySelectorAll('button').forEach(x=>{ x.disabled=!n; }); }
+  function syncTiles(){ d.querySelectorAll('#taBody .ta-tile').forEach(t=>{ const p=!!chosen&&chosen.has(t.dataset.id), b=t.querySelector('.ta-pic'); t.classList.toggle('picked',p); if(chosen) b.setAttribute('aria-checked',String(p)); }); syncSel(); }
+  function startSel(){ if(chosen||status!=='ok') return; chosen=new Set(); selected=null; d.classList.add('ta-selecting'); const N=window.Studio&&window.Studio.nav; if(N) N.push('ta-select',()=>{ endSel(true); }); paint(); }
+  function endSel(fromBack){ if(!chosen) return; chosen=null; d.classList.remove('ta-selecting'); const N=window.Studio&&window.Studio.nav; if(!fromBack&&N) N.drop('ta-select'); if(d.open) paint(); }
+  function dropSel(){ if(!chosen) return; chosen=null; d.classList.remove('ta-selecting'); const N=window.Studio&&window.Studio.nav; if(N) N.drop('ta-select'); }   /* without a repaint (the library is closing or emptied) */
+  function toggleSel(id){ if(!chosen) return; chosen.has(id)?chosen.delete(id):chosen.add(id); try{ navigator.vibrate&&navigator.vibrate(6); }catch(_){} syncTiles(); }
+  const pickedRows=()=>rows.filter(r=>chosen&&chosen.has(r.id));
+  /* one call per asset with a running count; stops at the first error and says how far it got */
+  async function eachAsset(list,pr,verb,fn){ let done=0; for(const r of list){ pr.textContent=verb+' '+(done+1)+' of '+list.length+'…'; await fn(r); done++; } return done; }
+  function moveSheet(){ const list=pickedRows(); if(!list.length) return; const f0=list[0].folder||'', same=list.every(r=>(r.folder||'')===f0);
+    const m=dlg(`<div class="dlg-body ta-move"><h3 id="taMH">Move ${plural(list.length,'asset')} to</h3><div id="taMF"></div><p class="small ta-prog" id="taMProg" role="status" aria-live="polite"></p><div class="dlg-actions"><button type="button" class="mini" data-cancel>Cancel</button><button type="button" class="btn" id="taMGo">Move</button></div></div>`,'ta-move-dlg');
+    m.setAttribute('aria-labelledby','taMH'); const M=s=>m.querySelector(s), fp=folderPicker(M('#taMF'),folders(),same?f0:'');
+    M('[data-cancel]').onclick=()=>m.close();
+    M('#taMGo').onclick=async()=>{ const to=fp.get()||null, go=M('#taMGo'), pr=M('#taMProg'); go.disabled=true; let done=0;
+      try{ done=await eachAsset(list,pr,'Moving',async r=>{ if((r.folder||null)!==to){ await C.updateTeamAsset(r.id,{folder:to}); r.folder=to; } });
+        if(to) ls('studio:ta:folder',to); m.close(); endSel(); toast(to?'Moved '+plural(done,'asset')+' to “'+to+'”.':'Took '+plural(done,'asset')+' out of their folders.');
+      }catch(_){ const n=list.filter(r=>(r.folder||null)===to).length; go.disabled=false; pr.textContent=(n?'Moved '+n+' of '+list.length+'. ':'')+'Check your connection and try again.'; paint(); } };
+  }
+  function removeMany(){ const list=pickedRows(); if(!list.length) return; const one=list.length===1;
+    const c=dlg(`<div class="dlg-body"><h3 id="taRH" dir="auto">Remove ${one?'“'+esc(list[0].name)+'”':list.length+' assets'}?</h3><p class="small">Designs that already use ${one?'it keep it':'them keep them'}.</p><p class="small ta-prog" id="taRProg" role="status" aria-live="polite"></p><div class="dlg-actions"><button type="button" class="mini" data-no>Cancel</button><button type="button" class="btn danger" data-yes>Remove</button></div></div>`,'ta-rm-dlg');
+    c.setAttribute('aria-labelledby','taRH'); c.querySelector('[data-no]').onclick=()=>c.close();
+    c.querySelector('[data-yes]').onclick=async()=>{ const b=c.querySelector('[data-yes]'), pr=c.querySelector('#taRProg'); b.disabled=true; let gone=0;
+      try{ await eachAsset(list,pr,'Removing',async r=>{ await C.removeTeamAsset(r.id); rows=rows.filter(x=>x.id!==r.id); if(chosen) chosen.delete(r.id); gone++; });
+        if(!rows.length) status='empty'; c.close(); endSel(); paint(); toast(gone>1?'Removed '+gone+' assets from the library.':'Removed from the library.');
+      }catch(_){ if(!rows.length) status='empty'; b.disabled=false; pr.textContent=(gone?'Removed '+gone+' of '+list.length+'. ':'')+'Check your connection and try again.'; paint(); } };
+  }
 
   async function load(){
     status='loading'; paint();
@@ -195,6 +259,7 @@ async function open(o){
     files=[...files].filter(f=>f&&(/^image\//.test(f.type||'')||(Lab.isHeic&&Lab.isHeic(f)))); if(!files.length){ toast('Pick a picture file.'); return; }
     const ok=[]; files.forEach(f=>{ if(f.size>MAX_BYTES) toast('“'+(f.name||'That picture')+'” is over 25 MB. Try a smaller copy.'); else ok.push(f); });
     if(!ok.length) return;
+    if(chosen) endSel();
     if(adding){ queue.push(...ok); qTotal+=ok.length; paintAddHead(); return; }
     queue=ok.slice(); qi=0; qTotal=ok.length; added=[]; adding=true; A.hidden=false; d.classList.add('ta-adding'); nextItem();
   }
@@ -297,6 +362,7 @@ async function open(o){
     const c=cur, last=ls('studio:ta:folder')||'', def=c.fresh==='logo'&&c.mode==='logo'?'Logos':(last||''), fs=folders(); if(def&&!fs.includes(def)) fs.push(def);
     A.querySelector('.ta-add-in').innerHTML=`<div class="ta-bar"><button type="button" class="ta-x" data-stepback aria-label="Back">${ic('back')}</button><h3 id="taAH">Details</h3><span class="small ta-add-count"></span></div>
       <div class="ta-add-body"><div class="ta-edit-top"><span class="ta-thumb big"><canvas id="taThumb"></canvas></span><div class="field"><label class="lbl" for="taAN">Name</label><input type="text" id="taAN" dir="auto" maxlength="60" required autocomplete="off" placeholder="Give it a name" value="${esc(c.name)}"></div></div>
+      <div class="ta-dup" id="taDup" role="status" hidden></div>
       <div class="field"><span class="lbl">Folder</span><div id="taAF"></div></div>
       <div class="field"><span class="lbl">Tags <span class="lbl-opt">optional</span></span><div id="taAT"></div></div>
       <p class="small ta-prog" id="taProg" role="status" aria-live="polite"></p></div>
@@ -304,6 +370,26 @@ async function open(o){
     paintAddHead(); const cv=A.querySelector('#taThumb'), r=c.result, k=Math.min(1,160/Math.max(r.width,r.height)); cv.width=Math.round(r.width*k)||1; cv.height=Math.round(r.height*k)||1; cv.getContext('2d').drawImage(r,0,0,cv.width,cv.height);
     c.fp=folderPicker(A.querySelector('#taAF'),fs,def); c.tg=tagEditor(A.querySelector('#taAT'),[],allTags());
     if(!c.name){ const n=A.querySelector('#taAN'); if(n) setTimeout(()=>{ if(n.isConnected&&!n.value) n.focus({preventScroll:true}); },80); }   /* a camera name (IMG_2041) was not kept: name it first */
+    checkDup(c);
+  }
+  /* 3.28.0: already in the library? Compared with the library's fingerprints (see fingerprint()); a hint, never a block */
+  let fpMap=null; const fps=()=>fpMap||(fpMap=fpStore(brand));
+  async function libFps(aspect,budget){ const m=fps(), near=r=>!(r.w>0&&r.h>0)||Math.abs((r.w/r.h)/aspect-1)<=FP_ASPECT;
+    const need=rows.filter(r=>near(r)&&!m[r.prev_path||r.path]).slice(0,24); let i=0, got=0;
+    const one=async()=>{ while(i<need.length){ const r=need[i++]; try{ const bm=await createImageBitmap(await C.download(r.prev_path||r.path)); const f=fingerprint(bm); if(bm.close) bm.close(); if(f){ m[r.prev_path||r.path]=f; got++; } }catch(_){} } };
+    if(need.length&&C&&C.download) await Promise.race([Promise.all([one(),one(),one()]),new Promise(r=>setTimeout(r,budget))]);
+    if(got) fpSave(brand,m); return m; }
+  async function checkDup(c){
+    const host=A.querySelector('#taDup'); if(!host||c.edit) return; let hit=null;
+    try{ c.print=fingerprint(scaled(c.result,PREV_LONG));   /* the same pixels as the preview that upload() stores (c.fp is the folder picker) */
+      if(c.print&&rows.length){ const m=await libFps(c.result.width/c.result.height,8000); let best=Infinity;
+        rows.forEach(r=>{ const g=fpDist(c.print,m[r.prev_path||r.path]); if(g<best){ best=g; hit=r; } }); if(best>FP_BITS) hit=null; } }catch(_){ hit=null; }
+    if(cur!==c||!host.isConnected) return;
+    host.dataset.dup=hit?hit.id:'none'; if(!hit){ host.hidden=true; return; }
+    const pth=hit.prev_path||hit.path, lbl=qTotal>1?'Skip this one':mode==='pick'?'Use that one':'Show it';
+    host.innerHTML=`<span class="ta-thumb"><img alt="" src="${esc(urls[pth]||'')}"></span><span class="ta-dup-t"><b>Already in the library?</b><span class="small" dir="auto">“${esc(hit.name)}” looks the same.</span></span><button type="button" class="link ta-dupuse" data-dupuse="${esc(hit.id)}">${lbl}</button>`;
+    host.hidden=false;
+    if(!urls[pth]&&C) C.fileUrls([pth]).then(u=>{ Object.assign(urls,u); const im=host.querySelector('img'); if(im&&u[pth]) im.src=u[pth]; }).catch(()=>{});
   }
   async function upload(){
     const c=cur, name=A.querySelector('#taAN').value.replace(/\s+/g,' ').trim(), go=A.querySelector('#taGo'), pr=A.querySelector('#taProg');
@@ -314,6 +400,7 @@ async function open(o){
       const v=Date.now().toString(36), extra=await keepOriginal(c,v);
       const row=await C.saveTeamAsset({brand,name,tags,folder:fol,blob,prevBlob,w:r.width,h:r.height,cutout:cutFlag(c),author:await authorName(),v,extra});
       if(fol) ls('studio:ta:folder',fol);
+      if(c.print){ fps()[row.prev_path||row.path]=c.print; fpSave(brand,fps()); }   /* 3.28.0: a second copy in the same batch is found too */
       rows.unshift(row); added.push(row); status='ok'; selected=row.id; folder=''; q=''; $('#taQ').value=''; try{ Object.assign(urls,await C.fileUrls([row.prev_path||row.path])); }catch(_){}
       qi++; paint(); if(qi<queue.length) nextItem(); else finishAll();
     }catch(_){ go.disabled=false; pr.textContent='Could not add it. Check your connection and try again.'; }
@@ -376,14 +463,21 @@ async function open(o){
 
   /* ---- events ---- */
   d.addEventListener('click',e=>{ const t=e.target; let b;
-    if(t.closest('[data-back]')){ d.close(); return; }
+    if(t.closest('[data-back]')){ if(chosen&&A.hidden){ endSel(); return; } d.close(); return; }
+    if(t.closest('[data-select]')){ if(!chosen){ startSel(); return; } const list=shown(); if(list.length&&list.every(r=>chosen.has(r.id))) list.forEach(r=>chosen.delete(r.id)); else list.forEach(r=>chosen.add(r.id)); syncTiles(); return; }
+    if(t.closest('[data-selfolder]')){ moveSheet(); return; }
+    if(t.closest('[data-selrm]')){ removeMany(); return; }
+    if(b=t.closest('[data-dupuse]')){ const r=rows.find(x=>x.id===b.dataset.dupuse); if(!r) return;
+      if(qTotal>1){ qi++; if(qi<queue.length) nextItem(); else finishAll(); return; }   /* several pictures: skip this one, go on */
+      if(mode==='pick'){ closeAdd(); finishPick(r); return; }   /* from a design: use the one already there */
+      closeAdd(); selected=r.id; folder=''; q=''; $('#taQ').value=''; paint(); return; }   /* the library: show it */
     if(t.closest('[data-add]')){ if(status==='off'||status==='signedout'||status==='offline') return; $('#taFile').value=''; $('#taFile').click(); return; }
     if(t.closest('[data-signin]')){ (Lab.ensureMember?Lab.ensureMember('Sign in to see the team’s assets and add your own.'):Promise.resolve(false)).then(ok=>{ if(ok) load(); }); return; }
     if(t.closest('[data-retry]')){ load(); return; }
     if(t.closest('[data-sort]')){ sortSheet(); return; }
     if(b=t.closest('[data-folder]')){ folder=b.dataset.folder; paint(); return; }
-    if(b=t.closest('[data-more]')){ const r=rows.find(x=>x.id===b.dataset.more); if(r) editSheet(r); return; }
-    if(b=t.closest('[data-tile]')){ const r=rows.find(x=>x.id===b.dataset.tile); if(!r) return; if(mode==='pick') finishPick(r); else editSheet(r); return; }
+    if(b=t.closest('[data-more]')){ if(chosen){ toggleSel(b.dataset.more); return; } const r=rows.find(x=>x.id===b.dataset.more); if(r) editSheet(r); return; }
+    if(b=t.closest('[data-tile]')){ if(chosen){ toggleSel(b.dataset.tile); return; } const r=rows.find(x=>x.id===b.dataset.tile); if(!r) return; if(mode==='pick') finishPick(r); else editSheet(r); return; }
     /* add flow */
     if(t.closest('[data-addback]')){ if(adding&&qi>=queue.length&&added.length){ closeAdd(); return; } closeAdd(); return; }
     if(t.closest('[data-usenow]')){ const r=added[added.length-1]; closeAdd(); if(r) finishPick(r); return; }
@@ -407,7 +501,7 @@ async function open(o){
     else if(t.id==='taTol'){ touched(); cur.tol=+t.value; recompute(false); } });
   d.addEventListener('change',e=>{ if(e.target.id==='taShadow'){ touched(); cur.shadow=e.target.checked; recompute(true); } else if(e.target.id==='taFile') startFiles(e.target.files); });
   /* press and hold a tile opens its details (pick mode: a tap picks) */
-  let hold=0, held=false; d.addEventListener('pointerdown',e=>{ const b=e.target.closest('[data-tile]'); if(!b||mode!=='pick') return; held=false; hold=setTimeout(()=>{ held=true; const r=rows.find(x=>x.id===b.dataset.tile); if(r){ try{ navigator.vibrate&&navigator.vibrate(8); }catch(_){} editSheet(r); } },550); });
+  let hold=0, held=false; d.addEventListener('pointerdown',e=>{ const b=e.target.closest('[data-tile]'); if(!b||mode!=='pick'||chosen) return; held=false; hold=setTimeout(()=>{ held=true; const r=rows.find(x=>x.id===b.dataset.tile); if(r){ try{ navigator.vibrate&&navigator.vibrate(8); }catch(_){} editSheet(r); } },550); });
   ['pointerup','pointercancel','pointerleave'].forEach(n=>d.addEventListener(n,()=>clearTimeout(hold)));
   d.addEventListener('click',e=>{ if(held&&e.target.closest('[data-tile]')){ held=false; e.stopImmediatePropagation(); e.preventDefault(); } },true);
   const onPaste=e=>{ if(!d.isConnected||adding&&A.querySelector('#taAN')||cur&&cur.edit) return; const fs=[...(e.clipboardData&&e.clipboardData.files||[])].filter(f=>/^image\//.test(f.type)); if(fs.length&&(status==='ok'||status==='empty')){ e.preventDefault(); startFiles(fs); } };
@@ -420,8 +514,8 @@ async function open(o){
   d.addEventListener('dragover',e=>{ if(!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect=dropOK()?'copy':'none'; });
   d.addEventListener('dragleave',e=>{ if(!hasFiles(e)) return; if(--dragN<=0) dragOff(); });
   d.addEventListener('drop',e=>{ if(!hasFiles(e)) return; e.preventDefault(); dragOff(); if(dropOK()) startFiles(e.dataTransfer.files); });
-  d.addEventListener('cancel',e=>{ if(cur&&cur.touching){ e.preventDefault(); cur.touching.close(true); return; } if(!A.hidden){ e.preventDefault(); closeAdd(); } });
-  d.addEventListener('close',()=>{ document.removeEventListener('paste',onPaste); if(io) io.disconnect(); clearTimeout(recomputeT); clearTimeout(hold); if(o.onClose) o.onClose(); });
+  d.addEventListener('cancel',e=>{ if(cur&&cur.touching){ e.preventDefault(); cur.touching.close(true); return; } if(!A.hidden){ e.preventDefault(); closeAdd(); return; } if(chosen){ e.preventDefault(); endSel(); } });
+  d.addEventListener('close',()=>{ dropSel(); document.removeEventListener('paste',onPaste); if(io) io.disconnect(); clearTimeout(recomputeT); clearTimeout(hold); if(o.onClose) o.onClose(); });
   paint(); load();
   return d;
 }

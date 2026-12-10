@@ -141,3 +141,37 @@
 .ta-dragging .ta-drop{display:flex}
 .ta-drop-in{display:flex;flex-direction:column;align-items:center;gap:var(--sp-2);color:var(--accent);font:600 var(--fs-l) var(--sans)}
 .ta-drop-in svg{width:36px;height:36px}
+/* 3.28.0: select several (like Saved: a tick on each tile, Folder and Remove in a bar) and "Already in the library?" in Details */
+.ta-selbtn{flex:none;min-height:48px;padding:0 var(--sp-2);white-space:nowrap}
+.ta-selbtn[hidden],.ta-sort[hidden]{display:none}
+.ta-selecting .ta-more{display:none}
+.ta-check{display:none;position:absolute;top:6px;inset-inline-start:6px;z-index:1;width:26px;height:26px;border-radius:50%;border:2px solid #fff;background:rgba(22,18,16,.32);box-shadow:0 2px 8px rgba(0,0,0,.25);align-items:center;justify-content:center;color:#fff}
+.ta-check svg{width:16px;height:16px;stroke-width:3;opacity:0;transform:scale(.4);transition:opacity .15s,transform .3s var(--spring)}
+.ta-selecting .ta-check{display:flex}
+.ta-tile.picked .ta-check{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.ta-tile.picked .ta-check svg{opacity:1;transform:none}
+.ta-selecting .ta-pic{transition:transform .3s var(--spring),box-shadow .15s}
+.ta-selecting .ta-tile.picked .ta-pic{transform:scale(.93);box-shadow:0 0 0 3px var(--accent)}
+.ta-selbar{flex:none;display:flex;gap:var(--sp-2);padding:var(--sp-2) var(--gutter-r) calc(var(--sp-2) + var(--safe-b)) var(--gutter);border-top:1px solid var(--line);background:var(--raised)}
+.ta-selbar[hidden]{display:none}
+.ta-selact{flex:1;min-width:0;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:0;border-radius:var(--r-m);background:none;color:var(--fg);font:600 var(--fs-xs) var(--sans);cursor:pointer;transition:transform .42s var(--spring),background-color .15s,opacity .15s}
+.ta-selact svg{width:22px;height:22px}
+.ta-selact.ta-danger{color:var(--danger)}
+.ta-selact:disabled{opacity:.4;cursor:default}
+.ta-selact:active:not(:disabled){transform:scale(.94);background:var(--chip);transition-duration:.09s}
+@media (hover:hover){.ta-selact:hover:not(:disabled){background:var(--chip)}}
+.ta-selact:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}
+.ta-selact:focus:not(:focus-visible){outline:none}
+.ta-dup{display:flex;align-items:center;gap:var(--sp-3);padding:var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-3);border-radius:var(--r-m);background:color-mix(in srgb,var(--focus) 8%,var(--surface));border:1px solid color-mix(in srgb,var(--focus) 30%,var(--line))}
+.ta-dup[hidden]{display:none}
+.ta-dup .ta-thumb{width:48px;height:48px}
+.ta-dup-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.ta-dup-t b{font:600 var(--fs-m) var(--sans)}
+.ta-dup-t .small{margin:0;overflow-wrap:anywhere}
+.ta-dupuse{flex:none;min-height:44px;padding:0 var(--sp-2);font-weight:600;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){.ta-check svg,.ta-selecting .ta-pic,.ta-selact{transition:none}}
+/* 3.28.0: with folder chips, the row works like Saved's: chips fade at their end (more to scroll), Sort is an icon button (its label stays for screen readers) */
+.ta-chips:not([hidden]){padding-inline-end:28px;-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent)}
+.ta-chips:not([hidden]):dir(rtl){-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to left,#000 calc(100% - 28px),transparent)}
+.ta-chips:not([hidden])~.ta-sort{width:48px;min-width:48px;padding:0;justify-content:center}
+.ta-chips:not([hidden])~.ta-sort #taSortL{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
