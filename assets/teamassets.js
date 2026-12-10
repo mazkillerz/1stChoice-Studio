@@ -160,7 +160,7 @@ async function open(o){
   function paintAddHead(){ const t=A.querySelector('.ta-add-count'); if(t) t.textContent=qTotal>1?(qi+1)+' of '+qTotal:''; }
   async function nextItem(){
     if(qi>=queue.length){ finishAll(); return; }
-    const f=queue[qi]; cur={file:f,name:cleanName(f.name),mode:'keep',tol:50,holes:false,spots:[],shadow:true,info:null,miss:false,picks:[],picking:false,raw:null,result:null,token:0,analysis:null,busy:true,ground:'checker'};
+    const f=queue[qi]; cur={file:f,name:cleanName(f.name),mode:'keep',tol:50,holes:false,spots:[],shadow:true,info:null,miss:false,strokes:[],picks:[],picking:false,raw:null,src:null,full:null,result:null,token:0,analysis:null,busy:true,ground:'checker'};
     A.innerHTML=`<div class="ta-add-in"><div class="ta-bar"><button type="button" class="ta-x" data-addback aria-label="Close">${ic('close')}</button><h3 id="taAH">Add asset</h3><span class="small ta-add-count"></span></div><div class="ta-add-body"><div class="ta-stage"><p class="small">Opening picture…</p></div></div></div>`;
     paintAddHead();
     try{
@@ -197,7 +197,22 @@ async function open(o){
       <div class="ta-swrow" id="taSw">${c.picks.map((q,i)=>`<span class="ta-swatch"><i style="background:rgb(${q.rgb.join(',')})"></i><button type="button" data-unpick="${i}" aria-label="Remove this colour">${ic('close')}</button></span>`).join('')}</div>
       <label class="ta-row ta-sw" id="taShRow" hidden><span>Keep the soft shadow<small class="small">It stays see-through under the picture</small></span><input type="checkbox" class="switch" id="taShadow" role="switch" ${c.shadow?'checked':''}></label>`
       :c.mode==='photo'?'<div class="ta-inrow" id="taIn" hidden></div><p class="small">Best for a product or a person on a busy background.</p>':'<p class="small">The picture is added exactly as it is.</p>';
+    host.insertAdjacentHTML('beforeend',touchRow());
     syncInfo(); }
+  /* 3.21.0 touch up: an Erase / Restore brush (assets/cutout-touch.js); its strokes replay on every new cut-out */
+  const BRUSH='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18.4 2.6a2.2 2.2 0 0 1 3 3L12 15l-4 1 1-4Z"/><path d="M6 19c-1.7 0-3-1.3-3-3"/></svg>';
+  function touchRow(){ const n=cur.strokes.length; return `<div class="ta-pickrow ta-touchrow"><button type="button" class="link ta-pick" id="taTouch">${BRUSH}<span>Touch up</span></button>${n?`<span class="small ta-touchn">${n===1?'1 edit':n+' edits'}</span><button type="button" class="link" id="taTouchReset">Undo all</button>`:''}</div>`; }
+  function derive(){ const c=cur; if(!c||!c.src) return; const T=window.StudioCutoutTouch, cut=c.mode!=='keep'&&!!c.P;
+    c.full=c.strokes.length&&T?T.apply(c.src,c.base,c.strokes):c.src;
+    c.result=cut?(c.picking?c.full:c.P.trim(c.full,8)):(c.P&&(c.strokes.length||(c.analysis&&c.analysis.hasAlpha))?c.P.trim(c.full,8):c.full); }
+  async function openTouch(){ const c=cur; if(!c||c.busy||!c.src||c.touching) return; let T=null;
+    try{ T=window.StudioCutoutTouch||await window.Studio.lazy('cutout-touch',{css:1}); }catch(_){ T=null; }
+    if(cur!==c) return; if(!T){ toast('Touch up could not open. Check your connection and try again.'); return; }
+    if(c.picking){ c.picking=false; syncPick(); }
+    const box=document.createElement('div'); box.className='ta-touch-host'; A.appendChild(box);
+    const end=()=>{ c.touching=null; box.remove(); const b=A.querySelector('#taTouch'); if(b) b.focus({preventScroll:true}); };
+    c.touching=T.open({host:box,base:c.base,src:c.src,strokes:c.strokes,ground:c.ground,
+      onDone:s=>{ c.strokes=s; end(); derive(); drawPrev(); paintOpts(); },onCancel:end}); }
   /* 3.20.0 keep the inside: what is inside the outline stays; a tap on an inside area clears it (or keeps it again) */
   function syncInfo(){ const c=cur, el=A.querySelector('#taIn'), st=A.querySelector('.ta-stage'); if(!c) return; const i=c.info, n=i?(i.inside||0)+(i.cleared||0):0, cl=i?i.cleared||0:0;
     /* the shadow switch only when there is a real shadow (more than 0.3% of the picture), or while it is off */
@@ -218,7 +233,7 @@ async function open(o){
     const st=A.querySelector('.ta-stage'); if(st){ const sr=st.getBoundingClientRect(), dot=document.createElement('span'); dot.className='ta-tapdot'; dot.style.left=(e.clientX-sr.left)+'px'; dot.style.top=(e.clientY-sr.top)+'px'; st.appendChild(dot); setTimeout(()=>dot.remove(),600); }
     recompute(true); }
   function syncPick(){ const st=A.querySelector('.ta-stage'); if(st) st.dataset.picking=cur&&cur.picking?'1':'0'; }
-  function applyResult(){ const c=cur; if(!c.raw) return; c.result=c.picking?c.raw:c.P.trim(c.raw,8); }
+  function applyResult(){ if(cur&&cur.raw) derive(); }
   function drawPrev(){ const cv=A.querySelector('#taPrev'); if(!cv||!cur.result) return; const r=cur.result, k=Math.min(1,900/Math.max(r.width,r.height)); cv.width=Math.max(1,Math.round(r.width*k)); cv.height=Math.max(1,Math.round(r.height*k)); const x=cv.getContext('2d'); x.clearRect(0,0,cv.width,cv.height); x.imageSmoothingQuality='high'; x.drawImage(r,0,0,cv.width,cv.height); }
   async function recompute(now){
     const c=cur; clearTimeout(recomputeT); const go=async()=>{ const tok=++c.token; c.busy=true; const nx=A.querySelector('#taNext'), pr=A.querySelector('#taProg'); if(nx) nx.disabled=true;
@@ -227,12 +242,11 @@ async function open(o){
         else{ if(pr) pr.textContent=c.mode==='photo'?'Working on the edges…':'Cutting out…';
           res=await c.P.run(c.base,{mode:c.mode,tolerance:c.tol,holes:c.holes,...(c.spots.length?{spots:c.spots.slice()}:{}),...(c.mode==='logo'&&!c.shadow?{shadow:false}:{}),...(c.mode==='logo'&&c.picks.length?{ground:c.picks.map(q=>q.rgb),seeds:c.picks.map(q=>q.at)}:{}),onProgress:t=>{ if(cur===c&&c.token===tok){ const p=A.querySelector('#taProg'); if(p) p.textContent=t; } }}); }
         if(cur!==c||c.token!==tok) return;
-        c.result=(c.mode==='keep'||!c.P)?res:c.P.trim(res,8); if(c.mode==='keep'&&c.P&&c.analysis&&c.analysis.hasAlpha) c.result=c.P.trim(res,8);
-        c.raw=c.mode==='keep'||!c.P?null:res; if(c.raw&&c.mode==='logo'&&c.picking) c.result=res;
+        c.raw=c.mode==='keep'||!c.P?null:res; c.src=res; derive();
         c.info=c.raw&&c.raw.info||null; const hits=c.info&&c.info.spots; c.miss=false;
         if(Array.isArray(hits)&&hits.length===c.spots.length){ c.miss=!!c.tapped&&!hits[hits.length-1]; c.spots=c.spots.filter((_,k)=>hits[k]); } c.tapped=false;
         if(pr) pr.textContent=c.analysis&&c.analysis.hasAlpha&&c.mode==='keep'?'This picture already has a see-through background.':''; c.busy=false; drawPrev(); syncInfo(); if(nx) nx.disabled=false;
-      }catch(err){ if(cur!==c||c.token!==tok) return; c.mode='keep'; c.result=c.base; c.info=null; c.spots=[]; c.busy=false; paintOpts(); A.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode==='keep')));
+      }catch(err){ if(cur!==c||c.token!==tok) return; c.mode='keep'; c.raw=null; c.src=c.base; c.info=null; c.spots=[]; derive(); c.busy=false; paintOpts(); A.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode==='keep')));
         if(pr) pr.textContent='The background could not be removed here, so the picture stays as it is.'; drawPrev(); if(nx) nx.disabled=false; } };
     if(now) go(); else recomputeT=setTimeout(go,240);
   }
@@ -253,7 +267,7 @@ async function open(o){
     go.disabled=true; pr.textContent='Adding…'; const fol=c.fp.get()||null, tags=c.tg.get();
     try{
       const r=c.result, blob=await toBlob(r), prevBlob=await toBlob(scaled(r,PREV_LONG)); if(!blob) throw new Error('png');
-      const row=await C.saveTeamAsset({brand,name,tags,folder:fol,blob,prevBlob,w:r.width,h:r.height,cutout:c.mode!=='keep'||!!(c.analysis&&c.analysis.hasAlpha),author:await authorName()});
+      const row=await C.saveTeamAsset({brand,name,tags,folder:fol,blob,prevBlob,w:r.width,h:r.height,cutout:c.mode!=='keep'||!!(c.analysis&&c.analysis.hasAlpha)||c.strokes.some(x=>x.m==='e'),author:await authorName()});
       if(fol) ls('studio:ta:folder',fol);
       rows.unshift(row); added.push(row); status='ok'; selected=row.id; folder=''; q=''; $('#taQ').value=''; try{ Object.assign(urls,await C.fileUrls([row.prev_path||row.path])); }catch(_){}
       qi++; paint(); if(qi<queue.length) nextItem(); else finishAll();
@@ -283,6 +297,8 @@ async function open(o){
     if(b=t.closest('[data-mode]')){ if(b.disabled) return; cur.mode=b.dataset.mode; cur.picks=[]; cur.picking=false; cur.spots=[]; cur.holes=false; cur.info=null; cur.miss=false; syncPick(); A.querySelectorAll('[data-mode]').forEach(x=>x.setAttribute('aria-pressed',String(x===b))); paintOpts(); recompute(true); return; }
     if(b=t.closest('[data-g]')){ cur.ground=b.dataset.g; A.querySelector('.ta-stage').dataset.ground=cur.ground; A.querySelectorAll('[data-g]').forEach(x=>x.setAttribute('aria-pressed',String(x===b))); return; }
     if(t.closest('#taPick')){ cur.picking=!cur.picking; paintOpts(); syncPick(); if(cur.mode==='logo'&&cur.raw){ applyResult(); drawPrev(); } return; }
+    if(t.closest('#taTouch')){ openTouch(); return; }
+    if(t.closest('#taTouchReset')){ cur.strokes=[]; derive(); drawPrev(); paintOpts(); return; }
     if(b=t.closest('[data-inall]')){ cur.holes=b.dataset.inall==='clear'?'all':false; cur.spots=[]; cur.miss=false; recompute(true); return; }
     if(t.id==='taPrev'&&cur&&!cur.picking&&cur.mode!=='keep'&&!cur.busy&&cur.info&&((cur.info.inside||0)+(cur.info.cleared||0))){ tapInside(e,t); return; }
     if(t.closest('#taPickReset')){ cur.picks=[]; cur.picking=false; paintOpts(); syncPick(); recompute(true); return; }
@@ -301,7 +317,7 @@ async function open(o){
   d.addEventListener('click',e=>{ if(held&&e.target.closest('[data-tile]')){ held=false; e.stopImmediatePropagation(); e.preventDefault(); } },true);
   const onPaste=e=>{ if(!d.isConnected||adding&&A.querySelector('#taAN')) return; const fs=[...(e.clipboardData&&e.clipboardData.files||[])].filter(f=>/^image\//.test(f.type)); if(fs.length&&(status==='ok'||status==='empty')){ e.preventDefault(); startFiles(fs); } };
   document.addEventListener('paste',onPaste);
-  d.addEventListener('cancel',e=>{ if(!A.hidden){ e.preventDefault(); closeAdd(); } });
+  d.addEventListener('cancel',e=>{ if(cur&&cur.touching){ e.preventDefault(); cur.touching.close(true); return; } if(!A.hidden){ e.preventDefault(); closeAdd(); } });
   d.addEventListener('close',()=>{ document.removeEventListener('paste',onPaste); if(io) io.disconnect(); clearTimeout(recomputeT); clearTimeout(hold); if(o.onClose) o.onClose(); });
   paint(); load();
   return d;

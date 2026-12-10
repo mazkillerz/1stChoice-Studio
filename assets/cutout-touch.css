@@ -1,0 +1,32 @@
+/* Cutout touch-up (3.21.0): Erase / Restore brush view. Brand-agnostic; uses the interface tokens of studio.css. */
+.ct-wrap{display:flex;flex-direction:column;height:100%;min-height:0;background:var(--bg)}
+.ct-bar{flex:none;display:flex;align-items:center;gap:var(--sp-2);min-height:48px;padding:calc(var(--safe-t,0px) + var(--sp-2)) var(--gutter-r,16px) 0 var(--gutter,16px)}
+.ct-bar h3{flex:1;margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ct-x{width:44px;height:44px;flex:none;border:0;background:none;border-radius:50%;color:var(--fg);display:flex;align-items:center;justify-content:center;cursor:pointer;margin-inline-start:-10px;font-size:24px}
+.ct-x svg{width:22px;height:22px}
+.ct-x:active{background:var(--chip)}
+.ct-x:focus:not(:focus-visible),.ct-act:focus:not(:focus-visible),.ct-seg button:focus:not(:focus-visible){outline:none}
+.ct-done{flex:none;min-width:96px}
+.ct-stage{flex:1;min-height:160px;position:relative;overflow:hidden;margin:var(--sp-2) var(--gutter-r,16px) 0 var(--gutter,16px);border-radius:var(--r-l,16px);border:1px solid var(--line);
+  --ct-c1:color-mix(in srgb,var(--fg) 9%,var(--surface));--ct-c2:color-mix(in srgb,var(--fg) 3%,var(--surface));
+  background:conic-gradient(var(--ct-c1) 25%,var(--ct-c2) 0 50%,var(--ct-c1) 0 75%,var(--ct-c2) 0) 0 0/16px 16px}
+.ct-stage[data-ground="white"]{background:#fff}
+.ct-stage[data-ground="black"]{background:#000}
+.ct-stage[data-ground="mid"]{background:#d9506a}
+.ct-view{position:absolute;inset:0;touch-action:none;cursor:crosshair;display:block}
+.ct-ring{position:absolute;left:0;top:0;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.55),inset 0 0 0 1px rgba(0,0,0,.55);pointer-events:none;box-sizing:border-box}
+.ct-stage[data-mode="r"] .ct-ring{border-style:dashed}
+.ct-tools{flex:none;display:flex;flex-direction:column;gap:var(--sp-2);padding:var(--sp-3) var(--gutter-r,16px) calc(var(--sp-3) + var(--safe-b,0px)) var(--gutter,16px)}
+.ct-seg{display:flex;padding:3px;border-radius:var(--r-pill,999px);background:var(--chip);border:1px solid var(--line)}
+.ct-seg button{flex:1;min-height:44px;border:0;border-radius:var(--r-pill,999px);background:none;color:var(--fg);font:500 var(--fs-m,15px) var(--sans);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:var(--sp-2)}
+.ct-seg button[aria-pressed="true"]{background:var(--surface);box-shadow:var(--shadow-1,0 1px 3px rgba(0,0,0,.18));font-weight:600}
+.ct-row{display:flex;align-items:center;gap:var(--sp-3);min-height:48px}
+.ct-row input[type=range]{flex:1}
+.ct-acts{display:flex;align-items:center;justify-content:center;gap:var(--sp-4)}
+.ct-act{width:48px;height:48px;border:0;border-radius:50%;background:var(--chip);color:var(--fg);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.ct-act svg{width:22px;height:22px}
+.ct-act:disabled{opacity:.4;cursor:default}
+.ct-act[aria-pressed="true"]{background:var(--accent);color:#fff}
+.ct-tip{margin:0;text-align:center;color:var(--muted)}
+@media (min-width:700px){.ct-tools,.ct-bar{max-width:640px;margin-inline:auto;width:100%;box-sizing:border-box}}
+@media (max-height:640px){.ct-tip{display:none}}

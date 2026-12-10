@@ -13,6 +13,14 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 3.21.0 · 10 Dec 2026
+Fix any cut-out by hand with a brush.
+
+### Touch up the cut-out with your finger
+type: feature
+![after](assets/whatsnew/3.21.0-touchup-after.jpg)
+When the remover leaves a bit of background or takes a bit too much, tap **Touch up** under the picture while adding a team asset. **Erase** paints away what should go, **Restore** paints the original back. Pinch to zoom in on small parts, hold the eye to see the original, and Undo or Redo any stroke. Your edits stay when you change Strength or switch between Logo and Photo, and **Undo all** takes them away.
+
 ## 3.20.0 · 10 Dec 2026
 The background remover keeps the inside of your picture.
 

@@ -237,7 +237,7 @@ Test what changed, fully; test the core flows quickly; test everything only ever
 | Create resize / import / motion (`tools/create-resize.js`, `create-import.js`, `create-motion.*`) | `create-resize`, `create-import`, `create-motion`, `create`, `create-render`, `goldens` |
 | Back / Done, sheets, dialogs, menus, views (`NAV`, `dialog()`, `openSheet`, overlays in Create / Video / Board) | `nav`, `smoke`, `full`, `select`, `search`, `calendar` |
 | Save sheet and where it goes (`#saveWhere`, collections, Create / Video save) | `resave`, `saveflow`, `smoke`, `quicksave`, `home7-save`, `simplify`, `team-retry`, `collections-save`, `saved-versions` |
-| Team assets, the asset remover (`assets/teamassets.*`, `cutout-pro*`, `team_assets`) | `teamassets`, `cutout-pro`, `cutout-pick`, `cloud-api`, `stickers`, `board-assets` |
+| Team assets, the asset remover, Touch up brush (`assets/teamassets.*`, `cutout-pro*`, `cutout-touch.*`, `team_assets`) | `teamassets`, `cutout-pro`, `cutout-pick`, `cutout-touch`, `cloud-api`, `stickers`, `board-assets` |
 | Post now, Feed, Reminders (`calendar.js` postNow, `feed.*`, `remind.js`, the sw.js notificationclick) | `post-now`, `feed`, `reminders`, `calendar`, `home7-hub`, `share` |
 | Saved words, Brand kit page (`recipeWords`, `findHit`, `brandkit.*`) | `saved-words`, `saved-find`, `search`, `brandpage`, `brandkit` |
 | Plan: Ideas, Goals, Add to calendar, design shape, Home's Plan row + placeholders, the tab glide (`assets/ideas.*`, `kpis.*`, `calendar.js` quick/pick, `planDesign`, `designs.format`, `calHome`, `planSwitch`) | `ideas`, `kpis`, `calpick`, `calendar`, `home7-saved`, `saveflow` |
