@@ -1801,7 +1801,7 @@ async function tool(cfg){
   function clearDraft(){ clearTimeout(draftTimer); draftNext=null; if(draftId) removeDraft(DKEY()); draftId=null; draftPfx=null; dirty=false; }
   async function loadDraft(x){
     const d=x.d, pfx=d.pfx||x.key, slots=[];
-    for(let i=0;i<(d.keys||[]).length;i++){ const k=d.keys[i]; if(!k) continue; const blob=await idb.get(pfx+':'+k); if(blob){ slots[i]=await photoFromBlob(blob,k,true); slots[i].draftSaved=pfx; if(design&&d.paths&&d.paths[i]){ slots[i].path=d.paths[i]; slots[i].changed=false; } } }   // r6-resume: a photo that is already in the team keeps its file
+    for(let i=0;i<(d.keys||[]).length;i++){ const k=d.keys[i]; if(!k) continue; const blob=await idb.get(pfx+':'+k); if(blob){ try{ slots[i]=await photoFromBlob(blob,k,true); }catch(_){ continue; }   /* a photo the phone can no longer read is skipped; the rest of the draft still opens */ slots[i].draftSaved=pfx; if(design&&d.paths&&d.paths[i]){ slots[i].path=d.paths[i]; slots[i].changed=false; } } }   // r6-resume: a photo that is already in the team keeps its file
     const r=JSON.parse(d.json); await fontsOf(r); applyRecipe(r,slots);
     draftId=x.id; draftPfx=pfx; dirty=true; if(!design) linkMeta=d.link||null; if(!design&&d.idea) ideaKeep(d.idea); if(!design&&d.post) postKeep(d.post);
     if(!design&&!d.link&&new URLSearchParams(location.search).get('draft')!==x.id) history.replaceState(null,'',location.pathname+'?draft='+x.id);
@@ -2254,7 +2254,7 @@ async function tool(cfg){
   $('resumeSaved').addEventListener('click',()=>{ if(!design) return; draftNow(); leaving=true; location.replace(location.pathname+'?design='+encodeURIComponent(design.id)+'&saved=1'); });   // r6-resume: the draft stays in Continue editing until the person removes it
   $('draftFresh').addEventListener('click',()=>{ $('draftBar').hidden=true; status('Your other story is kept on Home.',3000); });
   /* Continue opens the story the banner counted, not a newer blank one (1.48.0) */
-  $('draftGo').addEventListener('click',async()=>{ $('draftBar').hidden=true; $('lastBar').hidden=true; const x=listDrafts(B.id,cfg.id).find(realDraft); if(x){ await loadDraft(x); syncUI(); syncInspector(); paintPager(); draw(vctx,true); startHistory(); } });
+  $('draftGo').addEventListener('click',async()=>{ $('draftBar').hidden=true; $('lastBar').hidden=true; const x=listDrafts(B.id,cfg.id).find(realDraft); if(x){ try{ await loadDraft(x); }catch(_){ status('That unfinished story could not be opened.',3500); return; } syncUI(); syncInspector(); paintPager(); draw(vctx,true); startHistory(); } });
   $('inspText').addEventListener('input',e=>{ const id=S.sel, x=extra(id); if(x) x.text=e.target.value; else setValue(id,e.target.value); autoGrow(); render(); });
   $('inspSize').addEventListener('input',e=>{ const id=S.sel, x=textExtra(id); if(x) x.size=Math.round(+e.target.value*60); else { (S.layers[id]||(S.layers[id]={dx:0,dy:0,k:1})).k=+e.target.value; } render(); });
   $('inspCenter').addEventListener('click',()=>{ const id=S.sel, b=reg.find(r=>r.id===id); if(!b||b.hidden) return; const l=S.layers[id]||(S.layers[id]={dx:0,dy:0,k:1}); l.dx+=W/2-(b.x+b.w/2); render(); });

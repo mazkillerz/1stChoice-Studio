@@ -31,6 +31,17 @@ Want the middle of an O or a cup's handle gone? Tap it on the picture, and tap a
 type: improve
 A product's soft shadow stays see-through, so it looks natural on any background. When a picture has one, **Keep the soft shadow** appears under the picture: switch it off to take the shadow away.
 
+## 3.19.1 · 9 Dec 2026
+A full check of Studio, and two small fixes.
+
+### Unfinished stories open even with a lost photo
+type: fix
+If your phone had cleared one photo of an unfinished story, the whole story used to stay shut: **Continue** did nothing. Now it opens with everything else in place, and you can add the photo again.
+
+### Occasion pack dates after midnight
+type: fix
+Between midnight and 4 a.m., the Brand kit could read the date as yesterday's and call a pack's season over a day early. It now uses your phone's own date.
+
 ## 3.19.0 · 8 Dec 2026
 50 improvements in one go: the round is done.
 
