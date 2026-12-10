@@ -405,11 +405,14 @@ async function teamAssetsReady(){
   return taReady=true;
 }
 async function teamAssets(brand){ const c=await client(); return rows(c.from('team_assets').select('*').eq('brand',brand).order('created_at',{ascending:false}),'Team assets'); }
+/* 3.23.0: with o.v the files are versioned (full-<v>.png, prev-<v>.png) and o.extra = [{name,blob}] go in the same folder
+   (the original picture and the cut-out's settings, so the picture can be edited later); without o.v the names are as before */
 async function saveTeamAsset(o){
-  const c=await client(); const id=uid(), base=o.brand+'/assets/'+id+'/', fresh=[];
+  const c=await client(); const id=uid(), base=o.brand+'/assets/'+id+'/', fresh=[], sfx=o.v?'-'+o.v:'';
   try{
-    const path=await upload(base+'full.png',o.blob); fresh.push(path);
-    let prev=null; if(o.prevBlob){ prev=await upload(base+'prev.png',o.prevBlob); fresh.push(prev); }
+    const path=await upload(base+'full'+sfx+'.png',o.blob); fresh.push(path);
+    let prev=null; if(o.prevBlob){ prev=await upload(base+'prev'+sfx+'.png',o.prevBlob); fresh.push(prev); }
+    for(const x of o.extra||[]){ if(x&&x.name&&x.blob) fresh.push(await upload(base+x.name,x.blob)); }
     const row={id,brand:o.brand,name:String(o.name||'').trim(),tags:o.tags||[],folder:o.folder||null,path,prev_path:prev,w:o.w||null,h:o.h||null,cutout:!!o.cutout,author:o.author||null};
     const {data,error}=await c.from('team_assets').insert(row).select().single(); fail(error,'Add team asset'); return data;
   }catch(err){ try{ await removeFiles(fresh); }catch(_){} throw err; }
@@ -417,6 +420,19 @@ async function saveTeamAsset(o){
 async function updateTeamAsset(id,patch){
   const c=await client(); const p={updated_at:new Date().toISOString()}; ['name','tags','folder'].forEach(k=>{ if(patch&&k in patch) p[k]=patch[k]; });
   const {error}=await c.from('team_assets').update(p).eq('id',id); fail(error,'Team asset');
+}
+/* 3.23.0 Edit picture: new files next to the old ones (full-<v>.png, prev-<v>.png, o.extra), then the row points at them.
+   The old files stay, so designs made before keep the picture they were made with. Returns the changed fields. */
+async function updateTeamAssetPicture(row,o){
+  const c=await client(), base=String(row.path||'').replace(/[^/]*$/,''), v=o.v||Date.now().toString(36), fresh=[];
+  if(!base) throw new Error('Team asset: no folder');
+  try{
+    const path=await upload(base+'full-'+v+'.png',o.blob); fresh.push(path);
+    let prev=null; if(o.prevBlob){ prev=await upload(base+'prev-'+v+'.png',o.prevBlob); fresh.push(prev); }
+    for(const x of o.extra||[]){ if(x&&x.name&&x.blob) fresh.push(await upload(base+x.name,x.blob)); }
+    const p={path,prev_path:prev,w:o.w||null,h:o.h||null,cutout:!!o.cutout,updated_at:new Date().toISOString()};
+    const {error}=await c.from('team_assets').update(p).eq('id',row.id); fail(error,'Team asset'); return p;
+  }catch(err){ try{ await removeFiles(fresh); }catch(_){} throw err; }
 }
 /* removes the ROW only: the files stay, so designs that used the asset keep opening */
 async function removeTeamAsset(id){ const c=await client(); const {error}=await c.from('team_assets').delete().eq('id',id); fail(error,'Team asset'); }
@@ -490,5 +506,5 @@ async function setFormat(id,format){ const c=await client(); const {error}=await
 window.StudioCloud={_lockSkips:()=>lockSkips,checkUpload,client,designsNamed,session,sessionState,signedInHere,netErr,user,isMember,checkMember,sendCode,verifyCode,signInTeam,signOut,onAuth,get teamEmail(){ return CFG.teamEmail; },members,addMember,removeMember,
   collections,ensureCollections,renameCollection,deleteCollection,setDesignCollections,
   designs,getDesign,saveDesign,renameDesign,touchUsed,deleteDesign,duplicateDesign,fileUrl,fileUrls,download,
-  designWords,versions,restoreVersion,setThumb,setReview,setCaption,calendar,saveCalendarItem,deleteCalendarItem,comments,addComment,resolveComment,phrases,suggestPhrase,setPhraseStatus,campaigns,saveCampaign,deleteCampaign,setCampaign,teamAssetsReady,teamAssets,saveTeamAsset,updateTeamAsset,removeTeamAsset,ideas,saveIdea,updateIdea,linkIdea,linkPost,deleteIdea,ideaNotes,addIdeaNote,archiveIdeaNote,restoreIdeaNote,archivedIdeas,archiveIdea,restoreIdea,markIdeaSeen,archiveIdeaVoice,kpiMonths,saveKpiMonth,setFormat};
+  designWords,versions,restoreVersion,setThumb,setReview,setCaption,calendar,saveCalendarItem,deleteCalendarItem,comments,addComment,resolveComment,phrases,suggestPhrase,setPhraseStatus,campaigns,saveCampaign,deleteCampaign,setCampaign,teamAssetsReady,teamAssets,saveTeamAsset,updateTeamAsset,updateTeamAssetPicture,removeTeamAsset,ideas,saveIdea,updateIdea,linkIdea,linkPost,deleteIdea,ideaNotes,addIdeaNote,archiveIdeaNote,restoreIdeaNote,archivedIdeas,archiveIdea,restoreIdea,markIdeaSeen,archiveIdeaVoice,kpiMonths,saveKpiMonth,setFormat};
 })();

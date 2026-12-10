@@ -5,6 +5,10 @@ What worked, what failed, and process tweaks. Newest session first.
 ## Scoreboard (self-score at the end of every session; see the skill's Reflect step)
 | Session | Version | Quality (1–5) | Speed (1–5) | Owner-reported issues after the previous release | Taste checks | Do better next time |
 |---|---|---|---|---|---|---|
+| team assets round | 3.23.0 | 5 (`teamassets-edit` 29/0 with the real remover; writing it found a live bug since 3.21.0: a tap in Touch up bubbled to the library's `[data-mode]` handler and reset Logo/Strength/taps — fixed, with a check that fails on 3.22.0) | 4 | 0 | pass | A `data-*` attribute used as state (`data-mode`) must not collide with a delegated handler's selector: scope handlers to their own container and grep for the attribute name before adding it |
+| team assets round | 3.22.0 | 5 (edge error measured against ground truth per fixture before and after: photo 0.139→0.114, paper logo 0.133→0.107; `cutout-pro` 93/0) | 4 | 0 | pass | Put numbers on an image change (error vs truth, halo, lost) before looking at pictures |
+| team assets round | 3.21.0 | 5 (`cutout-touch` 25/0 four runs in a row; found Chrome dropping the tap after a quick stroke) | 4 (two debug loops on dropped taps) | 0 | pass | Any paint or drag surface gets a non-passive `touchmove` preventDefault, or the next tap is lost |
+| team assets round | 3.20.0 (Simplify) | 4 (full sweep green, but it caught my own regression: a picked ground inside a frame was kept; fixed before the merge) | 3 (the sweep hit the 30-min background limit at 197/222 and needed a second run) | 0 | pass | Run a sweep longer than 30 min in two halves; rerun every mapped suite after the LAST algorithm edit |
 | marathon (50 sessions) | 2.70.0–3.19.0 | 5 (every release a new suite; merges only on green `--changed` runs; full sweep at the end) | 4 (context ran out twice; marathon.md's Resume protocol picked up each time) | 0 | pass | Release entries need their `## ver · date` heading (3.3–3.9 lost theirs: release.py adds it now); a new test that "passes" against a page that does not exist (brand.html) proves nothing: assert the page loaded |
 | save round | 2.69.0 | 5 (`save-ios` 52/0; HD wait bounded with words, no quality drop) | 5 | 0 | pass | Every await on the save path needs a limit and a sentence; grep for bare awaits in save() first |
 | save round | 2.68.0 | 5 (`savecheck` Saved cards; a page load sent one waiting design by itself, so the test counts relatively) | 5 | 0 | pass | Tests around the outbox must expect auto-send at any page load |
@@ -55,6 +59,13 @@ What worked, what failed, and process tweaks. Newest session first.
 
 
 
+
+## Team assets round (10 Dec 2026, 10 sessions 3.20.0–3.29.0; owner: "10 improve studio sessions, mostly the team asset adding", the remover must keep the inside)
+- The owner's real problem was a default, not an algorithm: Clear inside areas was ON. Turning the default round (keep every enclosed area, tap to clear one) fixed it with one switch less. Check defaults before tuning maths.
+- An enclosed area can still be background (a picked ground inside a frame): anything the person marked as ground (picks, seeds) is outside by definition. `cutout-pick` caught it only in the full sweep.
+- Chrome on a phone treats a quick drag as a fling and drops the next click for ~150 ms; a non-passive `touchmove` preventDefault on the drawing surface fixes it (6/6). Tool pages and Create were already fine (5/5).
+- Photo mode is slow because of the model, not the maths: keeping the model's outline per picture (`key`) made Strength and taps ~5x faster.
+- Background runs stop at 30 min: split a full sweep (it was 197 of 222 suites when stopped).
 
 ## Round 8 (29 Nov 2026, 10 sessions 2.48.0–2.57.0; owner: "Improve studio 10 sessions")
 - Ten sessions in one go: a release run (`--changed` ~21 min, `--all` ~45 min) per version would have been 4+ hours of waiting. Each version still got its own commit, changelog entry, suite and shots, but the merges to `main` were batched: 2.48.0 alone, then one full sweep on the newest head covering 2.49–2.57. Run the sweep in `/home/user/studio-int` (:8090) so the main checkout stays free for the next session.

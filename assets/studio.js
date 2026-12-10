@@ -13,7 +13,7 @@ const PHOTO_MAX_PX=12e6; // a photo is kept at full quality up to 12 megapixels 
 const LS_OK=(()=>{ try{ return 'letterSpacing' in document.createElement('canvas').getContext('2d'); }catch(_){ return false; } })();
 const PIN=new Path2D("M128 16a88.1 88.1 0 0 0-88 88c0 75.3 80 132.17 83.41 134.55a8 8 0 0 0 9.18 0C136 236.17 216 179.3 216 104a88.1 88.1 0 0 0-88-88Zm0 56a32 32 0 1 1-32 32a32 32 0 0 1 32-32Z");
 /* Studio's version: semantic (fix = 0.1.1, feature = 0.2.0). The What's New page (whats-new.html) shows the notes from studio-notes/changelog.md. */
-const VERSION='3.22.0';
+const VERSION='3.23.0';
 const ROOT=(document.currentScript&&document.currentScript.src)?document.currentScript.src.replace(/assets\/studio\.js.*$/,''):'../';
 const BRANDS={};
 /* installable app: the service worker caches the app shell (never Supabase calls) */
@@ -393,7 +393,10 @@ function emojiStickers(){
    even after the row is removed from the library; opening a draft/design/render registers them here before anything draws. */
 const TEAM_ASSETS=new Map();
 function teamDef(ref,path,name,prevPath){ if(!ref||!path||!String(ref).startsWith('team:')) return null; const old=TEAM_ASSETS.get(ref);
-  if(!old||old.path!==path||(name&&old.label!==name)){ TEAM_ASSETS.set(ref,{id:ref,label:name||(old&&old.label)||'Team asset',group:'Team',team:true,file:path,path,prevPath:prevPath||(old&&old.prevPath)||path.replace(/full\.png$/,'prev.png')}); } return TEAM_ASSETS.get(ref); }
+  if(!old||old.path!==path||(name&&old.label!==name)){ TEAM_ASSETS.set(ref,{id:ref,label:name||(old&&old.label)||'Team asset',group:'Team',team:true,file:path,path,prevPath:prevPath||(old&&old.prevPath)||path.replace(/full(-[a-z0-9]+)?\.png$/i,'prev$1.png')}); } return TEAM_ASSETS.get(ref); }
+/* 3.23.0: a team asset's picture can be edited later; each picture has its own files (full-<v>.png), and its layers a ref with the version
+   (team:<id>~<v>), so a design keeps the picture it was made with and two versions never share a cached image. Pictures from before keep team:<id>. */
+function teamRef(r){ const m=/full-([a-z0-9]+)\.png$/i.exec(r&&r.path||''); return 'team:'+(r&&r.id)+(m?'~'+m[1]:''); }
 const teamImg=async p=>{ const C=await cloud(); const b=await C.download(p); if(!b) throw new Error('missing'); const u=URL.createObjectURL(b); try{ return await load(u); } finally{ setTimeout(()=>URL.revokeObjectURL(u),30000); } };   // a blob URL is never cross-origin, so the canvas stays clean
 function assetDef(ref){ return (TEAM_ASSETS.get(ref))||SHAPES.find(x=>x.id===ref)||(String(ref).startsWith('sticker:')&&stickerList().find(x=>x.id===ref))||brandAssets().find(x=>x.id===ref)||(BRAND&&BRAND.aliases&&BRAND.aliases[ref]&&brandAssets().find(x=>x.id===BRAND.aliases[ref]))||null; }
 function assetUrl(a){ return BRAND.base+a.file; }
@@ -2394,7 +2397,7 @@ async function tool(cfg){
     return `<img alt="" src="${c.toDataURL()}">`;
   }
   /* r3-assets: the Team group (the team's own pictures) fills in after the brand assets, which paint at once */
-  let teamPaint=0;
+  let teamPaint=0; const teamRowById=new Map();   /* 3.23.0: the rows shown in the Team group, by id (a tile adds the picture it shows) */
   async function paintTeamGroup(){
     const host=$('assetTeam'); if(!host) return; const my=++teamPaint, quiet=()=>teamPaint!==my||!host.isConnected;
     const tile=(r,u)=>`<button type="button" class="asset-tile" data-team="${esc(r.id)}" title="${esc(r.name)}"><img alt="" src="${esc(u||'')}"><span dir="auto">${esc(r.name)}</span></button>`;
@@ -2403,11 +2406,11 @@ async function tool(cfg){
       if(!m){ host.innerHTML='<button type="button" class="link" data-team-signin>Team assets: sign in</button>'; return; }
       const C=await cloud(); if(!(await C.teamAssetsReady())){ if(!quiet()) host.innerHTML=`<span class="lbl">Team</span><div class="asset-grid">${browse}</div>`; return; }
       const rows=(await C.teamAssets(B.id)).slice(0,6), urls=rows.length?await C.fileUrls(rows.map(r=>r.prev_path||r.path)):{}; if(quiet()) return;
-      rows.forEach(r=>teamDef('team:'+r.id,r.path,r.name,r.prev_path));
+      rows.forEach(r=>{ teamDef(teamRef(r),r.path,r.name,r.prev_path); teamRowById.set(String(r.id),r); });
       host.innerHTML=`<span class="lbl">Team</span><div class="asset-grid">${rows.map(r=>tile(r,urls[r.prev_path||r.path])).join('')}${browse}</div>`;
     }catch(_){ if(!quiet()) host.innerHTML=''; }
   }
-  function addTeamAsset(r){ teamDef('team:'+r.id,r.path,r.name,r.prev_path); return addAsset('team:'+r.id); }
+  function addTeamAsset(r){ const ref=teamRef(r); teamDef(ref,r.path,r.name,r.prev_path); return addAsset(ref); }
   function paintAssets(){
     const groups={}; listedAssets().forEach(a=>{ (groups[a.group||'Brand']=groups[a.group||'Brand']||[]).push(a); }); groups.Shapes=SHAPES;
     $('assetList').innerHTML='<div id="assetTeam" class="asset-team"></div>'+Object.entries(groups).map(([g,list])=>`<span class="lbl">${esc(g)}</span><div class="asset-grid">${list.map(a=>`<button type="button" class="asset-tile" data-asset="${esc(a.id)}" title="${esc(a.file?a.label+' ('+a.file+')':a.label)}">${assetThumb(a)}<span>${esc(a.label)}</span><i class="miss-note">Not added yet</i></button>`).join('')}</div>`).join('')
@@ -2427,7 +2430,7 @@ async function tool(cfg){
   $('addAsset').addEventListener('click',()=>{ paintAssets(); openSheet('assets'); });
   $('assetList').addEventListener('click',async e=>{ const t=e.target.closest('[data-asset]'); if(t){ addAsset(t.dataset.asset); return; }
     /* r3-assets */
-    const tm=e.target.closest('[data-team]'); if(tm){ addAsset('team:'+tm.dataset.team); return; }
+    const tm=e.target.closest('[data-team]'); if(tm){ const r=teamRowById.get(tm.dataset.team); if(r) addTeamAsset(r); else addAsset('team:'+tm.dataset.team); return; }
     if(e.target.closest('[data-team-signin]')){ if(await ensureMember('Team assets are shared with the team. Sign in to use them.')){ teamMember=true; paintTeamGroup(); } return; }
     if(e.target.closest('[data-team-browse]')){ try{ const T=await lazy('teamassets',{css:1,global:'StudioTeamAssets'}); const lib=await T.open({brand:B.id,mode:'pick',onPick:addTeamAsset}); if(lib&&lib.addEventListener) lib.addEventListener('close',()=>paintTeamGroup());   /* a picture added in the library shows in the Team group at once */ }catch(_){ status('Team assets did not open. Check your connection.'); } } });
   if(hasStickers){   /* stickers (assets/stickers.js): a sheet of previews; each one is added as a normal shape layer */
@@ -4285,7 +4288,7 @@ async function home(){
 }
 
 /* helpers shared with the experimental area (lab/) so it reuses the same photo loading, fonts and dialogs */
-const lab={saveWord,teamSend,outboxWaiting,outboxPut,outboxDrop,outboxList,outboxFlush,outboxAuto,newDesignId,goBack,leaveTo,coverFlat,healCover,sameNameCheck,ROOT,assetPrevUrl,recentColours,addRecentColour,loadFile,isPhotoFile,isHeic,dialog,store,idb,esc,canvasBlob,stepDown,MORE_FONTS,ensureFont,brandFonts,brandAssets,brandTextFills,listedAssets,assetUrl,SHAPES,
+const lab={teamRef,saveWord,teamSend,outboxWaiting,outboxPut,outboxDrop,outboxList,outboxFlush,outboxAuto,newDesignId,goBack,leaveTo,coverFlat,healCover,sameNameCheck,ROOT,assetPrevUrl,recentColours,addRecentColour,loadFile,isPhotoFile,isHeic,dialog,store,idb,esc,canvasBlob,stepDown,MORE_FONTS,ensureFont,brandFonts,brandAssets,brandTextFills,listedAssets,assetUrl,SHAPES,
   cloud,ensureMember,shareFiles,draftBase,listDrafts,removeDraft,DRAFT_CAP,devWord,TOOLS,toolPage,ICON,brandPalette,haptic,celebrate,fresh,lockScroll,getPins,setPin,movePin,
   brand:()=>BRAND, logo:()=>LOGO, unlocked:()=>store('studio:lab')==='1', lock:()=>store('studio:lab',null)};
 window.Studio={goBack,leaveTo,ideaBack,ideaPending,ideaKeep,postPending,postKeep,shapeOf,fmtFromSize,planDesign,nav:NAV,lazy,loadScript,campaignRecipe,campaignStamp,version:VERSION,phrasesApproved,tool,home,registerBrand,registerPack,packSeason,useBrand,tokens,flags,lab,normText,normMap,groundField,brandList:window.Studio&&window.Studio.brandList||[],W,H};

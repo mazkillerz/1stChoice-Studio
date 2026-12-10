@@ -85,11 +85,17 @@ const tbl=d=>(d.team_assets=d.team_assets||[]);
   C.session=async()=>out()?null:se(); C.isMember=async()=>out()?false:mem(); C.checkMember=async()=>out()?false:C.isMember();   /* asks the current isMember, so a suite that swaps it is followed */ }
 C.teamAssetsReady=async()=>!off();
 C.teamAssets=async brand=>off()?[]:tbl(db()).filter(x=>x.brand===brand).slice().sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));
-C.saveTeamAsset=async o=>{ const d=db(); const id='ta'+Math.random().toString(36).slice(2,10), base=o.brand+'/assets/'+id+'/';
-  d.files[base+'full.png']=await toData(o.blob); if(o.prevBlob) d.files[base+'prev.png']=await toData(o.prevBlob);
-  const row={id,brand:o.brand,name:String(o.name||'').trim(),tags:o.tags||[],folder:o.folder||null,path:base+'full.png',prev_path:o.prevBlob?base+'prev.png':null,w:o.w||null,h:o.h||null,cutout:!!o.cutout,author:o.author||null,created_at:new Date().toISOString(),updated_at:new Date().toISOString()};
+C.saveTeamAsset=async o=>{ const d=db(); const id='ta'+Math.random().toString(36).slice(2,10), base=o.brand+'/assets/'+id+'/', sfx=o.v?'-'+o.v:'';   /* 3.23.0: o.v = versioned names, o.extra = more files */
+  d.files[base+'full'+sfx+'.png']=await toData(o.blob); if(o.prevBlob) d.files[base+'prev'+sfx+'.png']=await toData(o.prevBlob);
+  for(const x of o.extra||[]){ if(x&&x.name&&x.blob) d.files[base+x.name]=await toData(x.blob); }
+  const row={id,brand:o.brand,name:String(o.name||'').trim(),tags:o.tags||[],folder:o.folder||null,path:base+'full'+sfx+'.png',prev_path:o.prevBlob?base+'prev'+sfx+'.png':null,w:o.w||null,h:o.h||null,cutout:!!o.cutout,author:o.author||null,created_at:new Date().toISOString(),updated_at:new Date().toISOString()};
   tbl(d).push(row); put(d); return row; };
 C.updateTeamAsset=async(id,patch)=>{ const d=db(), r=tbl(d).find(x=>x.id===id); if(!r) return; ['name','tags','folder'].forEach(k=>{ if(patch&&k in patch) r[k]=patch[k]; }); r.updated_at=new Date().toISOString(); put(d); };
+C.updateTeamAssetPicture=async(row,o)=>{ const d=db(), r=tbl(d).find(x=>x.id===row.id), base=String(row.path||'').replace(/[^/]*$/,''), v=o.v||Date.now().toString(36);   /* 3.23.0 Edit picture: new files, the old ones stay */
+  if(localStorage.getItem('fakecloud-assetfail')==='1') throw new Error('Team asset: offline');
+  const p={path:base+'full-'+v+'.png',prev_path:o.prevBlob?base+'prev-'+v+'.png':null,w:o.w||null,h:o.h||null,cutout:!!o.cutout,updated_at:new Date().toISOString()};
+  d.files[p.path]=await toData(o.blob); if(o.prevBlob) d.files[p.prev_path]=await toData(o.prevBlob); for(const x of o.extra||[]){ if(x&&x.name&&x.blob) d.files[base+x.name]=await toData(x.blob); }
+  if(r) Object.assign(r,p); put(d); return p; };
 C.removeTeamAsset=async id=>{ const d=db(); d.team_assets=tbl(d).filter(x=>x.id!==id); put(d); };
 })();
 /* 2.4.0 Plan round: ideas, monthly KPIs, design format (localStorage fakecloud-noplan=1 simulates the missing tables) */

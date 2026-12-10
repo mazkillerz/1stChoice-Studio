@@ -103,6 +103,11 @@ const phone=()=>b.newContext({viewport:{width:390,height:844},isMobile:true,hasT
   ok('the edit is painted again on the new cut-out after a Strength change',await prevMid()===0&&/1 edit/.test(await pg.textContent('.ta-touchrow')));
   await pg.tap('#taTouchReset'); await pg.waitForTimeout(200);
   ok('Undo all takes the edits away',await prevMid()===255&&!(await pg.locator('#taTouchReset').count()));
+  /* 3.23.0 fix: a tap (a dot) inside Touch up never reaches the add flow's Logo/Photo switch (both used data-mode) */
+  await pg.tap('#taTouch'); await pg.waitForSelector('.ct-view'); await pg.waitForTimeout(250);
+  await pg.tap('.ct-view',{position:{x:30,y:30}}); await pg.waitForTimeout(200); await pg.tap('[data-ct="done"]'); await pg.waitForSelector('#taTouchReset',{timeout:5000}); await pg.waitForSelector('#taNext:not([disabled])');
+  ok('a tap inside Touch up keeps Logo and Strength (it only paints a dot)',await pg.getAttribute('.ta-seg [data-mode="logo"]','aria-pressed')==='true'&&await pg.inputValue('#taTol').catch(()=>'')==='60'&&/1 edit/.test(await pg.textContent('.ta-touchrow')));
+  await pg.tap('#taTouchReset'); await pg.waitForTimeout(200);
   /* Back while painting keeps the edits */
   await pg.tap('#taTouch'); await pg.waitForSelector('.ct-view'); await pg.waitForTimeout(250);
   await T('touchStart',[{x:vis.x0+4,y:my}]); for(let i=1;i<=12;i++) await T('touchMove',[{x:vis.x0+4+(vis.x1-vis.x0-8)*i/12,y:my}]); await T('touchEnd',[]); await pg.waitForTimeout(150);

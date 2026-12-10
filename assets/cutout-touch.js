@@ -71,7 +71,7 @@ function open(o){
     view.width=Math.round(cw*dpr); view.height=Math.round(ch*dpr); view.style.width=cw+'px'; view.style.height=ch+'px'; if(first) fit(); else redraw(); };
   const ro=typeof ResizeObserver==='function'?new ResizeObserver(size2):null; if(ro) ro.observe(stage); size2();
   const sync=()=>{ $('[data-ct="undo"]').disabled=!strokes.length; $('[data-ct="redo"]').disabled=!redo.length;
-    host.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.m===mode))); stage.dataset.mode=mode; };
+    host.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.m===mode))); stage.dataset.brush=mode; };   /* not data-mode: the add flow's Logo/Photo switch listens for that */
   sync();
   const rebuild=()=>{ work=apply(src,base,strokes); wx=work.getContext('2d'); redraw(); };
   const toPic=(cx,cy)=>{ const r=view.getBoundingClientRect(); return [(cx-r.left-ox)/k,(cy-r.top-oy)/k]; };

@@ -2,7 +2,7 @@
 
 Ranked ideas and bugs. Score = team impact + Mazoon impact + wow − effort (each 1–5). Highest first.
 
-**Last session:** round 8 (29 Nov 2026, 10 sessions 2.48.0–2.57.0: drafts remember their idea, Story frame, Simplify 2.50.0 (folded colours, five phrases), Copy to next week, Page colours, old designs' words in search, Page fonts, Simplify 2.55.0 (one-row sliders, guides on the frame button), Make the design from a planned post, Highlight profile preview + All slides fix). Next: 2.58.0, a **team** session; next Simplify 2.60.0. Before that: round 7 (29 Nov 2026, 2.43.0–2.47.0).
+**Last session:** team assets round (10 Dec 2026, owner-directed, 10 sessions 3.20.0–3.29.0 on adding team assets and the background remover; plan and status in the lessons.md section of the same name). Before that: the marathon (8 Dec 2026, `studio-notes/marathon.md`), round 8 (29 Nov 2026, 2.48.0–2.57.0).
 **Simplify session:** every 5th minor version. The next one is 2.5.0 (2.0.0 ran the pattern review and a Simplify pass over the round).
 
 ## Next up
@@ -169,3 +169,10 @@ _Video editor follow-ups (30 Oct 2026): the owner saw a blank white preview on t
 | 87 | Words of old designs: owners with 120+ old designs fill them over several visits (120 per load); measure the recipe download size on mobile data | 2 | 1 | 1 | 1 | 3 | 2.53.0. |
 
 | 88 | Video timeline for keyboard and screen readers: clips sit inside the timeline slider (role=slider) and have tabindex=-1, so Tab never reaches them; split the scrubber from the clip rows (a toolbar of clips, arrows move between them) | 2 | 3 | 1 | 2 | 4 | Found by the 2.91.0 axe pass (nested-interactive). |
+
+## From the team assets round (3.20.0–3.29.0, 10 Dec 2026)
+| # | Idea | Team | Mazoon | Wow | Effort | Score | Notes |
+|---|------|-----:|-------:|----:|-------:|------:|-------|
+| 120 | After **Edit picture**, offer "Use the new picture in N designs" (designs keep the old file on purpose today) | 2 | 3 | 2 | 3 | 4 | Needs a scan of saved recipes for `team:<id>` refs; a design's own Update would then write it. Ask the owner first: posted stories must never change by themselves. |
+| 121 | Try the remover on the owner's real problem pictures (white logos on white, product shots with white labels) and tune from them | 4 | 5 | 2 | 1 | 10 | The suite fixtures are drawn; real JPEG noise and phone shadows behave differently. Ask him to add two or three to Team assets. |
+

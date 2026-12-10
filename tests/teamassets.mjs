@@ -67,12 +67,12 @@ ok('tags become chips',await pg.locator('#taAT .ta-tag').count()===2);
 await pg.screenshot({path:SHOTS+'/04-add-details-light.png'});
 await pg.tap('#taGo'); await pg.waitForSelector('[data-usenow]',{timeout:15000});
 let db=await fdb(), row=(db.team_assets||[])[0];
-ok('the row is in the cloud with name, tags, folder, author slot and both files',!!row&&row.name==='Partner Bakery'&&row.tags.join()==='bakery,collab'&&row.folder==='Logos'&&row.cutout===true&&!!db.files[row.path]&&!!db.files[row.prev_path]&&row.path.endsWith('/assets/'+row.id+'/full.png'),row);
+ok('the row is in the cloud with name, tags, folder, author slot and both files',!!row&&row.name==='Partner Bakery'&&row.tags.join()==='bakery,collab'&&row.folder==='Logos'&&row.cutout===true&&!!db.files[row.path]&&!!db.files[row.prev_path]&&new RegExp('/assets/'+row.id+'/full-[a-z0-9]+\\.png$').test(row.path),row);   /* 3.23.0: versioned file names */
 ok('the picture is a transparent PNG (the corner is see-through, the hole too)',await pg.evaluate(async p=>{ const im=new Image(); im.src=JSON.parse(localStorage.getItem('fakecloud')).files[p]; await im.decode(); const c=document.createElement('canvas'); c.width=im.width; c.height=im.height; const x=c.getContext('2d'); x.drawImage(im,0,0); return x.getImageData(0,0,1,1).data[3]===0&&x.getImageData(im.width>>1,im.height>>1,1,1).data[3]===0&&x.getImageData(im.width>>1,Math.round(im.height*.12),1,1).data[3]===255; },row.path));
 await pg.screenshot({path:SHOTS+'/05-added-light.png'});
 await pg.tap('[data-usenow]'); await pg.waitForTimeout(900);
 const lay=await pg.evaluate(()=>Studio.debug.S.extras.filter(x=>x.type==='asset'));
-ok('Use it now adds a layer with ref team:<id>, path and name',lay.length===1&&lay[0].ref==='team:'+row.id&&lay[0].path===row.path&&lay[0].name==='Partner Bakery',lay);
+ok('Use it now adds a layer with ref team:<id>~<version>, path and name',lay.length===1&&lay[0].ref==='team:'+row.id+'~'+row.path.match(/full-([a-z0-9]+)\.png$/)[1]&&lay[0].path===row.path&&lay[0].name==='Partner Bakery',lay);
 ok('the layer draws (not missing)',await pg.evaluate(id=>{ const r=Studio.debug.reg().find(x=>x.id===id); return !!r&&!r.empty; },lay[0].id));
 
 /* 2. Save the picture: 2160x3840 and the logo's green is in it; then save to the team and reopen */

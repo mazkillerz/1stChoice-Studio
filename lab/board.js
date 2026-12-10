@@ -255,10 +255,10 @@ async function addAsset(a,at){ const id='brand:'+a.id; const im=await getImg(id)
   const f=at?frameAt(at):targetFrame(), box=f?fsize(f):{w:1080,h:1080}, k=Math.min(1,box.w*.6/im.w,box.h*.6/im.h);
   const n=makeImage(id,Math.round(im.w*k),Math.round(im.h*k),'asset'); n.setAttr('label',a.label); return place(n,{frame:f,at}); }
 /* a team asset (table team_assets): an 'asset' image at <= 40% of its frame, centred; keeps ref, path and label so save, undo, copies and reopening find it again */
-async function addTeamAsset(r,at){ const id='team:'+r.id; TEAMP.set(id,r.path); busy('Adding the picture…');
+async function addTeamAsset(r,at){ const id=L.teamRef?L.teamRef(r):'team:'+r.id; TEAMP.set(id,r.path); busy('Adding the picture…');   /* 3.23.0: an edited picture has its own ref (team:<id>~<v>) */
   try{ const im=await getImg(id); if(!im){ toast('Could not add that picture. Check your connection.'); return null; }
     const f=at?frameAt(at):targetFrame(), box=f?fsize(f):{w:1080,h:1080}, k=Math.min(1,box.w*.4/im.w,box.h*.4/im.h);
-    const n=makeImage(id,Math.max(2,Math.round(im.w*k)),Math.max(2,Math.round(im.h*k)),'asset'); n.setAttrs({label:(r.name||'Team asset').slice(0,40),ref:'team:'+r.id,path:r.path}); return place(n,{frame:f,at});
+    const n=makeImage(id,Math.max(2,Math.round(im.w*k)),Math.max(2,Math.round(im.h*k)),'asset'); n.setAttrs({label:(r.name||'Team asset').slice(0,40),ref:id,path:r.path}); return place(n,{frame:f,at});
   }catch(_){ toast('Could not add that picture. Check your connection.'); return null; } finally{ busy(null); } }
 BD.addPhotos=addPhotos; BD.addAsset=addAsset; BD.addTeamAsset=addTeamAsset;
 

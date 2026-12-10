@@ -15,7 +15,7 @@
 .ct-stage[data-ground="mid"]{background:#d9506a}
 .ct-view{position:absolute;inset:0;touch-action:none;cursor:crosshair;display:block}
 .ct-ring{position:absolute;left:0;top:0;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.55),inset 0 0 0 1px rgba(0,0,0,.55);pointer-events:none;box-sizing:border-box}
-.ct-stage[data-mode="r"] .ct-ring{border-style:dashed}
+.ct-stage[data-brush="r"] .ct-ring{border-style:dashed}
 .ct-tools{flex:none;display:flex;flex-direction:column;gap:var(--sp-2);padding:var(--sp-3) var(--gutter-r,16px) calc(var(--sp-3) + var(--safe-b,0px)) var(--gutter,16px)}
 .ct-seg{display:flex;padding:3px;border-radius:var(--r-pill,999px);background:var(--chip);border:1px solid var(--line)}
 .ct-seg button{flex:1;min-height:44px;border:0;border-radius:var(--r-pill,999px);background:none;color:var(--fg);font:500 var(--fs-m,15px) var(--sans);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:var(--sp-2)}

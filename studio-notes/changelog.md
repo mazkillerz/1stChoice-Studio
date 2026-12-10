@@ -13,6 +13,18 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 3.23.0 · 10 Dec 2026
+Change a team asset's cut-out any time, from its original picture.
+
+### Edit a team asset's picture later
+type: feature
+![after](assets/whatsnew/3.23.0-editpic-after.jpg)
+Tap **⋯** on an asset in Team assets, then **Edit picture**. The remover opens on the original picture with everything as you left it: Logo or Photo, Strength, the inside areas you cleared and your Touch up strokes. Change what you need and tap **Save**. New designs get the new cut-out, and designs made before keep the picture they had, so nothing changes in a story you already posted. Assets added before this update open on the cut-out itself, because their original was not kept then.
+
+### Touch up keeps your settings
+type: fix
+A tap in **Touch up** on a phone, or any stroke on a computer, could quietly reset the remover behind it: back on the picture, Logo or Photo was no longer chosen, and Strength and the inside areas you tapped were back to the start. Now the brush only paints, and everything else stays as you set it.
+
 ## 3.22.0 · 10 Dec 2026
 Cleaner edges on every cut-out, and Strength works on photos too.
 
