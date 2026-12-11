@@ -27,7 +27,7 @@ await blk('kit',async()=>{
   const oldA=old.assets.filter(isNd).map(noTag), newA=now.assets.filter(isNd).map(noTag);
   ok('32 former nd26 assets, ids and fields identical',oldA.length===32&&JSON.stringify(oldA)===JSON.stringify(newA),[oldA.length,newA.length]);
   ok('every asset of the old kit is still there, same order',JSON.stringify(old.assets.map(a=>a.id))===JSON.stringify(now.assets.map(a=>a.id).filter(id=>old.assets.some(a=>a.id===id))));
-  ok('no asset appeared or went missing overall',old.assets.length===now.assets.filter(a=>!/^(gt|nov26|gta6|dec26)-/.test(a.id)).length);   // 2.31.0: the nov26 picture pack is extra, like gt (2.36.0: and gta6, 2.39.0: and dec26)
+  ok('no asset appeared or went missing overall',old.assets.length===now.assets.filter(a=>!/^(gt|nov26|gta6|dec26)-/.test(a.id)&&!/^can-(classic|passion)-2026/.test(a.id)).length);   // 3.30.0: the new-label cans are extra too   // 2.31.0: the nov26 picture pack is extra, like gt (2.36.0: and gta6, 2.39.0: and dec26)
   ok('text fills identical',JSON.stringify(old.textFills)===JSON.stringify(now.textFills)&&now.textFills.length===2);
   const oldT=old.create.templates.filter(d=>d.layout==='doc'), newT=now.create.templates.filter(d=>d.layout==='doc'&&d.cat!=='gottalent'&&d.cat!=='gta6');
   ok('29 National Day / label-reveal templates identical',oldT.length===29&&JSON.stringify(oldT)===JSON.stringify(newT));
