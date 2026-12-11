@@ -13,6 +13,17 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 3.30.0 · 11 Dec 2026
+Four coffee carousels are ready to edit, and the cans with the new label are in.
+
+### Four coffee carousels
+type: feature
+Under Posts and December · hoodie cat you now have four carousels made in the drawn style: **Cold brew vs iced coffee** (5 slides), **Coffee words** (6), **Ways to drink it** (5) and **From the tree to your can** (6). Every word is its own text you can retype, and the drawings, blobs, cat and cans can be moved or swapped. The dashed path runs on from one slide to the next, so keep the slides in order.
+
+### Cans with the new label
+type: feature
+Layers → Asset → **Cans · new label (Dec 2026)** has the Classic and Passion Fruit cans with the new label, with and without a soft shadow. The four coffee carousels already use them.
+
 ## 3.29.0 · 10 Dec 2026
 Crop and turn a picture before its background is removed.
 
