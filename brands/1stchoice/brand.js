@@ -129,6 +129,10 @@ Studio.registerBrand({
     {id:'can-passion-shadow',label:'Passion + shadow',file:'assets/passion_can_shadow.png',prev:'assets/prev/passion_can_shadow.webp',group:'Cans (HD cut-outs)',noFlip:true},
     {id:'cans-pair',label:'Both cans',file:'assets/cans_pair.png',prev:'assets/prev/cans_pair.webp',group:'Cans (HD cut-outs)',noFlip:true},
     {id:'cans-pair-shadow',label:'Both + shadow',file:'assets/cans_pair_shadow.png',prev:'assets/prev/cans_pair_shadow.webp',group:'Cans (HD cut-outs)',noFlip:true},
+    {id:'can-classic-2026',label:'Classic can · new label',file:'assets/classic_can_2026.png',prev:'assets/prev/classic_can_2026.webp',group:'Cans · new label (Dec 2026)',noFlip:true},
+    {id:'can-classic-2026-shadow',label:'Classic + shadow · new label',file:'assets/classic_can_2026_shadow.png',prev:'assets/prev/classic_can_2026_shadow.webp',group:'Cans · new label (Dec 2026)',noFlip:true},
+    {id:'can-passion-2026',label:'Passion Fruit can · new label',file:'assets/passion_can_2026.png',prev:'assets/prev/passion_can_2026.webp',group:'Cans · new label (Dec 2026)',noFlip:true},
+    {id:'can-passion-2026-shadow',label:'Passion + shadow · new label',file:'assets/passion_can_2026_shadow.png',prev:'assets/prev/passion_can_2026_shadow.webp',group:'Cans · new label (Dec 2026)',noFlip:true},
     /* the flat one-colour can icon (approved 6 Nov 2026, "A+B": real-can look with "1ST" on the label). SVG + 2048px PNG in assets/icon/.
        Solid and Outline take any colour (tint); the flavour ones keep their label colour (Classic taupe, Passion berry / yellow on dark). */
     {component:'icon',id:'can-icon',label:'Can icon',file:'assets/icon/can-icon-solid.png',prev:'assets/prev/can_icon_solid.webp',group:'Can icon (2D)',tint:true},
