@@ -435,6 +435,8 @@ async function updateTeamAssetPicture(row,o){
   }catch(err){ try{ await removeFiles(fresh); }catch(_){} throw err; }
 }
 /* removes the ROW only: the files stay, so designs that used the asset keep opening */
+/* 3.31.0 Undo after Remove: the same row goes back (files were never removed) */
+async function restoreTeamAsset(row){ const c=await client(); const {data,error}=await c.from('team_assets').upsert({...Object.fromEntries(['id','brand','name','tags','folder','path','prev_path','w','h','cutout','author','created_at'].filter(k=>k in row).map(k=>[k,row[k]])),updated_at:new Date().toISOString()}).select().single(); fail(error,'Team asset'); return data; }
 async function removeTeamAsset(id){ const c=await client(); const {error}=await c.from('team_assets').delete().eq('id',id); fail(error,'Team asset'); }
 
 /* ---------- 2.4.0 Plan round: ideas, monthly KPIs (tables ideas, kpi_months; reads give [] while a table is missing) ---------- */
@@ -506,5 +508,5 @@ async function setFormat(id,format){ const c=await client(); const {error}=await
 window.StudioCloud={_lockSkips:()=>lockSkips,checkUpload,client,designsNamed,session,sessionState,signedInHere,netErr,user,isMember,checkMember,sendCode,verifyCode,signInTeam,signOut,onAuth,get teamEmail(){ return CFG.teamEmail; },members,addMember,removeMember,
   collections,ensureCollections,renameCollection,deleteCollection,setDesignCollections,
   designs,getDesign,saveDesign,renameDesign,touchUsed,deleteDesign,duplicateDesign,fileUrl,fileUrls,download,
-  designWords,versions,restoreVersion,setThumb,setReview,setCaption,calendar,saveCalendarItem,deleteCalendarItem,comments,addComment,resolveComment,phrases,suggestPhrase,setPhraseStatus,campaigns,saveCampaign,deleteCampaign,setCampaign,teamAssetsReady,teamAssets,saveTeamAsset,updateTeamAsset,updateTeamAssetPicture,removeTeamAsset,ideas,saveIdea,updateIdea,linkIdea,linkPost,deleteIdea,ideaNotes,addIdeaNote,archiveIdeaNote,restoreIdeaNote,archivedIdeas,archiveIdea,restoreIdea,markIdeaSeen,archiveIdeaVoice,kpiMonths,saveKpiMonth,setFormat};
+  designWords,versions,restoreVersion,setThumb,setReview,setCaption,calendar,saveCalendarItem,deleteCalendarItem,comments,addComment,resolveComment,phrases,suggestPhrase,setPhraseStatus,campaigns,saveCampaign,deleteCampaign,setCampaign,teamAssetsReady,teamAssets,saveTeamAsset,updateTeamAsset,updateTeamAssetPicture,removeTeamAsset,restoreTeamAsset,ideas,saveIdea,updateIdea,linkIdea,linkPost,deleteIdea,ideaNotes,addIdeaNote,archiveIdeaNote,restoreIdeaNote,archivedIdeas,archiveIdea,restoreIdea,markIdeaSeen,archiveIdeaVoice,kpiMonths,saveKpiMonth,setFormat};
 })();

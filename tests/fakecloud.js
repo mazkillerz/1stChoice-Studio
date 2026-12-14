@@ -96,6 +96,7 @@ C.updateTeamAssetPicture=async(row,o)=>{ const d=db(), r=tbl(d).find(x=>x.id===r
   const p={path:base+'full-'+v+'.png',prev_path:o.prevBlob?base+'prev-'+v+'.png':null,w:o.w||null,h:o.h||null,cutout:!!o.cutout,updated_at:new Date().toISOString()};
   d.files[p.path]=await toData(o.blob); if(o.prevBlob) d.files[p.prev_path]=await toData(o.prevBlob); for(const x of o.extra||[]){ if(x&&x.name&&x.blob) d.files[base+x.name]=await toData(x.blob); }
   if(r) Object.assign(r,p); put(d); return p; };
+C.restoreTeamAsset=async row=>{ const d=db(); d.team_assets=tbl(d).filter(x=>x.id!==row.id); const r={...row,updated_at:new Date().toISOString()}; tbl(d).push(r); put(d); return r; };
 C.removeTeamAsset=async id=>{ const d=db(); d.team_assets=tbl(d).filter(x=>x.id!==id); put(d); };
 })();
 /* 2.4.0 Plan round: ideas, monthly KPIs, design format (localStorage fakecloud-noplan=1 simulates the missing tables) */

@@ -74,6 +74,11 @@ for(const vp of [PHONE,DESK]){
   await tap(pg,'#selBtn'); s=await state(pg); ok(N+'Take out shows while a collection is chosen',s.out,s);
   await tap(pg,'#selBtn'); await tap(pg,'#selOut'); await pg.waitForTimeout(700);
   db=await fdb(pg); ok(N+'Take out removes all three from Offers only',['seed1','seed2','seed4'].every(i=>!db.designs[i].cols.includes('Offers'))&&db.designs.seed0.cols.includes('Restocks'),Object.fromEntries(Object.entries(db.designs).map(([k,v])=>[k,v.cols])));
+  /* 3.34.0: Undo puts them back in Offers (their other collections kept) */
+  const keepCols=Object.fromEntries(['seed1','seed2','seed4'].map(i=>[i,db.designs[i].cols.slice()]));
+  ok(N+'the Took out toast offers Undo',!!(await pg.$('#hubToast:not([hidden]) .toast-btn')));
+  await tap(pg,'#hubToast .toast-btn'); await pg.waitForFunction(()=>{ const d=JSON.parse(localStorage.getItem('fakecloud')); return ['seed1','seed2','seed4'].every(i=>{ const x=d.designs[i]; return (x.collections||x.cols||[]).length; }); },null,{timeout:6000}).catch(()=>{}); await pg.waitForTimeout(500);
+  db=await fdb(pg); ok(N+'Undo puts all three back in Offers and keeps their other collections',['seed1','seed2','seed4'].every(i=>db.designs[i].cols.includes('Offers')&&keepCols[i].every(c=>db.designs[i].cols.includes(c))),Object.fromEntries(['seed1','seed2','seed4'].map(i=>[i,db.designs[i].cols])));
   await tap(pg,'#colChips [data-f="c:Offers"]').catch(()=>{}); await pg.evaluate(()=>{ const b=document.querySelector('#savedEmpty [data-showall]'); if(b) b.click(); }); await pg.waitForTimeout(300);
 
   /* Delete */

@@ -113,6 +113,16 @@ for(const vp of [{name:'phone',width:390,height:844,touch:true},{name:'desktop',
     await tap('.ta-rm-dlg [data-yes]'); await pg.waitForFunction(()=>!document.querySelector('.ta-rm-dlg[open]'),null,{timeout:8000}).catch(()=>{}); await pg.waitForTimeout(300);
     const left=await rowsIn(pg), tiles=await pg.locator('.ta-dlg .ta-tile').count();
     ok(N+'Remove takes both out of the library and the grid',left.length===2&&!left.some(r=>r.id===ids.cup||r.id===ids.leaf)&&tiles===2&&/Removed 2 assets/.test(await toastTxt(pg)),{left:left.map(r=>r.name),tiles});
+    /* 3.31.0: Undo in the toast puts both back (same ids, same files), then remove them again for the checks below */
+    const ub=await pg.$('.ta-toast .toast-btn'); const ubb=ub&&await ub.boundingBox();
+    ok(N+'the Removed toast offers Undo (>= 44px)',!!ub&&(await ub.textContent())==='Undo'&&ubb.height>=44,ubb);
+    const gone=await pg.evaluate(ids=>JSON.parse(localStorage.getItem('fakecloud')).team_assets.length,ids);
+    if(ub){ await tap('.ta-toast .toast-btn'); await pg.waitForFunction(()=>document.querySelectorAll('.ta-dlg .ta-tile').length===4,null,{timeout:6000}).catch(()=>{}); }
+    const back=await rowsIn(pg);
+    ok(N+'Undo puts both back in the library and the grid, with their files',back.length===4&&(await pg.evaluate(ids=>{ const d=JSON.parse(localStorage.getItem('fakecloud')); return ids.every(id=>{ const r=d.team_assets.find(x=>x.id===id); return r&&r.path&&d.files[r.path]; }); },[ids.cup,ids.leaf]))&&(await pg.locator('.ta-dlg .ta-tile').count())===4&&/Put 2 assets back/.test(await toastTxt(pg)),{n:back.length,gone,toast:await toastTxt(pg)});
+    await tap('.ta-dlg [data-select]'); await tap(`.ta-tile[data-id="${ids.cup}"] .ta-pic`); await tap(`.ta-tile[data-id="${ids.leaf}"] .ta-pic`); await pg.waitForTimeout(100);
+    await tap('#taSelBar [data-selrm]'); await pg.waitForSelector('.ta-rm-dlg[open] [data-yes]',{timeout:5000}); await settled(pg);
+    await tap('.ta-rm-dlg [data-yes]'); await pg.waitForFunction(()=>!document.querySelector('.ta-rm-dlg[open]'),null,{timeout:8000}).catch(()=>{}); await pg.waitForTimeout(300);
     /* ending select: ✕, Escape (computer) and Back (phone) */
     await tap('.ta-dlg [data-select]'); await tap(`.ta-tile[data-id="${ids.star}"] .ta-pic`); await tap('.ta-dlg .ta-bar [data-back]'); await pg.waitForTimeout(250);
     const x1=await pg.evaluate(()=>({sel:document.querySelector('.ta-dlg').classList.contains('ta-selecting'),open:!!document.querySelector('.ta-dlg[open]'),picked:document.querySelectorAll('.ta-tile.picked').length,x:document.querySelector('.ta-dlg .ta-bar [data-back]').getAttribute('aria-label')}));

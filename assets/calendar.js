@@ -397,7 +397,9 @@ function make(o){
       <div class="dlg-actions"><button type="button" class="mini" data-no>Cancel</button><button type="button" class="btn danger" data-yes>Delete</button></div></div>`,'cal-dlg');
     d.setAttribute('aria-labelledby','calDH'); d.querySelector('[data-no]').onclick=()=>d.close();
     d.querySelector('[data-yes]').onclick=async()=>{ d.querySelectorAll('button').forEach(b=>b.disabled=true);
-      try{ await C.deleteCalendarItem(it.id); d.close(); o.toast('Deleted.'); }catch(err){ d.close(); o.toast('Could not delete: '+(err.message||err)); } await load(); };
+      try{ const was=keep(it); await C.deleteCalendarItem(it.id); d.close(); hap('tick');
+        /* 3.31.0: Undo puts the same post back (same id, so a design or idea that points at it still finds it) */
+        o.toast('Deleted.',async()=>{ try{ await C.saveCalendarItem(was); hap('success'); o.toast('Back in the calendar.'); }catch(err){ o.toast('Could not bring it back: '+(err.message||err)); } await load(); }); }catch(err){ d.close(); o.toast('Could not delete: '+(err.message||err)); } await load(); };
   }
 
   /* 2.56.0: Make the design from a planned post that has none: the makers that fit its format (as Make the design on an idea);

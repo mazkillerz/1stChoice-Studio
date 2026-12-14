@@ -36,8 +36,12 @@ for(const scheme of ['light','dark']){
     ok('the border is still there after the reload (draft)',await pg.evaluate(()=>+Studio.debug.recipe().values.border===10));
     await pg.tap('#sh-style [data-adv]'); await pg.waitForTimeout(300);
     ok('closing it hides them again (and is remembered)',await pg.evaluate(()=>document.querySelector('#sh-style .adv-box').hidden&&localStorage.getItem('studio:adv:collage')==='0'));
-    for(const t of ['offer','carousel']){ await pg.goto(BASE+'tools/'+t+'.html'); await pg.waitForTimeout(1200);
+    for(const t of ['offer']){ await pg.goto(BASE+'tools/'+t+'.html'); await pg.waitForTimeout(1200);
       ok(t+': no More settings',await pg.evaluate(()=>!document.querySelector('[data-adv]'))); }
+    /* 3.35.0: Carousel folds its four all-slides rows (logo, counter, counter place, swipe arrow); Background colour stays out */
+    await pg.goto(BASE+'tools/carousel.html'); await pg.waitForTimeout(1200);
+    const ca=await pg.evaluate(()=>({btn:!!document.querySelector('#sh-style [data-adv]'),inBox:['logo','dots','dotsPos','swipe'].every(id=>{ const f=document.querySelector(`#sh-style [data-fw="${id}"]`); return f&&f.closest('.adv-box'); }),bgOut:(()=>{ const f=document.querySelector('#sh-style [data-fw="bg"]'); return f&&!f.closest('.adv-box'); })(),closed:document.querySelector('#sh-style .adv-box')?.hidden}));
+    ok('carousel: logo, counter, counter place and swipe arrow are in More settings, closed; Background colour is not',ca.btn&&ca.inBox&&ca.bgOut&&ca.closed===(await pg.evaluate(()=>localStorage.getItem('studio:adv:carousel')!=='1')),ca);
   }
   await ctx.close();
 }

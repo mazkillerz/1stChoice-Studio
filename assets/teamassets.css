@@ -41,6 +41,7 @@
 .ta-note .btn svg{width:18px;height:18px}
 .ta-note-ic{width:56px;height:56px;border-radius:50%;background:var(--chip);display:flex;align-items:center;justify-content:center;color:var(--muted)}
 .ta-note-ic svg{width:26px;height:26px}
+.ta-toast.has-btn{display:flex;align-items:center;gap:4px;padding-block:4px;padding-inline-end:4px}   /* 3.31.0 Undo */
 .ta-toast{position:absolute;left:50%;bottom:calc(var(--sp-5) + var(--safe-b));transform:translateX(-50%);max-width:calc(100% - 32px);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:var(--r-pill);font:500 var(--fs-m) var(--sans);box-shadow:var(--shadow);z-index:5;text-align:center}
 /* the add flow: one overlay over the library */
 .ta-add{position:absolute;inset:0;background:var(--bg);display:flex;flex-direction:column;z-index:4}

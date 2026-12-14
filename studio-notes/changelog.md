@@ -13,6 +13,57 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 3.35.0 · 14 Dec 2026
+Simplify: Carousel's Style sheet is a fifth shorter.
+
+### Carousel: the all-slides extras fold away
+type: improve
+![before](assets/whatsnew/3.35.0-carousel-before.jpg)
+![after](assets/whatsnew/3.35.0-carousel-after.jpg)
+Carousel's Style sheet was the longest of all the tools (981 px on a phone). **Logo on every slide**, **Slide counter**, **Counter place** and **Swipe arrow** are set once and rarely touched, so they now sit under **More settings** at the end of the sheet, which names them; it is now 795 px. Everything works and saves exactly as before, and once you open More settings it stays open on this phone.
+
+## 3.34.0 · 14 Dec 2026
+Undo in more places, and an Undo you can actually tap inside a sheet.
+
+### Undo after archiving an idea or a reply
+type: improve
+**Move to the archive** on an idea, or on a reply in its thread, now shows **Undo** for 5 seconds; it brings it straight back, the same as Restore in the Archive.
+
+### Undo after Take out
+type: improve
+In Saved, **Take out** (designs picked with Select while a collection is open) now has **Undo**: they go back into that collection and keep their other collections.
+
+### Undo and messages on top of an open sheet
+type: fix
+A message shown while a sheet was open (an idea, a menu) sat behind the sheet, so its **Undo** could not be tapped. Messages now appear on top of the open sheet.
+
+## 3.33.0 · 14 Dec 2026
+Templates show what you need now first.
+
+### Templates: this season first
+type: improve
+![before](assets/whatsnew/3.33.0-season-before.jpg)
+![after](assets/whatsnew/3.33.0-season-after.jpg)
+Templates opened with National Day long after the 18th. Now an occasion moves to the end (after Reels, before Team) once its dates have passed, and comes back to the front when its season starts again. Packs you use all year, like Got Talent, stay at the front. Nothing is taken away: every chip and template is still there.
+
+## 3.32.0 · 14 Dec 2026
+Board files keep their team pictures.
+
+### Board files carry team pictures
+type: fix
+A board saved as a file (**Save board file**) left out the pictures from Team assets, so on another computer, or when signed out, those layers were blank. Now the file carries a copy of each team picture. When you open it, Board still loads the picture from Team assets first and uses the copy only when it can't (signed out, offline), so a picture edited later in the library still shows its new version.
+
+## 3.31.0 · 14 Dec 2026
+Deleted something by mistake? Undo brings it back.
+
+### Undo after deleting a planned post
+type: improve
+Delete a post from the calendar and the note at the bottom now has **Undo** for 5 seconds. It puts the very same post back: its day, time, words, caption and designs, and a design or idea that was linked to it still finds it.
+
+### Undo after removing team assets
+type: improve
+The same in Team assets: after **Remove** (one picture or several picked with Select), tap **Undo** and they are back in the library, in their folders, with their pictures.
+
 ## 3.30.0 · 11 Dec 2026
 Four coffee carousels are ready to edit, and the cans with the new label are in.
 

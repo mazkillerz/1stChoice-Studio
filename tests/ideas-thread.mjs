@@ -94,6 +94,15 @@ async function main(dark){
   ok(T+'Move to archive hides the reply',await wait(pg,()=>!/Love it/.test(document.querySelector('dialog .id-thread').innerText)));
   s=await stored(pg); const an=(s.idea_notes||[]).find(n=>/Love it/.test(n.body));
   ok(T+'it is only marked archived (who + when), never removed',!!an&&!!an.deleted_at&&an.deleted_by==='Sara');
+  /* 3.34.0: Undo in the toast brings the reply back; then archive it again for the checks below */
+  ok(T+'the toast offers Undo',await wait(pg,()=>{ const t=document.getElementById('hubToast'); return t&&!t.hidden&&/archive/.test(t.textContent)&&!!t.querySelector('.toast-btn'); }));
+  const tb=await pg.evaluate(()=>{ const b=document.querySelector('#hubToast .toast-btn'), r=b.getBoundingClientRect(), hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2); return {top:Math.round(r.top),bottom:Math.round(r.bottom),h:innerHeight,w:innerWidth,l:Math.round(r.left),r:Math.round(r.right),hit:hit===b||b.contains(hit)}; });
+  ok(T+'the toast sits on top of the open sheet, on screen, and its Undo takes the tap',tb.hit&&tb.top>=0&&tb.bottom<=tb.h&&tb.l>=0&&tb.r<=tb.w,tb);
+  await pg.tap('#hubToast .toast-btn');
+  ok(T+'Undo shows the reply again',await wait(pg,()=>/Love it/.test(document.querySelector('dialog .id-thread').innerText)));
+  ok(T+'…and it is not archived any more',await wait(pg,()=>{ const n=(JSON.parse(localStorage.getItem('fakecloud')).idea_notes||[]).find(n=>/Love it/.test(n.body)); return n&&!n.deleted_at; }));
+  await entryMore(2); await pg.tap('.id-menu [data-a="arch"]'); await pg.waitForSelector('.id-confirm'); await pg.tap('.id-confirm [data-yes]');
+  await wait(pg,()=>!/Love it/.test(document.querySelector('dialog .id-thread').innerText));
   /* archive the idea's own voice note (entry 1) */
   await entryMore(1); await pg.tap('.id-menu [data-a="arch"]'); await pg.waitForSelector('.id-confirm');
   ok(T+'the main voice note asks "Move this voice note to the archive?"',/Move this voice note to the archive\?/.test(await txt(pg,'.id-confirm')));
