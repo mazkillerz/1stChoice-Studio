@@ -13,6 +13,14 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 3.39.0 · 14 Dec 2026
+Shapes can have a soft shadow too.
+
+### Soft shadow on shapes
+type: feature
+Circles, squares, stars and the other shapes now have the same **Soft shadow** switch as cut-out pictures: tap the shape, then **Colour**, and tick **Soft shadow** under the outline. It lifts a shape off a photo or a busy background. Lines stay as they are.
+![after](assets/whatsnew/3.39.0-shadow-after.jpg)
+
 ## 3.38.0 · 14 Dec 2026
 The video timeline works with a keyboard and a screen reader.
 
