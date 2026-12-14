@@ -142,7 +142,7 @@ function paint(){
   const t=st.t, d=dur();
   if(st.playing) drawNow(); else seekPaint();
   $('vdNow').textContent=fmt(t); placeSel();
-  const sc=$('vtScroll'), now=performance.now();
+  const sc=$('vdHead'), now=performance.now();   /* 3.38.0: the playhead is the slider (the timeline holds the clips, which are buttons) */
   if(!st.playing||now-st.last>400){ st.last=now; sc.setAttribute('aria-valuenow',t.toFixed(2)); sc.setAttribute('aria-valuetext',t.toFixed(1)+' seconds of '+d.toFixed(0)); }
 }
 V.paint=paint;
@@ -211,7 +211,7 @@ let restartT=0;
 V.restartPlay=()=>{ clearTimeout(restartT); restartT=setTimeout(()=>{ if(st.playing){ const t=curT(); stopAudio(); startClock(t); } },120); };
 document.addEventListener('visibilitychange',()=>{ if(document.hidden){ pause(); stopSolo(); draftNow(); } });
 $('vdPlay').addEventListener('click',()=>{ L.haptic&&L.haptic('tick'); toggle(); });
-document.addEventListener('keydown',e=>{ if((e.key===' '||e.code==='Space')&&!e.target.closest('input,textarea,button,select,a,label,[role=tab],#vtScroll')&&!document.querySelector('dialog[open]')&&st.ready){ e.preventDefault(); toggle(); } });
+document.addEventListener('keydown',e=>{ if((e.key===' '||e.code==='Space')&&!e.target.closest('input,textarea,button,select,a,label,[role=tab],#vtScroll,#vdHead,.vt-blk')&&!document.querySelector('dialog[open]')&&st.ready){ e.preventDefault(); toggle(); } });
 
 /* ---------- Safe zones: Instagram's covered areas, only ever drawn on top in the editor ---------- */
 function setSafe(on,keep){
@@ -316,7 +316,7 @@ V.touch=function(o){
   o=o||{}; const P=st.P; H.mark();
   if(o.fit) V.fitLayers();
   if(o.tl!==false&&V.renderTl) V.renderTl();
-  syncEmpty(); $('vdDur').textContent=fmt(dur()); $('vtScroll').setAttribute('aria-valuemax',String(dur()));
+  syncEmpty(); $('vdDur').textContent=fmt(dur()); $('vdHead').setAttribute('aria-valuemax',String(dur()));
   if(st.t>dur()) st.t=dur();
   let r; try{ r=P.update(); }catch(err){ const m=V.fail(err,'update'); showDrawErr(new Error(m)); }
   const fin=()=>{ if(o.tl!==false&&V.renderTl) V.renderTl(); syncStatus(); if(V.renderBar&&o.bar) V.renderBar(); paint(); if(o.restart!==false) V.restartPlay(); };

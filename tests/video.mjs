@@ -73,17 +73,17 @@ for(const scheme of ['light','dark'].filter(part)){
   await pg.evaluate(()=>VD.setT(0));
   const tb=await pg.evaluate(()=>{ const r=document.getElementById('vtTexts').getBoundingClientRect(); return {x:r.left,w:r.width,y:r.top+r.height/2}; });
   await dragTouch(cdp,320,90,tb.y); await pg.waitForTimeout(300);
-  const d1=await pg.evaluate(()=>({t:window.__video().t,vt:document.getElementById('vtScroll').getAttribute('aria-valuetext')}));
+  const d1=await pg.evaluate(()=>({t:window.__video().t,vt:document.getElementById('vdHead').getAttribute('aria-valuetext')}));
   ok(N+'a touch drag on the timeline scrolls it and moves the time, and the slider text follows',d1.t>1.2&&/seconds of 10/.test(d1.vt),d1);
-  ok(N+'the timeline is a slider with a ≥ 100px tall touch area',await pg.getAttribute('#vtScroll','role')==='slider'&&(await pg.evaluate(()=>document.getElementById('vtScroll').getBoundingClientRect().height))>=100);
+  ok(N+'the playhead is the slider (3.38.0) and the timeline has a ≥ 100px tall touch area',await pg.getAttribute('#vdHead','role')==='slider'&&(await pg.evaluate(()=>document.getElementById('vtScroll').getBoundingClientRect().height))>=100);
   /* the drag above can leave the timeline coasting (momentum): wait until the time stops moving before the key checks (1.40.0) */
   for(let i=0,prev=-1;i<30;i++){ const t=await pg.evaluate(()=>window.__video().t); if(t===prev) break; prev=t; await pg.waitForTimeout(150); }
-  await pg.focus('#vtScroll'); await pg.keyboard.press('Home'); await pg.waitForTimeout(200); await pg.keyboard.press('ArrowRight');
+  await pg.focus('#vdHead'); await pg.keyboard.press('Home'); await pg.waitForTimeout(200); await pg.keyboard.press('ArrowRight');
   const k1=await pg.evaluate(()=>window.__video().t); await pg.keyboard.press('Shift+ArrowRight'); const k2=await pg.evaluate(()=>window.__video().t);
   ok(N+'arrow keys: one frame, Shift one second',Math.abs(k1-1/30)<.002&&Math.abs(k2-k1-1)<.002,{k1,k2});
   await pg.keyboard.press('Space'); await pg.waitForTimeout(500); const sp=await pg.evaluate(()=>window.__video()); await pg.keyboard.press('Space');
   ok(N+'Space plays and pauses',sp.playing&&!(await pg.evaluate(()=>window.__video().playing)));
-  await pg.evaluate(()=>document.getElementById('vtScroll').dispatchEvent(new KeyboardEvent('keydown',{key:'End',bubbles:true}))); await pg.tap('#vdPlay'); await pg.waitForTimeout(300);
+  await pg.evaluate(()=>document.getElementById('vdHead').dispatchEvent(new KeyboardEvent('keydown',{key:'End',bubbles:true}))); await pg.tap('#vdPlay'); await pg.waitForTimeout(300);
   const again=await pg.evaluate(()=>window.__video()); await pg.tap('#vdPlay');
   ok(N+'Play at the end starts again from 0',again.playing&&again.t<1,again.t);
 
