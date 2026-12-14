@@ -13,6 +13,13 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 3.41.2 · 14 Dec 2026
+The new-label cans now have the real can's short, wide shape.
+
+### Cans in their real shape
+type: improve
+**Cans · new label (Dec 2026)** were too tall. They are now short and wide like the real can, with the label filling most of the can, and the designs that use them were adjusted to match.
+
 ## 3.41.1 · 14 Dec 2026
 The «من الآخر؟» badge is sharp now, and the goat story has cleaner pictures.
 
