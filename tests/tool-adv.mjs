@@ -42,6 +42,10 @@ for(const scheme of ['light','dark']){
     await pg.goto(BASE+'tools/carousel.html'); await pg.waitForTimeout(1200);
     const ca=await pg.evaluate(()=>({btn:!!document.querySelector('#sh-style [data-adv]'),inBox:['logo','dots','dotsPos','swipe'].every(id=>{ const f=document.querySelector(`#sh-style [data-fw="${id}"]`); return f&&f.closest('.adv-box'); }),bgOut:(()=>{ const f=document.querySelector('#sh-style [data-fw="bg"]'); return f&&!f.closest('.adv-box'); })(),closed:document.querySelector('#sh-style .adv-box')?.hidden}));
     ok('carousel: logo, counter, counter place and swipe arrow are in More settings, closed; Background colour is not',ca.btn&&ca.inBox&&ca.bgOut&&ca.closed===(await pg.evaluate(()=>localStorage.getItem('studio:adv:carousel')!=='1')),ca);
+    /* 3.40.0: Highlight folds Line weight and both colours; Behind the icon stays out */
+    await pg.goto(BASE+'tools/highlight.html'); await pg.waitForTimeout(1200);
+    const hl=await pg.evaluate(()=>({btn:!!document.querySelector('#sh-style [data-adv]'),inBox:['weight','bg','ink'].every(id=>{ const f=document.querySelector(`#sh-style [data-fw="${id}"]`); return f&&f.closest('.adv-box'); }),shapeOut:(()=>{ const f=document.querySelector('#sh-style [data-fw="shape"]'); return f&&!f.closest('.adv-box'); })(),names:document.querySelector('#sh-style [data-adv] .adv-n')?.textContent}));
+    ok('highlight: Line weight, Background colour and Icon and word colour are in More settings; Behind the icon is not',hl.btn&&hl.inBox&&hl.shapeOut&&hl.names==='Line weight, Background colour, Icon and word colour',hl);
   }
   await ctx.close();
 }

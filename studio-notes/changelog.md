@@ -13,6 +13,15 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 3.40.0 · 14 Dec 2026
+Simplify: a shorter Highlight Style sheet.
+
+### Highlight Style is shorter
+type: improve
+Highlight covers' **Style** sheet put **Line weight**, **Background colour** and **Icon and word colour** under **More settings**: most covers keep the look's own colours and the regular line. The sheet is 753 px tall instead of 924 px on a phone. Once opened, More settings stays open on this phone, and covers that already use your own colours keep them.
+![before](assets/whatsnew/3.40.0-highlight-before.jpg)
+![after](assets/whatsnew/3.40.0-highlight-after.jpg)
+
 ## 3.39.0 · 14 Dec 2026
 Shapes can have a soft shadow too.
 

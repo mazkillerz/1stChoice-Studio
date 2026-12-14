@@ -20,10 +20,11 @@ Merge to `main` after 3.35.0 and 3.40.0 (one `--changed` on the batch head, only
 | 7 | 3.37.0 | Team assets | Add several team assets at once (Select → Add N, up to 6) | done |
 | 8 | 3.38.0 | Ideas / Goals | Video timeline by keyboard (backlog #88): playhead slider + roving blocks | done |
 | 9 | 3.39.0 | Tools | Soft shadow on shapes (backlog #123) | done |
-| 10 | 3.40.0 | Simplify + full sweep | full sweep, contrast, tapscan, pattern review; merge | todo |
+| 10 | 3.40.0 | Simplify + full sweep | Simplify: Highlight Style 924→753 px (weight + colours in More settings); full sweep | done |
 
 ## Log
 (newest first)
+- 3.40.0 tool-adv 15/0, simplify270 47/0, highlight suites green
 - 3.39.0 shape-shadow 22/0
 - 3.38.0 video-keys 23/0, video/timeline/polish green
 - 3.37.0 team-many 18/0
