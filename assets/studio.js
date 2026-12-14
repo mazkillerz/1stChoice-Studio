@@ -13,7 +13,7 @@ const PHOTO_MAX_PX=12e6; // a photo is kept at full quality up to 12 megapixels 
 const LS_OK=(()=>{ try{ return 'letterSpacing' in document.createElement('canvas').getContext('2d'); }catch(_){ return false; } })();
 const PIN=new Path2D("M128 16a88.1 88.1 0 0 0-88 88c0 75.3 80 132.17 83.41 134.55a8 8 0 0 0 9.18 0C136 236.17 216 179.3 216 104a88.1 88.1 0 0 0-88-88Zm0 56a32 32 0 1 1-32 32a32 32 0 0 1 32-32Z");
 /* Studio's version: semantic (fix = 0.1.1, feature = 0.2.0). The What's New page (whats-new.html) shows the notes from studio-notes/changelog.md. */
-const VERSION='3.35.0';
+const VERSION='3.40.0';
 const ROOT=(document.currentScript&&document.currentScript.src)?document.currentScript.src.replace(/assets\/studio\.js.*$/,''):'../';
 const BRANDS={};
 /* installable app: the service worker caches the app shell (never Supabase calls) */
@@ -881,6 +881,13 @@ function stkBack(src,w,hh,r,col,px,preview){
   if(!m.has(key)){ m.set(key,stkPaint(stkField(src,w,hh,pad,q),r,col)); STK_N++; }
   return {cv:m.get(key),pad};
 }
+/* 3.39.0 a shape or drawn sticker with the soft shadow: drawn whole on its own canvas at the output size, then put down once with the
+   same shadow as the sticker look (stickerDraw), so a stroke and its fill cast one shadow, not two overlapping ones */
+function shapeShadow(ctx,a,w,hh,fill,so,px){
+  const m=Math.max(w,hh), sp=Math.ceil((so&&so.stroke&&so.sw>0?+so.sw:0)+4), cw=Math.max(1,Math.ceil((w+2*sp)*px)), ch=Math.max(1,Math.ceil((hh+2*sp)*px));
+  const c=document.createElement('canvas'); c.width=cw; c.height=ch; const x=c.getContext('2d'); x.scale(cw/(w+2*sp),ch/(hh+2*sp)); x.translate(sp,sp); drawShape(x,a,w,hh,fill,so);
+  ctx.save(); ctx.shadowColor='rgba(0,0,0,.34)'; ctx.shadowBlur=Math.min(160,m*.035*px); ctx.shadowOffsetX=0; ctx.shadowOffsetY=m*.014*px;
+  ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality='high'; ctx.drawImage(c,-sp,-sp,w+2*sp,hh+2*sp); ctx.restore(); c.width=c.height=0; }
 /* draw a picture with its sticker look inside a layer box (0,0)-(w+2r,hh+2r); px = output pixels per unit (k × scale) */
 let STK_TMP=null;
 function stickerDraw(ctx,o){
@@ -1170,7 +1177,10 @@ function makeHelpers(ctx,S,preview,reg,scale,off,perPage){
         },{kind:'asset',noFlip:!!(a.tint||a.noFlip),aid:x.ref});
       } else {
         const sw=x.w, sh=a.free&&x.h?x.h:x.w*a.h/a.w;
-        layer(x.id,a.label,{x:x.x-sw/2,y:x.y-sh/2,w:sw,h:sh},color=>drawShape(ctx,a,sw,sh,color||x.color||(a.emoji?null:C.ink),{r:x.r,stroke:x.stroke,sw:x.sw}),{kind:a.sticker?'sticker':'asset',aid:x.ref,shape:!a.sticker&&!a.emoji&&!a.line,fillc:L(x.id).color||x.color||C.ink});
+        const shd=!!L(x.id).shadow&&!a.line;   // 3.39.0: shapes and drawn stickers take the soft shadow too (drawn whole first, so a stroked shape casts one shadow)
+        layer(x.id,a.label,{x:x.x-sw/2,y:x.y-sh/2,w:sw,h:sh},color=>{ const fill=color||x.color||(a.emoji?null:C.ink), so={r:x.r,stroke:x.stroke,sw:x.sw};
+          if(!shd){ drawShape(ctx,a,sw,sh,fill,so); return; }
+          shapeShadow(ctx,a,sw,sh,fill,so,L(x.id).k*scale); },{kind:a.sticker?'sticker':'asset',aid:x.ref,shape:!a.sticker&&!a.emoji&&!a.line,fillc:L(x.id).color||x.color||C.ink});
       }
     },
     /* numbers in the brand's digits (Arabic brands write ٢٠٪, not 20%) */
@@ -2251,10 +2261,10 @@ async function tool(cfg){
     $('inspColors').innerHTML=canColor?`<span class="lbl">${isShape&&!ad.sticker?'Fill':kind==='pill'&&!comp?'Button colour':'Colour'}</span>`+palettePicker('col',cur,{auto:x&&!x.type?null:isShape?(ad.emoji?'Original':null):(isAsset?'Original':'Auto'),none:isShape&&!plain,fold:true}):'';
     if(palOpen){ const pp=$('inspColors').querySelector('.pal-fold'); if(pp){ pp.classList.add('open'); const m=pp.querySelector('[data-palmore]'); if(m) m.setAttribute('aria-expanded','true'); } }
     const stk=isAsset&&!!ad&&!!ad.file;   // 3.26.0: a cut-out or a picture logo takes an outline and a soft shadow (the sticker look)
-    $('inspShape').hidden=!(isShape&&!plain)&&!stk; $('inspAShRow').hidden=!stk;
+    $('inspShape').hidden=!(isShape&&!plain)&&!stk; $('inspAShRow').hidden=!stk&&!(isShape&&!plain);   /* 3.39.0: shapes take the soft shadow too */
     if((isShape&&!plain)||stk){ if(!$('inspStroke').firstChild||$('inspStroke').dataset.for!==id){ $('inspStroke').innerHTML=palettePicker('stroke',x.stroke||'none',{none:true,fold:true}); $('inspStroke').dataset.for=id; } else syncPalette($('inspStroke').firstChild,x.stroke||'none');
       if(document.activeElement!==$('inspSW')) $('inspSW').value=x.sw||0; $('inspRRow').hidden=stk||ad.radius==null; if(!stk&&document.activeElement!==$('inspR')) $('inspR').value=x.r!=null?x.r:ad.radius||0;
-      if(stk) $('inspAShadow').checked=!!l.shadow; }
+      $('inspAShadow').checked=!!l.shadow; }
     if(document.activeElement!==$('inspOp')) $('inspOp').value=l.op!=null?l.op:1;
     $('inspWH').hidden=!(isShape&&ad.free); if(isShape&&ad.free){ $('inspW').value=x.w; $('inspH').value=x.h||Math.round(x.w*ad.h/ad.w); }
     const textish=kind==='text'||kind==='pill';
@@ -2514,6 +2524,18 @@ async function tool(cfg){
     }catch(_){ if(!quiet()) host.innerHTML=''; }
   }
   function addTeamAsset(r){ const ref=teamRef(r); teamDef(ref,r.path,r.name,r.prev_path); return addAsset(ref); }
+  /* 3.37.0: several team pictures at once (Select in the library from a design): side by side across the middle, the same height
+     (about 600 units, smaller when the row would not fit 86% of the width), one undo step; the last one is chosen */
+  async function addTeamMany(rows){
+    const got=[]; for(const r of rows){ const ref=teamRef(r); const a=teamDef(ref,r.path,r.name,r.prev_path); const im=await loadAsset(ref); if(!a||!im||im.missing||!ASSET_IMG.get(ref)) continue; const i=ASSET_IMG.get(ref).img; got.push({r,ref,ar:(i.width||1)/(i.height||1)}); }
+    if(!got.length){ status('Those pictures could not be loaded. Check your connection.'); return; }
+    const gap=40, avail=W*.86, sumAr=got.reduce((t,g)=>t+g.ar,0), hh=Math.min(600,(avail-gap*(got.length-1))/sumAr);
+    let x=W/2-(sumAr*hh+gap*(got.length-1))/2, last=null;
+    for(const g of got){ const w=Math.round(g.ar*hh), n=Math.max(assetN,extraN)+1; assetN=extraN=n; const id='asset'+n;
+      S.extras.push({id,type:'asset',ref:g.ref,path:g.r.path,name:g.r.name,w,x:Math.round(x+w/2),y:H/2,color:null}); x+=w+gap; last=id; }
+    if(!isPhone()) closeSheet('assets'); select(last);
+    status('Added '+got.length+' pictures.');
+  }
   function paintAssets(){
     const groups={}; listedAssets().forEach(a=>{ (groups[a.group||'Brand']=groups[a.group||'Brand']||[]).push(a); }); groups.Shapes=SHAPES;
     $('assetList').innerHTML='<div id="assetTeam" class="asset-team"></div>'+Object.entries(groups).map(([g,list])=>`<span class="lbl">${esc(g)}</span><div class="asset-grid">${list.map(a=>`<button type="button" class="asset-tile" data-asset="${esc(a.id)}" title="${esc(a.file?a.label+' ('+a.file+')':a.label)}">${assetThumb(a)}<span>${esc(a.label)}</span><i class="miss-note">Not added yet</i></button>`).join('')}</div>`).join('')
@@ -2535,7 +2557,7 @@ async function tool(cfg){
     /* r3-assets */
     const tm=e.target.closest('[data-team]'); if(tm){ const r=teamRowById.get(tm.dataset.team); if(r) addTeamAsset(r); else addAsset('team:'+tm.dataset.team); return; }
     if(e.target.closest('[data-team-signin]')){ if(await ensureMember('Team assets are shared with the team. Sign in to use them.')){ teamMember=true; paintTeamGroup(); } return; }
-    if(e.target.closest('[data-team-browse]')){ try{ const T=await lazy('teamassets',{css:1,global:'StudioTeamAssets'}); const lib=await T.open({brand:B.id,mode:'pick',onPick:addTeamAsset}); if(lib&&lib.addEventListener) lib.addEventListener('close',()=>paintTeamGroup());   /* a picture added in the library shows in the Team group at once */ }catch(_){ status('Team assets did not open. Check your connection.'); } } });
+    if(e.target.closest('[data-team-browse]')){ try{ const T=await lazy('teamassets',{css:1,global:'StudioTeamAssets'}); const lib=await T.open({brand:B.id,mode:'pick',onPick:addTeamAsset,onPickMany:addTeamMany}); if(lib&&lib.addEventListener) lib.addEventListener('close',()=>paintTeamGroup());   /* a picture added in the library shows in the Team group at once */ }catch(_){ status('Team assets did not open. Check your connection.'); } } });
   if(hasStickers){   /* stickers (assets/stickers.js): a sheet of previews; each one is added as a normal shape layer */
     /* the emoji shapes: started on press (and by the Layers sheet on a phone); the sheet opens with them, or after 1.5 s without */
     $('addSticker').addEventListener('pointerdown',()=>emojiStickers());
@@ -4409,5 +4431,5 @@ async function home(){
 const lab={teamRef,saveWord,teamSend,outboxWaiting,outboxPut,outboxDrop,outboxList,outboxFlush,outboxAuto,newDesignId,goBack,leaveTo,coverFlat,healCover,sameNameCheck,ROOT,assetPrevUrl,recentColours,addRecentColour,loadFile,isPhotoFile,isHeic,dialog,store,idb,esc,canvasBlob,stepDown,MORE_FONTS,ensureFont,brandFonts,brandAssets,brandTextFills,listedAssets,assetUrl,SHAPES,
   cloud,ensureMember,shareFiles,draftBase,listDrafts,removeDraft,DRAFT_CAP,devWord,TOOLS,toolPage,ICON,brandPalette,haptic,celebrate,fresh,lockScroll,getPins,setPin,movePin,
   brand:()=>BRAND, logo:()=>LOGO, unlocked:()=>store('studio:lab')==='1', lock:()=>store('studio:lab',null)};
-window.Studio={goBack,leaveTo,ideaBack,ideaPending,ideaKeep,postPending,postKeep,shapeOf,fmtFromSize,planDesign,nav:NAV,lazy,loadScript,campaignRecipe,campaignStamp,version:VERSION,phrasesApproved,tool,home,registerBrand,registerPack,packSeason,useBrand,tokens,flags,lab,normText,normMap,groundField,brandList:window.Studio&&window.Studio.brandList||[],W,H};
+window.Studio={sticker:{draw:stickerDraw,PAD:STK_PAD}/* 3.36.0 */,goBack,leaveTo,ideaBack,ideaPending,ideaKeep,postPending,postKeep,shapeOf,fmtFromSize,planDesign,nav:NAV,lazy,loadScript,campaignRecipe,campaignStamp,version:VERSION,phrasesApproved,tool,home,registerBrand,registerPack,packSeason,useBrand,tokens,flags,lab,normText,normMap,groundField,brandList:window.Studio&&window.Studio.brandList||[],W,H};
 })();

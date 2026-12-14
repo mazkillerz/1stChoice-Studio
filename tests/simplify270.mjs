@@ -16,7 +16,7 @@ const open=async(pg,u)=>{ await pg.goto(BASE+u); await pg.waitForFunction(()=>wi
 for(const [dark,w] of [[false,390],[false,360],[true,390]]){
   const T=(dark?'dark ':'light ')+w+' ';
   const ctx=await b.newContext({viewport:{width:w,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block',colorScheme:dark?'dark':'light'});
-  await ctx.route(/supabase\.co/,r=>r.abort()); await ctx.addInitScript(()=>{ try{ localStorage.setItem('studio:welcome','1'); if(localStorage.getItem('studio:adv:carousel')==null) localStorage.setItem('studio:adv:carousel','1'); }catch(e){} });   /* 3.35.0: Carousel's counter rows sit in More settings */
+  await ctx.route(/supabase\.co/,r=>r.abort()); await ctx.addInitScript(()=>{ try{ localStorage.setItem('studio:welcome','1'); if(localStorage.getItem('studio:adv:carousel')==null) localStorage.setItem('studio:adv:carousel','1'); if(localStorage.getItem('studio:adv:highlight')==null) localStorage.setItem('studio:adv:highlight','1'); }catch(e){} });   /* 3.35.0: Carousel's counter rows sit in More settings */
   const pg=await ctx.newPage(); pg.on('pageerror',e=>errs.push(T+e.message));
   for(const t of ['photo-story','carousel','highlight']){
     await open(pg,'tools/'+t+'.html'); await pg.tap('#bar [data-open="style"]'); await pg.waitForTimeout(450);
@@ -35,9 +35,9 @@ for(const [dark,w] of [[false,390],[false,360],[true,390]]){
     if(t==='carousel') ok(T+'long choice rows keep their own line (Slide type)',await pg.$eval('#sh-style [data-fw="kind"]',f=>!f.classList.contains('f-inline')));
   }
   if(!dark&&w===390){
-    const H=async(u)=>{ await pg.evaluate(()=>localStorage.setItem('studio:adv:carousel','0')); await open(pg,u); return pg.$eval('#sh-style .sheet-body',e=>e.scrollHeight); };
+    const H=async(u)=>{ await pg.evaluate(()=>{ localStorage.setItem('studio:adv:carousel','0'); localStorage.setItem('studio:adv:highlight','0'); }); await open(pg,u); return pg.$eval('#sh-style .sheet-body',e=>e.scrollHeight); };
     const h={ps:await H('tools/photo-story.html'),carousel:await H('tools/carousel.html'),highlight:await H('tools/highlight.html'),restock:await H('tools/restock.html')};
-    ok('Style sheets are shorter than before 2.70.0',h.ps<821&&h.carousel<1036&&h.highlight<951&&h.restock<692,h);
+    ok('Style sheets are shorter than before 2.70.0',h.ps<821&&h.carousel<1036&&h.highlight<780&&h.restock<692,h);
   }
   await ctx.close();
 }

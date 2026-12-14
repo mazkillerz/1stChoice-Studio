@@ -23,11 +23,24 @@ $('vdZoomOut').addEventListener('click',()=>setPps(st.pps/1.4));
   const end=e=>{ if(e.touches.length<2&&pz){ pz.el.removeEventListener('touchmove',mv); pz.el.removeEventListener('touchend',end); pz.el.removeEventListener('touchcancel',end); pz=null; } };
   sc.addEventListener('touchstart',e=>{ if(e.touches.length===2&&!pz){ const el=e.target; pz={d:dist(e.touches),p:st.pps,el}; el.addEventListener('touchmove',mv,{passive:false}); el.addEventListener('touchend',end); el.addEventListener('touchcancel',end); } },{passive:true});
 })();
-sc.addEventListener('keydown',e=>{ if(!st.ready) return; let d=0;
+const headKeys=e=>{ if(!st.ready) return; let d=0;
   if(e.key==='ArrowRight'||e.key==='ArrowUp') d=1; else if(e.key==='ArrowLeft'||e.key==='ArrowDown') d=-1;
   if(d){ e.preventDefault(); const step=e.shiftKey?1:1/V.fps(); V.setT(Math.round((st.t+d*step)*V.fps())/V.fps(),{keep:true}); return; }
   if(e.key==='Home'){ e.preventDefault(); V.setT(0,{keep:true}); } else if(e.key==='End'){ e.preventDefault(); V.setT(V.dur()); }
-  else if(e.key===' '||e.code==='Space'||e.key==='Enter'){ e.preventDefault(); V.toggle(); } });
+  else if(e.key===' '||e.code==='Space'||e.key==='Enter'){ e.preventDefault(); V.toggle(); } };
+$('vdHead').addEventListener('keydown',headKeys);
+/* 3.38.0: clips, texts and sounds are reachable with Tab (one stop: the chosen block, else the first); arrows move between blocks,
+   left/right in a row and up/down to the nearest block in the next row; Enter or Space chooses it. */
+function roving(){ const all=[...inn.querySelectorAll('.vt-blk')]; if(!all.length) return; const cur=all.find(b=>b.classList.contains('sel'))||all.find(b=>b===document.activeElement)||all[0];
+  all.forEach(b=>{ b.tabIndex=b===cur?0:-1; }); }
+inn.addEventListener('keydown',e=>{ const b=e.target.closest('.vt-blk'); if(!b) return;
+  const lanes=[...inn.querySelectorAll('.vt-lane')].map(l=>[...l.querySelectorAll('.vt-blk')]).filter(l=>l.length), li=lanes.findIndex(l=>l.includes(b)), row=lanes[li]||[], i=row.indexOf(b);
+  let to=null;
+  if(e.key==='ArrowRight') to=row[i+1]; else if(e.key==='ArrowLeft') to=row[i-1];
+  else if(e.key==='Home') to=row[0]; else if(e.key==='End') to=row[row.length-1];
+  else if(e.key==='ArrowDown'||e.key==='ArrowUp'){ const next=lanes[li+(e.key==='ArrowDown'?1:-1)]; if(next){ const c=b.offsetLeft+b.offsetWidth/2; to=next.reduce((m,x)=>Math.abs(x.offsetLeft+x.offsetWidth/2-c)<Math.abs(m.offsetLeft+m.offsetWidth/2-c)?x:m,next[0]); } }
+  if(!to) return; e.preventDefault(); [...inn.querySelectorAll('.vt-blk')].forEach(x=>{ x.tabIndex=x===to?0:-1; }); to.focus({preventScroll:true});
+  const r=to.getBoundingClientRect(), v=sc.getBoundingClientRect(); if(r.left<v.left||r.right>v.right) sc.scrollLeft+=r.left<v.left?r.left-v.left-24:r.right-v.right+24; });
 new ResizeObserver(()=>{ if(st.ready) { renderTl(); setScroll(st.t*st.pps); } }).observe(sc);
 
 /* ---------- thumbnails and waves (made on the side, kept per clip, stretched until the sharp one is ready) ---------- */
@@ -98,6 +111,7 @@ function renderTl(){
     return `<div class="vt-blk vt-clip k-${c.kind}${s?' sel':''}${m?' missing':''}" data-k="clip" data-id="${esc(c.id)}" role="button" tabindex="-1" aria-label="${esc(c.kind==='reel'?'Reel':c.kind==='photo'?'Photo':'Video')} clip, ${(x.end-x.start).toFixed(1)} seconds${m?', missing':''}" style="left:${pad+x.start*pps+1}px;width:${Math.max(6,w-2)}px"><span class="vt-th"></span>${m?`<span class="vt-miss">Missing on this ${L.devWord()}</span>`:''}${w>=46?`<span class="vt-lab">${ic}${w>=70?lenLab(x.end-x.start):''}</span>`:''}${s?handles:''}</div>`; }).join('');
   h+=`<button type="button" class="vt-add" id="vtAdd" aria-label="Add a clip" style="left:${pad+d*pps+10}px">${I.plus}</button>`;
   $('vtClips').innerHTML=h;
+  queueMicrotask(roving);
   const logoBlk=g=>{ const s=isSel('logo',g.id), w=(g.end-g.start)*pps, a=((L.brandAssets()||[]).find(x=>x.id===g.asset)||{}).label||'Logo';
     return `<div class="vt-blk vt-logo${s?' sel':''}" data-k="logo" data-id="${esc(g.id)}" role="button" tabindex="-1" aria-label="Logo: ${esc(a)}" style="left:${pad+g.start*pps}px;width:${Math.max(6,w)}px"><span class="vt-t" dir="auto">${I.image}<span>${esc(a)}</span></span>${s?handles:''}</div>`; };
   $('vtTexts').innerHTML=(R.logos||[]).map(logoBlk).join('')+R.texts.map(t=>{ const s=isSel('text',t.id), w=(t.end-t.start)*pps;

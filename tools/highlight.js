@@ -95,9 +95,9 @@ Studio.tool({
   ],
   fields:[
     {id:'shape',type:'seg',in:'style',label:'Behind the icon',options:[{v:'disc',l:'Circle'},{v:'fill',l:'Filled'},{v:'ring',l:'Ring'},{v:'plain',l:'Nothing'}],global:true},   // 3.8.0 Filled: a solid circle in the icon colour, the icon cut out in the background colour
-    {id:'weight',type:'seg',in:'style',label:'Line weight',options:[{v:'1.3',l:'Thin'},{v:'1.8',l:'Regular'},{v:'2.4',l:'Bold'}],default:'1.8',global:true},
-    {id:'bg',type:'color',in:'style',label:'Background colour',default:null,auto:'Style colour',global:true},
-    {id:'ink',type:'color',in:'style',label:'Icon and word colour',default:null,auto:'Style colour',global:true},
+    {id:'weight',type:'seg',in:'style',label:'Line weight',options:[{v:'1.3',l:'Thin'},{v:'1.8',l:'Regular'},{v:'2.4',l:'Bold'}],default:'1.8',global:true,adv:true},   // 3.40.0 Simplify: weight + colours in More settings
+    {id:'bg',type:'color',in:'style',label:'Background colour',default:null,auto:'Style colour',global:true,adv:true},
+    {id:'ink',type:'color',in:'style',label:'Icon and word colour',default:null,auto:'Style colour',global:true,adv:true},
     {id:'guide',type:'toggle',in:'style',label:'Show the circle Instagram crops to (preview only)',default:true,global:true,frame:true},   // 2.55.0: switched by the top bar's frame button
     {id:'gThis',type:'note',in:'style',lead:true,label:'This cover'},
     {id:'kind',type:'seg',in:'style',lead:true,label:'Cover type',options:b=>[{v:'icon',l:'Icon'},{v:'word',l:'Word'},{v:'photo',l:'Photo'},...(hlProducts(b).length?[{v:'product',l:'Product'}]:[]),...(HL_EMO.length?[{v:'emoji',l:'Emoji'}]:[])],default:'icon'},

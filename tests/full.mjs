@@ -92,8 +92,10 @@ for(const [tag,vp,mob] of [['phone',{width:390,height:844},true],['desktop',{wid
     await p2.close(); await pg.close();
     R.errors=[...new Set(R.errors)];
     ok('no console errors',!R.errors.length,R.errors.slice(0,3).join(' | '));
-    rows.push(R); console.log(tag,t,R.checks.filter(c=>c.startsWith('FAIL')).length?R.checks.filter(c=>c.startsWith('FAIL')).join('; '):'all pass');
+    rows.push(R); for(const c of R.checks) console.log(c.slice(0,5)+tag+' '+t+': '+c.slice(5));   /* 3.40.0: one PASS/FAIL line per check, so run.mjs counts them */
+    console.log(tag,t,R.checks.filter(c=>c.startsWith('FAIL')).length?R.checks.filter(c=>c.startsWith('FAIL')).join('; '):'all pass');
   }
   await ctx.close();
 }
 fs.writeFileSync(os.tmpdir()+'/studio-results.json',JSON.stringify(rows,null,1)); await b.close();
+process.exit(rows.some(r=>r.checks.some(c=>c.startsWith('FAIL')))?1:0);

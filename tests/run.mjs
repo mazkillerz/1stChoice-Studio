@@ -31,7 +31,7 @@ const MAP=[
   [/\.css$|^(index|whats-new)\.html|lab\/board\.html/,['a11y-motion']],   // 3.16.0: reduce motion, 320 px reflow, 11 px text floor
   [/^brands\//,['pack-check','bk-packs']],[/assets\/brandkit\./,['bk-packs']],   // 3.18.0: every listed pack is ready (pack-check: no browser), Brand kit → Occasion packs
   [/tools\/collage\.js|assets\/studio\.(js|css)/,['tool-adv']],
-  [/^tools\/create|assets\/studio\.(js|css)|assets\/stickers\.js/,['r6-editor','create-addfold','create-align','create-textfx','create-layers']],
+  [/^tools\/create|assets\/studio\.(js|css)|assets\/stickers\.js/,['r6-editor','create-addfold','create-align','create-textfx','create-layers','create-sticker']],
   /* r6: Back returns where you came from */
   [/assets\/back\.js|assets\/templates\.js|assets\/whatsnew\.js|tools\/[^/]+\.html|whats-new\.html|lab\/(index|board)\.html/,['r6-nav']],
   /* r6: linked drafts (Continue / resume) */
@@ -45,7 +45,7 @@ const MAP=[
   /* 2.11.0 reminders */
   [/assets\/remind\.js|assets\/studio\.js|sw\.js/,['reminders','offline-tools']],
   /* round 3 (2.3.0) */
-  [/assets\/teamassets\.|assets\/cutout-pro/,['teamassets','teamassets-edit','share-assets','simplify325','cutout-pro','cutout-pick','cutout-touch','sticker-look','team-recolour','team-library','team-crop']],[/assets\/cutout-touch\.|tests\/cutout-touch/,['cutout-touch','teamassets','teamassets-edit']],[/assets\/cutout-crop\.|tests\/team-crop/,['team-crop','teamassets','teamassets-edit']],[/tests\/teamassets-edit|team_assets|lab\/board\.js/,['teamassets-edit','board-assets']],[/tests\/fixtures\/cutout\/|tests\/cutout-pick/,['cutout-pick','cutout-pro']],[/assets\/ideas\./,['ideas','idea-pickday','ideas-thread','ideas-unread','voiceplay','r6-ideas','idea-make']],[/assets\/kpis\./,['kpis','kpi-pace','plantabs','instantplan']],[/assets\/cloud\.js|tests\/fakecloud\.js/,['teamassets','saveflow','idea-make','cloud-urlcache']],
+  [/assets\/teamassets\.|assets\/cutout-pro/,['teamassets','teamassets-edit','share-assets','simplify325','cutout-pro','cutout-pick','cutout-touch','sticker-look','team-recolour','team-library','team-crop','team-many']],[/assets\/cutout-touch\.|tests\/cutout-touch/,['cutout-touch','teamassets','teamassets-edit']],[/assets\/cutout-crop\.|tests\/team-crop/,['team-crop','teamassets','teamassets-edit']],[/tests\/teamassets-edit|team_assets|lab\/board\.js/,['teamassets-edit','board-assets']],[/tests\/fixtures\/cutout\/|tests\/cutout-pick/,['cutout-pick','cutout-pro']],[/assets\/ideas\./,['ideas','idea-pickday','ideas-thread','ideas-unread','voiceplay','r6-ideas','idea-make']],[/assets\/kpis\./,['kpis','kpi-pace','plantabs','instantplan']],[/assets\/cloud\.js|tests\/fakecloud\.js/,['teamassets','saveflow','idea-make','cloud-urlcache']],
   [/tools\/create\.js|tools\/video\.js|tools\/video-ui\.js|lab\/board-ui\.js|assets\/search\.js|assets\/welcome\.js/,['nav','saveflow']],[/tools\/video\.css/,['create-handles','video-misc']],
   /* mega round, Wave 2-3 (1.55.0) */
   [/assets\/cutout|assets\/vendor\/cutout/,['cutout']],
@@ -85,7 +85,7 @@ const MAP=[
   [/tools\/highlight|tools\/carousel/,['highlight','highlight-product','highlight-emoji','quickpages','batch','simplify40','carousel-swipe']],
   [/assets\/batch\.js/,['batch','batch-saved']],
   [/assets\/render\.js/,['batch-saved','draft-pictures','reels-hub']],
-  [/tools\/video/,['video','video-timeline','video-polish','video-fixes','video-logo']],
+  [/tools\/video/,['video','video-timeline','video-polish','video-fixes','video-logo','video-keys']],
   [/assets\/reel-project\.js/,['video-project','video','video-timeline','video-polish','video-fixes','video-logo','video-template-gm']],
   [/assets\/reel\.js|reel\.json|brands\/[\w-]+\/reels\//,['video','reel-scene','video-fixes','video-logo','video-template-gm']],
   [/assets\/reel\.js/,['reel-label-reveal']],
@@ -107,7 +107,7 @@ const expand=l=>l.flatMap(x=>SPLIT[x]||[x]);
 if(names[0]==='--all'){ const sk=[...SKIP,...TWINS];
   names=fs.readdirSync(new URL('.',import.meta.url)).filter(f=>/\.mjs$/.test(f)&&!f.startsWith('_')).map(f=>f.slice(0,-4)).filter(n=>!sk.includes(n)).sort();
   names.forEach(n=>why[n]='all'); }
-const TOOL_SUITES=['sticker-look','team-recolour','save-ios','draft-broken','nav','idea-draft','igframe','simplify250','simplify255','simplify270','simplify275','autolight','hl-profile','hl-names','saveflow','teamassets','rules','captions','components','full','v5','polish','queue','queue-keep','queue-auto','copystyle','batch','home7-save','stickers','emoji-stickers','flip','simplify15','batch-saved','textstyles','brandkit','backgrounds','draft-pictures','simplify30','simplify40','font-ready','team-retry','toolfix43','drafts-queue','goldens','saved-versions','resave','tokens','lastlayout','pagedlayout'],
+const TOOL_SUITES=['sticker-look','shape-shadow','team-recolour','save-ios','draft-broken','nav','idea-draft','igframe','simplify250','simplify255','simplify270','simplify275','autolight','hl-profile','hl-names','saveflow','teamassets','rules','captions','components','full','v5','polish','queue','queue-keep','queue-auto','copystyle','batch','home7-save','stickers','emoji-stickers','flip','simplify15','batch-saved','textstyles','brandkit','backgrounds','draft-pictures','simplify30','simplify40','font-ready','team-retry','toolfix43','drafts-queue','goldens','saved-versions','resave','tokens','lastlayout','pagedlayout'],
       HUB_SUITES=['nav','tpl-season','share-assets','idea-make','idea-draft','plantabs','search-plan','today-fresh','simplify215','ideas','ideas-unread','kpis','kpi-pace','calpick','calendar','calspeed','ideas-thread','post-now','feed','review','captions','phrasebook','packs','hub-offline','hub-fixes','drafts-queue','home7-hub','home7-saved','pins','pinorder','fresh','peek','select','extra','cardnames','search','queue-keep','alltools-cam','simplify','quickpages','waiting-tag','simplify15','tplfav','batch-saved','brandkit','draft-pictures','saved-find','saved-sections','search-recent','tpl-peek','reels-hub','simplify30','continue-clear','tplteam','simplify35','create-render','select-swipe','flags','who','reminders','brandpage'];
 const sh=c=>execSync(c,{encoding:'utf8',stdio:['ignore','pipe','ignore']});
 const add=(set,list,r)=>expand(list).forEach(x=>{ if(!set.has(x)){ set.add(x); why[x]=r; } });
