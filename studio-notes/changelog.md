@@ -17,7 +17,7 @@ How the page shows it, with no extra work: the newest version is the hero card a
 The «من الآخر؟» badge is sharp now, and the goat story has cleaner pictures.
 
 ### Cleaner «من الآخر؟» carousels
-type: improvement
+type: improve
 The series badge is the full-quality logo, the goat carousel has a new cover (a goat with a coffee cherry) and redrawn night and sharing scenes with the same boy in every slide, and both covers have a bigger picture with a black «اسحب» pill.
 
 ## 3.41.0 · 14 Dec 2026
