@@ -49,7 +49,7 @@ const MAP=[
   [/tools\/create\.js|tools\/video\.js|tools\/video-ui\.js|lab\/board-ui\.js|assets\/search\.js|assets\/welcome\.js/,['nav','saveflow']],[/tools\/video\.css/,['create-handles','video-misc']],
   /* mega round, Wave 2-3 (1.55.0) */
   [/assets\/cutout|assets\/vendor\/cutout/,['cutout']],
-  [/assets\/calendar\.|assets\/captions\./,['calendar','calspeed','captions','post-now','feed','feed-move','cal-move','cal-copy','cal-make','cal-make-new','cal-wsum','cal-msum','instantplan','cal-idea']],
+  [/assets\/calendar\.|assets\/captions\./,['calendar','calspeed','captions','post-now','feed','feed-move','cal-move','cal-copy','cal-make','cal-make-new','cal-wsum','cal-msum','instantplan','cal-idea','cal-undo']],
   [/assets\/feed\./,['feed','feed-move','calendar','calspeed']],
   [/assets\/review\./,['review']],[/assets\/rules\./,['rules','captions']],[/assets\/phrasebook\./,['phrasebook']],
   [/assets\/components\.js|tools\/create-lib\.js/,['components','goldens']],[/tools\/offer\./,['offer-outline']],

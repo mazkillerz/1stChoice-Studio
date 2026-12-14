@@ -145,7 +145,14 @@ async function open(o){
     <div class="ta-add" id="taAdd" hidden></div>
     <div class="ta-drop" aria-hidden="true"><span class="ta-drop-in">${ic('plus')}<b>Drop to add for the team</b></span></div></div>`,'ta-dlg ta-full');
   d.setAttribute('aria-labelledby','taTitle'); const $=s=>d.querySelector(s);
-  const toast=m=>{ const t=document.createElement('div'); t.className='ta-toast'; t.setAttribute('role','status'); t.textContent=m; $('.ta-wrap').appendChild(t); setTimeout(()=>t.remove(),3800); };
+  const toast=(m,undo)=>{ document.querySelectorAll('.ta-toast').forEach(x=>x.remove()); const t=document.createElement('div'); t.className='ta-toast'; t.setAttribute('role','status'); const sp=document.createElement('span'); sp.textContent=m; t.appendChild(sp);
+    /* 3.31.0: Undo after Remove (5 s) */
+    if(undo){ const b=document.createElement('button'); b.type='button'; b.className='toast-btn'; b.textContent='Undo'; b.onclick=()=>{ t.remove(); undo(); }; t.appendChild(b); t.classList.add('has-btn'); }
+    $('.ta-wrap').appendChild(t); setTimeout(()=>t.remove(),undo?5000:3800); };
+  /* puts removed rows back (same ids and files, so nothing that points at them changes) */
+  const undoRemove=list=>async()=>{ let back=0; for(const r of list){ try{ const n=await C.restoreTeamAsset(r); rows=rows.filter(x=>x.id!==r.id); rows.push(n||r); back++; }catch(_){} }
+    rows.sort((a,b)=>String(b.created_at||'').localeCompare(String(a.created_at||''))); if(rows.length&&status==='empty') status='ok'; paint();
+    toast(back===list.length?(back>1?'Put '+back+' assets back.':'Put back in the library.'):'Could not put '+(list.length-back)+' back. Try again.'); };
 
   /* previews load in batches as tiles scroll into view (signed links, like the calendar's design picker) */
   const pending=new Set(); let ft=0;
@@ -207,7 +214,7 @@ async function open(o){
     c.setAttribute('aria-labelledby','taRH'); c.querySelector('[data-no]').onclick=()=>c.close();
     c.querySelector('[data-yes]').onclick=async()=>{ const b=c.querySelector('[data-yes]'), pr=c.querySelector('#taRProg'); b.disabled=true; let gone=0;
       try{ await eachAsset(list,pr,'Removing',async r=>{ await C.removeTeamAsset(r.id); rows=rows.filter(x=>x.id!==r.id); if(chosen) chosen.delete(r.id); gone++; });
-        if(!rows.length) status='empty'; c.close(); endSel(); paint(); toast(gone>1?'Removed '+gone+' assets from the library.':'Removed from the library.');
+        if(!rows.length) status='empty'; c.close(); endSel(); paint(); toast(gone>1?'Removed '+gone+' assets from the library.':'Removed from the library.',C.restoreTeamAsset?undoRemove(list):null);
       }catch(_){ if(!rows.length) status='empty'; b.disabled=false; pr.textContent=(gone?'Removed '+gone+' of '+list.length+'. ':'')+'Check your connection and try again.'; paint(); } };
   }
 
@@ -244,7 +251,7 @@ async function open(o){
     const c=dlg(`<div class="dlg-body"><h3 id="taRH">Remove “${esc(r.name)}”?</h3><p class="small">Designs that already use it keep it.</p><div class="dlg-actions"><button type="button" class="mini" data-no>Cancel</button><button type="button" class="btn danger" data-yes>Remove</button></div></div>`);
     c.setAttribute('aria-labelledby','taRH'); c.querySelector('[data-no]').onclick=()=>c.close();
     c.querySelector('[data-yes]').onclick=async()=>{ const b=c.querySelector('[data-yes]'); b.disabled=true;
-      try{ await C.removeTeamAsset(r.id); rows=rows.filter(x=>x.id!==r.id); if(!rows.length) status='empty'; c.close(); if(parent) parent.close(); paint(); toast('Removed from the library.'); }catch(_){ b.disabled=false; toast('Could not remove it. Try again.'); } };
+      try{ await C.removeTeamAsset(r.id); rows=rows.filter(x=>x.id!==r.id); if(!rows.length) status='empty'; c.close(); if(parent) parent.close(); paint(); toast('Removed from the library.',C.restoreTeamAsset?undoRemove([r]):null); }catch(_){ b.disabled=false; toast('Could not remove it. Try again.'); } };
   }
   function sortSheet(){
     const s=dlg(`<div class="dlg-body ta-sortsheet"><h3 id="taSH">Sort by</h3><div class="ta-sortlist" role="group" aria-labelledby="taSH">${SORTS.map(([k,l])=>`<button type="button" class="chip ta-sortopt" data-s="${k}" aria-pressed="${sort===k}">${esc(l)}</button>`).join('')}</div></div>`,'ta-sort-dlg');

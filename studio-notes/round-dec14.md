@@ -1,0 +1,27 @@
+# Round of 10 Improve Studio sessions (14 Dec 2026)
+
+Owner's brief: "10 improve studio session". Same rules and helpers as the marathon (`studio-notes/marathon.md`):
+each session = one improvement + its suite → `node tests/run.mjs --quick` → `python3 studio-notes/release.py <v> <entry>` → commit → push.
+Merge to `main` after 3.35.0 and 3.40.0 (one `--changed` on the batch head, only when green).
+
+## Resume protocol
+1. Branch `claude/youthful-dijkstra-q70o1a`; `git log --oneline -5`; first row below that is not `done`.
+2. Server `npx http-server -p 8080 -c-1 .`; Playwright link (SKILL Repo notes).
+
+## Plan. Status: todo / wip / done
+| # | Version | Category | Candidate | Status |
+|---|---|---|---|---|
+| 1 | 3.31.0 | Plan (team) | Undo after deleting a calendar post (work lost by accident, taste #9) | done |
+| 2 | 3.32.0 | Board | Team pictures embedded in a Board file export (backlog #76) | todo |
+| 3 | 3.33.0 | Hub | pick after audit | todo |
+| 4 | 3.34.0 | Tests / infra | run.mjs: studio.js lines outside tool()/home() also run tool suites (1.43.0 finding) | todo |
+| 5 | 3.35.0 | Simplify | Sheets and tap counts, third pass; batch merge | todo |
+| 6 | 3.36.0 | Create | pick after audit | todo |
+| 7 | 3.37.0 | Team assets | pick after audit | todo |
+| 8 | 3.38.0 | Ideas / Goals | pick after audit | todo |
+| 9 | 3.39.0 | Tools | pick after audit | todo |
+| 10 | 3.40.0 | Simplify + full sweep | full sweep, contrast, tapscan, pattern review; merge | todo |
+
+## Log
+(newest first)
+- 3.31.0: Undo after deleting a calendar post and after removing team assets (C.restoreTeamAsset); suites cal-undo 17/0, team-library 79/0
