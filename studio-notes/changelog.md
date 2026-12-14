@@ -13,6 +13,13 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 3.41.1 · 14 Dec 2026
+The «من الآخر؟» badge is sharp now, and the goat story has cleaner pictures.
+
+### Cleaner «من الآخر؟» carousels
+type: improve
+The series badge is the full-quality logo, the goat carousel has a new cover (a goat with a coffee cherry) and redrawn night and sharing scenes with the same boy in every slide, and both covers have a bigger picture with a black «اسحب» pill.
+
 ## 3.41.0 · 14 Dec 2026
 Deleted something by mistake? Undo brings it back.
 
