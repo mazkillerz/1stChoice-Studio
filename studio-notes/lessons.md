@@ -5,6 +5,12 @@ What worked, what failed, and process tweaks. Newest session first.
 ## Scoreboard (self-score at the end of every session; see the skill's Reflect step)
 | Session | Version | Quality (1–5) | Speed (1–5) | Owner-reported issues after the previous release | Taste checks | Do better next time |
 |---|---|---|---|---|---|---|
+| round dec14 | 3.40.0 (Simplify) | 5 (Highlight Style 924→753 px; tool-adv + simplify270 updated; full sweep, contrast and tapscan at the end) | 5 | 0 | pass | Measure every Style sheet first (one script, one number each) and fold the longest |
+| round dec14 | 3.39.0 | 5 (`shape-shadow` 22/0: unticked = exactly the old pixels) | 5 | 0 | pass | Measure a shadow just under the shape, and compare an outline with and without it |
+| round dec14 | 3.38.0 | 5 (`video-keys` 23/0; video, timeline, polish green) | 4 (the card first said "Enter opens it": read the key handler before writing the card) | 0 | pass | Write What's New key lists from the handler code, not from memory |
+| round dec14 | 3.37.0 | 5 (`team-many` 18/0, one undo for all) | 5 | 0 | pass | Cap a multi-add (6) and say so on the button |
+| round dec14 | 3.36.0 | 5 (`create-sticker` 58/0 by a sonnet builder; goldens and create-render unchanged) | 5 | 0 | pass | Four worktrees (one builder + three of my own) in parallel worked; release them one at a time |
+| round dec14 | 3.31.0–3.35.0 | 4 (batch `--changed` 151/152: `savecheck` failed only under the builders' load, green alone and from a clean worktree at every commit) | 4 | 0 | pass | Bisect a "new" failure in a clean worktree at each commit before blaming the round |
 | team assets round | 3.29.0 | 5 (`team-crop` 41/0 in light, dark, 360×640, desktop and with the real remover: frame, corners, edges, move, Rotate ×4, Reset, ✕, Back/Escape = Done, full-size original, taps and strokes kept through a crop and a turn, Edit picture; 14 related suites and What's New green) | 4 (three app slips found by shots, not tests: invisible marks on white, a first drag that did nothing, a false shadow switch; two test-only fixes) | 0 | pass | Shoot a drag handle on a white picture before writing its CSS; start test drags clear of the handles |
 | team assets round | 3.28.0 | 5 (`team-library` 73/0 in light, dark and desktop: select, Select all/Clear, Move, Remove, Back/Escape/✕, 360 px; duplicate check with the cache and with downloads only; 12 library and nav suites green) | 4 (one live bug while building: the fingerprint was stored as `c.fp`, the folder picker's name, so Add failed; and a filters row that only fit after a phone shot) | 0 | pass | Grep the object's existing keys before adding one; shoot the row at 390 the moment a control joins it |
 | team assets round | 3.27.0 | 5 (`team-recolour` 39/0 in light, dark and desktop: Original byte-identical, preview vs saved 4.0×, Paste style never colours a full-colour picture; 13 tool-page suites green) | 4 (two test-only debug loops: a Done that returns to the parent sheet, and a wait satisfied by the previous selection) | 0 | pass | Wait for the new state itself (one more layer), never for "something is selected" |
@@ -65,6 +71,13 @@ What worked, what failed, and process tweaks. Newest session first.
 
 
 
+
+## Round dec14 (14 Dec 2026, 10 sessions 3.31.0–3.40.0; owner: "10 improve studio session")
+- **Toasts inside an open sheet:** a modal `<dialog>` makes the page behind it inert, so a toast's Undo appended to `body` could not be tapped. `hubToast()` now goes into the top `dialog:modal`. Any new message with a button does the same.
+- **Parallel worktrees:** one sonnet builder (Create sticker) plus three branches of my own (team-many, video-a11y, shape-shadow), each in its own worktree and port, merged and released one at a time. No conflicts in studio.js, because each touched a different block.
+- **Fixed clocks:** a suite that uses `pg.clock.setFixedTime` must be in `REAL_TIME` in run.mjs, or `_quiet.mjs` crashes it (`tpl-season`).
+- **Load flakes:** `savecheck` failed twice under four builders' load ("Waiting one" auto-sent by a page load, the 2.68.0 note), and passed alone and at every commit from a clean worktree. Bisect in a clean worktree before blaming the round.
+- **What's New key lists:** write them from the key handler code (3.38.0's card first said Enter "opens" a block; it selects it).
 
 ## Team assets round (10 Dec 2026, 10 sessions 3.20.0–3.29.0; owner: "10 improve studio sessions, mostly the team asset adding", the remover must keep the inside)
 - The owner's real problem was a default, not an algorithm: Clear inside areas was ON. Turning the default round (keep every enclosed area, tap to clear one) fixed it with one switch less. Check defaults before tuning maths.
