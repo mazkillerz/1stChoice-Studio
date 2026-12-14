@@ -881,6 +881,13 @@ function stkBack(src,w,hh,r,col,px,preview){
   if(!m.has(key)){ m.set(key,stkPaint(stkField(src,w,hh,pad,q),r,col)); STK_N++; }
   return {cv:m.get(key),pad};
 }
+/* 3.39.0 a shape or drawn sticker with the soft shadow: drawn whole on its own canvas at the output size, then put down once with the
+   same shadow as the sticker look (stickerDraw), so a stroke and its fill cast one shadow, not two overlapping ones */
+function shapeShadow(ctx,a,w,hh,fill,so,px){
+  const m=Math.max(w,hh), sp=Math.ceil((so&&so.stroke&&so.sw>0?+so.sw:0)+4), cw=Math.max(1,Math.ceil((w+2*sp)*px)), ch=Math.max(1,Math.ceil((hh+2*sp)*px));
+  const c=document.createElement('canvas'); c.width=cw; c.height=ch; const x=c.getContext('2d'); x.scale(cw/(w+2*sp),ch/(hh+2*sp)); x.translate(sp,sp); drawShape(x,a,w,hh,fill,so);
+  ctx.save(); ctx.shadowColor='rgba(0,0,0,.34)'; ctx.shadowBlur=Math.min(160,m*.035*px); ctx.shadowOffsetX=0; ctx.shadowOffsetY=m*.014*px;
+  ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality='high'; ctx.drawImage(c,-sp,-sp,w+2*sp,hh+2*sp); ctx.restore(); c.width=c.height=0; }
 /* draw a picture with its sticker look inside a layer box (0,0)-(w+2r,hh+2r); px = output pixels per unit (k × scale) */
 let STK_TMP=null;
 function stickerDraw(ctx,o){
@@ -1170,7 +1177,10 @@ function makeHelpers(ctx,S,preview,reg,scale,off,perPage){
         },{kind:'asset',noFlip:!!(a.tint||a.noFlip),aid:x.ref});
       } else {
         const sw=x.w, sh=a.free&&x.h?x.h:x.w*a.h/a.w;
-        layer(x.id,a.label,{x:x.x-sw/2,y:x.y-sh/2,w:sw,h:sh},color=>drawShape(ctx,a,sw,sh,color||x.color||(a.emoji?null:C.ink),{r:x.r,stroke:x.stroke,sw:x.sw}),{kind:a.sticker?'sticker':'asset',aid:x.ref,shape:!a.sticker&&!a.emoji&&!a.line,fillc:L(x.id).color||x.color||C.ink});
+        const shd=!!L(x.id).shadow&&!a.line;   // 3.39.0: shapes and drawn stickers take the soft shadow too (drawn whole first, so a stroked shape casts one shadow)
+        layer(x.id,a.label,{x:x.x-sw/2,y:x.y-sh/2,w:sw,h:sh},color=>{ const fill=color||x.color||(a.emoji?null:C.ink), so={r:x.r,stroke:x.stroke,sw:x.sw};
+          if(!shd){ drawShape(ctx,a,sw,sh,fill,so); return; }
+          shapeShadow(ctx,a,sw,sh,fill,so,L(x.id).k*scale); },{kind:a.sticker?'sticker':'asset',aid:x.ref,shape:!a.sticker&&!a.emoji&&!a.line,fillc:L(x.id).color||x.color||C.ink});
       }
     },
     /* numbers in the brand's digits (Arabic brands write ٢٠٪, not 20%) */
@@ -2251,10 +2261,10 @@ async function tool(cfg){
     $('inspColors').innerHTML=canColor?`<span class="lbl">${isShape&&!ad.sticker?'Fill':kind==='pill'&&!comp?'Button colour':'Colour'}</span>`+palettePicker('col',cur,{auto:x&&!x.type?null:isShape?(ad.emoji?'Original':null):(isAsset?'Original':'Auto'),none:isShape&&!plain,fold:true}):'';
     if(palOpen){ const pp=$('inspColors').querySelector('.pal-fold'); if(pp){ pp.classList.add('open'); const m=pp.querySelector('[data-palmore]'); if(m) m.setAttribute('aria-expanded','true'); } }
     const stk=isAsset&&!!ad&&!!ad.file;   // 3.26.0: a cut-out or a picture logo takes an outline and a soft shadow (the sticker look)
-    $('inspShape').hidden=!(isShape&&!plain)&&!stk; $('inspAShRow').hidden=!stk;
+    $('inspShape').hidden=!(isShape&&!plain)&&!stk; $('inspAShRow').hidden=!stk&&!(isShape&&!plain);   /* 3.39.0: shapes take the soft shadow too */
     if((isShape&&!plain)||stk){ if(!$('inspStroke').firstChild||$('inspStroke').dataset.for!==id){ $('inspStroke').innerHTML=palettePicker('stroke',x.stroke||'none',{none:true,fold:true}); $('inspStroke').dataset.for=id; } else syncPalette($('inspStroke').firstChild,x.stroke||'none');
       if(document.activeElement!==$('inspSW')) $('inspSW').value=x.sw||0; $('inspRRow').hidden=stk||ad.radius==null; if(!stk&&document.activeElement!==$('inspR')) $('inspR').value=x.r!=null?x.r:ad.radius||0;
-      if(stk) $('inspAShadow').checked=!!l.shadow; }
+      $('inspAShadow').checked=!!l.shadow; }
     if(document.activeElement!==$('inspOp')) $('inspOp').value=l.op!=null?l.op:1;
     $('inspWH').hidden=!(isShape&&ad.free); if(isShape&&ad.free){ $('inspW').value=x.w; $('inspH').value=x.h||Math.round(x.w*ad.h/ad.w); }
     const textish=kind==='text'||kind==='pill';
