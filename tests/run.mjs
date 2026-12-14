@@ -31,7 +31,7 @@ const MAP=[
   [/\.css$|^(index|whats-new)\.html|lab\/board\.html/,['a11y-motion']],   // 3.16.0: reduce motion, 320 px reflow, 11 px text floor
   [/^brands\//,['pack-check','bk-packs']],[/assets\/brandkit\./,['bk-packs']],   // 3.18.0: every listed pack is ready (pack-check: no browser), Brand kit → Occasion packs
   [/tools\/collage\.js|assets\/studio\.(js|css)/,['tool-adv']],
-  [/^tools\/create|assets\/studio\.(js|css)|assets\/stickers\.js/,['r6-editor','create-addfold','create-align','create-textfx','create-layers']],
+  [/^tools\/create|assets\/studio\.(js|css)|assets\/stickers\.js/,['r6-editor','create-addfold','create-align','create-textfx','create-layers','create-sticker']],
   /* r6: Back returns where you came from */
   [/assets\/back\.js|assets\/templates\.js|assets\/whatsnew\.js|tools\/[^/]+\.html|whats-new\.html|lab\/(index|board)\.html/,['r6-nav']],
   /* r6: linked drafts (Continue / resume) */

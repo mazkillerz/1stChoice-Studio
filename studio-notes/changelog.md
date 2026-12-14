@@ -13,6 +13,14 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 3.36.0 · 14 Dec 2026
+The sticker look comes to Create.
+
+### Sticker look in Create
+type: feature
+Cut-out pictures (a can with a see-through background, a team asset) can now get an **outline** in any colour and a **soft shadow** in Create, like on the tool pages. Tap the picture, then **Sticker** in the bar under it, and pick the colour and the width. The saved picture shows the same. Photos with no see-through parts don't show the button.
+![after](assets/whatsnew/3.36.0-sticker-after.jpg)
+
 ## 3.35.0 · 14 Dec 2026
 Simplify: Carousel's Style sheet is a fifth shorter.
 
