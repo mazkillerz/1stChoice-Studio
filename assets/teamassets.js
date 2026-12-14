@@ -1,6 +1,6 @@
 /* Team assets (Studio 2.3.0): the library of pictures the whole team adds (a partner's logo, a cut-out) and the add flow.
    Brand-agnostic. Lazy: Studio.lazy('teamassets',{css:1}) -> window.StudioTeamAssets.
-   StudioTeamAssets.open({brand?,mode:'pick'|'manage',onPick(row),onClose?}) opens the full-screen library.
+   StudioTeamAssets.open({brand?,mode:'pick'|'manage',onPick(row),onPickMany?(rows),onClose?}) opens the full-screen library.
    StudioTeamAssets.blobOf(row) -> Promise<Blob> (the HD picture), StudioTeamAssets.recent(brand,n) -> Promise<{rows,urls}|null> (null = not available).
    A row is {id,brand,name,tags[],folder,path,prev_path,w,h,cutout,author,created_at}. Files: <brand>/assets/<id>/full.png + prev.png;
    since 3.23.0 full-<v>.png + prev-<v>.png + orig-<v>.jpg|png (the original) + edit-<v>.png (the cut-out's settings), and Edit picture
@@ -140,7 +140,7 @@ async function open(o){
       <label class="ta-search"><span class="sr-only">Search team assets</span>${ic('search')}<input type="search" id="taQ" dir="auto" autocomplete="off" placeholder="Search by name or tag" enterkeyhint="search"></label>
       <div class="ta-filters"><div class="chips ta-chips" id="taChips" role="group" aria-label="Folder"></div><button type="button" class="link ta-sort" data-sort aria-haspopup="dialog">${ic('sort')}<span id="taSortL">Newest</span></button><button type="button" class="link ta-selbtn" data-select aria-pressed="false" hidden>Select</button></div></div>
     <div class="ta-body" id="taBody" aria-live="polite"></div>
-    <div class="ta-selbar" id="taSelBar" role="toolbar" aria-label="Selected assets" hidden><button type="button" class="ta-selact" data-selfolder disabled>${ic('folder')}<span>Folder</span></button><button type="button" class="ta-selact ta-danger" data-selrm disabled>${ic('trash')}<span>Remove</span></button></div>
+    <div class="ta-selbar" id="taSelBar" role="toolbar" aria-label="Selected assets" hidden>${mode==='pick'&&o.onPickMany?`<button type="button" class="ta-selact ta-seladd" data-seladd disabled>${ic('plus')}<span id="taAddN">Add</span></button>`:''}<button type="button" class="ta-selact" data-selfolder disabled>${ic('folder')}<span>Folder</span></button><button type="button" class="ta-selact ta-danger" data-selrm disabled>${ic('trash')}<span>Remove</span></button></div>
     <input type="file" id="taFile" accept="image/*" multiple hidden>
     <div class="ta-add" id="taAdd" hidden></div>
     <div class="ta-drop" aria-hidden="true"><span class="ta-drop-in">${ic('plus')}<b>Drop to add for the team</b></span></div></div>`,'ta-dlg ta-full');
@@ -191,12 +191,15 @@ async function open(o){
     const sb=$('[data-select]'), list=on?shown():[], every=on&&list.length>0&&list.every(r=>chosen.has(r.id));
     sb.textContent=on?(every?'Clear':'Select all'):'Select'; sb.setAttribute('aria-pressed',String(on)); sb.hidden=!live||(!on&&rows.length<2);
     $('[data-sort]').hidden=on; if(on) $('.ta-addbtn').hidden=true;
-    $('#taSelBar').hidden=!on; $('#taSelBar').querySelectorAll('button').forEach(x=>{ x.disabled=!n; }); }
+    $('#taSelBar').hidden=!on; $('#taSelBar').querySelectorAll('button').forEach(x=>{ x.disabled=!n; });
+    /* 3.37.0: from a design, the selection goes in together (up to PICK_MAX side by side) */
+    const an=$('#taAddN'); if(an){ an.textContent=n>PICK_MAX?'Up to '+PICK_MAX:n?'Add '+n:'Add'; if(n>PICK_MAX) $('[data-seladd]').disabled=true; } }
   function syncTiles(){ d.querySelectorAll('#taBody .ta-tile').forEach(t=>{ const p=!!chosen&&chosen.has(t.dataset.id), b=t.querySelector('.ta-pic'); t.classList.toggle('picked',p); if(chosen) b.setAttribute('aria-checked',String(p)); }); syncSel(); }
   function startSel(){ if(chosen||status!=='ok') return; chosen=new Set(); selected=null; d.classList.add('ta-selecting'); const N=window.Studio&&window.Studio.nav; if(N) N.push('ta-select',()=>{ endSel(true); }); paint(); }
   function endSel(fromBack){ if(!chosen) return; chosen=null; d.classList.remove('ta-selecting'); const N=window.Studio&&window.Studio.nav; if(!fromBack&&N) N.drop('ta-select'); if(d.open) paint(); }
   function dropSel(){ if(!chosen) return; chosen=null; d.classList.remove('ta-selecting'); const N=window.Studio&&window.Studio.nav; if(N) N.drop('ta-select'); }   /* without a repaint (the library is closing or emptied) */
   function toggleSel(id){ if(!chosen) return; chosen.has(id)?chosen.delete(id):chosen.add(id); try{ navigator.vibrate&&navigator.vibrate(6); }catch(_){} syncTiles(); }
+  const PICK_MAX=6;
   const pickedRows=()=>rows.filter(r=>chosen&&chosen.has(r.id));
   /* one call per asset with a running count; stops at the first error and says how far it got */
   async function eachAsset(list,pr,verb,fn){ let done=0; for(const r of list){ pr.textContent=verb+' '+(done+1)+' of '+list.length+'…'; await fn(r); done++; } return done; }
@@ -502,11 +505,13 @@ async function open(o){
     closeAdd(); if(added.length) toast(added.length>1?added.length+' assets added for the team.':'Added for the team.');
   }
   const finishPick=r=>{ bump(brand,r.id); d.close(); if(o.onPick) o.onPick(r); };
+  const finishMany=list=>{ list.forEach(r=>bump(brand,r.id)); d.close(); if(list.length===1&&o.onPick) o.onPick(list[0]); else o.onPickMany(list); };
 
   /* ---- events ---- */
   d.addEventListener('click',e=>{ const t=e.target; let b;
     if(t.closest('[data-back]')){ if(chosen&&A.hidden){ endSel(); return; } d.close(); return; }
     if(t.closest('[data-select]')){ if(!chosen){ startSel(); return; } const list=shown(); if(list.length&&list.every(r=>chosen.has(r.id))) list.forEach(r=>chosen.delete(r.id)); else list.forEach(r=>chosen.add(r.id)); syncTiles(); return; }
+    if(t.closest('[data-seladd]')){ const list=pickedRows(); if(list.length&&list.length<=PICK_MAX&&o.onPickMany) finishMany(list); return; }
     if(t.closest('[data-selfolder]')){ moveSheet(); return; }
     if(t.closest('[data-selrm]')){ removeMany(); return; }
     if(b=t.closest('[data-dupuse]')){ const r=rows.find(x=>x.id===b.dataset.dupuse); if(!r) return;

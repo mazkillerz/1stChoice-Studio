@@ -2514,6 +2514,18 @@ async function tool(cfg){
     }catch(_){ if(!quiet()) host.innerHTML=''; }
   }
   function addTeamAsset(r){ const ref=teamRef(r); teamDef(ref,r.path,r.name,r.prev_path); return addAsset(ref); }
+  /* 3.37.0: several team pictures at once (Select in the library from a design): side by side across the middle, the same height
+     (about 600 units, smaller when the row would not fit 86% of the width), one undo step; the last one is chosen */
+  async function addTeamMany(rows){
+    const got=[]; for(const r of rows){ const ref=teamRef(r); const a=teamDef(ref,r.path,r.name,r.prev_path); const im=await loadAsset(ref); if(!a||!im||im.missing||!ASSET_IMG.get(ref)) continue; const i=ASSET_IMG.get(ref).img; got.push({r,ref,ar:(i.width||1)/(i.height||1)}); }
+    if(!got.length){ status('Those pictures could not be loaded. Check your connection.'); return; }
+    const gap=40, avail=W*.86, sumAr=got.reduce((t,g)=>t+g.ar,0), hh=Math.min(600,(avail-gap*(got.length-1))/sumAr);
+    let x=W/2-(sumAr*hh+gap*(got.length-1))/2, last=null;
+    for(const g of got){ const w=Math.round(g.ar*hh), n=Math.max(assetN,extraN)+1; assetN=extraN=n; const id='asset'+n;
+      S.extras.push({id,type:'asset',ref:g.ref,path:g.r.path,name:g.r.name,w,x:Math.round(x+w/2),y:H/2,color:null}); x+=w+gap; last=id; }
+    if(!isPhone()) closeSheet('assets'); select(last);
+    status('Added '+got.length+' pictures.');
+  }
   function paintAssets(){
     const groups={}; listedAssets().forEach(a=>{ (groups[a.group||'Brand']=groups[a.group||'Brand']||[]).push(a); }); groups.Shapes=SHAPES;
     $('assetList').innerHTML='<div id="assetTeam" class="asset-team"></div>'+Object.entries(groups).map(([g,list])=>`<span class="lbl">${esc(g)}</span><div class="asset-grid">${list.map(a=>`<button type="button" class="asset-tile" data-asset="${esc(a.id)}" title="${esc(a.file?a.label+' ('+a.file+')':a.label)}">${assetThumb(a)}<span>${esc(a.label)}</span><i class="miss-note">Not added yet</i></button>`).join('')}</div>`).join('')
@@ -2535,7 +2547,7 @@ async function tool(cfg){
     /* r3-assets */
     const tm=e.target.closest('[data-team]'); if(tm){ const r=teamRowById.get(tm.dataset.team); if(r) addTeamAsset(r); else addAsset('team:'+tm.dataset.team); return; }
     if(e.target.closest('[data-team-signin]')){ if(await ensureMember('Team assets are shared with the team. Sign in to use them.')){ teamMember=true; paintTeamGroup(); } return; }
-    if(e.target.closest('[data-team-browse]')){ try{ const T=await lazy('teamassets',{css:1,global:'StudioTeamAssets'}); const lib=await T.open({brand:B.id,mode:'pick',onPick:addTeamAsset}); if(lib&&lib.addEventListener) lib.addEventListener('close',()=>paintTeamGroup());   /* a picture added in the library shows in the Team group at once */ }catch(_){ status('Team assets did not open. Check your connection.'); } } });
+    if(e.target.closest('[data-team-browse]')){ try{ const T=await lazy('teamassets',{css:1,global:'StudioTeamAssets'}); const lib=await T.open({brand:B.id,mode:'pick',onPick:addTeamAsset,onPickMany:addTeamMany}); if(lib&&lib.addEventListener) lib.addEventListener('close',()=>paintTeamGroup());   /* a picture added in the library shows in the Team group at once */ }catch(_){ status('Team assets did not open. Check your connection.'); } } });
   if(hasStickers){   /* stickers (assets/stickers.js): a sheet of previews; each one is added as a normal shape layer */
     /* the emoji shapes: started on press (and by the Layers sheet on a phone); the sheet opens with them, or after 1.5 s without */
     $('addSticker').addEventListener('pointerdown',()=>emojiStickers());
