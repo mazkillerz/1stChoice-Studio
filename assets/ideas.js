@@ -309,7 +309,9 @@ function make(o){
   /* nothing is ever deleted: an idea moves to the archive and can be restored from there */
   async function archive(it){
     const was=items.slice(); items=items.filter(x=>x.id!==it.id); drawTop(); drawBody();
-    try{ await ensure(); await C.archiveIdea(it.id,authorName()); o.toast('Moved to the archive.'); }catch(err){ items=was; drawTop(); drawBody(); o.toast('Could not archive: '+(err.message||err)); }
+    try{ await ensure(); await C.archiveIdea(it.id,authorName());
+      /* 3.34.0: Undo brings it straight back (same as Restore in the archive) */
+      o.toast('Moved to the archive.',async()=>{ try{ await C.restoreIdea(it.id); o.toast('Back on the board.'); }catch(err){ o.toast('Could not bring it back: '+(err.message||err)); } lastSig=''; load(); }); }catch(err){ items=was; drawTop(); drawBody(); o.toast('Could not archive: '+(err.message||err)); }
   }
   function confirmDlg(title,text,yes,onYes){
     const d=o.dialog(`<div class="dlg-body"><h3 id="idDH" dir="auto">${title}</h3><p dir="auto">${text}</p>
@@ -452,11 +454,13 @@ function make(o){
       m.setAttribute('aria-labelledby','idNH'); m.querySelector('[data-x]').onclick=()=>m.close();
       m.querySelector('[data-a="arch"]').onclick=()=>{ m.close(); confirmDlg(`Move this ${word} to the archive?`,'You can restore it any time from Archive.','Move to archive',()=>archiveEntry(e)); };
     }
-    async function archiveEntry(e){
+    async function archiveEntry(e){ let gone=null;
       try{ await ensure();
         if(e.main){ const r=await C.archiveIdeaVoice(it.id,me); if(r){ it.audio_path=null; it.audio_secs=null; src.audio_path=null; src.audio_secs=null; const x=items.find(y=>y.id===it.id); if(x){ x.audio_path=null; x.audio_secs=null; } } }
-        else{ await C.archiveIdeaNote(e.id,me); notes=notes.filter(n=>n.id!==e.id); }
-        stopAudio(); lastSig=''; paintThread(); drawBody(); o.toast('Moved to the archive.'); }
+        else{ gone=notes.find(n=>n.id===e.id); await C.archiveIdeaNote(e.id,me); notes=notes.filter(n=>n.id!==e.id); }
+        stopAudio(); lastSig=''; paintThread(); drawBody();
+        /* 3.34.0: a reply can come back with Undo (the idea's own voice note is restored from the archive) */
+        o.toast('Moved to the archive.',e.main?null:async()=>{ try{ await C.restoreIdeaNote(e.id); if(gone&&!notes.some(n=>n.id===e.id)){ notes.push({...gone,deleted_at:null,deleted_by:null}); notes.sort((a,b)=>String(a.created_at||'').localeCompare(String(b.created_at||''))); } lastSig=''; paintThread(); drawBody(); o.toast('Restored.'); }catch(err){ o.toast('Could not bring it back: '+(err.message||err)); } }); }
       catch(err){ rst(err.message||String(err)); } }
     d.addEventListener('click',e=>{ const t=e.target; let b;
       if(t.closest('[data-x]')&&t.closest('.id-sh-head')){ d.close(); return; }
