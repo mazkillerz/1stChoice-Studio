@@ -13,6 +13,15 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 3.35.0 · 14 Dec 2026
+Simplify: Carousel's Style sheet is a fifth shorter.
+
+### Carousel: the all-slides extras fold away
+type: improve
+![before](assets/whatsnew/3.35.0-carousel-before.jpg)
+![after](assets/whatsnew/3.35.0-carousel-after.jpg)
+Carousel's Style sheet was the longest of all the tools (981 px on a phone). **Logo on every slide**, **Slide counter**, **Counter place** and **Swipe arrow** are set once and rarely touched, so they now sit under **More settings** at the end of the sheet, which names them; it is now 795 px. Everything works and saves exactly as before, and once you open More settings it stays open on this phone.
+
 ## 3.34.0 · 14 Dec 2026
 Undo in more places, and an Undo you can actually tap inside a sheet.
 

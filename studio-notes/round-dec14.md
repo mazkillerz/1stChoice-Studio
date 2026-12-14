@@ -15,7 +15,7 @@ Merge to `main` after 3.35.0 and 3.40.0 (one `--changed` on the batch head, only
 | 2 | 3.32.0 | Board | Team pictures embedded in a Board file export (backlog #76) | done |
 | 3 | 3.33.0 | Hub | Templates: out-of-season occasion packs after the everyday groups | done |
 | 4 | 3.34.0 | Team | Undo in more places (idea archive, Take out) + toast on top of an open sheet (runner mapping was already done) | done |
-| 5 | 3.35.0 | Simplify | Sheets and tap counts, third pass; batch merge | todo |
+| 5 | 3.35.0 | Simplify | Simplify: Carousel Style 981→795 px (four all-slides rows in More settings); batch merge | done |
 | 6 | 3.36.0 | Create | pick after audit | todo |
 | 7 | 3.37.0 | Team assets | pick after audit | todo |
 | 8 | 3.38.0 | Ideas / Goals | pick after audit | todo |
@@ -24,6 +24,7 @@ Merge to `main` after 3.35.0 and 3.40.0 (one `--changed` on the batch head, only
 
 ## Log
 (newest first)
+- 3.35.0 Simplify: measured every tool sheet at 390 (longest: Carousel Style 981, Highlight Style 924, Offer Words 855); Carousel logo/counter/counter place/swipe → More settings (795 px); tool-adv 14/0, simplify270 47/0, taste 35/0 updated
 - 3.34.0: Undo on idea/reply archive and Saved Take out; hubToast lives in the top modal sheet so Undo is tappable; ideas-thread 80/0, select 59/0
 - 3.33.0: Templates put out-of-season occasions (dates passed) after Reels; tpl-season 6/0 (REAL_TIME: fixed clock); templates, tplfav, tpl-peek, packs green
 - 3.32.0: Board files carry team pictures (team first, copy when signed out/offline); board-assets ALL PASS

@@ -35,10 +35,10 @@ Studio.tool({
   ],
   slideDefaults(kind,v,b){ if(kind==='words'||kind==='number'||kind==='cover') v.head={pick:b.phrases.headlines[0],own:''}; if(kind==='end') v.small={pick:'__none',own:''}; },
   fields:[
-    {id:'logo',type:'toggle',in:'style',label:'Logo on every slide',default:false,global:true},
-    {id:'dots',type:'seg',in:'style',label:'Slide counter',options:[{v:'dots',l:'Dots'},{v:'num',l:'1 / 5'},{v:'none',l:'None'}],global:true},
-    {id:'dotsPos',type:'seg',in:'style',label:'Counter place',options:[{v:'bottom',l:'Bottom'},{v:'top',l:'Top'}],global:true,when:{field:'dots',is:['dots','num']}},
-    {id:'swipe',type:'toggle',in:'style',label:'Swipe arrow on every slide but the last',default:false,global:true},   // 3.13.0
+    {id:'logo',adv:true,type:'toggle',in:'style',label:'Logo on every slide',default:false,global:true},
+    {id:'dots',adv:true,type:'seg',in:'style',label:'Slide counter',options:[{v:'dots',l:'Dots'},{v:'num',l:'1 / 5'},{v:'none',l:'None'}],global:true},
+    {id:'dotsPos',adv:true,type:'seg',in:'style',label:'Counter place',options:[{v:'bottom',l:'Bottom'},{v:'top',l:'Top'}],global:true,when:{field:'dots',is:['dots','num']}},
+    {id:'swipe',adv:true,type:'toggle',in:'style',label:'Swipe arrow on every slide but the last',default:false,global:true},   // 3.13.0
     {id:'grid',type:'toggle',in:'style',label:'Show the feed-grid guide (preview only)',default:false,global:true,frame:true},   // 2.55.0: switched by the top bar's frame button
     {id:'bg',type:'color',in:'style',label:'Background colour',default:null,auto:'Style colour',global:true},
     {...Studio.groundField(),global:true},

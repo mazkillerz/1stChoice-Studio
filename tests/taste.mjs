@@ -213,7 +213,7 @@ async function mk(o){   // o: tag, scheme, w, h, touch, motion, dl, prof, ls (ex
   const ctx=await b.newContext({viewport:{width:o.w||390,height:o.h||844},deviceScaleFactor:1,isMobile:touch,hasTouch:touch,serviceWorkers:'block',acceptDownloads:true,colorScheme:o.scheme||'light',ignoreHTTPSErrors:true,reducedMotion:o.motion||'reduce'});
   await ctx.route(/supabase\.co/,r=>r.abort()); await ctx.route(/assets\/cloud\.js/,r=>r.fulfill({contentType:'application/javascript',body:fake}));
   await ctx.addInitScript({content:seedScript(SEED)});
-  await ctx.addInitScript({content:`try{ if(!localStorage.getItem('studio:pins')) localStorage.setItem('studio:pins',JSON.stringify(['restock','photo-story','collage'])); ${o.ls?`if(!localStorage.getItem(${JSON.stringify(o.ls[0])})) localStorage.setItem(${JSON.stringify(o.ls[0])},${JSON.stringify(o.ls[1])});`:''} }catch(e){}`});
+  await ctx.addInitScript({content:`try{ localStorage.setItem('studio:adv:carousel','1'); if(!localStorage.getItem('studio:pins')) localStorage.setItem('studio:pins',JSON.stringify(['restock','photo-story','collage'])); ${o.ls?`if(!localStorage.getItem(${JSON.stringify(o.ls[0])})) localStorage.setItem(${JSON.stringify(o.ls[0])},${JSON.stringify(o.ls[1])});`:''} }catch(e){}`});
   await ctx.addInitScript({content:`(${LIB})()`}); await ctx.addInitScript({content:`(${MON})()`});
   const pg=await ctx.newPage(); pg.on('pageerror',e=>errs.push(`${o.tag}: ${pg.url().replace(BASE,'')}: ${e.message}`));
   const c={pg,ctx,tag:o.tag,scheme:o.scheme||'light',touch,prof:o.prof||{},w:o.w||390};
