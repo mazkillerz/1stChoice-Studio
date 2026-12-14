@@ -118,7 +118,8 @@ function paintCtx(){ const el=$('crCtx'), list=sel(); let h='';
       if(colorTargets(n).length) h+=cx('color',I.color,'Colour');
       if(CR.canSwap(n)) h+=cx('swap',I.swap,'Swap');
       if(textsIn(n).length) h+=cx('font',I.font,'Font');
-      if(isPhoto(n)) h+=cx('crop',I.crop,'Crop')+cx('replace',I.swap,'Replace')+(cutOn()?cx('cutout',I.photo,'Cut out',{aria:'Remove background'}):'');
+      if(kind(n)==='asset'&&BD.hasAlpha(n)) h+=cx('sticker',I.img,'Sticker');
+      if(isPhoto(n)) h+=cx('crop',I.crop,'Crop')+cx('replace',I.swap,'Replace')+(BD.hasAlpha(n)?cx('sticker',I.img,'Sticker'):'')+(cutOn()?cx('cutout',I.photo,'Cut out',{aria:'Remove background'}):'');
       h+=cx('size',I.size,'Size')+cx('arrange',I.arrange,'Arrange')+cx('dup',I.dup,'Duplicate')+cx('del',I.trash,'Delete',{cls:'danger'})+cx('more',I.more,'More'); } }
   else { h=cx('done',I.check,'',{cls:'done',aria:'Done (deselect)'})+`<span class="cx-info">${list.length} selected</span>`;
     if(S.multi) h+=cx('multi',I.several,'Done selecting',{pressed:true});
@@ -129,7 +130,7 @@ $('crCtx').addEventListener('click',e=>{ const b=e.target.closest('[data-x]'); i
   const run={done:()=>{ BD.setMulti(false); BD.select([]); },multi:()=>{ BD.setMulti(!S.multi); paintCtx(); if(S.multi) toast('Tap things to add or remove them.'); },all:()=>BD.selectAll(),
     page:()=>openPage(),bg:()=>openPageBg(),unlock:()=>BD.act.lock(false),slot:()=>pickInto(n),words:()=>openWords(),color:()=>openColor(),font:()=>openFont(),
     crop:()=>startCrop(n),cutout:()=>cutRun(n),swap:()=>openSwap(),replace:()=>{ st.replaceTarget=n; $('crReplace').click(); },size:()=>openSize(),arrange:()=>openArrange(),dup:()=>BD.act.duplicate(),del:()=>BD.act.del(),
-    group:()=>BD.act.group(),more:()=>moreMenu(b)};
+    sticker:()=>openSticker(),group:()=>BD.act.group(),more:()=>moreMenu(b)};
   if(run[a]) run[a](); });
 function moreMenu(anchor){ const list=sel(), n=list[0]; const e=[];
   if(list.length===1&&isPhoto(n)) e.push({label:'Fill the page',run:()=>BD.act.fillPage(n)});
@@ -192,6 +193,21 @@ function openPageBg(){ const f=BD.activeFrame(); if(!f) return; const bg=U.frame
   body.addEventListener('click',e=>{ const b=e.target.closest('.cr-sw[data-c]'); if(!b) return; bg.fill(b.dataset.c||'#ffffff'); BD.main.batchDraw(); BD.changed(); body.querySelectorAll('.cr-sw[data-c]').forEach(x=>x.setAttribute('aria-pressed',String(x===b))); });
   body.addEventListener('input',e=>{ if(e.target.type==='color'){ bg.fill(e.target.value); BD.main.batchDraw(); } }); body.addEventListener('change',e=>{ if(e.target.type==='color'&&L.addRecentColour) L.addRecentColour(e.target.value); BD.changed(); }); }
 
+
+/* 3.36.0 Sticker look (a picture with see-through parts): an outline in any colour and a soft shadow, kept on the picture (stk, stkShadow) */
+function openSticker(){ const n=sel()[0]; if(!n||!BD.hasAlpha(n)) return; const o=n.getAttr('stk'), on=!!(o&&o.col&&o.w>0), sh=!!n.getAttr('stkShadow'), PAD=Studio.sticker.PAD;
+  const tog=(id,v)=>`<div class="cr-seg" id="${id}" role="group">${[[false,'Off'],[true,'On']].map(([k,l])=>`<button type="button" data-v="${k}" aria-pressed="${v===k}">${l}</button>`).join('')}</div>`;
+  const body=selSheet('sticker','Sticker',`<div class="cr-row"><span class="lbl" id="skOL">Outline</span>${tog('skO',on)}</div>
+    ${on?`<span class="lbl">Outline colour</span>${swatches('o',o.col)}<div class="cr-row"><span class="lbl" id="skWL">Width</span><input type="range" id="skW" min="2" max="${PAD}" step="1" value="${Math.round(o.w||14)}" aria-labelledby="skWL"><output id="skWO">${Math.round(o.w||14)}</output></div>`:''}
+    <div class="cr-row"><span class="lbl" id="skSL">Soft shadow</span>${tog('skS',sh)}</div>
+    <p class="small">The outline follows the shape of the picture.</p>`,openSticker);
+  const set=(a)=>{ if('stk' in a) n.setAttr('stk',a.stk); if('stkShadow' in a) n.setAttr('stkShadow',a.stkShadow); BD.prepPic(n); n.getLayer()&&n.getLayer().batchDraw(); BD.tr.forceUpdate(); };
+  body.querySelector('#skO').onclick=e=>{ const b=e.target.closest('[data-v]'); if(!b) return; const v=b.dataset.v==='true'; if(v===on) return;
+    set({stk:v?{col:(o&&o.col)||'#ffffff',w:(o&&o.w)||14}:undefined}); BD.changed(); openSticker(); };
+  body.querySelector('#skS').onclick=e=>{ const b=e.target.closest('[data-v]'); if(!b) return; const v=b.dataset.v==='true'; if(v===sh) return; set({stkShadow:v?true:undefined}); BD.changed(); openSticker(); };
+  body.addEventListener('click',e=>{ const b=e.target.closest('.cr-sw[data-c]'); if(!b||!b.dataset.c) return; set({stk:{col:b.dataset.c,w:(n.getAttr('stk')||{}).w||14}}); BD.changed(); body.querySelectorAll('.cr-sw[data-k="o"]').forEach(x=>x.setAttribute('aria-pressed',String(x===b))); });
+  body.addEventListener('input',e=>{ const t=e.target; if(t.type==='color'&&t.dataset.k==='o') set({stk:{col:t.value,w:(n.getAttr('stk')||{}).w||14}}); if(t.id==='skW'){ set({stk:{col:(n.getAttr('stk')||{}).col||'#ffffff',w:+t.value}}); body.querySelector('#skWO').textContent=t.value; } });
+  body.addEventListener('change',e=>{ if(e.target.type==='color'&&L.addRecentColour) L.addRecentColour(e.target.value); BD.changed(); }); }
 /* Font */
 const MORE=(L.MORE_FONTS||[]).map(f=>f.family);
 /* 3.3.0 text effects: one tap for a shadow, an outline or a glow, sized from the text (kept in 'tfx', redone when the size changes).
