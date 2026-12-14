@@ -84,6 +84,25 @@ function applyFx(n){ if(!n||!n.getStage) return; const f=n.getAttr('fx')||{};
   if(f.invert){ n.filters([Konva.Filters.Invert]); if(n.getStage()){ try{ n.clearCache(); n.cache({pixelRatio:3}); }catch(_){} } } else if(n.isCached&&n.isCached()){ n.clearCache(); n.filters([]); } }
 BD.applyCrop=applyCrop; BD.applyFx=applyFx;
 
+/* 3.36.0 sticker look on a picture with see-through parts: an outline (stk:{col,w}, w in the picture's own units) and a soft shadow
+   (stkShadow). Drawn by Studio.sticker.draw so the preview and the saved 2× PNG match; a picture with neither draws as before. */
+const ALPHA=new WeakMap();
+function hasAlpha(n){ const im=n&&n.getAttr&&n.getAttr('imgId')&&IMGS.get(n.getAttr('imgId')), el=im&&im.el; if(!el||!el.width) return false; if(ALPHA.has(el)) return ALPHA.get(el);
+  let r=false; try{ const k=Math.min(1,160/Math.max(el.width,el.height)), c=document.createElement('canvas'); c.width=Math.max(1,Math.round(el.width*k)); c.height=Math.max(1,Math.round(el.height*k));
+    const x=c.getContext('2d',{willReadFrequently:true}); x.drawImage(el,0,0,c.width,c.height); const d=x.getImageData(0,0,c.width,c.height).data; for(let i=3;i<d.length;i+=4) if(d[i]<250){ r=true; break; } c.width=c.height=0; }catch(_){}
+  ALPHA.set(el,r); return r; }
+function stkSrc(n){ const img=n.image(), c=n.crop(), w=n.width(), h=n.height(); if(!img) return null;
+  if(!c||!c.width||(!c.x&&!c.y&&c.width>=img.width-.5&&c.height>=img.height-.5)) return img;
+  const k=n._stk&&n._stk; if(k&&k.im===img&&k.x===c.x&&k.y===c.y&&k.w===c.width&&k.h===c.height) return k.cv;
+  if(k&&k.cv) k.cv.width=k.cv.height=0; const f=Math.min(1,2048/Math.max(c.width,c.height)), cv=document.createElement('canvas'); cv.width=Math.max(1,Math.round(c.width*f)); cv.height=Math.max(1,Math.round(c.height*f));
+  cv.getContext('2d').drawImage(img,c.x,c.y,c.width,c.height,0,0,cv.width,cv.height); n._stk={im:img,x:c.x,y:c.y,w:c.width,h:c.height,cv}; return cv; }
+function stkScene(ctx,shape){ const o=shape.getAttr('stk'), sh=!!shape.getAttr('stkShadow'), src=Studio.sticker&&shape.image()&&!(shape.filters()&&shape.filters().length)?stkSrc(shape):null;
+  if(!src||!(o&&o.col&&o.w>0||sh)){ Konva.Image.prototype._sceneFunc.call(shape,ctx); return; }
+  const nc=ctx._context, m=nc.getTransform(), px=Math.hypot(m.a,m.b)||1, r=o&&o.col?Math.max(0,Math.min(Studio.sticker.PAD,o.w||0)):0;
+  nc.save(); nc.translate(-r,-r); Studio.sticker.draw(nc,{src,pic:src,w:shape.width(),hh:shape.height(),r,col:r>0?o.col:null,shadow:sh,px,preview:!BD.rendering}); nc.restore(); }
+function prepPic(n){ if(!n||n.getClassName()!=='Image') return; const on=!!(n.getAttr('stk')||n.getAttr('stkShadow')); n.sceneFunc(on?stkScene:undefined); n.hitFunc(on?Konva.Image.prototype._hitFunc:undefined); }
+BD.hasAlpha=hasAlpha; BD.prepPic=prepPic;
+
 /* ---------- text: right-to-left for Arabic, and an optional coloured box behind the words ---------- */
 function textScene(ctx,shape){ const bg=shape.getAttr('tbg');
   if(bg){ const r=shape.getAttr('tbgR')||0, w=shape.width(), h=shape.height(); ctx.beginPath(); if(ctx.roundRect) ctx.roundRect(0,0,w,h,Math.min(r,w/2,h/2)); else ctx.rect(0,0,w,h); ctx.fillStyle=bg; ctx.fill(); }
@@ -379,6 +398,7 @@ function rebuild(o,fresh){ const a=Object.assign({},o.a); if(fresh&&a.id) a.id=u
   const n=new Konva[o.c](a); (o.k||[]).forEach(k=>n.add(rebuild(k,fresh)));
   if(o.c==='Image'){ const im=IMGS.get(a.imgId); if(im) n.image(im.el); if(a.kind!=='asset') applyCrop(n); }
   if(o.c==='Text') prepText(n);
+  if(o.c==='Image') prepPic(n);
   if(isFrame(n)){ const s=fsize(n); n.setAttrs({clipX:0,clipY:0,clipWidth:s.w,clipHeight:s.h}); }
   return n; }
 BD.toObj=toObj; BD.rebuild=rebuild; BD.collectImgs=collectImgs;
@@ -420,9 +440,9 @@ function sharpen(f,scale){ const undo=[]; f.find('Image').forEach(n=>{ const im=
     const rx=cv.width/im.w, ry=cv.height/im.h; undo.push([n,n.image(),{...c}]); n.image(cv); n.crop({x:c.x*rx,y:c.y*ry,width:cw*rx,height:ch*ry}); });
   return ()=>undo.forEach(([n,el,c])=>{ const cv=n.image(); n.image(el); n.crop(c); if(cv&&cv!==el&&cv.width!=null) cv.width=cv.height=0; }); }
 function renderFrame(f,scale){ const s=fsize(f), vis=f.visible(), sel=tr.nodes(); tr.nodes([]); f.visible(true); const old={x:stage.x(),y:stage.y(),k:stage.scaleX()};
-  stage.scale({x:1,y:1}); stage.position({x:0,y:0}); const undo=sharpen(f,scale);
+  stage.scale({x:1,y:1}); stage.position({x:0,y:0}); const undo=sharpen(f,scale); BD.rendering=true;
   try{ return f.toCanvas({x:f.x(),y:f.y(),width:s.w,height:s.h,pixelRatio:scale}); }
-  finally{ undo(); stage.scale({x:old.k,y:old.k}); stage.position({x:old.x,y:old.y}); f.visible(vis); tr.nodes(sel); main.batchDraw(); } }
+  finally{ BD.rendering=false; undo(); stage.scale({x:old.k,y:old.k}); stage.position({x:old.x,y:old.y}); f.visible(vis); tr.nodes(sel); main.batchDraw(); } }
 async function exportFrame(f,opt){ opt=opt||{}; await hdReady(); const s=fsize(f), want=opt.scale||2;
   for(const k of [want,1.5,1].filter((v,i,a)=>v<=want&&a.indexOf(v)===i)){ if(s.w*s.h*k*k>MAX_PX) continue; let c=null;
     try{ c=renderFrame(f,k); const blob=await L.canvasBlob(c,opt.type||'image/png'); c.width=c.height=0; if(blob&&blob.size>1000) return {blob,scale:k}; }catch(_){ if(c) c.width=c.height=0; } }
