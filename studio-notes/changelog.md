@@ -18,7 +18,7 @@ The video timeline works with a keyboard and a screen reader.
 
 ### Video timeline by keyboard
 type: improve
-On a computer the **playhead** is now one stop in the Tab order: the arrow keys move it, Shift + arrow jumps further, Home and End go to the start and end, and a screen reader reads the time. The clips and texts on the timeline are one more stop: the arrow keys go from one to the next, Home/End to the first and last, and Enter opens it. Before, Tab went through every block one by one and the playhead could not be reached.
+On a computer the **playhead** is now one stop in the Tab order: the arrow keys move it, Shift + arrow jumps a second, Home and End go to the start and end, and a screen reader reads the time. The clips and texts on the timeline are one more stop: the arrow keys go from one to the next (up and down to the row above or below), Home/End to the first and last, and Enter selects it. Before, Tab went through every block one by one and the playhead could not be reached.
 
 ## 3.37.0 · 14 Dec 2026
 Put several team pictures into a design in one go.
