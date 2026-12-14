@@ -13,6 +13,17 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 3.41.0 · 14 Dec 2026
+Deleted something by mistake? Undo brings it back.
+
+### Undo after deleting a planned post
+type: improve
+Delete a post from the calendar and the note at the bottom now has **Undo** for 5 seconds. It puts the very same post back: its day, time, words, caption and designs, and a design or idea that was linked to it still finds it.
+
+### Undo after removing team assets
+type: improve
+The same in Team assets: after **Remove** (one picture or several picked with Select), tap **Undo** and they are back in the library, in their folders, with their pictures.
+
 ## 3.40.0 · 14 Dec 2026
 Simplify: a shorter Highlight Style sheet.
 
@@ -92,17 +103,6 @@ Board files keep their team pictures.
 ### Board files carry team pictures
 type: fix
 A board saved as a file (**Save board file**) left out the pictures from Team assets, so on another computer, or when signed out, those layers were blank. Now the file carries a copy of each team picture. When you open it, Board still loads the picture from Team assets first and uses the copy only when it can't (signed out, offline), so a picture edited later in the library still shows its new version.
-
-## 3.31.0 · 14 Dec 2026
-Deleted something by mistake? Undo brings it back.
-
-### Undo after deleting a planned post
-type: improve
-Delete a post from the calendar and the note at the bottom now has **Undo** for 5 seconds. It puts the very same post back: its day, time, words, caption and designs, and a design or idea that was linked to it still finds it.
-
-### Undo after removing team assets
-type: improve
-The same in Team assets: after **Remove** (one picture or several picked with Select), tap **Undo** and they are back in the library, in their folders, with their pictures.
 
 ## 3.30.0 · 11 Dec 2026
 Four coffee carousels are ready to edit, and the cans with the new label are in.
