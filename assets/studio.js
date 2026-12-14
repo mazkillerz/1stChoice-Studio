@@ -13,7 +13,7 @@ const PHOTO_MAX_PX=12e6; // a photo is kept at full quality up to 12 megapixels 
 const LS_OK=(()=>{ try{ return 'letterSpacing' in document.createElement('canvas').getContext('2d'); }catch(_){ return false; } })();
 const PIN=new Path2D("M128 16a88.1 88.1 0 0 0-88 88c0 75.3 80 132.17 83.41 134.55a8 8 0 0 0 9.18 0C136 236.17 216 179.3 216 104a88.1 88.1 0 0 0-88-88Zm0 56a32 32 0 1 1-32 32a32 32 0 0 1 32-32Z");
 /* Studio's version: semantic (fix = 0.1.1, feature = 0.2.0). The What's New page (whats-new.html) shows the notes from studio-notes/changelog.md. */
-const VERSION='3.32.0';
+const VERSION='3.33.0';
 const ROOT=(document.currentScript&&document.currentScript.src)?document.currentScript.src.replace(/assets\/studio\.js.*$/,''):'../';
 const BRANDS={};
 /* installable app: the service worker caches the app shell (never Supabase calls) */
@@ -3427,7 +3427,12 @@ async function home(){
   /* ---------- Templates (assets/templates.js): every ready-made start in one place, by kind, with real previews.
      Tool presets (brand kit `presets`: a tool with a style and words), Create templates (brand kit `create.templates`) and the
      team's own templates (Saved designs of kind "template"). A tap starts it at once. Previews: assets/thumbs/<brand>/tpl/<id>.jpg ---------- */
-  const TPL_CATS=[{id:'all',label:'All'}].concat(((B&&B.templateCats)||[]).filter(c=>c&&c.id&&c.label),[{id:'restock',label:'Restock'},{id:'story',label:'Stories'},{id:'post',label:'Posts'},{id:'highlight',label:'Highlights'},{id:'reels',label:'Reels'},{id:'team',label:'Team'}]);
+  /* 3.33.0: an occasion whose dates have passed (National Day in December) goes after the everyday groups; in season it stays first.
+     A pack with no dates (always loaded) keeps its place. */
+  const catPack=id=>((B&&B.packList)||[]).find(p=>p.templateCat&&p.templateCat.id===id);
+  const offSeason=c=>{ const p=catPack(c.id); return !!(p&&[].concat(p.dates||[]).length&&!packSeason(p)); };
+  const PACK_CATS=((B&&B.templateCats)||[]).filter(c=>c&&c.id&&c.label);
+  const TPL_CATS=[{id:'all',label:'All'}].concat(PACK_CATS.filter(c=>!offSeason(c)),[{id:'restock',label:'Restock'},{id:'story',label:'Stories'},{id:'post',label:'Posts'},{id:'highlight',label:'Highlights'},{id:'reels',label:'Reels'}],PACK_CATS.filter(offSeason),[{id:'team',label:'Team'}]);
   const tplThumb=id=>`${ROOT}assets/thumbs/${B.id}/tpl/${id}.jpg`;
   const toolShape=t=>t==='highlight'?'circle':t==='carousel'?'post':'story';
   const TPL_SIZE={story:'Story',post:'Post',square:'Square'};

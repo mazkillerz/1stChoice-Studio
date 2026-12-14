@@ -13,6 +13,15 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 3.33.0 · 14 Dec 2026
+Templates show what you need now first.
+
+### Templates: this season first
+type: improve
+![before](assets/whatsnew/3.33.0-season-before.jpg)
+![after](assets/whatsnew/3.33.0-season-after.jpg)
+Templates opened with National Day long after the 18th. Now an occasion moves to the end (after Reels, before Team) once its dates have passed, and comes back to the front when its season starts again. Packs you use all year, like Got Talent, stay at the front. Nothing is taken away: every chip and template is still there.
+
 ## 3.32.0 · 14 Dec 2026
 Board files keep their team pictures.
 

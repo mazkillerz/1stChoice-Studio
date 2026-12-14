@@ -76,7 +76,7 @@ const MAP=[
   [/sw\.js|manifest/,['share','share-assets','offline-tools']],
   [/assets\/studio\.css/,['contrast','polish71-saved','polish71-bar','waiting-tag','simplify45','toolfix43']],[/\.css$/,['simplify45']],
   [/^lab\//,['lab','lab-pro','board-penpot','board-flex','board-stickers','board-touch','board-assets','board-flexwrap','board-laysearch']],
-  [/assets\/templates\.|brands\//,['templates','postpresets','tplfav','reels-hub','feedlayouts','tpl-peek']],
+  [/assets\/templates\.|brands\//,['templates','postpresets','tplfav','reels-hub','feedlayouts','tpl-peek','tpl-season']],
   [/tools\/create-templates|assets\/search\./,['postpresets','feedlayouts','create-fit']],
   [/assets\/welcome\./,['welcome']],
   [/assets\/brandkit\./,['brandpage','brandkit','brandkit-plus']],   // brandpage
@@ -108,7 +108,7 @@ if(names[0]==='--all'){ const sk=[...SKIP,...TWINS];
   names=fs.readdirSync(new URL('.',import.meta.url)).filter(f=>/\.mjs$/.test(f)&&!f.startsWith('_')).map(f=>f.slice(0,-4)).filter(n=>!sk.includes(n)).sort();
   names.forEach(n=>why[n]='all'); }
 const TOOL_SUITES=['sticker-look','team-recolour','save-ios','draft-broken','nav','idea-draft','igframe','simplify250','simplify255','simplify270','simplify275','autolight','hl-profile','hl-names','saveflow','teamassets','rules','captions','components','full','v5','polish','queue','queue-keep','queue-auto','copystyle','batch','home7-save','stickers','emoji-stickers','flip','simplify15','batch-saved','textstyles','brandkit','backgrounds','draft-pictures','simplify30','simplify40','font-ready','team-retry','toolfix43','drafts-queue','goldens','saved-versions','resave','tokens','lastlayout','pagedlayout'],
-      HUB_SUITES=['nav','share-assets','idea-make','idea-draft','plantabs','search-plan','today-fresh','simplify215','ideas','ideas-unread','kpis','kpi-pace','calpick','calendar','calspeed','ideas-thread','post-now','feed','review','captions','phrasebook','packs','hub-offline','hub-fixes','drafts-queue','home7-hub','home7-saved','pins','pinorder','fresh','peek','select','extra','cardnames','search','queue-keep','alltools-cam','simplify','quickpages','waiting-tag','simplify15','tplfav','batch-saved','brandkit','draft-pictures','saved-find','saved-sections','search-recent','tpl-peek','reels-hub','simplify30','continue-clear','tplteam','simplify35','create-render','select-swipe','flags','who','reminders','brandpage'];
+      HUB_SUITES=['nav','tpl-season','share-assets','idea-make','idea-draft','plantabs','search-plan','today-fresh','simplify215','ideas','ideas-unread','kpis','kpi-pace','calpick','calendar','calspeed','ideas-thread','post-now','feed','review','captions','phrasebook','packs','hub-offline','hub-fixes','drafts-queue','home7-hub','home7-saved','pins','pinorder','fresh','peek','select','extra','cardnames','search','queue-keep','alltools-cam','simplify','quickpages','waiting-tag','simplify15','tplfav','batch-saved','brandkit','draft-pictures','saved-find','saved-sections','search-recent','tpl-peek','reels-hub','simplify30','continue-clear','tplteam','simplify35','create-render','select-swipe','flags','who','reminders','brandpage'];
 const sh=c=>execSync(c,{encoding:'utf8',stdio:['ignore','pipe','ignore']});
 const add=(set,list,r)=>expand(list).forEach(x=>{ if(!set.has(x)){ set.add(x); why[x]=r; } });
 /* the part of studio.js a set of changed lines falls in: tool(), home(), the VERSION line, or anything else */
@@ -146,7 +146,7 @@ const JOBS=+process.env.JOBS||Math.min(4,os.cpus().length);
 console.log(`Running ${names.length} suites, ${JOBS} at a time: ${names.join(' ')}`);
 const t0=Date.now(), out=[];
 const QUIET=!process.env.NOQUIET, quietArgs=QUIET?['--import',new URL('_quiet.mjs',import.meta.url).pathname]:[];
-const REAL_TIME=['welcome','today-fresh'];   // sleeps that wait for a slide's timed choreography (JS animation sequences, not timers or CSS animations): always the full time   /* today-fresh: pg.clock.install + the quiet sleeps overflow the stack */
+const REAL_TIME=['welcome','today-fresh','tpl-season'];   /* tpl-season: pg.clock.setFixedTime */   // sleeps that wait for a slide's timed choreography (JS animation sequences, not timers or CSS animations): always the full time   /* today-fresh: pg.clock.install + the quiet sleeps overflow the stack */
 const runOne=name=>new Promise(res=>{ const t=Date.now(); let log='';
   const p=spawn(process.execPath,[...(REAL_TIME.includes(name)?[]:quietArgs),`tests/${name}.mjs`],{env:process.env});
   p.stdout.on('data',d=>log+=d); p.stderr.on('data',d=>log+=d);
