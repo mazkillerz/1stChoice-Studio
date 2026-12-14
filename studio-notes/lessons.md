@@ -77,6 +77,7 @@ What worked, what failed, and process tweaks. Newest session first.
 - **Parallel worktrees:** one sonnet builder (Create sticker) plus three branches of my own (team-many, video-a11y, shape-shadow), each in its own worktree and port, merged and released one at a time. No conflicts in studio.js, because each touched a different block.
 - **Fixed clocks:** a suite that uses `pg.clock.setFixedTime` must be in `REAL_TIME` in run.mjs, or `_quiet.mjs` crashes it (`tpl-season`).
 - **Load flakes:** `savecheck` failed twice under four builders' load ("Waiting one" auto-sent by a page load, the 2.68.0 note), and passed alone and at every commit from a clean worktree. Bisect in a clean worktree before blaming the round.
+- **Full sweep finds:** `full.mjs` printed one summary line per tool and always exited 0, so run.mjs reported it as "pass 0 fail 0" and could never fail it; it now prints a PASS/FAIL line per check (201) and exits 1 on a failure. `nd-templates` still expected National Day right after All, but 3.33.0 moves an out-of-season pack after Reels: date-dependent order checks follow the pack's dates. A Simplify fold breaks every suite that reads the folded rows (`simplify250` read Highlight's colours): grep the suites for the tool page before folding.
 - **What's New key lists:** write them from the key handler code (3.38.0's card first said Enter "opens" a block; it selects it).
 
 ## Team assets round (10 Dec 2026, 10 sessions 3.20.0–3.29.0; owner: "10 improve studio sessions, mostly the team asset adding", the remover must keep the inside)

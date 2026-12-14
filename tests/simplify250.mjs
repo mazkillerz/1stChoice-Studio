@@ -20,7 +20,7 @@ const cr=(a,b)=>{ const x=lum(a), y=lum(b); return (Math.max(x,y)+.05)/(Math.min
 for(const dark of [false,true]){
   const T=dark?'dark ':'light ';
   const ctx=await b.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block',colorScheme:dark?'dark':'light'});
-  await ctx.route(/supabase\.co/,r=>r.abort()); await ctx.addInitScript(()=>{ try{ localStorage.setItem('studio:welcome','1'); }catch(e){} });
+  await ctx.route(/supabase\.co/,r=>r.abort()); await ctx.addInitScript(()=>{ try{ localStorage.setItem('studio:welcome','1'); if(localStorage.getItem('studio:adv:highlight')==null) localStorage.setItem('studio:adv:highlight','1'); }catch(e){} });
   const pg=await ctx.newPage(); pg.on('pageerror',e=>errs.push(T+e.message));
 
   await open(pg,'tools/highlight.html'); await sheet(pg,'style');
