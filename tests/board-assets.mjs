@@ -42,6 +42,18 @@ for(const mode of [{n:'phone light',vp:{width:390,height:844},touch:true},{n:'ph
     const doc=await pg.evaluate(()=>BD.docJson()); ok('the document stores ref + path, no team picture file',/"ref":"team:/.test(doc)&&/"path":"[^"]*full\.png"/.test(doc));
     await pg.reload(); await pg.waitForFunction(()=>window.BD&&BD.util&&BD.util.frames().length>0); await pg.waitForFunction(()=>BD.main.find('Image').some(n=>n.getAttr('ref')&&n.image()),null,{timeout:10000}).catch(()=>{}); await pg.waitForTimeout(500);
     l=await imgs(pg); ok('reopened: both layers are back and re-drawn from their path',l.length===2&&l.every(x=>x.has&&x.ref==='team:'+id),l);
+    /* 3.32.0: a board file carries the team picture, so it opens on another computer that is signed out */
+    const file=await pg.evaluate(async()=>await (await BD.exportBoardFile()).text());
+    const fd=JSON.parse(file), tf=Object.entries(fd.files||{}).filter(([k])=>k.startsWith('team:'));
+    ok('the board file holds the team picture once, as a PNG',tf.length===1&&/^data:image\/png;base64,/.test(tf[0][1].data)&&tf[0][1].team===1,tf.map(([k,v])=>[k,v.type,String(v.data).slice(0,30)]));
+    const o2=await page({vp:{width:1280,height:800},flag:'fakecloud-signedout'});
+    const nid=await o2.pg.evaluate(async t=>await BD.importBoardFile(new File([t],'x.board',{type:'application/json'})),file);
+    await o2.pg.goto(BASE+'lab/board.html?id='+nid); await o2.pg.waitForFunction(()=>window.BD&&BD.util&&BD.util.frames().length>0);
+    await o2.pg.waitForFunction(()=>BD.main.find('Image').some(n=>n.getAttr('ref')&&n.image()),null,{timeout:10000}).catch(()=>{}); await o2.pg.waitForTimeout(400);
+    const l2=await imgs(o2.pg), px=await o2.pg.evaluate(()=>{ const n=BD.main.find('Image').find(n=>n.getAttr('ref')); const im=n&&n.image(); if(!im) return null; const c=document.createElement('canvas'); c.width=4; c.height=4; const x=c.getContext('2d'); x.drawImage(im,0,0,4,4); return [...x.getImageData(1,1,1,1).data]; });
+    ok('signed out on another computer: the imported board draws both team layers, keeping their ref',l2.length===2&&l2.every(x=>x.has&&x.ref==='team:'+id),l2);
+    ok('…with the real picture (green)',px&&px[1]>150&&px[0]<60,px);
+    await o2.ctx.close();
   }
   await ctx.close();
 }

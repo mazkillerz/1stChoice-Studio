@@ -12,7 +12,7 @@ Merge to `main` after 3.35.0 and 3.40.0 (one `--changed` on the batch head, only
 | # | Version | Category | Candidate | Status |
 |---|---|---|---|---|
 | 1 | 3.31.0 | Plan (team) | Undo after deleting a calendar post (work lost by accident, taste #9) | done |
-| 2 | 3.32.0 | Board | Team pictures embedded in a Board file export (backlog #76) | todo |
+| 2 | 3.32.0 | Board | Team pictures embedded in a Board file export (backlog #76) | done |
 | 3 | 3.33.0 | Hub | pick after audit | todo |
 | 4 | 3.34.0 | Tests / infra | run.mjs: studio.js lines outside tool()/home() also run tool suites (1.43.0 finding) | todo |
 | 5 | 3.35.0 | Simplify | Sheets and tap counts, third pass; batch merge | todo |
@@ -24,4 +24,5 @@ Merge to `main` after 3.35.0 and 3.40.0 (one `--changed` on the batch head, only
 
 ## Log
 (newest first)
+- 3.32.0: Board files carry team pictures (team first, copy when signed out/offline); board-assets ALL PASS
 - 3.31.0: Undo after deleting a calendar post and after removing team assets (C.restoreTeamAsset); suites cal-undo 17/0, team-library 79/0

@@ -79,7 +79,11 @@ async function teamCloud(){ return L.cloud?await L.cloud():window.StudioCloud; }
 async function getImg(id){
   if(IMGS.has(id)) return IMGS.get(id);
   try{
-    if(id.startsWith('team:')){ const path=TEAMP.get(id); if(!path) return null; const blob=await (await teamCloud()).download(path); const v=await imgFromBlob(blob); IMGS.set(id,v); return v; }   // a team asset: loaded again from its own file
+    if(id.startsWith('team:')){   // a team asset: loaded again from its own file
+      const path=TEAMP.get(id); let v=null;
+      if(path){ try{ v=await imgFromBlob(await (await teamCloud()).download(path)); }catch(_){ v=null; } }
+      if(!v||!v.w){ const blob=await L.idb.get('bimg:'+id); v=blob?await imgFromBlob(blob):null; }   /* 3.32.0: a board file carries a copy, so it shows when signed out or offline too */
+      if(!v) return null; IMGS.set(id,v); return v; }
     if(id.startsWith('brand:')){ const a=L.brandAssets().find(x=>x.id===id.slice(6)); if(!a) return null; const im=await new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=rej; i.src=L.assetUrl(a); }); const v={el:im,w:im.width,h:im.height}; IMGS.set(id,v); return v; }
     const blob=await L.idb.get('bimg:'+id); if(!blob) return null; const v=await imgFromBlob(blob); IMGS.set(id,v); return v;
   }catch(_){ return null; }
@@ -860,13 +864,25 @@ async function exportSelection(opt){ opt=opt||{}; const list=opt.nodes||(S.sel.l
 BD.renderFrame=renderFrame; BD.exportFrame=exportFrame; BD.exportSelection=exportSelection;
 
 /* ---------- board files (.board): the whole board with its photos, to move it to another computer ---------- */
+/* 3.32.0 a team picture for a board file: its own file from the team, else the copy kept here, else the loaded picture drawn at full size */
+async function teamBlob(id){ const path=TEAMP.get(id);
+  if(path){ try{ const b=await (await teamCloud()).download(path); if(b&&b.size&&/^image\//.test(b.type||'image/')) return b; }catch(_){} }
+  try{ const b=await L.idb.get('bimg:'+id); if(b) return b; }catch(_){}
+  const v=IMGS.get(id)||await getImg(id); if(!v||!v.el) return null;
+  const c=document.createElement('canvas'); c.width=v.w; c.height=v.h; c.getContext('2d').drawImage(v.el,0,0); const b=await L.canvasBlob(c,'image/png'); c.width=c.height=0; return b; }
 async function exportBoardFile(){ await saveNow(); const d=JSON.parse(docJson()); const ids=new Set(); d.nodes.forEach(o=>collectImgs(o,ids)); d.files={};
-  for(const id of ids){ if(id.startsWith('brand:')||id.startsWith('team:')) continue; const blob=await L.idb.get('bimg:'+id); if(blob) d.files[id]={type:blob.type,data:await new Promise(r=>{ const fr=new FileReader(); fr.onload=()=>r(fr.result); fr.readAsDataURL(blob); })}; }
+  const url=blob=>new Promise(r=>{ const fr=new FileReader(); fr.onload=()=>r(fr.result); fr.readAsDataURL(blob); });
+  for(const id of ids){ if(id.startsWith('brand:')) continue;
+    if(id.startsWith('team:')){ const b=await teamBlob(id); if(b) d.files[id]={type:b.type||'image/png',data:await url(b),team:1}; continue; }   /* 3.32.0: team pictures go in the file too */
+    const blob=await L.idb.get('bimg:'+id); if(blob) d.files[id]={type:blob.type,data:await url(blob)}; }
   return new Blob([JSON.stringify(d)],{type:'application/json'}); }
 async function importBoardFile(file){ const d=JSON.parse(await file.text()); if(!d||!d.nodes) throw new Error('That is not a board file.');
   const id=uid(); const map={};
-  for(const [old,f] of Object.entries(d.files||{})){ const nid=uid(); const blob=await (await fetch(f.data)).blob(); await L.idb.put('bimg:'+nid,blob); map[old]=nid; }
-  const swap=o=>{ if(o.a&&o.a.imgId&&map[o.a.imgId]) o.a.imgId=map[o.a.imgId]; (o.k||[]).forEach(swap); }; d.nodes.forEach(swap); delete d.files; d.imgs=Object.values(map);
+  const keepTeam=[];
+  for(const [old,f] of Object.entries(d.files||{})){ const blob=await (await fetch(f.data)).blob();
+    if(f.team||old.startsWith('team:')){ await L.idb.put('bimg:'+old,blob); keepTeam.push(old); continue; }   /* 3.32.0: a team picture keeps its ref (the team file first, this copy when signed out) */
+    const nid=uid(); await L.idb.put('bimg:'+nid,blob); map[old]=nid; }
+  const swap=o=>{ if(o.a&&o.a.imgId&&map[o.a.imgId]) o.a.imgId=map[o.a.imgId]; (o.k||[]).forEach(swap); }; d.nodes.forEach(swap); delete d.files; d.imgs=Object.values(map).concat(keepTeam);
   d.name=(d.name||'Imported board'); await L.idb.put('board:'+id,JSON.stringify(d)); const list=boards(); list.unshift({id,name:d.name,created:Date.now(),updated:Date.now()}); saveIndex(list); return id; }
 BD.exportBoardFile=exportBoardFile; BD.importBoardFile=importBoardFile;
 
