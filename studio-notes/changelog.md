@@ -13,6 +13,14 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 3.37.0 · 14 Dec 2026
+Put several team pictures into a design in one go.
+
+### Add several team assets at once
+type: feature
+In a design, open **Team assets**, tap **Select**, tick up to six pictures and tap **Add 3** (it counts what you ticked). They go in side by side across the middle of the design, all the same height, and one **Undo** takes them all out again. Before, each picture needed its own trip to the library.
+![after](assets/whatsnew/3.37.0-many-after.jpg)
+
 ## 3.36.0 · 14 Dec 2026
 The sticker look comes to Create.
 
