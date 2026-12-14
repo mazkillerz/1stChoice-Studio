@@ -85,7 +85,7 @@ const MAP=[
   [/tools\/highlight|tools\/carousel/,['highlight','highlight-product','highlight-emoji','quickpages','batch','simplify40','carousel-swipe']],
   [/assets\/batch\.js/,['batch','batch-saved']],
   [/assets\/render\.js/,['batch-saved','draft-pictures','reels-hub']],
-  [/tools\/video/,['video','video-timeline','video-polish','video-fixes','video-logo']],
+  [/tools\/video/,['video','video-timeline','video-polish','video-fixes','video-logo','video-keys']],
   [/assets\/reel-project\.js/,['video-project','video','video-timeline','video-polish','video-fixes','video-logo','video-template-gm']],
   [/assets\/reel\.js|reel\.json|brands\/[\w-]+\/reels\//,['video','reel-scene','video-fixes','video-logo','video-template-gm']],
   [/assets\/reel\.js/,['reel-label-reveal']],

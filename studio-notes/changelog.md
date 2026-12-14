@@ -13,6 +13,13 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 3.38.0 · 14 Dec 2026
+The video timeline works with a keyboard and a screen reader.
+
+### Video timeline by keyboard
+type: improve
+On a computer the **playhead** is now one stop in the Tab order: the arrow keys move it, Shift + arrow jumps further, Home and End go to the start and end, and a screen reader reads the time. The clips and texts on the timeline are one more stop: the arrow keys go from one to the next, Home/End to the first and last, and Enter opens it. Before, Tab went through every block one by one and the playhead could not be reached.
+
 ## 3.37.0 · 14 Dec 2026
 Put several team pictures into a design in one go.
 
