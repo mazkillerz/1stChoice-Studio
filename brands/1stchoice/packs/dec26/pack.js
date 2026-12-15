@@ -168,7 +168,12 @@ Studio.registerPack({
     {"id": "dec26-mla-b5", "label": "Scene \u00b7 cafe in Venice", "file": "packs/dec26/assets/mla-b5.jpg", "prev": "packs/dec26/prev/mla-b5.webp", "group": "\u0645\u0646 \u0627\u0644\u0622\u062e\u0631 \u00b7 AI scenes", "noFlip": true},
     {"id": "dec26-mla-f1", "label": "Scene \u00b7 coffee cherries + iced glass (room for cans)", "file": "packs/dec26/assets/mla-f1.jpg", "prev": "packs/dec26/prev/mla-f1.webp", "group": "\u0645\u0646 \u0627\u0644\u0622\u062e\u0631 \u00b7 AI scenes", "noFlip": true},
     {"id": "dec26-mla-f2", "label": "Scene \u00b7 iced glass + cherries (room for cans)", "file": "packs/dec26/assets/mla-f2.jpg", "prev": "packs/dec26/prev/mla-f2.webp", "group": "\u0645\u0646 \u0627\u0644\u0622\u062e\u0631 \u00b7 AI scenes", "noFlip": true},
-    {"id": "dec26-mla-badge-hd", "label": "Series badge \u00b7 \u0645\u0646 \u0627\u0644\u0622\u062e\u0631\u061f", "file": "packs/dec26/assets/mla-badge-hd.png", "prev": "packs/dec26/prev/mla-badge-hd.webp", "group": "\u0645\u0646 \u0627\u0644\u0622\u062e\u0631 \u00b7 AI scenes", "noFlip": true}
+    {"id": "dec26-mla-badge-hd", "label": "Series badge \u00b7 \u0645\u0646 \u0627\u0644\u0622\u062e\u0631\u061f", "file": "packs/dec26/assets/mla-badge-hd.png", "prev": "packs/dec26/prev/mla-badge-hd.webp", "group": "\u0645\u0646 \u0627\u0644\u0622\u062e\u0631 \u00b7 AI scenes", "noFlip": true},
+    {"id": "dec26-st-morning", "label": "Story scene \u00b7 morning window + iced glass (room for cans)", "file": "packs/dec26/assets/st-morning.jpg", "prev": "packs/dec26/prev/st-morning.webp", "group": "Stories \u00b7 AI scenes (Dec)", "noFlip": true},
+    {"id": "dec26-st-goat", "label": "Story scene \u00b7 goat at the coffee bush", "file": "packs/dec26/assets/st-goat.jpg", "prev": "packs/dec26/prev/st-goat.webp", "group": "Stories \u00b7 AI scenes (Dec)", "noFlip": true},
+    {"id": "dec26-st-majlis", "label": "Story scene \u00b7 Friday majlis + iced glass", "file": "packs/dec26/assets/st-majlis.jpg", "prev": "packs/dec26/prev/st-majlis.webp", "group": "Stories \u00b7 AI scenes (Dec)", "noFlip": true},
+    {"id": "dec26-st-pick", "label": "Story scene \u00b7 passion fruit vs coffee beans (pick one)", "file": "packs/dec26/assets/st-pick.jpg", "prev": "packs/dec26/prev/st-pick.webp", "group": "Stories \u00b7 AI scenes (Dec)", "noFlip": true},
+    {"id": "dec26-st-map", "label": "Story scene \u00b7 road map with pins", "file": "packs/dec26/assets/st-map.jpg", "prev": "packs/dec26/prev/st-map.webp", "group": "Stories \u00b7 AI scenes (Dec)", "noFlip": true}
   ],
   templates:[],
   reels:[],

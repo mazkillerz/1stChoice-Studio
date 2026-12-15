@@ -13,6 +13,13 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 3.42.0 · 15 Dec 2026
+Five new December stories with hand-drawn AI scenes.
+
+### Five December stories
+type: feature
+Morning cold brew, a goat teaser for «من الآخر؟», Jumaa Mubarakah in the majlis, Passion or Classic, and where to find us. Each one is an AI watercolor scene with the real cans and text you can edit. They are in Saved → Stories and December, and the scenes are in Add asset → Stories · AI scenes (Dec).
+
 ## 3.41.3 · 14 Dec 2026
 The new-label cans are back to their original tall shape.
 
