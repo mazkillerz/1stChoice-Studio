@@ -173,7 +173,11 @@ Studio.registerPack({
     {"id": "dec26-st-goat", "label": "Story scene \u00b7 goat at the coffee bush", "file": "packs/dec26/assets/st-goat.jpg", "prev": "packs/dec26/prev/st-goat.webp", "group": "Stories \u00b7 AI scenes (Dec)", "noFlip": true},
     {"id": "dec26-st-majlis", "label": "Story scene \u00b7 Friday majlis + iced glass", "file": "packs/dec26/assets/st-majlis.jpg", "prev": "packs/dec26/prev/st-majlis.webp", "group": "Stories \u00b7 AI scenes (Dec)", "noFlip": true},
     {"id": "dec26-st-pick", "label": "Story scene \u00b7 passion fruit vs coffee beans (pick one)", "file": "packs/dec26/assets/st-pick.jpg", "prev": "packs/dec26/prev/st-pick.webp", "group": "Stories \u00b7 AI scenes (Dec)", "noFlip": true},
-    {"id": "dec26-st-map", "label": "Story scene \u00b7 road map with pins", "file": "packs/dec26/assets/st-map.jpg", "prev": "packs/dec26/prev/st-map.webp", "group": "Stories \u00b7 AI scenes (Dec)", "noFlip": true}
+    {"id": "dec26-st-map", "label": "Story scene \u00b7 road map with pins", "file": "packs/dec26/assets/st-map.jpg", "prev": "packs/dec26/prev/st-map.webp", "group": "Stories \u00b7 AI scenes (Dec)", "noFlip": true},
+    {"id": "dec26-nl-cover", "label": "New label \u00b7 cans under a cloth (cover)", "file": "packs/dec26/assets/nl-cover.jpg", "prev": "packs/dec26/prev/nl-cover.webp", "group": "New label (Dec 2026)", "noFlip": true},
+    {"id": "dec26-nl-reveal", "label": "New label \u00b7 both cans revealed", "file": "packs/dec26/assets/nl-reveal.jpg", "prev": "packs/dec26/prev/nl-reveal.webp", "group": "New label (Dec 2026)", "noFlip": true},
+    {"id": "dec26-nl-close", "label": "New label \u00b7 Classic label close-up", "file": "packs/dec26/assets/nl-close.jpg", "prev": "packs/dec26/prev/nl-close.webp", "group": "New label (Dec 2026)", "noFlip": true},
+    {"id": "dec26-nl-pair", "label": "New label \u00b7 both cans on white", "file": "packs/dec26/assets/nl-pair.jpg", "prev": "packs/dec26/prev/nl-pair.webp", "group": "New label (Dec 2026)", "noFlip": true}
   ],
   templates:[],
   reels:[],
