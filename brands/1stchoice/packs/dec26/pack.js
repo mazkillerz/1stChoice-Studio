@@ -177,7 +177,9 @@ Studio.registerPack({
     {"id": "dec26-nl-cover", "label": "New label \u00b7 cans under a cloth (cover)", "file": "packs/dec26/assets/nl-cover.jpg", "prev": "packs/dec26/prev/nl-cover.webp", "group": "New label (Dec 2026)", "noFlip": true},
     {"id": "dec26-nl-reveal", "label": "New label \u00b7 both cans revealed", "file": "packs/dec26/assets/nl-reveal.jpg", "prev": "packs/dec26/prev/nl-reveal.webp", "group": "New label (Dec 2026)", "noFlip": true},
     {"id": "dec26-nl-close", "label": "New label \u00b7 Classic label close-up", "file": "packs/dec26/assets/nl-close.jpg", "prev": "packs/dec26/prev/nl-close.webp", "group": "New label (Dec 2026)", "noFlip": true},
-    {"id": "dec26-nl-pair", "label": "New label \u00b7 both cans on white", "file": "packs/dec26/assets/nl-pair.jpg", "prev": "packs/dec26/prev/nl-pair.webp", "group": "New label (Dec 2026)", "noFlip": true}
+    {"id": "dec26-nl-pair", "label": "New label \u00b7 both cans on white", "file": "packs/dec26/assets/nl-pair.jpg", "prev": "packs/dec26/prev/nl-pair.webp", "group": "New label (Dec 2026)", "noFlip": true},
+    {"id": "dec26-nl-close2", "label": "New label \u00b7 both labels close-up", "file": "packs/dec26/assets/nl-close2.jpg", "prev": "packs/dec26/prev/nl-close2.webp", "group": "New label (Dec 2026)", "noFlip": true},
+    {"id": "dec26-nl-podium", "label": "New label \u00b7 both cans on a podium", "file": "packs/dec26/assets/nl-podium.jpg", "prev": "packs/dec26/prev/nl-podium.webp", "group": "New label (Dec 2026)", "noFlip": true}
   ],
   templates:[],
   reels:[],
