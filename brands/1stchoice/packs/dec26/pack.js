@@ -179,7 +179,9 @@ Studio.registerPack({
     {"id": "dec26-nl-close", "label": "New label \u00b7 Classic label close-up", "file": "packs/dec26/assets/nl-close.jpg", "prev": "packs/dec26/prev/nl-close.webp", "group": "New label (Dec 2026)", "noFlip": true},
     {"id": "dec26-nl-pair", "label": "New label \u00b7 both cans on white", "file": "packs/dec26/assets/nl-pair.jpg", "prev": "packs/dec26/prev/nl-pair.webp", "group": "New label (Dec 2026)", "noFlip": true},
     {"id": "dec26-nl-close2", "label": "New label \u00b7 both labels close-up", "file": "packs/dec26/assets/nl-close2.jpg", "prev": "packs/dec26/prev/nl-close2.webp", "group": "New label (Dec 2026)", "noFlip": true},
-    {"id": "dec26-nl-podium", "label": "New label \u00b7 both cans on a podium", "file": "packs/dec26/assets/nl-podium.jpg", "prev": "packs/dec26/prev/nl-podium.webp", "group": "New label (Dec 2026)", "noFlip": true}
+    {"id": "dec26-nl-podium", "label": "New label \u00b7 both cans on a podium", "file": "packs/dec26/assets/nl-podium.jpg", "prev": "packs/dec26/prev/nl-podium.webp", "group": "New label (Dec 2026)", "noFlip": true},
+    {"id": "dec26-fun-emergency-ar", "label": "Fun story \u00b7 emergency box (Arabic sign)", "file": "packs/dec26/assets/fun-emergency-ar.jpg", "prev": "packs/dec26/prev/fun-emergency-ar.webp", "group": "Stories \u00b7 fun ideas (Dec)", "noFlip": true},
+    {"id": "dec26-fun-emergency-en", "label": "Fun story \u00b7 emergency box (English sign)", "file": "packs/dec26/assets/fun-emergency-en.jpg", "prev": "packs/dec26/prev/fun-emergency-en.webp", "group": "Stories \u00b7 fun ideas (Dec)", "noFlip": true}
   ],
   templates:[],
   reels:[],

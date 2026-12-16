@@ -13,6 +13,13 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 3.44.0 · 16 Dec 2026
+A fun "emergency box" story.
+
+### Emergency box story
+type: feature
+«الأحد الصبح؟» with the Classic can in an emergency box and «خذلك كولد برو» underneath. It comes in two versions, one with an Arabic sign and one with an English sign, and the text is editable. Find it in Saved → Stories.
+
 ## 3.43.1 · 15 Dec 2026
 New photos for the last two slides of the new label carousel.
 
