@@ -13,7 +13,7 @@ const PHOTO_MAX_PX=12e6; // a photo is kept at full quality up to 12 megapixels 
 const LS_OK=(()=>{ try{ return 'letterSpacing' in document.createElement('canvas').getContext('2d'); }catch(_){ return false; } })();
 const PIN=new Path2D("M128 16a88.1 88.1 0 0 0-88 88c0 75.3 80 132.17 83.41 134.55a8 8 0 0 0 9.18 0C136 236.17 216 179.3 216 104a88.1 88.1 0 0 0-88-88Zm0 56a32 32 0 1 1-32 32a32 32 0 0 1 32-32Z");
 /* Studio's version: semantic (fix = 0.1.1, feature = 0.2.0). The What's New page (whats-new.html) shows the notes from studio-notes/changelog.md. */
-const VERSION='3.45.0';
+const VERSION='3.45.1';
 const ROOT=(document.currentScript&&document.currentScript.src)?document.currentScript.src.replace(/assets\/studio\.js.*$/,''):'../';
 const BRANDS={};
 /* installable app: the service worker caches the app shell (never Supabase calls) */
@@ -445,7 +445,14 @@ function tinted(img,color){ const key=color; let m=TINTS.get(img); if(!m){ m={};
 const idb={
   db:null,
   open(){ if(this.db) return this.db; this.db=new Promise((res,rej)=>{ const r=indexedDB.open('studio',1); r.onupgradeneeded=()=>r.result.createObjectStore('files'); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }); return this.db; },
-  async tx(mode,fn){ try{ const db=await this.open(); return await new Promise((res,rej)=>{ const t=db.transaction('files',mode), s=t.objectStore('files'); const q=fn(s); t.oncomplete=()=>res(q&&q.result); t.onerror=()=>rej(t.error); }); }catch(_){ return null; } },
+  /* 3.45.1: a write the phone refuses (storage full: the transaction ABORTS, it never "errors") or a store that never answers (an
+     iPhone bug) used to leave the caller waiting for ever; now it gives null after 15 s at most, and lastErr says why (full() = no room) */
+  lastErr:'',
+  async tx(mode,fn){ let tm=0; try{ const db=await Promise.race([this.open(),new Promise((_,rej)=>{ tm=setTimeout(()=>rej(new Error('IndexedDB did not open')),8000); })]); clearTimeout(tm);
+      return await new Promise((res,rej)=>{ const t=db.transaction('files',mode), s=t.objectStore('files'); const q=fn(s); tm=setTimeout(()=>rej(new Error('IndexedDB timed out')),15000);
+        t.oncomplete=()=>{ clearTimeout(tm); this.lastErr=''; res(q&&q.result); }; t.onerror=()=>{ clearTimeout(tm); rej(t.error); }; t.onabort=()=>{ clearTimeout(tm); rej(t.error||new Error('aborted')); }; }); }
+    catch(e){ clearTimeout(tm); this.lastErr=String(e&&(e.name||e.message)||e); if(/did not open/.test(this.lastErr)) this.db=null; return null; } },
+  full(){ return /quota/i.test(this.lastErr); },
   get(k){ return this.tx('readonly',s=>s.get(k)); }, put(k,v){ return this.tx('readwrite',s=>s.put(v,k)); }, del(k){ return this.tx('readwrite',s=>s.delete(k)); }
 };
 
@@ -583,8 +590,19 @@ const OBX=b=>'studio:outbox:'+b;
 function outboxList(brand){ try{ return JSON.parse(localStorage.getItem(OBX(brand))||'[]')||[]; }catch(_){ return []; } }
 function outboxSetList(brand,l){ try{ if(l.length) localStorage.setItem(OBX(brand),JSON.stringify(l)); else localStorage.removeItem(OBX(brand)); }catch(_){}
   try{ document.dispatchEvent(new CustomEvent('studio:outbox',{detail:{brand,n:l.length}})); }catch(_){} }
-async function outboxPut(o){ const id=o.id||o.newId; if(!id||!o.brand) return false; const keep={...o}; delete keep.onProgress;
-  if(!(await idb.put('outbox:'+id,keep))) return false;
+/* 3.45.1 save rebuild: the outbox keeps the BYTES of every photo and cover (read and checked once by StudioCloud.prepareDesign), never
+   Blobs: Safari sends a Blob read back from IndexedDB as an EMPTY file (SAVE_AUDIT.md). Entries kept by older versions (Blobs) are read
+   into bytes when they are sent. Functions and the save's progress line never go in (they can't be stored). */
+function obxClean(o){ const k={...o}; ['onProgress','trace','thumbRemake','_again'].forEach(x=>delete k[x]);
+  if(Array.isArray(k.photos)) k.photos=k.photos.map(p=>{ if(!p) return null; const q={...p}; delete q.remake; return q; }); return k; }
+/* the phone's storage is full: say so once per page, in words, with where to make room (drafts are never removed by Studio) */
+let roomSaid=false;
+function roomWarn(){ if(roomSaid) return; roomSaid=true; try{ localStorage.removeItem('studio:urls'); }catch(_){}
+  planToast('This '+devWord()+' is out of room for Studio. Remove old drafts in Continue editing so saves can wait here safely.'); }
+async function outboxPut(o){ const id=o.id||o.newId; if(!id||!o.brand) return false; const keep=obxClean(o);
+  let ok=await idb.put('outbox:'+id,keep);
+  if(!ok&&idb.full()){ try{ localStorage.removeItem('studio:urls'); }catch(_){} ok=await idb.put('outbox:'+id,keep); if(!ok) roomWarn(); }
+  if(!ok) return false;
   const l=outboxList(o.brand).filter(x=>x.id!==id); l.unshift({id,tool:o.tool,name:o.name,at:Date.now(),update:!!o.id}); outboxSetList(o.brand,l); return true; }
 function outboxDrop(brand,id){ const l=outboxList(brand); if(!l.some(x=>x.id===id)) return; outboxSetList(brand,l.filter(x=>x.id!==id)); idb.del('outbox:'+id); }
 /* 2.66.0: write-ahead. Every team save is put in the outbox BEFORE it is sent and taken out when the team has it, so a save cut off by
@@ -595,31 +613,88 @@ const obxLive=new Set(); let obxBeatT=0;
 const obxFresh=x=>!!x&&!!x.beat&&Date.now()-x.beat<15000;
 function obxBeat(brand){ clearInterval(obxBeatT); if(!obxLive.size) return; const tick=()=>{ const l=outboxList(brand); let ch=false; l.forEach(x=>{ if(obxLive.has(x.id)){ x.beat=Date.now(); ch=true; } }); if(ch) try{ localStorage.setItem(OBX(brand),JSON.stringify(l)); }catch(_){} };
   tick(); obxBeatT=setInterval(tick,5000); }
-/* send one team save with write-ahead; a connection failure leaves it in the outbox and throws {queued:true} with words for the Save sheet */
-/* 2.67.0: the last 20 team saves on this device (Settings → Check team saving copies them into its report) */
-function saveLog(x){ try{ const l=JSON.parse(localStorage.getItem('studio:savelog')||'[]'); l.unshift(x); localStorage.setItem('studio:savelog',JSON.stringify(l.slice(0,20))); }catch(_){} }
-async function teamSend(C,args){ const t0=Date.now(), op=args.onProgress; let step='';
-  args={...args,onProgress:x=>{ step=x&&x.step?x.step+(x.n>1?' '+x.i+'/'+x.n:'')+(x.pct!=null?' '+x.pct+'%':''):step; if(op) op(x); }};
-  const log=(res,err)=>saveLog({at:t0,tool:args.tool||'',res,ms:Date.now()-t0,step,err:err?String(err&&err.message||err).slice(0,140):undefined,online:navigator.onLine!==false});
+/* 3.45.1: this device, browser and how Studio runs (Safari tab or Home Screen app), for the save log */
+function devInfo(){ try{ const u=navigator.userAgent||'', ios=/iPhone|iPad|iPod/.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1);
+  const v=(/OS (\d+)[_.](\d+)/.exec(u)||[]).slice(1,3).join('.'), and=/Android (\d+)/.exec(u), sv=(/Version\/([\d.]+)/.exec(u)||[])[1], cv=(/(?:Chrome|CriOS)\/(\d+)/.exec(u)||[])[1];
+  const br=/CriOS|Chrome/.test(u)&&!/Edg/.test(u)?'Chrome '+(cv||''):/FxiOS|Firefox/.test(u)?'Firefox':/Safari/.test(u)?'Safari '+(sv||''):'browser';
+  return (ios?(/iPad/.test(u)?'iPad':'iPhone')+' iOS '+(v||'?'):and?'Android '+and[1]:/Mac/.test(u)?'Mac':/Windows/.test(u)?'Windows':'Other')+' · '+br.trim()+' · '+(standalone()?'Home Screen app':'browser tab'); }catch(_){ return '?'; } }
+/* 2.67.0: the last team saves on this device (Settings → Check team saving shows them and copies them into its report). 3.45.1: 30 kept,
+   each with the device, every file (size, type, how it was read, tries, time, answer) and the error as it really was (raw) */
+function saveLog(x){ try{ const l=JSON.parse(localStorage.getItem('studio:savelog')||'[]'); l.unshift({dev:devInfo(),...x}); localStorage.setItem('studio:savelog',JSON.stringify(l.slice(0,30))); }catch(_){} }
+const errRaw=e=>{ if(!e) return undefined; const c=e.cause||e; return String(e.raw||c.raw||(c.plain?'':(c.message||c))||'').slice(0,200)||undefined; };
+/* 3.45.1: Studio asks the browser once to keep its storage (drafts, the outbox) safe from "clear old website data" (Safari privacy) */
+let persistAsked=false, persisted=null;
+function keepRoom(){ if(persistAsked) return; persistAsked=true; try{ const S=navigator.storage; if(!S||!S.persist) return; S.persisted().then(p=>{ persisted=p; if(!p) return S.persist().then(r=>{ persisted=r; }); }).catch(()=>{}); }catch(_){} }
+/* 3.45.1: one save per design at a time on this page: a second tap, or the outbox sending the same design, waits for the first */
+const sendLocks=new Map();
+function designLock(key,fn){ if(!key) return Promise.resolve().then(fn); const prev=sendLocks.get(key)||Promise.resolve(); const run=prev.catch(()=>{}).then(fn); sendLocks.set(key,run);
+  const done=()=>{ if(sendLocks.get(key)===run) sendLocks.delete(key); }; run.then(done,done); return run; }
+/* the words when a save is kept on this device to finish later */
+function keptWords(err){ const d=devWord(), c=err&&err.code;
+  if(c==='signin') return 'Saved on this '+d+'. Sign in to the team again and it finishes saving.';
+  if(c==='busy') return 'Saved on this '+d+'. The team storage is busy; it goes to the team by itself in a moment.';
+  return 'Saved on this '+d+'. It goes to the team by itself when you’re back online.'; }
+/* any error of a team save as plain words for the Save sheet (the technical text only goes to the save log) */
+function saveText(err){ if(!err) return 'Couldn’t save. Try again.'; const m=String(err.message||'');
+  if(err.plain||err.queued) return m;
+  if(err.offline||err instanceof TypeError||/failed to fetch|network|load failed|timed? ?out/i.test(m)) return 'No connection. Check your internet and try again.';
+  if(!m||/^[A-Z][\w ]{2,30}: |error|exception|undefined|null|\bjwt\b|row-level|violates|duplicate key|PGRST|[{}[\]<>]/i.test(m)) return 'Couldn’t save. Try again.';
+  return m; }
+/* send one team save. 3.45.1 (save rebuild): one shared way for every tool: the bytes are read and checked first, the save is kept
+   on this device before it is sent (write-ahead), sent (files, then a check that they arrived, then the design), and logged.
+   A connection that drops, a busy team storage or a sign-in that ran out keep it here and throw {queued:true} with words for the
+   Save sheet; a sign-in that ran out asks for the team password once and then finishes the same save. */
+function teamSend(C,args){ return designLock(args.id||args.newId,()=>teamSendNow(C,args)); }
+async function teamSendNow(C,args){ const t0=Date.now(), op=args.onProgress, trace=[]; let step='';
+  args={...args,trace,onProgress:x=>{ step=x&&x.step?x.step+(x.n>1?' '+x.i+'/'+x.n:'')+(x.retry?' try '+x.retry:'')+(x.pct!=null?' '+Math.round(x.pct*100)+'%':''):step; if(op) op(x); }};
+  keepRoom();
+  const log=(res,err)=>saveLog({at:t0,tool:args.tool||'',job:args.id?'update':'new',res,ms:Date.now()-t0,step,err:err?saveText(err).slice(0,160):undefined,code:err&&(err.code||(err.cause&&err.cause.code))||undefined,raw:errRaw(err),files:trace.slice(0,12),online:navigator.onLine!==false,persist:persisted==null?undefined:persisted});
   try{ const out=await teamSend1(C,args); log(args.id?'updated':'saved'); return out; }
-  catch(e){ log(e&&e.queued?'kept on device':'failed',e&&e.queued?e.cause:e); throw e; } }
+  catch(e){
+    if(e&&e.queued&&e.signin&&!args._again){ log('kept on device (sign-in ran out)',e.cause);
+      let ok=false; try{ ok=await ensureMember('Your team sign-in ran out on this '+devWord()+'. Sign in to finish saving.'); }catch(_){}
+      if(!ok) obxNeedSignIn(args.brand,true);   // "Not now": Home says Sign in until it is sent
+      if(ok){ trace.length=0; const t1=Date.now(); try{ const out=await teamSend1(C,{...args,_again:true,force:true}); saveLog({at:t1,tool:args.tool||'',job:'after sign-in',res:args.id?'updated':'saved',ms:Date.now()-t1,files:trace.slice(0,12),online:true}); return out; }
+        catch(e2){ saveLog({at:t1,tool:args.tool||'',job:'after sign-in',res:e2&&e2.queued?'kept on device':'failed',ms:Date.now()-t1,err:saveText(e2).slice(0,160),code:e2&&(e2.code||(e2.cause&&e2.cause.code))||undefined,raw:errRaw(e2),files:trace.slice(0,12)}); throw e2; } }
+      throw e; }
+    log(e&&e.queued?'kept on device':'failed',e&&e.queued?e.cause:e); throw e; } }
 async function teamSend1(C,args){ const id=args.id||args.newId, brand=args.brand; let ahead=false;
+  /* 3.45.1: the bytes first: a picture that can't be read stops here, before anything is kept or sent (the design stays in the editor) */
+  if(C.prepareDesign) args=await C.prepareDesign(args);
   if(id){ ahead=!!(await outboxPut(args)); if(ahead){ obxLive.add(id); obxBeat(brand); } }
   try{ const out=await C.saveDesign(args); outboxDrop(brand,id); if(out&&out!==id) outboxDrop(brand,out); return out; }
-  catch(err){ if(err&&err.offline&&(ahead||await outboxPut(args))){ const e=new Error('No connection right now. It is kept on this '+devWord()+' and goes to the team by itself when the connection is back.'); e.queued=true; e.cause=err; throw e; }
+  catch(err){ if(err&&(err.offline||err.later)&&(ahead||await outboxPut(args))){ const e=new Error(keptWords(err)); e.queued=true; e.cause=err; e.signin=err.code==='signin'; e.code='kept'; throw e; }
     if(ahead) outboxDrop(brand,id); throw err; }
   finally{ if(id){ obxLive.delete(id); const l=outboxList(brand), r=l.find(x=>x.id===id); if(r&&r.beat){ delete r.beat; outboxSetList(brand,l); } obxBeat(brand); } } }
 let obxBusy=null;
-/* send what is waiting; resolves to the number sent. A connection error stops the run (the rest waits); any other error is kept on the row. */
+/* 3.45.1: saves kept here because the team sign-in ran out: Home and the Save sheet ask to sign in (studio:outbox:signin:<brand>) */
+const OBX_SIGN=b=>'studio:outbox:signin:'+b;
+function obxNeedSignIn(brand,on){ try{ const was=!!localStorage.getItem(OBX_SIGN(brand)); if(on) localStorage.setItem(OBX_SIGN(brand),'1'); else localStorage.removeItem(OBX_SIGN(brand));
+  if(was!==!!on) document.dispatchEvent(new CustomEvent('studio:outbox',{detail:{brand,n:outboxList(brand).length}})); }catch(_){} }   // Home repaints its bar
+const obxSignInWanted=brand=>{ try{ return !!localStorage.getItem(OBX_SIGN(brand))&&outboxList(brand).length>0; }catch(_){ return false; } };
+/* send what is waiting; resolves to the number sent. A connection error stops the run (the rest waits); any other error is kept on the row.
+   3.45.1: each one through the same one-at-a-time lock as a save from the editor, sent as it was kept (force: the last save wins; the
+   version it replaces stays in Versions), and logged like any save. */
 function outboxFlush(brand,o){ if(obxBusy) return obxBusy; if(!outboxWaiting(brand).length||navigator.onLine===false) return Promise.resolve(0);
   return obxBusy=(async()=>{ let sent=0;
-    try{ const C=await cloud(); if(!(await C.session())||!(await (C.checkMember||C.isMember)())) return 0;
+    try{ const C=await cloud(); if(!(await C.session())||!(await (C.checkMember||C.isMember)())){ obxNeedSignIn(brand,true); return 0; }
+      obxNeedSignIn(brand,false);
       const todo=outboxList(brand).filter(m=>!obxLive.has(m.id)&&!obxFresh(m)); let k=0;   // not being sent by this page, or by another one right now
       for(const m of todo){ k++;
-        const x=await idb.get('outbox:'+m.id); if(!x){ outboxDrop(brand,m.id); continue; }
-        if(o&&o.onItem) try{ o.onItem(k,todo.length,m.name||'Your design'); }catch(_){}   // 2.86.0: "Sending 2 of 3"
-        try{ await C.saveDesign({...x,onProgress:o&&o.onProgress}); outboxDrop(brand,m.id); sent++; if(!(o&&o.quiet)) ((o&&o.toast)||planToast)('“'+(m.name||'Your design')+'” is now saved to the team.'); }
-        catch(e){ if(e&&e.offline) break; const l=outboxList(brand); const r=l.find(y=>y.id===m.id); if(r){ r.err=String(e&&e.message||e).slice(0,160); r.tries=(r.tries||0)+1; outboxSetList(brand,l); } } } }
+        const r=await designLock(m.id,async()=>{
+          const x=await idb.get('outbox:'+m.id); if(!x){ if(!idb.lastErr) outboxDrop(brand,m.id); return 'gone'; }   // a store that could not be read is not "gone"
+          if(o&&o.onItem) try{ o.onItem(k,todo.length,m.name||'Your design'); }catch(_){}   // 2.86.0: "Sending 2 of 3"
+          const t0=Date.now(), trace=[]; obxLive.add(m.id); obxBeat(brand);
+          try{ await C.saveDesign({...x,force:true,trace,onProgress:o&&o.onProgress}); outboxDrop(brand,m.id);
+            saveLog({at:t0,tool:x.tool||m.tool||'',job:'from the outbox',res:x.id?'updated':'saved',ms:Date.now()-t0,files:trace.slice(0,12),online:true}); return 'sent'; }
+          catch(e){ saveLog({at:t0,tool:x.tool||m.tool||'',job:'from the outbox',res:'not sent',ms:Date.now()-t0,err:saveText(e).slice(0,160),code:e&&e.code||undefined,raw:errRaw(e),files:trace.slice(0,12),online:navigator.onLine!==false});
+            if(e&&e.code==='signin'){ obxNeedSignIn(brand,true); return 'stop'; }
+            if(e&&e.offline) return 'stop';
+            const l=outboxList(brand); const row=l.find(y=>y.id===m.id); if(row){ row.err=saveText(e).slice(0,160); row.tries=(row.tries||0)+1; outboxSetList(brand,l); }
+            return e&&e.later?'stop':'failed'; }
+          finally{ obxLive.delete(m.id); obxBeat(brand); } });
+        if(r==='sent'){ sent++; if(!(o&&o.quiet)) ((o&&o.toast)||planToast)('“'+(m.name||'Your design')+'” is now saved to the team.'); }
+        else if(r==='stop') break; } }
     catch(_){}
     finally{ obxBusy=null; } if(sent&&o&&o.onSent) try{ o.onSent(sent); }catch(_){} return sent; })(); }
 /* every page calls this once with its brand: sends what is waiting a moment after start, when the connection comes back, and when the app comes back to the front */
@@ -627,7 +702,8 @@ const outboxWaiting=brand=>outboxList(brand).filter(x=>!obxLive.has(x.id)&&!obxF
 function outboxAuto(brand,o){ if(!brand) return; let again=0;
   const go=()=>{ clearTimeout(again); if(document.hidden) return; if(outboxWaiting(brand).length) outboxFlush(brand,o);
     else if(outboxList(brand).some(x=>!obxLive.has(x.id)&&obxFresh(x))) again=setTimeout(go,16000); };   // another page was sending it a moment ago: look again once its beat is old
-  setTimeout(go,2500); window.addEventListener('online',()=>setTimeout(go,800)); document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') setTimeout(go,1200); }); }
+  setTimeout(go,2500); window.addEventListener('online',()=>setTimeout(go,800)); document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') setTimeout(go,1200); });
+  document.addEventListener('studio:signedin',()=>setTimeout(go,600)); }   // 3.45.1: signed in again: what waited for it goes now
 function planToast(msg){ let t=document.getElementById('planToast'); if(!t){ t=document.createElement('div'); t.id='planToast'; t.className='toast'; t.setAttribute('role','status'); document.body.appendChild(t); }
   t.textContent=msg; t.classList.add('show'); clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('show'),2600); }
 async function planDesign(o){ o=o||{};
@@ -668,7 +744,9 @@ async function ideaBack(designId,C,toast){ postBack(designId,C,toast); const id=
 async function ensureMember(reason){
   const C=await cloud();
   /* 2.59.0: a check that could not reach the team (slow or no signal) says so; it used to read as "not signed in" and asked for the password */
-  if(await C.session()){ if(await (C.checkMember||C.isMember)()) return true; }
+  if(await C.session()){ let m=false; try{ m=await (C.checkMember||C.isMember)(); }
+    catch(e){ if(!/jwt|expired|claim|signature|unauthori[sz]ed|not authenticated/i.test(String(e&&e.message||''))) throw e; }   // 3.45.1: a sign-in the cloud refuses asks again
+    if(m) return true; }
   /* one shared team login: only the team password is asked, once per phone; it then stays signed in */
   return new Promise(resolve=>{
     const d=dialog(`<form method="dialog" class="dlg-body" action="#">
@@ -676,7 +754,7 @@ async function ensureMember(reason){
       <input type="email" name="username" autocomplete="username" value="${esc(C.teamEmail||'')}" hidden readonly>
       <div class="field"><label class="lbl" for="siPass">Team password</label>
         <div class="inline"><input type="password" id="siPass" name="password" autocomplete="current-password" required><button type="button" class="mini" id="siShow" aria-pressed="false">Show</button></div></div>
-      <span class="small">You stay signed in on this ${devWord()}. Tip: add Studio to your home screen so it never forgets.</span>
+      <span class="small">${esc(signInNote())}</span>
       <div class="status" id="siStatus" role="status"></div>
       <div class="dlg-actions"><button type="button" class="mini" id="siCancel">Not now</button><button type="submit" class="btn" id="siGo">Sign in</button></div>
     </form>`);
@@ -687,21 +765,40 @@ async function ensureMember(reason){
     d.querySelector('form').addEventListener('submit',async e=>{
       e.preventDefault(); $('siGo').disabled=true; $('siStatus').textContent='Checking…';
       try{ await C.signInTeam($('siPass').value);
-        if(await C.isMember()){ d.close(); resolve(true); } else { $('siStatus').textContent='This login is not on the team list.'; await C.signOut(); }
-      }catch(err){ $('siStatus').textContent=err.message; }
+        if(await C.isMember()){ d.close(); resolve(true); try{ document.dispatchEvent(new CustomEvent('studio:signedin')); }catch(_){} }   // 3.45.1: saves that waited for the sign-in go now
+        else { $('siStatus').textContent='This login is not on the team list.'; await C.signOut(); }
+      }catch(err){ $('siStatus').textContent=saveText(err); }
       $('siGo').disabled=false;
     });
     setTimeout(()=>$('siPass').focus(),50);
   });
 }
-/* 2.59.0: Safari can run out of picture memory and then never answers toBlob: give up after 20 s (null = "could not make it") */
+/* 3.45.1 (C15): a Home Screen app keeps its own sign-in, apart from Safari: the sign-in says which one this is */
+function signInNote(){ const d=devWord(), ios=/iPhone|iPad|iPod/.test(navigator.userAgent||'')||(/Macintosh/.test(navigator.userAgent||'')&&navigator.maxTouchPoints>1);
+  if(standalone()) return 'Studio on your Home Screen keeps its own sign-in, apart from the browser. Sign in here once and it stays signed in.';
+  if(ios) return 'You stay signed in in Safari on this '+d+'. Studio on your Home Screen signs in on its own, once.';
+  return 'You stay signed in on this '+d+'. Tip: add Studio to your home screen so it never forgets.'; }
 /* 2.59.0: one line for how far a team save got ("Sending photo 1 of 2 · 40%"), shared by the tool pages, Create and Video */
 function saveWord(x){ if(!x) return 'Saving to the team…'; const pc=x.pct>0&&x.pct<1?' · '+Math.round(x.pct*100)+'%':'';
+  if(x.retry) return 'The connection dropped. Trying again ('+x.retry+' of 3)…';   // 3.45.1
   if(x.step==='photo') return (x.n>1?'Sending photo '+x.i+' of '+x.n:'Sending the photo')+pc+'…';
-  if(x.step==='cover') return 'Sending the cover'+pc+'…'; if(x.step==='resume') return 'The connection was cut off. Trying again…'; return 'Saving to the team…'; }
+  if(x.step==='cover') return 'Sending the cover'+pc+'…'; if(x.step==='check') return 'Checking it arrived…'; if(x.step==='resume') return 'The connection was cut off. Trying again…'; return 'Saving to the team…'; }
 const newDesignId=()=>(crypto.randomUUID?crypto.randomUUID():'x'+Date.now().toString(36)+Math.random().toString(36).slice(2));
-async function canvasBlob(c,type,q){ return await new Promise(r=>{ let done=false; const t=setTimeout(()=>{ if(!done){ done=true; r(null); } },20000);
-  try{ c.toBlob(b=>{ if(!done){ done=true; clearTimeout(t); r(b); } },type,q); }catch(_){ done=true; clearTimeout(t); r(null); } }); }
+/* 2.59.0: Safari can run out of picture memory and then never answers toBlob: give up after 20 s (null = "could not make it").
+   3.45.1: toBlob that gives nothing (or an empty file) is tried once more the other way (toDataURL); still nothing = null */
+async function canvasBlob(c,type,q){ let b=await new Promise(r=>{ let done=false; const t=setTimeout(()=>{ if(!done){ done=true; r(null); } },20000);
+    try{ c.toBlob(b=>{ if(!done){ done=true; clearTimeout(t); r(b); } },type,q); }catch(_){ done=true; clearTimeout(t); r(null); } });
+  if(b&&b.size>0) return b;
+  try{ const u=c.toDataURL(type,q), i=u.indexOf(','); if(i>0&&u.length>i+64){ const t=(/^data:([^;,]+)/.exec(u)||[])[1]||type, bin=atob(u.slice(i+1)), a=new Uint8Array(bin.length); for(let k=0;k<bin.length;k++) a[k]=bin.charCodeAt(k); b=new Blob([a],{type:t}); } }catch(_){ b=null; }
+  return b&&b.size>0?b:null; }
+/* 3.45.1 (two people, one design): someone else saved the design after it was opened here. Resolves 'force' (Update anyway: the other
+   one stays in Versions), 'copy' (Save as a copy: both stay) or 'cancel'. */
+function conflictAsk(o){ o=o||{}; return new Promise(res=>{ const who=String(o.who||'').trim(), ago=o.at?agoWords(o.at):'';
+  const d=dialog(`<div class="dlg-body"><h3>Someone else saved it</h3><p class="small" dir="auto">${esc('“'+(o.name||'This design')+'” was saved'+(who?' by '+who:' by someone else')+(ago?' '+ago:'')+', after you opened it. Update anyway replaces their version (theirs stays in Versions). Save as a copy keeps both.')}</p>
+    <div class="dlg-actions"><button type="button" class="mini" data-c="cancel">Cancel</button><button type="button" class="mini" data-c="copy">Save as a copy</button><button type="button" class="btn" data-c="force">Update anyway</button></div></div>`);
+  let done=false; const end=v=>{ if(done) return; done=true; try{ d.close(); }catch(_){} res(v); };
+  d.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>end(b.dataset.c)); d.addEventListener('cancel',()=>end('cancel')); d.addEventListener('close',()=>end('cancel')); }); }
+function agoWords(at){ const m=Math.round((Date.now()-Date.parse(at))/60000); if(!(m>=0)) return ''; if(m<1) return 'just now'; if(m<60) return m+' min ago'; const h=Math.round(m/60); if(h<24) return h+(h===1?' hour':' hours')+' ago'; const dd=Math.round(h/24); return dd+(dd===1?' day':' days')+' ago'; }
 
 /* ---------- brands ---------- */
 function registerBrand(b){ BRANDS[b.id]=b; }
@@ -1870,7 +1967,7 @@ async function tool(cfg){
 
   /* ---- drafts: every unfinished story is kept on this phone (photos included), as a list per tool ----
      This page writes to one draft (draftId). It gets an id on the first change, so "Start fresh" never touches older drafts. */
-  const DBASE=draftBase(B.id,cfg.id); let linkMeta=null, designAt=null, draftDropped=false, draftId=null, draftPfx=null, draftTimer=0, draftNext=null, draftSeq=0, dirty=false, capWarned=false;   // draftNext: the snapshot waiting to be written
+  const DBASE=draftBase(B.id,cfg.id); let linkMeta=null, designAt=null, designSig=null, draftDropped=false, draftId=null, draftPfx=null, draftTimer=0, draftNext=null, draftSeq=0, dirty=false, capWarned=false;   // draftNext: the snapshot waiting to be written
   const DKEY=()=>DBASE+':'+draftId;
   const RENDER=new URLSearchParams(location.search).get('render')==='1';   // a hidden frame taking pictures (assets/render.js): it never writes a draft
   function saveDraft(s){
@@ -1919,9 +2016,11 @@ async function tool(cfg){
   /* the photo as a file: the original when we still have it at full size, otherwise a high-quality JPEG */
   async function photoBlob(p){
     if(p.file&&!(p.img instanceof HTMLCanvasElement)&&/^image\/(jpeg|png|webp)$/.test(p.file.type)) return p.file;
-    const c=document.createElement('canvas'); c.width=p.img.width; c.height=p.img.height; c.getContext('2d').drawImage(p.img,0,0);
-    const b=p.cutout?await canvasBlob(c,'image/png'):await canvasBlob(c,'image/jpeg',.95); c.width=c.height=0; return b;   // a cut-out keeps its see-through ground (PNG)
+    return imgBlob(p);
   }
+  /* the photo drawn again from the picture on screen (3.45.1: also the way back when the kept file can't be read, e.g. after a reload on iPhone) */
+  async function imgBlob(p){ const c=document.createElement('canvas'); c.width=p.img.width; c.height=p.img.height; c.getContext('2d').drawImage(p.img,0,0);
+    const b=p.cutout?await canvasBlob(c,'image/png'):await canvasBlob(c,'image/jpeg',.95); c.width=c.height=0; return b; }   // a cut-out keeps its see-through ground (PNG)
 
   /* ---- saved designs (shared with the team) ---- */
   const RENDER_FRAME=new URLSearchParams(location.search).get('render')==='1';
@@ -1936,9 +2035,9 @@ async function tool(cfg){
     await Promise.race([Promise.all(S.photos.map(p=>p&&p.img&&typeof p.img.decode==='function'?p.img.decode().catch(()=>{}):null)),new Promise(r=>setTimeout(r,4000))]);   // 2.59.0: Safari's decode() can stay silent
     await saveFonts();
   }
-  async function thumbBlob(){
-    await thumbReady();
-    const k=360/W, c=document.createElement('canvas'); c.width=360; c.height=Math.round(H*k); const ctx=c.getContext('2d'); const sel=S.sel; S.sel=null;
+  async function thumbBlob(tw){
+    await thumbReady(); tw=tw||360;
+    const k=tw/W, c=document.createElement('canvas'); c.width=tw; c.height=Math.round(H*k); const ctx=c.getContext('2d'); const sel=S.sel; S.sel=null;
     ctx.fillStyle='#000'; ctx.fillRect(0,0,c.width,c.height); try{ withPage(0,()=>draw(ctx,true,k,true)); } finally { S.sel=sel; } return canvasBlob(c,'image/jpeg',.85);
   }
   /* ---- saving to the team: one function used by the Save sheet, "Only save to the team" and the leave prompt ---- */
@@ -1975,22 +2074,28 @@ async function tool(cfg){
        a template again always made a new design. Now only "Keep the photos" switched off (or updating an opened template) makes a template. */
     const photosNow=hasPhotosNow(), keep=(o.keep!=null?o.keep:(design?design.kind!=='template'||asNew:true))&&photosNow, r=recipe();
     const kindOut=(photosNow&&o.keep===false)||(!asNew&&isTpl())?'template':'design';
-    const photos=keep?await Promise.all(S.photos.map(async(p,i)=>{ if(!photoUsed(i)||!p.img||p.sample) return null; if(p.path&&!p.changed&&sameRow) return {path:p.path}; return {blob:await photoBlob(p)}; })):[];
+    const photos=keep?await Promise.all(S.photos.map(async(p,i)=>{ if(!photoUsed(i)||!p.img||p.sample) return null; if(p.path&&!p.changed&&sameRow) return {path:p.path}; return {blob:await photoBlob(p),remake:()=>imgBlob(p)}; })):[];   // remake: 3.45.1
     const cols=o.collections||(design?design.collections:[])||[];
     const thumb=await thumbBlob();
     /* 2.61.0: a new design keeps the id of a try that did not finish, so tapping Save again updates that row instead of making a copy */
     if(!target&&!retryNew) retryNew=newDesignId();
-    const args={id:target,newId:target?undefined:retryNew,brand:B.id,tool:cfg.id,name,kind:kindOut,recipe:campaignStamp(cfg.id,r),photos,thumb,collections:cols,author:whoNow(),format:cfg.id==='highlight'?'cover':fmtFromSize(W,H),onProgress:x=>{ if(o.onProgress) o.onProgress(x); }};
+    /* 3.45.1: baseSig = the design's content when it was opened here: the save stops if someone else saved it since (asked below) */
+    const args={id:target,newId:target?undefined:retryNew,brand:B.id,tool:cfg.id,name,kind:kindOut,recipe:campaignStamp(cfg.id,r),photos,thumb,thumbRemake:()=>thumbBlob(240),collections:cols,author:whoNow(),format:cfg.id==='highlight'?'cover':fmtFromSize(W,H),baseSig:sameRow&&designSig||undefined,force:!!o.force,onProgress:x=>{ if(o.onProgress) o.onProgress(x); }};
     let id; try{ id=await teamSend(C,args); }   // 2.62.0 outbox, 2.66.0 write-ahead
-    catch(err){ if(err&&err.queued){ markSaved(); queuedId=args.id||args.newId; } throw err; }
+    catch(err){ if(err&&err.queued){ markSaved(); queuedId=args.id||args.newId; designSig=null; }   // kept: its content is not known here until it is sent
+      if(err&&err.code==='conflict'){ const pick=await conflictAsk({name:design&&design.name||name,who:err.who,at:err.at});
+        if(pick==='force') return teamSave1({...o,force:true}); if(pick==='copy') return teamSave1({...o,force:false,asNew:true,keep:o.keep,name:name+' (copy)'}); throw new Error('Not saved.'); }
+      throw err; }
     retryNew=null;
-    let fresh=await C.getDesign(id); (fresh.recipe.photoPaths||[]).forEach((p,i)=>{ if(p&&S.photos[i]){ S.photos[i].path=p; S.photos[i].changed=false; } });
+    /* the saved design read back (its photo paths, collections, content); a read that fails does not make the save fail: it IS saved */
+    let fresh; try{ fresh=await C.getDesign(id); }catch(_){ fresh={id,name,recipe:{photoPaths:[]},collectionNames:cols,updated_at:null,sig:null}; }
+    (fresh.recipe.photoPaths||[]).forEach((p,i)=>{ if(p&&S.photos[i]){ S.photos[i].path=p; S.photos[i].changed=false; } });
     /* the collections are checked on the saved design itself: any that did not go in are tried once more */
     const lacks=()=>{ const have=new Set((fresh.collectionNames||[]).map(n=>String(n).trim())); return cols.map(n=>String(n).trim()).filter(n=>n&&!have.has(n)); };
     let colMiss=lacks();
     if(colMiss.length){ try{ await C.setDesignCollections(B.id,id,cols); fresh=await C.getDesign(id); colMiss=lacks(); }catch(_){} }
     design={id,name,kind:kindOut,collections:colMiss.length?(fresh.collectionNames||[]):cols}; altMode=null; designLost=false; store(LAST_COLS,cols); teamCols=null;   // r3-save: the list is asked again (a new collection is now real)
-    designAt=fresh.updated_at||null; showDesignBar(); clearDraft(); markSaved();
+    designAt=fresh.updated_at||null; designSig=fresh.sig||null; showDesignBar(); clearDraft(); markSaved();
     await capSave(C,id,asNew);   // captions (mega)
     ideaBack(id,C);   // 2.43.0: made from an idea
     history.replaceState(null,'',location.pathname+'?design='+id);
@@ -2104,16 +2209,22 @@ async function tool(cfg){
     if(typed){ teamPicked.add(typed); typedCols.add(typed); }
     return {name:$('teamName').value,keep:$('teamKeep').checked,asNew:!!design&&wantsNew(),collections:[...teamPicked]}; }
   function teamLine(t,ok){ const el=$('teamStatus'); el.hidden=!t; el.classList.toggle('ok',ok===true); el.classList.toggle('wait',ok==='wait'); el.innerHTML=t?(ok==='wait'?ICON.clock:ok?ICON.check:'<span class="spin" aria-hidden="true"></span>')+'<span>'+esc(t)+'</span>':''; capDoneSync(); }   // captions (mega)
-  /* a team save that failed: our own messages as they are; a dropped connection in words, never the browser's "Failed to fetch" */
-  const teamErr=err=>{ const m=String(err&&err.message||''); return !m||err instanceof TypeError||/fetch|network|load failed|timed? ?out/i.test(m)?'Not saved to the team: no connection. Check it and try again.':m; };
+  /* a team save that failed: our own messages as they are; a dropped connection in words, never the browser's "Failed to fetch".
+     3.45.1: every other reason in plain words too (saveText), never the technical text (that is in the save log) */
+  const teamErr=err=>{ const t=saveText(err); return /^No connection/.test(t)&&!(err&&err.queued)?'Not saved to the team: no connection. Check it and try again.':t; };
+  /* 3.45.1: after a team save that did not work, one Try again under the message (the same as tapping the main button again) */
+  function teamRetry(on){ let b=document.getElementById('teamRetry'); if(!on){ if(b) b.hidden=true; return; }
+    if(!b){ b=document.createElement('button'); b.type='button'; b.className='btn ghost team-retry'; b.id='teamRetry'; b.textContent='Try again'; $('status').after(b);
+      b.addEventListener('click',()=>{ b.hidden=true; haptic('tick'); const m=$('save'); if(m&&!m.hidden) m.click(); else runTeamSave(true); }); }
+    b.hidden=false; }
   /* true when it saved; on a failure the switch stays on, so the next tap of the button tries the team again (1.41.0) */
   async function runTeamSave(afterPicture){
     if(needCol()){ nudgeCols(); return false; }
-    teamLine('Saving to the team…'); status('');   // an earlier failure's message goes
+    teamLine('Saving to the team…'); status(''); teamRetry(false);   // an earlier failure's message goes
     try{ const r=await teamSave({...teamOpts(),onProgress:x=>teamLine(saveWord(x))}); $('teamNewCol').value=''; $('teamNewRow').hidden=true;
       teamLine('Saved to the team as “'+r.name+'”'+(r.cols.length?' in '+r.cols.map(n=>'“'+n+'”').join(', '):''),true); if(!afterPicture) celebrate(); rvSaved(); return true; }
     catch(err){ if(err&&err.queued){ teamLine(err.message,'wait'); return true; }   // 2.62.0: kept on the phone, sent by itself later
-      teamLine(''); status(teamErr(err)); if(err&&err.partial) syncSaveOpts(); return false; }
+      teamLine(''); status(teamErr(err)); if(err&&err.partial) syncSaveOpts(); else if(!/^Not saved\.$/.test(String(err&&err.message))) teamRetry(true); return false; }
   }
 
   /* captions (mega 4.3, preview flag "team"): a collapsed Caption row in the team part of the Save sheet (caption + hashtags, phrase chips,
@@ -2184,7 +2295,9 @@ async function tool(cfg){
     d.querySelector('#lvLeave').onclick=()=>{ draftNow(); leaving=true; leaveTo(href); };   /* r6-resume: the edits stay in Continue editing and come back when this design is opened */
     d.querySelector('#lvDis').onclick=()=>{ draftDropped=true; clearDraft(); baseJson=curJson(); leaving=true; leaveTo(href); };
     d.querySelector('#lvUpd').onclick=async()=>{ d.querySelectorAll('button').forEach(b=>b.disabled=true); d.querySelector('#lvSt').textContent='Updating…';
-      try{ await teamSave({name:design.name,keepCols:true}); leaving=true; leaveTo(href); }catch(err){ d.querySelector('#lvSt').textContent=teamErr(err); d.querySelectorAll('button').forEach(b=>b.disabled=false); } };
+      try{ await teamSave({name:design.name,keepCols:true}); leaving=true; leaveTo(href); }
+      catch(err){ if(err&&err.queued){ leaving=true; toast(err.message,4000); setTimeout(()=>leaveTo(href),900); return; }   // 3.45.1: kept on this phone, it goes by itself: leaving is safe
+        d.querySelector('#lvSt').textContent=teamErr(err); d.querySelectorAll('button').forEach(b=>b.disabled=false); } };
     return d;
   }
   function leaveDraftPrompt(href){
@@ -2220,7 +2333,7 @@ async function tool(cfg){
     const slots=[];
     if(d.kind!=='template') await Promise.all((r.photoPaths||[]).map(async(p,i)=>{ if(!p) return; try{ const ph=await photoFromBlob(await C.download(p)); ph.path=p; ph.changed=false; slots[i]=ph; }catch(_){ } }));
     await fontsOf(r); applyRecipe(r,slots);
-    design={id:d.id,name:d.name,kind:d.kind,collections:d.collectionNames}; designAt=d.updated_at||null; if(!isTpl()) $('teamOn').checked=true; pickDefaultCols(); showDesignBar();   /* r3-save: an opened design starts on Phone + Team */ status(''); markSaved(); capLoad(d);   // captions (mega)
+    design={id:d.id,name:d.name,kind:d.kind,collections:d.collectionNames}; designAt=d.updated_at||null; designSig=d.sig||null; if(!isTpl()) $('teamOn').checked=true; pickDefaultCols(); showDesignBar();   /* r3-save: an opened design starts on Phone + Team */ status(''); markSaved(); capLoad(d);   // captions (mega)
     if(!ready&&!RENDER_FRAME&&new URLSearchParams(location.search).get('saved')!=='1') await resumeDesign(d);   // r6-resume: unsaved edits from this device come back
     if(d.kind!=='template'&&!RENDER_FRAME) healCover(C,d,thumbBlob);   // a blank cover is redrawn quietly (saved-versions, mega)
     if(ready&&d.kind!=='template'){
@@ -2763,12 +2876,13 @@ async function tool(cfg){
         /* Full size first. Only if a phone truly can't, step down a little (never straight to small), and say so. */
         let blob=null;
         for(const K of [EXPORT_SCALE,1.5,1]){ if(K>used) continue; blob=await renderAt(K); if(blob){ used=K; break; } }
-        if(!blob){ progress(null); status('Your '+(matchMedia('(pointer:coarse)').matches&&isPhone()?'phone':'device')+' could not make the image. Close other apps or tabs and try again.'); return; }
+        if(!blob){ saveLog({at:+stamp,tool:cfg.id,job:'picture',res:'failed',ms:Date.now()-stamp,err:'could not make the image',size:W+'×'+H+' at 1×, 1.5×, 2×'}); progress(null); status('Your '+(matchMedia('(pointer:coarse)').matches&&isPhone()?'phone':'device')+' could not make the image. Close other apps or tabs and try again.'); return; }
         files.push(new File([blob],PG&&withPhotos?base+'-'+z2(pg+1)+'.'+ext:fname(ext,withPhotos?null:'frame',PG?pg+1:0,stamp),{type}));
       }
       if(stopped()) return 'cancelled';
       $('saveCancel').hidden=true;
       progress(1,'Done');
+      saveLog({at:+stamp,tool:cfg.id,job:'picture',res:'made',ms:Date.now()-stamp,size:Math.round(W*used)+'×'+Math.round(H*used),scale:used,kb:Math.round(files.reduce((a,f)=>a+f.size,0)/1024),pages});   // 3.45.1: the export size, for Settings → Save log
       const dev=matchMedia('(pointer:coarse)').matches&&isPhone()?'phone':'device';   // a computer is not a phone (1.13.0)
       const small=used<EXPORT_SCALE?' This '+dev+' was low on memory, so it is a little smaller ('+Math.round(W*used)+'×'+Math.round(H*used)+'). Close other tabs for full size.':'';
       const what=pages>1?files.length+' '+PN.many:(withPhotos?'Your story':'The frame');
@@ -2872,7 +2986,7 @@ async function tool(cfg){
   const rulesLater=ms=>{ clearTimeout(rulesT); rulesT=setTimeout(()=>{ if(!window.StudioRules||StudioRules.enabled()) rulesRun(); },ms); };
   function resetSaveSheet(){ rulesRun(); imgDone=false; { const sp=$('savePlan'); if(sp) sp.querySelector('span').textContent='Add to calendar'; } if($('rvSend')) $('rvSend').hidden=true; delete $('teamOn').dataset.touched; altMode=null; needHint=false;
     $('teamOn').checked=!!design&&!isTpl();   // r3-save: a new design always starts on My phone; one opened from Saved starts on Phone + Team (so an edit is never only a picture)
-    pickDefaultCols(); $('teamNewRow').hidden=true; $('saveOpts').hidden=false; $('teamOnly').dataset.off=''; if(PG) $('saveThis').hidden=false; $('save').hidden=false; $('result').hidden=true; done(null); progress(null); teamLine(''); syncSaveOpts(); syncQueue(); }
+    pickDefaultCols(); $('teamNewRow').hidden=true; $('saveOpts').hidden=false; $('teamOnly').dataset.off=''; if(PG) $('saveThis').hidden=false; $('save').hidden=false; $('result').hidden=true; done(null); progress(null); teamLine(''); teamRetry(false); syncSaveOpts(); syncQueue(); }
   async function doSave(only){
     hideReady();
     const miss=only!=null?(missingPhotos().includes(only+1)?[only+1]:[]):missingPhotos();
@@ -3126,11 +3240,13 @@ async function home(){
   /* 2.63.0: Home's "N designs waiting to go to the team" bar (placeholder #obxBar in index.html): Send now, and a sheet with each one */
   let obxSending=false;
   function obxPaint(){ const bar=$('obxBar'); if(!bar) return; const l=outboxWaiting(B.id); bar.hidden=!l.length; if(!l.length) return;
-    const n=l.length, bad=l.some(x=>x.err);
+    const n=l.length, bad=l.some(x=>x.err), sign=obxSignInWanted(B.id);   // 3.45.1: kept because the team sign-in ran out
     $('obxTitle').textContent=(n===1?'1 design':n+' designs')+' not sent yet';
-    if(!obxSending) $('obxSub').textContent=bad?'The team has not taken '+(n===1?'it':'one')+'. Tap to see why.':navigator.onLine===false?(n===1?'It goes':'They go')+' to the team when the connection is back.':(n===1?'It goes':'They go')+' to the team by '+(n===1?'itself':'themselves')+', or tap Send now.';
-    $('obxGo').disabled=obxSending; $('obxGo').textContent=obxSending?'Sending…':'Send now'; }
-  async function obxSend(){ if(obxSending) return; obxSending=true; obxPaint(); $('obxSub').textContent='Sending…';
+    if(!obxSending) $('obxSub').textContent=sign?'The team sign-in ran out on this '+devWord()+'. Sign in and '+(n===1?'it goes':'they go')+' to the team.':bad?'The team has not taken '+(n===1?'it':'one')+'. Tap to see why.':navigator.onLine===false?(n===1?'It goes':'They go')+' to the team when the connection is back.':(n===1?'It goes':'They go')+' to the team by '+(n===1?'itself':'themselves')+', or tap Send now.';
+    $('obxGo').disabled=obxSending; $('obxGo').textContent=obxSending?'Sending…':sign?'Sign in':'Send now'; }
+  async function obxSend(){ if(obxSending) return;
+    if(obxSignInWanted(B.id)){ let ok=false; try{ ok=await ensureMember('Sign in to the team to send what is waiting on this '+devWord()+'.'); }catch(_){} if(!ok) return; obxNeedSignIn(B.id,false); }
+    obxSending=true; obxPaint(); $('obxSub').textContent='Sending…';
     let pre='';   // 2.86.0: which one is going, when there are several
     const n=await outboxFlush(B.id,{onItem:(k,t,name)=>{ pre=t>1?'Sending '+k+' of '+t+': “'+name+'”':'Sending “'+name+'”'; $('obxSub').textContent=pre+'…'; },onProgress:x=>{ const w=saveWord(x); $('obxSub').textContent=pre?pre+' · '+w.replace(/^Sending (the )?/,'').replace(/^Saving to the team…$/,'saving…'):w; },onSent:()=>loadSaved(true)});
     obxSending=false; obxPaint(); const left=outboxList(B.id).length;
@@ -3749,7 +3865,7 @@ async function home(){
   /* ---------- first-run welcome (assets/welcome.js): three short swipes (the main tools, pins and search, saving). Once per device,
      only on a device that never used Studio; Settings → Welcome tour (or ?welcome=1) shows it again. ---------- */
   const WKEY='studio:welcome';
-  function openSaveCheck(){ return lazy('savecheck',{css:1,global:'StudioSaveCheck'}).then(S=>S.open({brand:B.id,cloud,dialog,esc,devWord,version:VERSION,waiting:()=>outboxWaiting(B.id)}),e=>hubToast('Could not open the check: '+(e&&e.message||e))); }   /* 2.67.0 */
+  function openSaveCheck(){ return lazy('savecheck',{css:1,global:'StudioSaveCheck'}).then(S=>S.open({brand:B.id,cloud,dialog,esc,devWord,version:VERSION,idb,waiting:()=>outboxWaiting(B.id)}),e=>hubToast('Could not open the check: '+(e&&e.message||e))); }   /* 2.67.0 */
   function openWelcome(){ return lazy('welcome',{css:1}).then(openWelcome2,()=>null); }   /* 2.26.0 faststart: loaded when the tour is first shown */
   function openWelcome2(){ if(!window.StudioWelcome) return Promise.resolve(null);
     const tools=quickTools().slice(0,3).map(([id,t])=>({id,title:t.title,blurb:t.quick,thumb:`${ROOT}assets/thumbs/${B.id}/${id}.jpg`}));
@@ -3787,7 +3903,7 @@ async function home(){
       ${standalone()?'':row('install',ICON.install,'Install Studio','Open it from your home screen like an app')}</div>
       <h4 class="set-gl">Help and more</h4><div class="act-list set-list">
       ${row('welcome',ICON.play,'Welcome tour','The quick intro: tools, pins, search and saving')}
-      ${row('savecheck',ICON.cloudok,'Check team saving','Test the sign-in and a tiny upload; copy a report')}   <!-- 2.67.0 -->
+      ${row('savecheck',ICON.cloudok,'Check team saving','Test the sign-in and a tiny upload; see the save log; copy a report')}   <!-- 2.67.0 -->
       ${row('new',ICON.sparkle,'What’s new','Every update, newest first',store('studio:seenVersion')!==VERSION?'<b class="set-new">New</b>':'')}   <!-- 2.99.0: New until it is opened (like the hub dot) -->
       ${row('previews',ICON.flag,'Previews','New features waiting for the owner’s OK',flags.list().filter(f=>f.on).length?flags.list().filter(f=>f.on).length+' on':'Off')}
       ${row('lab',ICON.lab,'Experimental','New things being tested (passcode)')}</div>
@@ -3858,7 +3974,7 @@ async function home(){
     flags.list().forEach(f=>a.push({kind:'action',id:'act:flag-'+f.id,title:(f.on?'Turn off preview: ':'Try preview: ')+f.label,sub:f.sub,keys:'preview try beta new feature '+f.label+' '+f.sub,icon:ICON.sparkle,run:()=>{ flags.set(f.id,!f.on); location.reload(); }}));
     if(flags.on('team')) a.push({kind:'action',id:'act:phrasebook',title:'Phrasebook',sub:'Approved lines, suggest a new one',keys:'phrasebook phrases words lines suggest approve arabic wording',icon:ICON.text||ICON.sparkle,run:pbOpen});
     a.push({kind:'action',id:'act:remind',title:remindOn()?'Turn off post reminders':'Turn on post reminders',sub:'A badge and a note before today’s planned posts',keys:'remind reminders reminder notification notify badge planned posts calendar alert',icon:ICON.bell,run:()=>{ remindSet(!remindOn()).then(()=>hubToast(remindOn()?'Post reminders are on':'Post reminders are off')); }});   /* 2.11.0 */
-    a.push({kind:'action',id:'act:savecheck',title:'Check team saving',sub:'Test the sign-in and a tiny upload; copy a report',keys:'check test team saving save upload cloud not saving stuck loading problem report debug iphone',icon:ICON.cloudok,run:()=>openSaveCheck()});   /* 2.67.0 */
+    a.push({kind:'action',id:'act:savecheck',title:'Check team saving',sub:'Test the sign-in and a tiny upload; copy a report',keys:'check test team saving save upload cloud not saving stuck loading problem report debug iphone save log no content provided',icon:ICON.cloudok,run:()=>openSaveCheck()});   /* 2.67.0 */
     a.push({kind:'action',id:'act:all-tools',title:'All tools',sub:'Pin or unpin tools on your home screen',keys:'pin unpin star favourite favorite library tools home',icon:ICON.grid,run:openLibrary});
     a.push({kind:'action',id:'act:brand-kit',title:'Brand kit',sub:'Logo, colours, fonts and approved words',keys:'brand kit colours colors hex fonts logo words phrases approved assets looks palette',icon:ICON.paint,run:bkOpen});   /* brandpage */
     a.push({kind:'action',id:'act:team-assets',title:'Team assets',sub:'Logos and cut-outs shared with the team',keys:'team assets logo asset library cut out cutout remove background partner shared add picture',icon:ICON.photo,run:taOpen});   /* r3-assets */
@@ -4428,7 +4544,7 @@ async function home(){
 }
 
 /* helpers shared with the experimental area (lab/) so it reuses the same photo loading, fonts and dialogs */
-const lab={teamRef,saveWord,teamSend,outboxWaiting,outboxPut,outboxDrop,outboxList,outboxFlush,outboxAuto,newDesignId,goBack,leaveTo,coverFlat,healCover,sameNameCheck,ROOT,assetPrevUrl,recentColours,addRecentColour,loadFile,isPhotoFile,isHeic,dialog,store,idb,esc,canvasBlob,stepDown,MORE_FONTS,ensureFont,brandFonts,brandAssets,brandTextFills,listedAssets,assetUrl,SHAPES,
+const lab={teamRef,saveWord,teamSend,saveText,conflictAsk,devInfo,saveLog,designLock,obxSignInWanted,outboxWaiting,outboxPut,outboxDrop,outboxList,outboxFlush,outboxAuto,newDesignId,goBack,leaveTo,coverFlat,healCover,sameNameCheck,ROOT,assetPrevUrl,recentColours,addRecentColour,loadFile,isPhotoFile,isHeic,dialog,store,idb,esc,canvasBlob,stepDown,MORE_FONTS,ensureFont,brandFonts,brandAssets,brandTextFills,listedAssets,assetUrl,SHAPES,
   cloud,ensureMember,shareFiles,draftBase,listDrafts,removeDraft,DRAFT_CAP,devWord,TOOLS,toolPage,ICON,brandPalette,haptic,celebrate,fresh,lockScroll,getPins,setPin,movePin,
   brand:()=>BRAND, logo:()=>LOGO, unlocked:()=>store('studio:lab')==='1', lock:()=>store('studio:lab',null)};
 window.Studio={sticker:{draw:stickerDraw,PAD:STK_PAD}/* 3.36.0 */,goBack,leaveTo,ideaBack,ideaPending,ideaKeep,postPending,postKeep,shapeOf,fmtFromSize,planDesign,nav:NAV,lazy,loadScript,campaignRecipe,campaignStamp,version:VERSION,phrasesApproved,tool,home,registerBrand,registerPack,packSeason,useBrand,tokens,flags,lab,normText,normMap,groundField,brandList:window.Studio&&window.Studio.brandList||[],W,H};

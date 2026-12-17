@@ -75,8 +75,43 @@ function netErr(e){ if(!e) return false; if(e.offline) return true; if(typeof na
 const slowErr=e=>/abort|timed? ?out/i.test(String(e&&e.message||'')+' '+String(e&&e.name||''))&&!(typeof navigator!=='undefined'&&navigator.onLine===false);
 /* errors read as plain words: "No connection…" instead of "Upload: TypeError: Failed to fetch" */
 function fail(error,what){ if(!error) return;
-  if(netErr(error)){ const e=new Error(slowErr(error)?'The connection is too slow right now. Try again in a moment.':'No connection. Check your internet and try again.'); e.offline=true; e.cause=error; throw e; }
+  if(netErr(error)) throw mkErr(slowErr(error)?'slow':'net',error);
   const e=new Error((what?what+': ':'')+(error.message||String(error))); e.cause=error; throw e; }
+/* 3.45.1 save rebuild: what a person reads when a save did not work. Never the technical text: that goes to the save log only
+   (e.raw), shown in Settings → Check team saving. e.code says what happened; e.later = keep it on this device and send it later. */
+function words(code){ const d=devWord(); return ({
+  net:'No connection. Check your internet and try again.',
+  slow:'The connection is too slow right now. Try again in a moment.',
+  signin:'Your team sign-in ran out on this '+d+'. Sign in again to finish saving.',
+  size:'This picture is too big to save. Use a smaller photo.',
+  type:'This photo type can’t be saved here. Save it as a JPG and try again.',
+  picture:'A photo in this design could not be read on this '+d+'. Add it again, then save.',
+  cover:'The picture could not be made on this '+d+'. Close other apps or tabs and try again.',
+  voice:'The voice note could not be read on this '+d+'. Record it again.',
+  empty:'The picture did not leave this '+d+'. Try again.',
+  verify:'The picture did not arrive in full. Try again.',
+  busy:'The team storage is busy right now. Try again in a minute.',
+  conflict:'Someone else saved this design after you opened it.'})[code]||'Couldn’t save. Try again.'; }
+const rawText=e=>{ try{ return (String(e&&(e.message||e.error)||e)+(e&&e.statusCode?' ['+e.statusCode+']':e&&e.status?' ['+e.status+']':'')).slice(0,200); }catch(_){ return '?'; } };
+function mkErr(code,cause,x){ const e=new Error(words(code)); e.code=code; e.plain=true;
+  if(cause){ e.cause=cause; e.raw=rawText(cause); const st=+(cause.statusCode||cause.status||0); if(st) e.status=st; }
+  if(code==='net'||code==='slow') e.offline=true;
+  if(code==='net'||code==='slow'||code==='busy'||code==='signin') e.later=true;
+  return Object.assign(e,x||{}); }
+/* what kind of failure an answer (or a thrown error) is */
+function errKind(e){ if(!e) return ''; if(e.plain&&e.code) return e.code;
+  if(netErr(e)) return 'net';
+  const st=+(e.statusCode||e.status||0), m=(String(e.message||'')+' '+String(e.error||'')).toLowerCase();
+  if(/no content provided/.test(m)) return 'empty';
+  if(e instanceof SyntaxError||/unexpected token|json parse|not valid json/.test(m)) return 'busy';   // a reply that is not the cloud's (a gateway page)
+  if(st===401||st===403||/jwt|expired|claim|signature|unauthori[sz]ed|not authenticated|row-level security|permission denied/.test(m)) return 'signin';
+  if(st===413||/too large|exceeded the maximum|maximum allowed size|payload/.test(m)) return 'size';
+  if(st===415||/mime|not supported|content.?type/.test(m)) return 'type';
+  if(st>=500||st===429||st===408||/gateway|temporar|overload|rate limit|too many/.test(m)) return 'busy';
+  return 'other'; }
+/* any save error as plain words (keeps one that already is) */
+function saveErr(error,code){ if(error&&error.plain&&!code) return error; const k=code||errKind(error)||'other'; return mkErr(k==='net'&&slowErr(error)?'slow':k,error); }
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const uid=()=>(crypto.randomUUID?crypto.randomUUID():'x'+Date.now().toString(36)+Math.random().toString(36).slice(2));
 
 /* ---------- account ---------- */
@@ -160,6 +195,11 @@ async function setDesignCollections(brand,designId,names){
 
 /* ---------- designs ---------- */
 /* a table or column the migration has not created yet (Postgres 42P01 / 42703, PostgREST PGRST204 / PGRST205): older data keeps working */
+/* 3.45.1: a table reply's error carries the HTTP status (PostgREST leaves it on the reply), so a busy server (5xx) reads as "busy", not "other" */
+/* 3.45.1 (C13): the cloud refused this sign-in even after it was renewed: forget it on this device, so the next step asks for the team
+   password. A sign-in that still looks fine here but that the cloud refuses would otherwise never ask, and never save. */
+async function deadSession(c){ memberCache=null; try{ await within(c.auth.signOut({scope:'local'}),5000,'sign-out'); }catch(_){} }
+const pgErr=r=>{ const e=r&&r.error; if(e&&e.status==null&&r.status) try{ e.status=r.status; }catch(_){} return e||null; };
 function missing(e){ return !!e&&(['42P01','42703','PGRST204','PGRST205'].includes(e.code)||/could not find|does not exist|schema cache/i.test(String(e.message||''))); }
 const DESIGN_COLS='id,tool,name,kind,thumb_path,updated_at,used_at,created_at';
 /* 2.16.0: the visible words of a design (tool text fields, text layers, Create text nodes, Video texts), stored as recipe.words so Saved
@@ -181,20 +221,123 @@ async function designs(brand){
   fail(r.error,'Saved designs');
   return r.data.map(d=>({review:null,caption:null,hashtags:null,author:null,campaign_id:null,format:null,...d,words:typeof d.words==='string'?d.words:'',collections:(d.design_collections||[]).map(x=>x.collection_id)}));
 }
-async function getDesign(id){ const c=await client(); const {data,error}=await c.from('designs').select('*,design_collections(collection_id,collections(name))').eq('id',id).single(); fail(error,'Open design'); await siteDoc(data.recipe); data.collectionNames=(data.design_collections||[]).map(x=>x.collections&&x.collections.name).filter(Boolean); return data; }
-/* 2.59.0: an upload that the connection cut off (or that stopped moving) is tried once more by itself before the save gives up (upsert: safe to repeat) */
-async function upload(path,blob){
-  if(!blob||!(blob.size>0)) throw new Error('The picture could not be made on this '+devWord()+'. Close other apps or tabs and try again.');
-  const c=await client(); let error=null;
-  for(let a=0;a<2;a++){ try{ ({error}=await c.storage.from(CFG.bucket).upload(path,blob,{upsert:true,contentType:blob.type||'image/jpeg',cacheControl:'31536000'})); }catch(e){ error=e; } if(!error||!netErr(error)||(typeof navigator!=='undefined'&&navigator.onLine===false)) break; }
-  fail(error,'Upload'); return path; }
-/* 2.67.0 Settings → Check team saving: a tiny picture sent the same way a save sends its cover, then removed. Resolves {ms,kbps}. */
-async function checkUpload(brand){ const W=96, cv=document.createElement('canvas'); cv.width=cv.height=W; const x=cv.getContext('2d');
-  for(let i=0;i<W;i+=8) for(let j=0;j<W;j+=8){ x.fillStyle='hsl('+((i*7+j*3)%360)+',60%,'+(40+(i+j)%40)+'%)'; x.fillRect(i,j,8,8); }
-  const blob=await new Promise(r=>{ try{ cv.toBlob(b=>r(b),'image/jpeg',.95); }catch(_){ r(null); } setTimeout(()=>r(null),8000); });
-  const path=(brand||'check')+'/_check/'+uid()+'.jpg', t=performance.now(); await upload(path,blob); const ms=Math.round(performance.now()-t);
+/* sig (3.45.1): the content as opened, taken before a shipped layout is read into the recipe (the save's conflict check compares it) */
+async function getDesign(id){ const c=await client(); const {data,error}=await c.from('designs').select('*,design_collections(collection_id,collections(name))').eq('id',id).single(); fail(error,'Open design'); data.sig=recipeSig(data.recipe); await siteDoc(data.recipe); data.collectionNames=(data.design_collections||[]).map(x=>x.collections&&x.collections.name).filter(Boolean); return data; }
+/* ---------- 3.45.1 save rebuild: every file that goes to the team ----------
+   The iPhone bug (SAVE_AUDIT.md): Safari sends an EMPTY body (Content-Length 0) for a Blob that was read back from the phone's own
+   storage (IndexedDB: Create's photos, drafts, the outbox) when it goes in an upload form, and the cloud answers "No content provided".
+   So no upload sends a Blob as it is any more. prepare() reads the bytes into memory here, checks them (not empty, as long as the Blob
+   says, a real JPEG / PNG / WebP / audio file by its first bytes, a type the bucket takes, under its size limit) and putFile() sends a
+   FRESH in-memory copy of those bytes. A file that cannot be read is made again from the picture on screen when the caller can (remake). */
+const MB=1048576, LIMIT=()=>+CFG.uploadMax||25*MB-65536;   // the bucket takes 25 MB a file
+const TYPES=()=>CFG.uploadTypes||['image/jpeg','image/png','image/webp','audio/mp4','audio/mpeg','audio/webm','audio/aac','audio/ogg'];   // the bucket's list
+/* the real type of a file, by its first bytes ('' = not one we know) */
+function sniff(b){ if(!b||b.length<12) return ''; const at=(i,s)=>[...s].every((ch,k)=>b[i+k]===ch.charCodeAt(0));
+  if(b[0]===0xFF&&b[1]===0xD8&&b[2]===0xFF) return 'image/jpeg';
+  if(b[0]===0x89&&at(1,'PNG')) return 'image/png';
+  if(at(0,'RIFF')&&at(8,'WEBP')) return 'image/webp';
+  if(at(4,'ftyp')) return /^(hei|hev|mif|msf|avi)/.test(String.fromCharCode(b[8],b[9],b[10],b[11]))?'image/heic':'audio/mp4';
+  if(b[0]===0x1A&&b[1]===0x45&&b[2]===0xDF&&b[3]===0xA3) return 'audio/webm';
+  if(at(0,'OggS')) return 'audio/ogg';
+  if(at(0,'ID3')) return 'audio/mpeg';
+  if(b[0]===0xFF&&(b[1]&0xF6)===0xF0) return 'audio/aac';
+  if(b[0]===0xFF&&(b[1]&0xE0)===0xE0) return 'audio/mpeg';
+  if(at(0,'GIF8')) return 'image/gif';
+  return ''; }
+const within=(pr,ms,what)=>{ let t=0; return Promise.race([pr,new Promise((_,rej)=>{ t=setTimeout(()=>rej(new Error((what||'read')+' timed out')),ms); })]).finally(()=>clearTimeout(t)); };
+/* the bytes of a Blob, three ways (Safari can fail one and not another); null when none gives all of them */
+async function readBytes(blob,notes){
+  const ways=[['buffer',()=>blob.arrayBuffer()],
+    ['reader',()=>new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=()=>rej(r.error||new Error('FileReader failed')); r.readAsArrayBuffer(blob); })],
+    ['url',async()=>{ const u=URL.createObjectURL(blob); try{ return await (await fetch(u)).arrayBuffer(); } finally{ URL.revokeObjectURL(u); } }]];
+  for(const [n,f] of ways){ try{ const ab=await within(Promise.resolve().then(f),20000,n); if(ab&&ab.byteLength>0&&(!blob.size||ab.byteLength===blob.size)) return ab; notes.push(n+' '+(ab?ab.byteLength:0)+'/'+blob.size); }
+    catch(e){ notes.push(n+' '+String(e&&e.name||e).slice(0,40)); } }
+  return null; }
+const toBlobIn=(c,t,q)=>new Promise(r=>{ let done=0; const tm=setTimeout(()=>{ if(!done++) r(null); },20000); try{ c.toBlob(b=>{ if(!done++){ clearTimeout(tm); r(b); } },t,q); }catch(_){ clearTimeout(tm); r(null); } });
+async function decodeImage(blob){ if(typeof createImageBitmap==='function'){ try{ return await createImageBitmap(blob); }catch(_){} }
+  const u=URL.createObjectURL(blob); try{ const im=new Image(); im.src=u; await im.decode(); return im; } finally{ setTimeout(()=>URL.revokeObjectURL(u),1000); } }
+/* a picture over the bucket's limit, made smaller until it fits (a JPEG first at the same size, then 85% steps; a PNG keeps its see-through ground) */
+async function shrink(ab,type,notes){ let src=null; try{ src=await decodeImage(new Blob([ab],{type})); }catch(_){ return null; }
+  const png=type==='image/png';
+  try{ for(let k=png?.85:1,i=0;i<8;i++,k*=.85){ const w=Math.max(1,Math.round(src.width*k)), h=Math.max(1,Math.round(src.height*k)), c=document.createElement('canvas'); c.width=w; c.height=h;
+      const x=c.getContext('2d'); if(!x) return null; x.drawImage(src,0,0,w,h); const b=await toBlobIn(c,png?'image/png':'image/jpeg',.9); c.width=c.height=0; if(!b) continue;
+      const nb=await b.arrayBuffer(); if(nb.byteLength<=LIMIT()){ notes.push('made smaller '+Math.round(k*100)+'%'); return {bytes:nb,type:png?'image/png':'image/jpeg',size:nb.byteLength}; } } }
+  finally{ try{ if(src&&src.close) src.close(); }catch(_){} }
+  return null; }
+/* prepare(file,{remake,what}) → {bytes,type,size,how}. file: a Blob/File, an ArrayBuffer, or an earlier {bytes,type} (the outbox).
+   what: 'photo' | 'cover' | 'voice' (the words when it fails). Throws a plain error; nothing has been sent at that point. */
+async function prepare(file,o){ o=o||{}; const notes=o.notes||[]; let bad='';
+  const look=async(src,how)=>{
+    if(!src) return null; let ab=null, said='';
+    if(src instanceof ArrayBuffer) ab=src;
+    else if(src.bytes instanceof ArrayBuffer){ ab=src.bytes; said=src.type||''; if(src.how) how=src.how; if(src.notes) notes.push(src.notes); }   // read before (the outbox): keeps how it was read
+    else if(typeof Blob!=='undefined'&&src instanceof Blob){ said=src.type||''; if(!(src.size>0)){ notes.push(how+' empty'); return null; } ab=await readBytes(src,notes); }
+    if(!ab||!ab.byteLength){ notes.push(how+' unreadable'); return null; }
+    said=String(said).split(';')[0].trim().toLowerCase(); if(said==='image/jpg') said='image/jpeg'; if(said==='audio/x-m4a') said='audio/mp4';
+    const seen=sniff(new Uint8Array(ab,0,Math.min(16,ab.byteLength))); let type=seen||said;
+    if(/^image\//.test(type)||/^image\//.test(said)){ if(!/^image\/(jpeg|png|webp)$/.test(seen)){ notes.push(how+' is '+(seen||said||'?')); bad=bad||'type'; return null; } type=seen; }
+    if(!TYPES().includes(type)){ notes.push(how+' type '+(type||'?')); bad=bad||'type'; return null; }
+    if(ab.byteLength>LIMIT()){ if(/^image\//.test(type)){ const s=await shrink(ab,type,notes); if(s) return {...s,how:how+' smaller'}; } notes.push(how+' too big '+ab.byteLength); bad='size'; return null; }
+    return {bytes:ab,type,size:ab.byteLength,how};
+  };
+  let out=await look(file,'file');
+  if(!out&&o.remake){ let b=null; try{ b=await within(Promise.resolve().then(o.remake),30000,'remake'); }catch(e){ notes.push('remake '+String(e&&e.message||e).slice(0,40)); } out=await look(b,'remade'); }
+  if(out){ if(notes.length) out.notes=notes.join('; '); return out; }
+  throw mkErr(bad||(o.what==='cover'?'cover':o.what==='voice'?'voice':'picture'),null,{notes:notes.join('; ')});
+}
+/* send prepared bytes as a fresh in-memory copy (never a Blob read back from the phone's storage). Up to 3 tries on a dropped connection,
+   a stall or a busy server (1 s, then 3 s apart); a sign-in that ran out is renewed once; a file the cloud got empty is sent once more as
+   raw bytes. o.trace (a list) gets one line per file for the save log. Resolves the path; throws a plain error. */
+let rawOnly=false;
+async function putFile(path,f,o){ o=o||{}; const c=await client(), t0=Date.now(); let error=null, renewed=false, raw=rawOnly, tries=0;
+  for(let a=0;a<3;a++){
+    if(a){ if(o.onRetry) try{ o.onRetry(a+1); }catch(_){} await sleep(a===1?1000:3000); }
+    if(typeof navigator!=='undefined'&&navigator.onLine===false){ error=error||Object.assign(new Error('offline'),{offline:true}); break; }
+    tries++; const body=raw?f.bytes.slice(0):new Blob([f.bytes],{type:f.type});
+    try{ ({error}=await c.storage.from(CFG.bucket).upload(path,body,{upsert:true,contentType:f.type,cacheControl:'31536000'})); }catch(e){ error=e; }
+    if(!error) break;
+    const k=errKind(error);
+    if(k==='signin'&&!renewed){ renewed=true; try{ await within(c.auth.refreshSession(),15000,'sign-in'); }catch(_){} a--; continue; }
+    if(k==='empty'&&!raw){ raw=true; a--; continue; }
+    if(raw&&!rawOnly&&k==='net'){ error={message:'No content provided (raw: '+rawText(error)+')'}; break; }   // the second way failed too: never read as "offline" (it would wait forever)
+    if(!(k==='net'||k==='busy')) break;
+  }
+  if(!error&&raw&&!rawOnly) rawOnly=true;   // this device needs raw bytes: the rest of this visit sends them that way
+  if(o.trace) o.trace.push({f:String(path).split('/').pop(),kb:Math.round(f.size/1024),type:f.type,how:f.how||'',tries,raw:raw||undefined,ms:Date.now()-t0,ok:!error,err:error?rawText(error):undefined,notes:f.notes});
+  if(error) throw saveErr(error);
+  return path; }
+/* the old entry point (covers, team assets, ideas, voice notes): any file in, checked and sent */
+async function upload(path,src,o){ o=o||{}; const what=o.what||(/\/(thumb|prev)[^/]*$/.test(path)?'cover':/\.(m4a|webm|ogg|mp3|aac)$/.test(path)?'voice':'photo');
+  const f=await prepare(src,{remake:o.remake,what}); return putFile(path,f,o); }
+const extOf=t=>t==='image/png'?'.png':t==='image/webp'?'.webp':'.jpg';
+/* the files of one folder with their size and age */
+async function listFull(prefix){ const c=await client(); const {data,error}=await c.storage.from(CFG.bucket).list(prefix,{limit:1000}); if(error) throw saveErr(error);
+  return (data||[]).filter(f=>f.id).map(f=>({path:prefix+f.name,size:f.metadata&&f.metadata.size!=null?+f.metadata.size:null,at:Date.parse(f.created_at||f.updated_at||'')||0})); }
+/* the files really arrived, at full size (one listing of the folder); one that did not is sent once more. A listing that cannot be
+   read for any reason but the connection does not stop the save (the upload itself said yes) */
+async function confirmFiles(base,sent,resend){
+  for(let round=0;round<2;round++){
+    let list; try{ list=await listFull(base); }catch(e){ if(e&&e.offline) throw e; return 'unchecked'; }
+    const have=new Map(list.map(f=>[f.path,f.size]));
+    const bad=Object.keys(sent).filter(p=>!have.has(p)||(have.get(p)!=null&&have.get(p)!==sent[p].size));
+    if(!bad.length) return round?'sent again':'ok';
+    if(round) throw mkErr('verify',null,{raw:'missing or short: '+bad.map(p=>p.split('/').pop()).join(', ')});
+    for(const p of bad) await resend(p,sent[p]);
+  } }
+/* a design's content, as a short fingerprint: someone else saved it when this changed (covers, reviews, captions don't change it) */
+function recipeSig(r){ const s=JSON.stringify(r==null?null:r); let h=0x811c9dc5; for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,0x01000193); } return (h>>>0).toString(36)+'.'+s.length; }
+/* 2.67.0 Settings → Check team saving: a small picture sent exactly the way a save sends a file, then removed. o.blob: the picture to send
+   (3.45.1: Check team saving passes one read back from this device's storage, like a photo in a saved design). Resolves {ms,kb,kbps,how}. */
+async function checkUpload(brand,o){ o=o||{}; let blob=o.blob||null;
+  if(!blob){ const W=96, cv=document.createElement('canvas'); cv.width=cv.height=W; const x=cv.getContext('2d');
+    for(let i=0;i<W;i+=8) for(let j=0;j<W;j+=8){ x.fillStyle='hsl('+((i*7+j*3)%360)+',60%,'+(40+(i+j)%40)+'%)'; x.fillRect(i,j,8,8); }
+    blob=await toBlobIn(cv,'image/jpeg',.95); }
+  const f=await prepare(blob,{what:'cover'}), path=(brand||'check')+'/_check/'+uid()+extOf(f.type), t=performance.now();
+  await putFile(path,f,{trace:o.trace}); const ms=Math.round(performance.now()-t);
+  let arrived='unchecked'; try{ const l=await listFull((brand||'check')+'/_check/'), hit=l.find(x=>x.path===path); arrived=!hit?'missing':hit.size==null||hit.size===f.size?'ok':'short'; }catch(_){}
   try{ await removeFiles([path]); }catch(_){}
-  return {ms,kb:Math.round(blob.size/102.4)/10,kbps:Math.max(1,Math.round(blob.size/1024/(ms/1000)))}; }
+  if(arrived==='missing'||arrived==='short') throw mkErr('verify',null,{raw:'check file '+arrived});
+  return {ms,kb:Math.round(f.size/102.4)/10,kbps:Math.max(1,Math.round(f.size/1024/(ms/1000))),how:f.how,arrived}; }
 const devWord=()=>{ try{ return matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<700?'phone':'device'; }catch(_){ return 'device'; } };
 /* planned content: a recipe may name its layout as a file shipped with the site (docSite) instead of carrying it; it is read here,
    so every tool gets a normal recipe.doc, and the first save stores the layout in the row like any other design. */
@@ -237,7 +380,8 @@ async function pruneVersions(designId){
   if(error) return; const old=(data||[]).slice(VERSION_CAP).map(x=>x.id);
   if(old.length) await c.from('design_versions').delete().in('id',old);
 }
-async function versionFiles(designId){ try{ return (await versions(designId)).flatMap(v=>[v.thumb_path,...(v.photo_paths||[])]).filter(Boolean); }catch(_){ return []; } }
+/* 3.45.1: null when the versions could not be read: the caller then removes nothing (a version must never lose its pictures) */
+async function versionFiles(designId){ try{ return (await versions(designId)).flatMap(v=>[v.thumb_path,...(v.photo_paths||[])]).filter(Boolean); }catch(_){ return null; } }
 async function keepAsVersion(prev,author){
   const c=await client();
   const {data,error}=await c.from('design_versions').insert({design_id:prev.id,name:prev.name,recipe:prev.recipe,thumb_path:prev.thumb_path,photo_paths:prev.photo_paths||[],author:prev.author||author||null}).select('id').single();
@@ -269,38 +413,67 @@ async function saveDesign(o){
 function backAndOnline(ms){ return new Promise(res=>{ const ok=()=>document.visibilityState==='visible'&&navigator.onLine!==false;
   if(ok()) return setTimeout(res,400); const t=setTimeout(done,ms); function done(){ clearTimeout(t); document.removeEventListener('visibilitychange',chk); window.removeEventListener('online',chk); setTimeout(res,600); }
   function chk(){ if(ok()) done(); } document.addEventListener('visibilitychange',chk); window.addEventListener('online',chk); }); }
+/* 3.45.1: every photo and the cover of a save, read and checked once (the outbox keeps these bytes, never Blobs: see prepare).
+   photos [{blob,remake}|{bytes,type}|{path}|null] → [{bytes,type,size,how}|{path}|null], thumb the same (o.thumbRemake makes it again). */
+async function prepareDesign(o){ const out={...o}; delete out.thumbRemake;
+  if(o.photos){ out.photos=[]; for(const p of o.photos){ if(!p){ out.photos.push(null); continue; }
+      const src=p.blob||(p.bytes?p:null); if(!src&&!p.remake){ out.photos.push(p.path?{path:p.path}:null); continue; }
+      if(o.kind==='template'){ out.photos.push(null); continue; }
+      const f=await prepare(src,{remake:p.remake,what:'photo'}); out.photos.push({bytes:f.bytes,type:f.type,size:f.size,how:f.how,notes:f.notes}); } }
+  const t=await prepare(o.thumb,{remake:o.thumbRemake,what:'cover'}); out.thumb={bytes:t.bytes,type:t.type,size:t.size,how:t.how,notes:t.notes};
+  return out; }
 async function saveDesign1(o){
   const c=await client(); const id=o.id||o.newId||uid(); const base=o.brand+'/'+id+'/';
   let rowSent=false;   // once the row was sent its files stay, even if the answer never came back (the row may be saved and point at them)
-  const paths=[], fresh=[]; let verId=null, colErr=null;
-  /* 2.59.0: o.onProgress({step:'photo'|'cover'|'design', i, n, pct}) so the Save sheet can say how far it got */
+  const paths=[], fresh=[], sent={}; let verId=null, colErr=null;
+  /* 2.59.0: o.onProgress({step:'photo'|'cover'|'check'|'design', i, n, pct, retry}) so the Save sheet can say how far it got */
   const tell=x=>{ if(o.onProgress) try{ o.onProgress(x); }catch(_){} };
-  const send=async(path,blob,x)=>{ tell({...x,pct:0}); upProg=f=>tell({...x,pct:f}); try{ return await upload(path,blob); } finally{ upProg=null; } };
+  /* 3.45.1 (two people, one design): someone else saved this design after it was opened here (o.baseSig = its content then). Asked
+     before anything is sent; "Update anyway" sends o.force. A save kept on this device and sent later always goes (o.force: the last
+     save wins, and the one it replaces is kept in Versions). */
+  if(o.id&&o.baseSig&&!o.force){ const r=await c.from('designs').select('recipe,author,updated_at').eq('id',id).maybeSingle(); if(r.error) throw saveErr(pgErr(r));
+    if(r.data&&recipeSig(r.data.recipe)!==o.baseSig) throw mkErr('conflict',null,{who:r.data.author||null,at:r.data.updated_at||null}); }
+  /* every file is read and checked before the first one is sent: a picture that cannot be read stops the save here, with nothing half done */
+  const p2=await prepareDesign(o);
+  const send=async(path,f,x)=>{ tell({...x,pct:0}); upProg=v=>tell({...x,pct:v});
+    try{ await putFile(path,f,{trace:o.trace,onRetry:n=>tell({...x,pct:0,retry:n})}); sent[path]=f; return path; } finally{ upProg=null; } };
   try{
     if(o.kind!=='template'){
-      const todo=(o.photos||[]).filter(p=>p&&!(p.path&&!p.blob&&p.path.startsWith(base))).length; let k=0;
-      for(let i=0;i<(o.photos||[]).length;i++){ const p=o.photos[i];
+      const list=p2.photos||[], todo=list.filter(p=>p&&p.bytes).length; let k=0;
+      for(let i=0;i<list.length;i++){ const p=list[i];
         if(!p){ paths.push(null); continue; }
-        if(p.path&&!p.blob&&p.path.startsWith(base)){ paths.push(p.path); continue; }
-        if(!p.blob) throw new Error('A photo could not be read on this '+devWord()+'. Add it again and save.');
-        const np=await send(base+'photo-'+i+'-'+uid().slice(0,8)+(p.blob.type==='image/png'?'.png':'.jpg'),p.blob,{step:'photo',i:++k,n:todo}); fresh.push(np); paths.push(np);
+        if(!p.bytes){ if(p.path&&p.path.startsWith(base)){ paths.push(p.path); continue; } throw mkErr('picture',null,{raw:'no picture for photo '+i}); }
+        const np=await send(base+'photo-'+i+'-'+uid().slice(0,8)+extOf(p.type),p,{step:'photo',i:++k,n:todo}); fresh.push(np); paths.push(np);
       }
     }
-    const thumb=await send(base+'thumb-'+uid().slice(0,8)+'.jpg',o.thumb,{step:'cover'}); fresh.push(thumb); tell({step:'design'});
+    const thumb=await send(base+'thumb-'+uid().slice(0,8)+extOf(p2.thumb.type),p2.thumb,{step:'cover'}); fresh.push(thumb);
+    /* the files are confirmed in the cloud (all there, at full size) BEFORE the design points at them */
+    tell({step:'check'}); const conf=await confirmFiles(base,sent,(p,f)=>putFile(p,f,{trace:o.trace})); if(o.trace) o.trace.push({f:'arrived',ok:true,res:conf});
+    tell({step:'design'});
     const row={id,brand:o.brand,tool:o.tool,name:o.name.trim(),kind:o.kind||'design',schema_version:o.recipe.v||1,recipe:{...o.recipe,photoPaths:paths,words:recipeWords(o.recipe)},thumb_path:thumb,photo_paths:paths.filter(Boolean)};
-    if(o.id){ const {data:prev}=await c.from('designs').select('id,name,recipe,thumb_path,photo_paths,author').eq('id',id).maybeSingle();
+    /* the design as it was is kept as a version first (a read that fails stops the save: an update never loses the one it replaces) */
+    if(o.id){ const pr=await c.from('designs').select('id,name,recipe,thumb_path,photo_paths,author').eq('id',id).maybeSingle(), prev=pr.data; if(pr.error) throw saveErr(pgErr(pr));
       if(prev) verId=await keepAsVersion(prev,o.author); }
     const extra={}; if(o.author) extra.author=o.author; if(o.format) extra.format=o.format;   // format: a design's shape (2.4.0)
-    rowSent=true; let {error}=await c.from('designs').upsert({...row,...extra});
-    if(error&&Object.keys(extra).length&&missing(error)) ({error}=await c.from('designs').upsert(row));   // a migration is not applied yet: save as before   // the migration is not applied yet: save as before
-    fail(error,'Save design');
+    /* the row: tried up to 3 times when the connection drops or the server is busy (an upsert by id: safe to repeat, never a copy) */
+    rowSent=true; let error=null, renewed=false;
+    for(let a=0;a<3;a++){ if(a){ tell({step:'design',retry:a+1}); await sleep(a===1?1000:3000); }
+      let r=await c.from('designs').upsert({...row,...extra});
+      if(r.error&&Object.keys(extra).length&&missing(r.error)) r=await c.from('designs').upsert(row);   // a migration is not applied yet: save as before
+      error=pgErr(r);
+      if(error&&!renewed&&errKind(error)==='signin'){ renewed=true; try{ await within(c.auth.refreshSession(),15000,'sign-in'); }catch(_){} a--; continue; }   // a sign-in that ran out: renewed once
+      if(!error||!(netErr(error)||errKind(error)==='busy')||(typeof navigator!=='undefined'&&navigator.onLine===false)) break; }   // a dropped answer or a busy server: try again
+    if(error) throw saveErr(error);
     // collections straight after the row (not after the slow tidy below), so they are in before anyone leaves the page
     if(o.collections){ try{ await setDesignCollections(o.brand,id,o.collections); }catch(e){ colErr=e; } }
     if(verId) await pruneVersions(id);
-    // tidy: anything left in this design's folder that the new version (and every kept version) doesn't use is removed
-    const keep=new Set([...row.photo_paths,thumb,...(await versionFiles(id))]);
-    try{ await removeFiles((await listFolder(base)).filter(p=>!keep.has(p))); }catch(_){}
-  }catch(err){ if(!rowSent){ try{ await removeFiles(fresh); }catch(_){} if(verId){ try{ await c.from('design_versions').delete().eq('id',verId); }catch(_){} } } throw err; }   // a failed save leaves nothing behind (unless the row may already be in)
+    /* tidy: files in this design's folder that the new version and every kept version don't use, and that are older than 10 minutes
+       (3.45.1: a save of the same design running on another phone right now is never tidied away). No list of versions = no tidy. */
+    const vf=await versionFiles(id);
+    if(vf){ const keep=new Set([...row.photo_paths,thumb,...vf]), old=Date.now()-600000;
+      try{ await removeFiles((await listFull(base)).filter(f=>!keep.has(f.path)&&f.at&&f.at<old).map(f=>f.path)); }catch(_){} }
+  }catch(err){ if(errKind(err)==='signin') await deadSession(c);   // asked for again by the editor (ensureMember); the save waits on the phone
+    if(!rowSent){ try{ await removeFiles(fresh); }catch(_){} if(verId){ try{ await c.from('design_versions').delete().eq('id',verId); }catch(_){} } } throw saveErr(err); }   // a failed save leaves nothing behind (unless the row may already be in)
   if(colErr) console.warn('Collections not linked yet',colErr);   // the editor checks the saved design and tries again
   return id;
 }
@@ -314,8 +487,9 @@ async function restoreVersion(designId,versionId,author){
   if(author){ const r=await c.from('designs').update({...patch,author}).eq('id',designId); if(r.error&&missing(r.error)) ({error:r.error}=await c.from('designs').update(patch).eq('id',designId)); fail(r.error,'Restore'); }
   else { const {error}=await c.from('designs').update(patch).eq('id',designId); fail(error,'Restore'); }
   await pruneVersions(designId);
-  try{ const base=cur.brand+'/'+designId+'/'; const keep=new Set([v.thumb_path,...(v.photo_paths||[]),cur.thumb_path,...(cur.photo_paths||[]),...(await versionFiles(designId))].filter(Boolean));
-    await removeFiles((await listFolder(base)).filter(p=>!keep.has(p))); }catch(_){}
+  try{ const base=cur.brand+'/'+designId+'/', vf=await versionFiles(designId), old=Date.now()-600000;   // 3.45.1: no list of versions = no tidy; nothing younger than 10 minutes
+    if(vf){ const keep=new Set([v.thumb_path,...(v.photo_paths||[]),cur.thumb_path,...(cur.photo_paths||[]),...vf].filter(Boolean));
+      await removeFiles((await listFull(base)).filter(f=>!keep.has(f.path)&&f.at&&f.at<old).map(f=>f.path)); } }catch(_){}
   return designId;
 }
 /* replace only the cover picture ("Redraw cover"); the recipe stays */
@@ -323,9 +497,9 @@ async function setThumb(designId,blob){
   const c=await client(); const {data:cur,error:e0}=await c.from('designs').select('brand,thumb_path,photo_paths').eq('id',designId).single(); fail(e0,'Cover');
   const np=await upload(cur.brand+'/'+designId+'/thumb-'+uid().slice(0,8)+'.jpg',blob);
   const {error}=await c.from('designs').update({thumb_path:np,updated_at:new Date().toISOString()}).eq('id',designId);
-  if(error){ try{ await removeFiles([np]); }catch(_){} fail(error,'Cover'); }
-  const keep=new Set([np,...(cur.photo_paths||[]),...(await versionFiles(designId))]);
-  try{ if(cur.thumb_path&&!keep.has(cur.thumb_path)) await removeFiles([cur.thumb_path]); }catch(_){}
+  if(error){ try{ await removeFiles([np]); }catch(_){} throw saveErr(error); }
+  const vf=await versionFiles(designId), keep=new Set([np,...(cur.photo_paths||[]),...(vf||[])]);
+  try{ if(vf&&cur.thumb_path&&!keep.has(cur.thumb_path)) await removeFiles([cur.thumb_path]); }catch(_){}   // 3.45.1: versions not read = the old cover stays
   return np;
 }
 async function renameDesign(id,name){ const c=await client(); const {error}=await c.from('designs').update({name:name.trim()}).eq('id',id); fail(error,'Rename'); }
@@ -407,15 +581,16 @@ async function teamAssetsReady(){
 async function teamAssets(brand){ const c=await client(); return rows(c.from('team_assets').select('*').eq('brand',brand).order('created_at',{ascending:false}),'Team assets'); }
 /* 3.23.0: with o.v the files are versioned (full-<v>.png, prev-<v>.png) and o.extra = [{name,blob}] go in the same folder
    (the original picture and the cut-out's settings, so the picture can be edited later); without o.v the names are as before */
+/* 3.45.1: o.id (made by the caller before the first try) so a second try fills the same row; every file goes through prepare/putFile */
 async function saveTeamAsset(o){
-  const c=await client(); const id=uid(), base=o.brand+'/assets/'+id+'/', fresh=[], sfx=o.v?'-'+o.v:'';
+  const c=await client(); const id=o.id||uid(), base=o.brand+'/assets/'+id+'/', fresh=[], sfx=o.v?'-'+o.v:'';
   try{
     const path=await upload(base+'full'+sfx+'.png',o.blob); fresh.push(path);
     let prev=null; if(o.prevBlob){ prev=await upload(base+'prev'+sfx+'.png',o.prevBlob); fresh.push(prev); }
     for(const x of o.extra||[]){ if(x&&x.name&&x.blob) fresh.push(await upload(base+x.name,x.blob)); }
     const row={id,brand:o.brand,name:String(o.name||'').trim(),tags:o.tags||[],folder:o.folder||null,path,prev_path:prev,w:o.w||null,h:o.h||null,cutout:!!o.cutout,author:o.author||null};
-    const {data,error}=await c.from('team_assets').insert(row).select().single(); fail(error,'Add team asset'); return data;
-  }catch(err){ try{ await removeFiles(fresh); }catch(_){} throw err; }
+    const {data,error}=await c.from('team_assets').upsert(row).select().single(); if(error) throw saveErr(error); return data;
+  }catch(err){ if(!(err&&err.later)){ try{ await removeFiles(fresh); }catch(_){} } throw saveErr(err); }   // kept for a later try: its files stay
 }
 async function updateTeamAsset(id,patch){
   const c=await client(); const p={updated_at:new Date().toISOString()}; ['name','tags','folder'].forEach(k=>{ if(patch&&k in patch) p[k]=patch[k]; });
@@ -431,8 +606,8 @@ async function updateTeamAssetPicture(row,o){
     let prev=null; if(o.prevBlob){ prev=await upload(base+'prev-'+v+'.png',o.prevBlob); fresh.push(prev); }
     for(const x of o.extra||[]){ if(x&&x.name&&x.blob) fresh.push(await upload(base+x.name,x.blob)); }
     const p={path,prev_path:prev,w:o.w||null,h:o.h||null,cutout:!!o.cutout,updated_at:new Date().toISOString()};
-    const {error}=await c.from('team_assets').update(p).eq('id',row.id); fail(error,'Team asset'); return p;
-  }catch(err){ try{ await removeFiles(fresh); }catch(_){} throw err; }
+    const {error}=await c.from('team_assets').update(p).eq('id',row.id); if(error) throw saveErr(error); return p;
+  }catch(err){ try{ await removeFiles(fresh); }catch(_){} throw saveErr(err); }
 }
 /* removes the ROW only: the files stay, so designs that used the asset keep opening */
 /* 3.31.0 Undo after Remove: the same row goes back (files were never removed) */
@@ -457,10 +632,10 @@ async function saveIdea(o){
     if(o.image){ const ext=o.image.type==='image/png'?'.png':o.image.type==='image/webp'?'.webp':'.jpg'; const p=await upload(base+'pic-'+uid().slice(0,8)+ext,o.image); fresh.push(p); if(o.image_path_old) old.push(o.image_path_old); row.image_path=p; }
     if(o.audio){ const a=audioBlob(o.audio); const p=await upload(base+'voice-'+uid().slice(0,8)+a.ext,a.blob); fresh.push(p); if(o.audio_path_old) old.push(o.audio_path_old); row.audio_path=p; }
     delete row.image_path_old; delete row.audio_path_old;
-    const {data,error}=await c.from('ideas').upsert(row).select().single(); fail(error,'Save idea');
+    const {data,error}=await c.from('ideas').upsert(row).select().single(); if(error){ if(missing(error)) throw new Error(IDEA_SWITCH); throw saveErr(error); }
     if(old.length){ try{ await removeFiles(old); }catch(_){} }
     return data;
-  }catch(err){ try{ await removeFiles(fresh); }catch(_){} throw err; }
+  }catch(err){ try{ await removeFiles(fresh); }catch(_){} throw err&&err.message===IDEA_SWITCH?err:saveErr(err); }
 }
 async function updateIdea(id,patch){ const c=await client(); const {data,error}=await c.from('ideas').update({...patch,updated_at:new Date().toISOString()}).eq('id',id).select().single(); fail(error,'Idea'); return data; }
 /* the discussion on an idea: text and voice replies (table idea_notes). Archived ones (deleted_at) are hidden, never removed. */
@@ -474,12 +649,12 @@ async function linkPost(id,designId){ const c=await client(); const {data:cur,er
   const {data,error}=await c.from('calendar_items').update({design_ids:[designId],updated_at:new Date().toISOString()}).eq('id',id).select().single(); fail(error,'Calendar'); return data; }
 async function ideaNotes(brand){ const c=await client(); return rows(c.from('idea_notes').select('*').eq('brand',brand).is('deleted_at',null).order('created_at'),'Replies'); }
 async function addIdeaNote(o){
-  const c=await client(); const id=uid(); let path=null;
+  const c=await client(); const id=o.id||uid(); let path=null;   // o.id: 3.45.1, a second try fills the same reply
   try{
     if(o.audio){ const a=audioBlob(o.audio); path=await upload(o.brand+'/ideas/'+o.idea_id+'/notes/'+id+a.ext,a.blob); }
     const row={id,brand:o.brand,idea_id:o.idea_id,author:o.author||null,body:o.body||'',audio_path:path,audio_secs:path?(o.secs||null):null};
-    const {data,error}=await c.from('idea_notes').insert(row).select().single(); ideaFail(error,'Reply'); return data;
-  }catch(err){ if(path){ try{ await removeFiles([path]); }catch(_){} } throw err; }
+    const {data,error}=await c.from('idea_notes').upsert(row).select().single(); if(error){ if(missing(error)) throw new Error(IDEA_SWITCH); throw saveErr(error); } return data;
+  }catch(err){ if(path){ try{ await removeFiles([path]); }catch(_){} } throw err&&err.message===IDEA_SWITCH?err:saveErr(err); }
 }
 async function setIdeaFlag(table,id,patch,what){ const c=await client(); const {data,error}=await c.from(table).update(patch).eq('id',id).select().single(); ideaFail(error,what); return data; }
 const archivedBy=by=>({deleted_at:new Date().toISOString(),deleted_by:by||null}), restoredRow={deleted_at:null,deleted_by:null};
@@ -505,7 +680,7 @@ async function saveKpiMonth(o){ const c=await client(); const row={...o,updated_
 /* a design's shape (post / story / square / cover), stored since 2.4.0 so lists can tell posts from stories without the recipe */
 async function setFormat(id,format){ const c=await client(); const {error}=await c.from('designs').update({format}).eq('id',id); if(missing(error)) return; fail(error,'Format'); }
 
-window.StudioCloud={_lockSkips:()=>lockSkips,checkUpload,client,designsNamed,session,sessionState,signedInHere,netErr,user,isMember,checkMember,sendCode,verifyCode,signInTeam,signOut,onAuth,get teamEmail(){ return CFG.teamEmail; },members,addMember,removeMember,
+window.StudioCloud={_lockSkips:()=>lockSkips,_rawOnly:()=>rawOnly,checkUpload,prepareFile:prepare,prepareDesign,putFile,plainError:saveErr,errWords:words,recipeSig,sniff,client,designsNamed,session,sessionState,signedInHere,netErr,user,isMember,checkMember,sendCode,verifyCode,signInTeam,signOut,onAuth,get teamEmail(){ return CFG.teamEmail; },members,addMember,removeMember,
   collections,ensureCollections,renameCollection,deleteCollection,setDesignCollections,
   designs,getDesign,saveDesign,renameDesign,touchUsed,deleteDesign,duplicateDesign,fileUrl,fileUrls,download,
   designWords,versions,restoreVersion,setThumb,setReview,setCaption,calendar,saveCalendarItem,deleteCalendarItem,comments,addComment,resolveComment,phrases,suggestPhrase,setPhraseStatus,campaigns,saveCampaign,deleteCampaign,setCampaign,teamAssetsReady,teamAssets,saveTeamAsset,updateTeamAsset,updateTeamAssetPicture,removeTeamAsset,restoreTeamAsset,ideas,saveIdea,updateIdea,linkIdea,linkPost,deleteIdea,ideaNotes,addIdeaNote,archiveIdeaNote,restoreIdeaNote,archivedIdeas,archiveIdea,restoreIdea,markIdeaSeen,archiveIdeaVoice,kpiMonths,saveKpiMonth,setFormat};

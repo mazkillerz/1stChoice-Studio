@@ -525,6 +525,7 @@ html,body{background:var(--bg)}
 .team-status svg{width:18px;height:18px}
 .team-status.wait{color:var(--fg);text-align:start;line-height:1.35}   /* 2.62.0: kept on this device, goes to the team by itself */
 .team-status.wait svg{flex:none;color:var(--muted)}
+.team-retry{display:flex;margin:6px auto 0;min-height:48px}   /* 3.45.1: Try again after a team save that did not work */
 .spin{width:16px;height:16px;border-radius:50%;border:2.5px solid var(--line);border-top-color:var(--fg);animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 #teamOnly{align-self:center}

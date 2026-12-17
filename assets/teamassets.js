@@ -25,7 +25,9 @@ const CAMERA_NAME=/^(?:img|image|dsc|dscn|dcim|pxl|photo|picture|pic|screenshot|
 const autoName=f=>{ const n=cleanName(f); return CAMERA_NAME.test(n)?'':n; };
 const fine=()=>{ try{ return matchMedia('(pointer:fine)').matches; }catch(_){ return false; } };
 const cleanTags=a=>{ const seen=new Set(), out=[]; (a||[]).forEach(t=>{ t=String(t||'').replace(/\s+/g,' ').trim().slice(0,30); const k=nrm(t); if(t&&!seen.has(k)){ seen.add(k); out.push(t); } }); return out.slice(0,12); };
-const toBlob=(c,type,q)=>new Promise(r=>c.toBlob(r,type||'image/png',q));
+/* 3.45.1: Studio's canvasBlob when it is there (gives up after 20 s and tries toDataURL: Safari can stay silent when it is short of memory) */
+const toBlob=(c,type,q)=>{ const S=window.Studio&&Studio.lab; return S&&S.canvasBlob?S.canvasBlob(c,type||'image/png',q):new Promise(r=>c.toBlob(r,type||'image/png',q)); };
+const newAssetId=()=>(crypto.randomUUID?crypto.randomUUID():'a'+Date.now().toString(36)+Math.random().toString(36).slice(2));
 function scaled(src,long){ const w=src.naturalWidth||src.width, h=src.naturalHeight||src.height, k=Math.min(1,long/Math.max(w,h));
   const c=document.createElement('canvas'); c.width=Math.max(1,Math.round(w*k)); c.height=Math.max(1,Math.round(h*k));
   const x=c.getContext('2d'); x.imageSmoothingEnabled=true; x.imageSmoothingQuality='high';
@@ -441,12 +443,13 @@ async function open(o){
     try{
       const r=c.result, blob=await toBlob(r), prevBlob=await toBlob(scaled(r,PREV_LONG)); if(!blob) throw new Error('png');
       const v=Date.now().toString(36), extra=await keepOriginal(c,v);
-      const row=await C.saveTeamAsset({brand,name,tags,folder:fol,blob,prevBlob,w:r.width,h:r.height,cutout:cutFlag(c),author:await authorName(),v,extra});
+      c.assetId=c.assetId||newAssetId();   // 3.45.1: one id for every try of this picture: Add again never makes a second asset
+      const row=await C.saveTeamAsset({id:c.assetId,brand,name,tags,folder:fol,blob,prevBlob,w:r.width,h:r.height,cutout:cutFlag(c),author:await authorName(),v,extra});
       if(fol) ls('studio:ta:folder',fol);
       if(c.print){ fps()[row.prev_path||row.path]=c.print; fpSave(brand,fps()); }   /* 3.28.0: a second copy in the same batch is found too */
       rows.unshift(row); added.push(row); status='ok'; selected=row.id; folder=''; q=''; $('#taQ').value=''; try{ Object.assign(urls,await C.fileUrls([row.prev_path||row.path])); }catch(_){}
       qi++; paint(); if(qi<queue.length) nextItem(); else finishAll();
-    }catch(_){ go.disabled=false; pr.textContent='Could not add it. Check your connection and try again.'; }
+    }catch(e){ go.disabled=false; pr.textContent=e&&e.plain&&!e.offline?e.message:'Could not add it. Check your connection and try again.'; }   // 3.45.1: the real reason in words
   }
   /* 3.23.0: the original (at the size the remover used: a photo as JPEG, anything else as PNG) and the settings go with the asset */
   async function keepOriginal(c,v){ try{
@@ -495,7 +498,7 @@ async function open(o){
       const p=await C.updateTeamAssetPicture(r,{v,blob,prevBlob,w:res.width,h:res.height,cutout:cutFlag(c),extra});
       Object.assign(r,p); try{ Object.assign(urls,await C.fileUrls([r.prev_path||r.path])); }catch(_){}
       if(cur===c) closeAdd(); selected=r.id; if(status==='ok') paint(); toast('Picture saved. Designs made before keep the old one.');
-    }catch(_){ c.saving=false; if(cur===c){ const n=A.querySelector('#taNext'), q=A.querySelector('#taProg'); if(n) n.disabled=false; if(q) q.textContent='Could not save. Check your connection and try again.'; } }
+    }catch(e){ c.saving=false; if(cur===c){ const n=A.querySelector('#taNext'), q=A.querySelector('#taProg'); if(n) n.disabled=false; if(q) q.textContent=e&&e.plain&&!e.offline?e.message:'Could not save. Check your connection and try again.'; } }
   }
   function finishAll(){
     const last=added[added.length-1];

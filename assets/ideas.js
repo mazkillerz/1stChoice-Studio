@@ -214,11 +214,15 @@ function make(o){
   }
 
   /* ---------- pictures: downscale to 1600 px, JPEG 0.82 ---------- */
-  async function shrink(file){
-    try{ const bmp=await createImageBitmap(file); const k=Math.min(1,MAX_EDGE/Math.max(bmp.width,bmp.height)), w=Math.max(1,Math.round(bmp.width*k)), h=Math.max(1,Math.round(bmp.height*k));
-      const c=document.createElement('canvas'); c.width=w; c.height=h; const g=c.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,w,h); g.drawImage(bmp,0,0,w,h); try{ bmp.close(); }catch(_){}
-      const b=await new Promise(r=>c.toBlob(r,'image/jpeg',0.82)); return b||file;
-    }catch(_){ return file; }
+  /* 3.45.1: a photo the browser can't open by itself (an iPhone HEIC on Android or a computer) is opened the Studio way (lab.loadFile);
+     the picture is made with Studio's canvasBlob (never waits for ever) */
+  async function shrink(file){ const SL=window.Studio&&Studio.lab; let bmp=null;
+    try{ bmp=await createImageBitmap(file); }catch(_){ try{ if(SL&&SL.loadFile) bmp=await SL.loadFile(file); }catch(_){ bmp=null; } }
+    if(!bmp) return file;
+    try{ const k=Math.min(1,MAX_EDGE/Math.max(bmp.width,bmp.height)), w=Math.max(1,Math.round(bmp.width*k)), h=Math.max(1,Math.round(bmp.height*k));
+      const c=document.createElement('canvas'); c.width=w; c.height=h; const g=c.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,w,h); g.drawImage(bmp,0,0,w,h);
+      const b=SL&&SL.canvasBlob?await SL.canvasBlob(c,'image/jpeg',0.82):await new Promise(r=>c.toBlob(r,'image/jpeg',0.82)); c.width=c.height=0; return b||file;
+    }catch(_){ return file; } finally{ try{ if(bmp.close) bmp.close(); }catch(_){} }
   }
   const imageFrom=e=>{ const fs=(e.clipboardData&&e.clipboardData.files)||[]; for(const f of fs) if(/^image\//.test(f.type)) return f; const its=(e.clipboardData&&e.clipboardData.items)||[]; for(const it of its) if(it.kind==='file'&&/^image\//.test(it.type)) return it.getAsFile(); return null; };
 
@@ -557,6 +561,7 @@ function make(o){
   }
   /* optimistic: the card is on the board at once; the upload runs in the background and a failure offers Try again */
   function persistNew(payload,imgBlob,audBlob,imgUrl,audUrl){
+    if(!payload.id) payload={...payload,id:(crypto.randomUUID?crypto.randomUUID():'i'+Date.now().toString(36)+Math.random().toString(36).slice(2))};   // 3.45.1: Try again fills the same idea, never a second one
     const id='tmp-'+Math.random().toString(36).slice(2,9), tmp={...payload,id:id,_pending:true,created_at:new Date().toISOString(),image_path:imgBlob?'tmp:'+id+':i':null,audio_path:audBlob?'tmp:'+id+':a':null};
     if(imgUrl) urls[tmp.image_path]=imgUrl; if(audUrl) urls[tmp.audio_path]=audUrl;
     items.unshift(tmp); stage='idea'; if(built&&state==='ok'){ drawTop(); drawBody(); } o.toast('Saved to the board.');

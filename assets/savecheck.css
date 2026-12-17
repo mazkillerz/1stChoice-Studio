@@ -8,3 +8,12 @@
 .sc .sc-t b{font-weight:600}
 .sc .sc-t small{color:var(--muted);overflow-wrap:anywhere}
 .sc .sc-sum{min-height:1.4em;font-weight:500}
+/* 3.45.1 the folded save log: the last saves on this device, for the owner (device, picture size, each file, the result or the error) */
+.sc .sc-log{margin:0 0 var(--sp-3)}
+.sc .sc-log summary{min-height:48px;display:flex;align-items:center;cursor:pointer;font-weight:600;color:var(--muted)}
+.sc .sc-log-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--sp-2);max-height:46vh;overflow:auto;-webkit-overflow-scrolling:touch}
+.sc .sc-log-list li{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:12px;background:var(--surface-2);border-inline-start:4px solid var(--ok)}
+.sc .sc-log-list li[data-res="bad"]{border-inline-start-color:var(--danger)}
+.sc .sc-log-list li[data-res="kept"]{border-inline-start-color:var(--muted)}
+.sc .sc-log-list b{font-weight:600;font-size:.92em;overflow-wrap:anywhere}
+.sc .sc-log-list small{color:var(--muted);font-size:.8em;overflow-wrap:anywhere}

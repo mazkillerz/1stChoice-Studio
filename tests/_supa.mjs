@@ -3,7 +3,13 @@
    uploads that stall, a sign-in lock held by a frozen tab, slow replies, a dropped connection.
    supa(ctx,{stall, fail, slow}) → api: api.db (tables), api.files (path → bytes), api.log (requests), api.mode (change knobs live).
    Knobs: mode.stallUploads = number of uploads that never answer (then normal), mode.failUploads = number that fail at the network,
-   mode.slowMs = delay before every reply, mode.offline = every request fails, mode.loseRowReply = design rows stored but their answer cut off. seedAuth(page) puts a signed-in team session in localStorage. */
+   mode.slowMs = delay before every reply, mode.offline = every request fails, mode.loseRowReply = design rows stored but their answer cut off. seedAuth(page) puts a signed-in team session in localStorage.
+   3.45.1 (save rebuild): storage answers like the real bucket: a multipart upload is parsed, an empty body or file part is refused with
+   400 "No content provided" (what the partner's iPhone got), the bucket's types (415) and 25 MB limit (413) are checked, and a listing
+   gives each file's size and time (the save checks that every file arrived before it writes the design). api.meta[path] = {size,type,at,bytes};
+   api.uploads = every upload as received ({path,ct,len,size,type,status}). More knobs: mode.expired = n requests answered 401 "JWT expired"
+   (uploads and design rows), mode.failRows = n design-row writes refused (500), mode.dropFiles = n uploads answered OK but not stored,
+   mode.cut = n uploads stored short (half the bytes), mode.refreshDown = the sign-in can't be renewed (a new sign-in with the password works), mode.jwtDead = the cloud refuses this sign-in everywhere (and its renewal) until someone signs in with the password. IOS_EMPTY_UPLOADS (an init script) copies Safari's bug in Chromium. */
 export const SUPA=/https:\/\/[a-z0-9]+\.supabase\.co\//;
 export function seedSession(){
   const now=Math.floor(Date.now()/1000);
@@ -11,8 +17,50 @@ export function seedSession(){
     user:{id:'00000000-0000-0000-0000-000000000001',aud:'authenticated',role:'authenticated',email:'team@1stchoice.cloud',app_metadata:{},user_metadata:{},created_at:new Date().toISOString()}});
 }
 const uid=()=>Math.random().toString(36).slice(2,10)+Math.random().toString(36).slice(2,10);
+/* the bucket as it is set up in Supabase (studio: private, 25 MB, these types) */
+const BUCKET_TYPES=['image/png','image/jpeg','image/webp','audio/mp4','audio/mpeg','audio/webm','audio/aac','audio/ogg'], BUCKET_MAX=25*1024*1024;
+/* a multipart/form-data body as parts: [{name, filename, type, body}] */
+function multipart(buf,ct){ const mm=/boundary=(?:"([^"]+)"|([^;]+))/i.exec(ct||''); if(!mm) return null; const bd=Buffer.from('--'+(mm[1]||mm[2]).trim()), parts=[];
+  let i=buf.indexOf(bd);
+  while(i>=0){ let s0=i+bd.length; if(buf[s0]===45&&buf[s0+1]===45) break; if(buf[s0]===13&&buf[s0+1]===10) s0+=2;
+    const he=buf.indexOf('\r\n\r\n',s0); if(he<0) break; const head=buf.subarray(s0,he).toString('latin1'), next=buf.indexOf(bd,he+4); if(next<0) break;
+    let end=next; if(buf[end-2]===13&&buf[end-1]===10) end-=2;
+    parts.push({name:(/name="([^"]*)"/i.exec(head)||[])[1],filename:(/filename="([^"]*)"/i.exec(head)||[])[1],type:((/content-type:\s*([^\r\n]+)/i.exec(head)||[])[1]||'').trim(),body:buf.subarray(he+4,end)});
+    i=next; }
+  return parts; }
+/* Safari on iPhone (the 3.45.1 root cause, SAVE_AUDIT.md): a Blob that came out of IndexedDB is backed by a file, and Safari sends it in
+   an upload as an EMPTY body, so Supabase answers 400 "No content provided". This copies it in Chromium: every Blob read from IndexedDB,
+   and every Blob or File made or sliced from one, is marked, and an XHR or fetch whose body is (or whose FormData holds) a marked Blob is
+   sent with no body. {unreadable:true} also makes a marked Blob's bytes unreadable (Safari's "WebKitBlobResource error 1", when the file
+   behind it is gone), while a picture already on screen stays; {all:true} empties every multipart upload, marked or not (to test the
+   raw-bytes way). Use: ctx.addInitScript(IOS_EMPTY_UPLOADS,{unreadable,all}). window.__iosEmptied
+   counts the uploads it emptied. */
+export const IOS_EMPTY_UPLOADS=(o)=>{ o=o||{};
+  const marked=new WeakSet(), fdMarked=new WeakSet(), urls=new Set(); window.__iosEmptied=0; window.__iosIsMarked=b=>marked.has(b);
+  const B=window.Blob, F=window.File;
+  const mark=(v,d)=>{ if(!v||d>5||typeof v!=='object') return; if(v instanceof B){ marked.add(v); return; } if(v instanceof ArrayBuffer||ArrayBuffer.isView(v)) return;
+    if(Array.isArray(v)){ v.forEach(x=>mark(x,d+1)); return; } for(const k of Object.keys(v)) mark(v[k],d+1); };
+  for(const [proto,prop] of [[IDBRequest.prototype,'result'],[IDBCursorWithValue.prototype,'value']]){ const ds=Object.getOwnPropertyDescriptor(proto,prop);
+    Object.defineProperty(proto,prop,{configurable:true,enumerable:ds.enumerable,get(){ const v=ds.get.call(this); try{ mark(v,0); }catch(_){} return v; }}); }
+  const from=parts=>{ try{ return !!parts&&Array.from(parts).some(x=>x instanceof B&&marked.has(x)); }catch(_){ return false; } };
+  window.Blob=new Proxy(B,{construct(t,a,nt){ const r=Reflect.construct(t,a,nt); if(from(a[0])) marked.add(r); return r; }});
+  window.File=new Proxy(F,{construct(t,a,nt){ const r=Reflect.construct(t,a,nt); if(from(a[0])) marked.add(r); return r; }});
+  const sl=B.prototype.slice; B.prototype.slice=function(...a){ const r=sl.apply(this,a); if(marked.has(this)) marked.add(r); return r; };
+  for(const k of ['append','set']){ const f0=FormData.prototype[k]; FormData.prototype[k]=function(n,v,...r){ if(v instanceof B&&marked.has(v)) fdMarked.add(this); return f0.call(this,n,v,...r); }; }
+  const bad=b=>!!b&&((b instanceof B&&marked.has(b))||(b instanceof FormData&&(fdMarked.has(b)||o.all)));   // o.all: every multipart upload goes empty
+  const send=XMLHttpRequest.prototype.send; XMLHttpRequest.prototype.send=function(b){ if(bad(b)){ window.__iosEmptied++; return send.call(this,null); } return send.call(this,b); };
+  const ft=window.fetch;
+  window.fetch=function(input,init){ if(init&&bad(init.body)){ window.__iosEmptied++; init={...init,body:null}; }
+    if(o.unreadable&&typeof input==='string'&&urls.has(input)) return Promise.reject(new TypeError('Load failed'));
+    return ft.call(this,input,init); };
+  const cu=URL.createObjectURL; URL.createObjectURL=function(b){ const u=cu.call(URL,b); if(b instanceof B&&marked.has(b)) urls.add(u); return u; };
+  if(o.unreadable){ const no=()=>new DOMException('The operation couldn’t be completed. (WebKitBlobResource error 1.)','NotReadableError');
+    for(const k of ['arrayBuffer','text','bytes']){ const f0=B.prototype[k]; if(f0) B.prototype[k]=function(){ return marked.has(this)?Promise.reject(no()):f0.call(this); }; }
+    for(const k of ['readAsArrayBuffer','readAsDataURL','readAsText','readAsBinaryString']){ const f0=FileReader.prototype[k]; if(!f0) continue;
+      FileReader.prototype[k]=function(b,...r){ if(b instanceof B&&marked.has(b)){ const me=this; setTimeout(()=>{ try{ Object.defineProperty(me,'error',{value:no(),configurable:true}); }catch(_){} me.dispatchEvent(new ProgressEvent('error')); me.dispatchEvent(new ProgressEvent('loadend')); },5); return; } return f0.call(this,b,...r); }; } }
+};
 export async function supa(ctx,o={}){
-  const api={db:{designs:[],collections:[],design_collections:[],design_versions:[],team_members:[]},files:{},log:[],mode:{stallUploads:0,failUploads:0,loseRowReply:0,slowMs:0,offline:false,...o},pending:[]};
+  const api={db:{designs:[],collections:[],design_collections:[],design_versions:[],team_members:[]},files:{},meta:{},uploads:[],log:[],mode:{stallUploads:0,failUploads:0,loseRowReply:0,slowMs:0,offline:false,expired:0,failRows:0,dropFiles:0,cut:0,...o},pending:[]};
   const T=n=>(api.db[n]=api.db[n]||[]);
   const filt=(rows,q)=>{ for(const [k,v] of q){ if(['select','order','limit','on_conflict','offset'].includes(k)) continue;
       const m=/^(eq|neq|is|in|not)\.(.*)$/.exec(v); if(!m) continue; const [,op,val]=m;
@@ -29,19 +77,41 @@ export async function supa(ctx,o={}){
     if(m==='OPTIONS') return route.fulfill({status:200,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'}});
     if(api.mode.offline) return route.abort('internetdisconnected');
     if(api.mode.slowMs) await new Promise(r=>setTimeout(r,api.mode.slowMs));
+    if(api.mode.jwtDead&&!p.startsWith('/auth/v1/')) return p.startsWith('/storage/')?json(route,400,{statusCode:'403',error:'Unauthorized',message:'"exp" claim timestamp check failed'}):json(route,401,{code:'PGRST301',message:'JWT expired'});   // until a new sign-in with the password
     if(p.startsWith('/storage/v1/object/')){
       const rest=p.slice('/storage/v1/object/'.length);
-      if(rest.startsWith('list/')) return json(route,200,[]);
+      if(rest.startsWith('list/')){ const body=req.postDataJSON()||{}; let pre=String(body.prefix||''); if(pre&&!pre.endsWith('/')) pre+='/'; const seen=new Set(), out=[];
+        for(const k of Object.keys(api.files)){ if(!k.startsWith(pre)) continue; const r=k.slice(pre.length), i=r.indexOf('/');
+          if(i>=0){ const d=r.slice(0,i); if(!seen.has(d)){ seen.add(d); out.push({name:d,id:null,updated_at:null,created_at:null,last_accessed_at:null,metadata:null}); } continue; }
+          const m0=api.meta[k]||{}, at=new Date(m0.at||Date.now()).toISOString();
+          out.push({name:r,id:uid(),updated_at:at,created_at:at,last_accessed_at:at,metadata:{size:m0.size!=null?m0.size:api.files[k],mimetype:m0.type||'image/jpeg',cacheControl:'max-age=31536000'}}); }
+        return json(route,200,out.slice(+body.offset||0,(+body.offset||0)+(+body.limit||100))); }
       if(rest.startsWith('sign/')){ const body=req.postDataJSON()||{}; if(body.paths) return json(route,200,body.paths.map(x=>({path:x,signedURL:'/object/sign/'+x+'?t=1',error:null}))); return json(route,200,{signedURL:'/object/sign/x?t=1'}); }
-      if(m==='DELETE'){ const body=req.postDataJSON()||{}; (body.prefixes||[]).forEach(x=>{ delete api.files[x.replace(/^[^/]+\//,'')]; delete api.files[x]; }); return json(route,200,[]); }
+      if(m==='DELETE'){ const body=req.postDataJSON()||{}; (body.prefixes||[]).forEach(x=>{ for(const k of [x.replace(/^[^/]+\//,''),x]){ delete api.files[k]; delete api.meta[k]; } }); return json(route,200,[]); }
       if(m==='POST'||m==='PUT'){
         if(api.mode.stallUploads>0){ api.mode.stallUploads--; api.pending.push(route); return; }   // never answered: the page has to give up by itself
         if(api.mode.failUploads>0){ api.mode.failUploads--; return route.abort('connectionreset'); }
-        const path=decodeURIComponent(rest.replace(/^[^/]+\//,'')); api.files[path]=(req.postDataBuffer()||Buffer.alloc(0)).length; return json(route,200,{Key:rest,Id:uid()}); }
-      if(m==='GET'){ return route.fulfill({status:200,contentType:'image/jpeg',body:Buffer.from([0xff,0xd8,0xff,0xd9])}); }
+        const path=decodeURIComponent(rest.replace(/^[^/]+\//,'')), buf=req.postDataBuffer()||Buffer.alloc(0), ct=req.headers()['content-type']||'';
+        let bytes=buf, type=ct.split(';')[0].trim().toLowerCase();
+        if(/^multipart\/form-data/i.test(ct)){ const f=(multipart(buf,ct)||[]).find(x=>x.filename!=null||x.name===''); bytes=f?f.body:Buffer.alloc(0); type=(f&&f.type||'').toLowerCase(); }
+        const up={path,ct:ct.split(';')[0],len:buf.length,size:bytes.length,type}; api.uploads.push(up);
+        const no=(st,body)=>{ up.status=st; return json(route,st,body); };
+        if(api.mode.expired>0){ api.mode.expired--; return no(400,{statusCode:'403',error:'Unauthorized',message:'"exp" claim timestamp check failed'}); }
+        if(!buf.length||!bytes.length) return no(400,{statusCode:'400',error:'InvalidRequest',message:'No content provided'});
+        if(!BUCKET_TYPES.includes(type)) return no(400,{statusCode:'415',error:'invalid_mime_type',message:'mime type '+(type||'(none)')+' is not supported'});
+        if(bytes.length>BUCKET_MAX) return no(400,{statusCode:'413',error:'Payload too large',message:'The object exceeded the maximum allowed size'});
+        up.status=200;
+        if(api.mode.dropFiles>0){ api.mode.dropFiles--; return json(route,200,{Key:rest,Id:uid()}); }   // said yes, but it is not there
+        let keep=bytes; if(api.mode.cut>0){ api.mode.cut--; keep=bytes.subarray(0,Math.floor(bytes.length/2)); }
+        api.files[path]=keep.length; api.meta[path]={size:keep.length,type,at:Date.now(),bytes:Buffer.from(keep)}; return json(route,200,{Key:rest,Id:uid()}); }
+      if(m==='GET'){ const k=decodeURIComponent(rest.replace(/^(sign|public|authenticated)\//,'').replace(/^[^/]+\//,'')), f=api.meta[k];
+        if(f&&f.bytes) return route.fulfill({status:200,contentType:f.type,headers:{'access-control-allow-origin':'*'},body:f.bytes});
+        return route.fulfill({status:200,contentType:'image/jpeg',headers:{'access-control-allow-origin':'*'},body:Buffer.from([0xff,0xd8,0xff,0xd9])}); }
     }
     if(p.startsWith('/auth/v1/')){
-      if(p.endsWith('/token')) return json(route,200,JSON.parse(seedSession()));
+      if(p.endsWith('/token')){ const grant=url.searchParams.get('grant_type'); if(grant==='password') api.mode.jwtDead=false;
+        if((api.mode.refreshDown||api.mode.jwtDead)&&grant==='refresh_token') return json(route,400,{code:'refresh_token_not_found',error:'invalid_grant',error_description:'Invalid Refresh Token: Refresh Token Not Found',msg:'Invalid Refresh Token: Refresh Token Not Found'});
+        return json(route,200,JSON.parse(seedSession())); }
       if(p.endsWith('/user')) return json(route,200,JSON.parse(seedSession()).user);
       if(p.endsWith('/logout')) return json(route,204);
       return json(route,200,{});
@@ -52,6 +122,9 @@ export async function supa(ctx,o={}){
       if(m==='GET'||m==='HEAD'){ let rows=filt(T(table).slice(),q).map(r=>enrich(table,r));
         if(single){ if(rows.length!==1) return json(route,406,{code:'PGRST116',message:'JSON object requested, multiple (or no) rows returned'}); return json(route,200,rows[0]); }
         return json(route,200,rows); }
+      if((m==='POST'||m==='PATCH')&&table==='designs'){
+        if(api.mode.expired>0){ api.mode.expired--; return json(route,401,{code:'PGRST301',message:'JWT expired'}); }
+        if(api.mode.failRows>0){ api.mode.failRows--; return json(route,500,{code:'XX000',message:'internal error'}); } }
       if(m==='POST'){ let body=req.postDataJSON(); const list=Array.isArray(body)?body:[body]; const conflict=(url.searchParams.get('on_conflict')||'id').split(','); const out=[];
         for(const r0 of list){ const r={...r0}; if(!r.id) r.id=uid(); if(table==='designs'||table==='design_versions') r.updated_at=r.created_at=new Date().toISOString();
           const t=T(table), i=t.findIndex(x=>conflict.every(c=>x[c]!=null&&String(x[c])===String(r[c])));

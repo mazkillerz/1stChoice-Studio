@@ -13,6 +13,25 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 3.45.1 · 17 Dec 2026
+Saving now works on iPhone, and every save is safer.
+
+### Saving now works on iPhone
+type: fix
+On iPhone, updating a saved design or saving one with a photo could stop with "Upload: No content provided", and nothing reached the team. Studio now reads every picture before it sends it, sends a fresh copy, and checks that it arrived in full before the design is saved. It works in Safari and in Studio on the Home Screen.
+
+### A save that can't finish waits on your phone
+type: fix
+If the connection drops, Studio tries again by itself. If there is no connection, the team storage is busy or your team sign-in ran out, the design is saved on your phone and goes to the team by itself later. If the sign-in ran out, Studio asks for the team password once and then finishes the same save. Problems are now said in plain words, with a Try again button, and your design always stays open.
+
+### Two people, one design
+type: improve
+If someone else saved a design after you opened it, Studio asks before you replace their work: Save as a copy, or Update anyway. The older version stays in Versions.
+
+### Save log
+type: improve
+Settings → Check team saving now also tests a photo kept on your phone, and has a Save log with your last 30 saves: phone, browser, picture size and what happened. Copy report includes it, so you can send it to the owner.
+
 ## 3.45.0 · 17 Dec 2026
 24 new cat poses to build stories with.
 

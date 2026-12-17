@@ -35,7 +35,7 @@ const CFG={stallMs:2500,replyMs:4000,lockMs:1500};
   ok('1. ...and the team check answers too',r1b.m===true&&r1b.ms<8000,r1b);
   await other.close();
   const save=(extra)=>pg.evaluate(async x=>{ const a=performance.now(), steps=[];
-    const blob=(n,t)=>new Blob([new Uint8Array(n).fill(7)],{type:t||'image/jpeg'});
+    const blob=(n,t)=>{ const a=new Uint8Array(n).fill(7); a.set([0xFF,0xD8,0xFF,0xE0]); a[n-2]=0xFF; a[n-1]=0xD9; return new Blob([a],{type:t||'image/jpeg'}); };   // 3.45.1: a file must start like a JPEG
     try{ const id=await StudioCloud.saveDesign({brand:'t',tool:'restock',name:'iOS '+Math.random().toString(36).slice(2,6),kind:'design',recipe:{v:1,values:{}},photos:[{blob:blob(200000)}],thumb:x.noThumb?null:blob(3000),collections:['Phones'],author:'Tester',format:'story',onProgress:s=>steps.push(s.step+(s.pct!=null?':'+Math.round(s.pct*100):''))});
       return {id,steps,ms:Math.round(performance.now()-a)}; }
     catch(e){ return {err:e.message,offline:!!e.offline,steps,ms:Math.round(performance.now()-a)}; } },extra||{});
@@ -49,7 +49,7 @@ const CFG={stallMs:2500,replyMs:4000,lockMs:1500};
   ok('3. a stalled upload is given up on and tried again: the save completes',!!r.id&&r.ms<12000,{ms:r.ms,err:r.err});
   /* 4. everything stalls */
   api.mode.stallUploads=9; r=await save(); api.mode.stallUploads=0;
-  ok('4. every upload stalls: it fails in words, in bounded time',!r.id&&r.offline&&/too slow|connection/i.test(r.err||'')&&r.ms<15000,r);
+  ok('4. every upload stalls: it fails in words, in bounded time (3 tries)',!r.id&&r.offline&&/too slow|connection/i.test(r.err||'')&&r.ms<22000,r);
   /* 5. cut off once */
   api.mode.failUploads=1; r=await save();
   ok('5. an upload cut off at the network is retried once: the save completes',!!r.id,r);
@@ -119,16 +119,16 @@ for(const scheme of ['light','dark']){ const N='8. '+scheme+': ';
   await pg.evaluate(async()=>{ if(window.StudioCloud) return; for(const f of ['assets/config.js','assets/cloud.js']){ const s=document.createElement('script'); s.src='../'+f; document.head.appendChild(s); await new Promise(r=>s.onload=r); } });
   /* 10. API: the page goes to the background mid-save and the row's answer is lost: one retry when back, one row, files kept */
   api.mode.loseRowReply=1;
-  const r10=await pg.evaluate(async()=>{ const steps=[]; const blob=(n)=>new Blob([new Uint8Array(n).fill(3)],{type:'image/jpeg'});
+  const r10=await pg.evaluate(async()=>{ const steps=[]; const blob=(n)=>{ const a=new Uint8Array(n).fill(3); a.set([0xFF,0xD8,0xFF,0xE0]); a[n-2]=0xFF; a[n-1]=0xD9; return new Blob([a],{type:'image/jpeg'}); };
     window.__vis('hidden'); setTimeout(()=>window.__vis('visible'),600);
     try{ const id=await StudioCloud.saveDesign({brand:'t',tool:'restock',name:'Bg',kind:'design',recipe:{v:1},photos:[{blob:blob(5000)}],thumb:blob(900),collections:['Phones'],onProgress:x=>steps.push(x.step)}); return {id,steps}; }
     catch(e){ return {err:e.message,steps}; } });
   const rows10=api.db.designs.filter(d=>d.name==='Bg');
-  ok('10. background + lost answer: tried again when back, ONE row, its files kept',!!r10.id&&r10.steps.includes('resume')&&rows10.length===1&&Object.keys(api.files).filter(f=>f.includes(rows10[0].id)).length>=2,{r10,rows:rows10.length,files:Object.keys(api.files).filter(f=>rows10[0]&&f.includes(rows10[0].id))});
+  ok('10. background + lost answer: tried again (3.45.1: right away, up to 3 times), ONE row, its files kept',!!r10.id&&(r10.steps.includes('resume')||r10.steps.filter(x=>x==='design').length>=2)&&rows10.length===1&&Object.keys(api.files).filter(f=>f.includes(rows10[0].id)).length>=2,{r10,rows:rows10.length,files:Object.keys(api.files).filter(f=>rows10[0]&&f.includes(rows10[0].id))});
   /* 11. tool: the answer is lost while the page is open (an error shows), then Save again: still ONE design */
   await pg.setInputFiles('#pick',PHOTO); await pg.waitForFunction(()=>{ const p=Studio.debug.S.photos[0]; return p&&p.img&&!p.sample; },null,{polling:100});
   await pg.tap('#barSave'); await pg.waitForTimeout(500); await chooseTeam(pg,'Phones');
-  const before=api.db.designs.length; api.mode.loseRowReply=1;
+  const before=api.db.designs.length; api.mode.loseRowReply=3;   // 3.45.1: a row is tried 3 times before it is kept on the phone
   await pg.tap('#save');
   await pg.waitForFunction(()=>/team/i.test(document.getElementById('status').textContent)&&!document.getElementById('save').hidden,null,{timeout:30000,polling:100}).catch(()=>{});
   const m11=await pg.evaluate(()=>document.getElementById('teamStatus').textContent);
@@ -139,7 +139,7 @@ for(const scheme of ['light','dark']){ const N='8. '+scheme+': ';
   await pg.tap('#save');
   await pg.waitForFunction(()=>document.getElementById('teamStatus').classList.contains('ok'),null,{timeout:30000,polling:100}).catch(()=>{});
   const s11=await pg.evaluate(()=>({line:document.getElementById('teamStatus').textContent,dlg:!!document.querySelector('dialog[open]')}));
-  ok('11. a lost answer (kept), sent later, then Save again: one design (the same row), no "same name" question',api.db.designs.length===before+1&&/kept on this phone/.test(m11)&&/Saved to the team/.test(s11.line)&&!s11.dlg,{first:m11,line:s11.line,dlg:s11.dlg,rows:api.db.designs.length-before});
+  ok('11. a lost answer (kept), sent later, then Save again: one design (the same row), no "same name" question',api.db.designs.length===before+1&&/on this phone/.test(m11)&&/Saved to the team/.test(s11.line)&&!s11.dlg,{first:m11,line:s11.line,dlg:s11.dlg,rows:api.db.designs.length-before});
   await ctx.close(); }
 
 /* ---- 12. (2.62.0) the team outbox: no signal → kept on the phone → sent by itself, never a copy ---- */
@@ -157,7 +157,7 @@ for(const scheme of ['light','dark']){ const N='8. '+scheme+': ';
   await pg.waitForFunction(()=>!document.getElementById('save').hidden,null,{timeout:10000,polling:100}).catch(()=>{});
   let s=await pg.evaluate(()=>({line:document.getElementById('teamStatus').textContent,wait:document.getElementById('teamStatus').classList.contains('wait'),spin:!!document.querySelector('#teamStatus .spin'),
     msg:document.getElementById('status').textContent,see:!document.getElementById('seeSaved').hidden,team:document.getElementById('teamOn').checked,box:JSON.parse(localStorage.getItem('studio:outbox:1stchoice')||'[]')}));
-  ok(N+'no signal: "kept on this phone", no spinner, nothing in the team yet',s.wait&&!s.spin&&/kept on this phone/.test(s.line)&&api.db.designs.length===0,s);
+  ok(N+'no signal: "Saved on this phone", no spinner, nothing in the team yet',s.wait&&!s.spin&&/Saved on this phone/.test(s.line)&&api.db.designs.length===0,s);
   ok(N+'...one entry waiting in the outbox, the switch is off',s.box.length===1&&!s.team,{box:s.box,team:s.team});
   const lineBox=await pg.evaluate(()=>{ const r=document.getElementById('teamStatus').getBoundingClientRect(); return {w:Math.round(r.width),sw:document.getElementById('teamStatus').scrollWidth}; });
   ok(N+'the message fits the sheet (no sideways overflow)',lineBox.sw<=lineBox.w+1,lineBox);
@@ -241,9 +241,9 @@ for(const scheme of ['light','dark']){ const N='13. '+scheme+': ';
   await pg.tap('#crWhere [data-where="team"]'); await pg.waitForSelector('#crCols [data-col]',{timeout:15000}); await pg.tap('#crCols [data-col="Collabs"]');
   await pg.fill('#crTName','Create offline');
   api.mode.offline=true; await pg.tap('#crTeamOnly');
-  await pg.waitForFunction(()=>{ const el=document.getElementById('crSt'); return el.classList.contains('wait')||/Could not|connection/i.test(el.textContent); },null,{timeout:30000,polling:100}).catch(()=>{});
+  await pg.waitForFunction(()=>{ const el=document.getElementById('crSt'); return el.classList.contains('wait')||/Could not|Couldn’t|No connection/i.test(el.textContent); },null,{timeout:30000,polling:100}).catch(()=>{});   // 3.45.1: not "The connection dropped. Trying again"
   let c=await pg.evaluate(()=>({t:document.getElementById('crSt').textContent,wait:document.getElementById('crSt').classList.contains('wait')}));
-  ok('14. Create with no signal: kept on this phone, waiting in the outbox',c.wait&&/kept on this phone/.test(c.t)&&(await box()).length===1&&api.db.designs.length===0,{c,box:(await box()).length});
+  ok('14. Create with no signal: saved on this phone, waiting in the outbox',c.wait&&/on this phone/.test(c.t)&&(await box()).length===1&&api.db.designs.length===0,{c,box:(await box()).length});
   api.mode.offline=false; await pg.evaluate(()=>window.dispatchEvent(new Event('online')));
   await pg.waitForFunction(()=>!localStorage.getItem('studio:outbox:1stchoice'),null,{timeout:20000,polling:200}).catch(()=>{});
   c=await pg.evaluate(()=>({t:document.getElementById('crSt').textContent,ok:document.getElementById('crSt').classList.contains('ok')}));
@@ -253,9 +253,9 @@ for(const scheme of ['light','dark']){ const N='13. '+scheme+': ';
   await pg.tap('#vdSave'); await pg.waitForSelector('dialog[open] #vsGo'); await pg.waitForTimeout(300);
   await pg.tap('#vsWhere [data-where="team"]'); await pg.waitForSelector('#vsCols [data-col]',{timeout:15000}); await pg.tap('#vsCols [data-col="Restocks"]');
   api.mode.offline=true; const n0=api.db.designs.length; await pg.tap('#vsTeam');
-  await pg.waitForFunction(()=>/kept on this|Could not|connection/i.test(document.getElementById('vsSt').textContent),null,{timeout:30000,polling:100}).catch(()=>{});
+  await pg.waitForFunction(()=>/on this phone|Could not|Couldn’t|No connection/i.test(document.getElementById('vsSt').textContent),null,{timeout:30000,polling:100}).catch(()=>{});
   const v=await pg.evaluate(()=>document.getElementById('vsSt').textContent);
-  ok('15. Video with no signal: kept on this phone, waiting in the outbox',/kept on this phone/.test(v)&&(await box()).length===1,{v,box:(await box()).length});
+  ok('15. Video with no signal: saved on this phone, waiting in the outbox',/on this phone/.test(v)&&(await box()).length===1,{v,box:(await box()).length});
   api.mode.offline=false; await pg.evaluate(()=>window.dispatchEvent(new Event('online')));
   await pg.waitForFunction(()=>!localStorage.getItem('studio:outbox:1stchoice'),null,{timeout:20000,polling:200}).catch(()=>{});
   ok('15. ...back online: the video edits reach the team by themselves',api.db.designs.length===n0+1&&api.db.designs.some(d=>d.tool==='video'),api.db.designs.map(d=>d.tool));

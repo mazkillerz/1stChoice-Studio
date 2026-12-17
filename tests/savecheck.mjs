@@ -1,7 +1,8 @@
 /* 2.67.0 Settings → Check team saving (assets/savecheck.js): 390x844 touch light + dark, and 1280x800.
    The row is in Settings (Help and more) and in the hub search; the check runs every step and says so in words; a failing test upload
    is shown as a problem with its reason; something waiting in the outbox is listed; Copy report holds the version, the device, each step
-   and the last team saves (studio:savelog, written by teamSend); targets ≥ 44px; no page errors. Needs BASE (default :8080). Exit 1 on any FAIL. */
+   and the last team saves (studio:savelog, written by teamSend); targets ≥ 44px; no page errors. Needs BASE (default :8080). Exit 1 on any FAIL.
+   3.45.1: the step that sends a photo kept on this device, and the folded Save log (device, result). */
 import { chromium } from 'playwright';
 import fs from 'fs';
 const BASE=process.env.BASE||'http://127.0.0.1:8080/';
@@ -28,7 +29,13 @@ async function run(tag,opts,dark){
   await pg.waitForSelector('dialog.sc-dlg[open]',{timeout:8000});
   await pg.waitForFunction(()=>!document.getElementById('scAgain').disabled,null,{timeout:15000});
   const st=await pg.$$eval('.sc-list li',l=>l.map(x=>x.dataset.k+':'+x.dataset.state));
-  ok(N+'every step passes on a working team',st.join()==='net:ok,sign:ok,team:ok,read:ok,send:ok,wait:ok',st);
+  ok(N+'every step passes on a working team (3.45.1: also a photo kept on this device)',st.join()==='net:ok,sign:ok,team:ok,read:ok,send:ok,kept:ok,wait:ok',st);
+  /* 3.45.1: the folded save log lists the last saves on this device, with the device and the result */
+  const lg=await pg.evaluate(()=>{ const d=document.getElementById('scLog'); return d&&{open:d.open,sum:d.querySelector('summary').textContent,items:[...d.querySelectorAll('.sc-log-list li')].map(li=>li.textContent)}; });
+  ok(N+'Save log: folded, with the last save, the device and the result',lg&&!lg.open&&/Save log \(1\)/.test(lg.sum)&&lg.items.length===1&&/restock · new · saved/.test(lg.items[0])&&/(Chrome|Safari|browser)[^·]* · (Home Screen app|browser tab)/.test(lg.items[0]),lg);
+  await tap('#scLog summary'); await pg.waitForTimeout(150);
+  const sh=await pg.evaluate(()=>{ const s=document.querySelector('#scLog summary').getBoundingClientRect(); return {open:document.getElementById('scLog').open,h:Math.round(s.height)}; });
+  ok(N+'Save log opens with a tap (≥ 44px)',sh.open&&sh.h>=44,sh);
   ok(N+'the summary says everything works',/Everything works/.test(await pg.textContent('#scSum')));
   ok(N+'the upload step gives its time',/Sent and removed \(\d+ ms/.test(await pg.textContent('[data-k=send] small')),await pg.textContent('[data-k=send] small'));
   const sizes=await pg.$$eval('dialog.sc-dlg button',l=>l.filter(x=>x.offsetParent).map(x=>Math.round(x.getBoundingClientRect().height)));
@@ -40,13 +47,13 @@ async function run(tag,opts,dark){
   await tap('#scCopy'); await pg.waitForTimeout(300);
   const rep=await pg.evaluate(()=>navigator.clipboard.readText().catch(()=>''));
   ok(N+'Copy report says so',/Report copied/.test(await pg.textContent('#scSum')));
-  ok(N+'the report has the version, every step and the last save',/^Studio \d+\.\d+\.\d+ · team save check/.test(rep)&&/OK  Sending a test picture/.test(rep)&&/Last team saves/.test(rep)&&/restock · saved/.test(rep),rep.slice(0,400));
+  ok(N+'the report has the version, every step and the last save',/^Studio \d+\.\d+\.\d+ · team save check/.test(rep)&&/OK  Sending a test picture/.test(rep)&&/OK  Sending a photo kept on this/.test(rep)&&/Last saves on this/.test(rep)&&/restock · new · saved/.test(rep),rep.slice(0,400));
   /* a failing upload and a design waiting in the outbox */
   await pg.evaluate(async()=>{ localStorage.setItem('fakecloud-checkfail','1'); await Studio.lab.outboxPut({brand:Studio.lab.brand().id,tool:'restock',name:'Waiting one',newId:'obx-1',recipe:{v:2},photos:[],thumb:new Blob(['x'],{type:'image/jpeg'})}); });
   await tap('#scAgain'); await pg.waitForTimeout(200);
   await pg.waitForFunction(()=>!document.getElementById('scAgain').disabled,null,{timeout:15000});
   const st2=await pg.$$eval('.sc-list li',l=>Object.fromEntries(l.map(x=>[x.dataset.k,x.dataset.state])));
-  ok(N+'a failing upload is shown as a problem, with the reason',st2.send==='bad'&&/server said no/.test(await pg.textContent('[data-k=send] small')),st2);
+  ok(N+'a failing upload is shown as a problem, with the reason',st2.send==='bad'&&st2.kept==='bad'&&/server said no/.test(await pg.textContent('[data-k=send] small')),st2);
   ok(N+'a design waiting on this device is listed by name',st2.wait==='bad'&&/Waiting one/.test(await pg.textContent('[data-k=wait] small')),await pg.textContent('[data-k=wait] small'));
   ok(N+'the summary asks to send the report',/Copy the report/.test(await pg.textContent('#scSum')));
   if(opts.hasTouch&&!dark) await pg.screenshot({path:process.env.SHOT||'/tmp/savecheck.png'}).catch(()=>{});

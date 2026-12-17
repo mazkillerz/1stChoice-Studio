@@ -412,7 +412,9 @@ function leavePrompt(href){
   d.querySelector('#lvKeep').onclick=()=>d.close();
   d.querySelector('#lvDis').onclick=()=>{ st.leaving=true; L.leaveTo(href); };
   d.querySelector('#lvUpd').onclick=async()=>{ d.querySelectorAll('button').forEach(b=>b.disabled=true); d.querySelector('#lvSt').textContent='Updating…';
-    try{ await teamSave({keepCols:true}); st.leaving=true; L.leaveTo(href); }catch(err){ d.querySelector('#lvSt').textContent=err.message; d.querySelectorAll('button').forEach(b=>b.disabled=false); } };
+    try{ await teamSave({keepCols:true}); st.leaving=true; L.leaveTo(href); }
+    catch(err){ if(err&&err.queued){ st.leaving=true; if(V.toast) V.toast(err.message); setTimeout(()=>L.leaveTo(href),900); return; }   // 3.45.1: kept on this phone, it goes by itself
+      d.querySelector('#lvSt').textContent=L.saveText?L.saveText(err):err.message; d.querySelectorAll('button').forEach(b=>b.disabled=false); } };
   return d;
 }
 $('vdBack').addEventListener('click',e=>{ if(st.ready&&st.design&&cur()!==st.base){ e.preventDefault(); leavePrompt(e.currentTarget.href); } });
@@ -425,8 +427,8 @@ function posterT(){
   if(f){ const r=st.reels[f.c.reel]; const p=r&&r.M&&r.M.poster; if(p!=null&&p>=f.c.in&&p<=f.c.out) return f.start+(p-f.c.in); }
   return Math.min(1,Math.max(0,dur()-0.1));
 }
-async function thumbBlob(){
-  const c=document.createElement('canvas'); c.width=360; c.height=640; const t=posterT();
+async function thumbBlob(tw){
+  const c=document.createElement('canvas'); c.width=tw||360; c.height=Math.round((tw||360)*16/9); const t=posterT();
   try{ await st.P.prepare(t); st.P.draw(c.getContext('2d'),t,{preview:false}); }catch(err){ V.fail(err,'thumb'); }
   return L.canvasBlob(c,'image/jpeg',.85).finally(()=>{ c.width=c.height=0; });
 }
@@ -441,9 +443,17 @@ async function teamSave(o){
   if(!mem) throw new Error('Not saved to the team: sign in first.');
   const name=nameNow(), recipe=clone(st.R); recipe.v=2; recipe.kind='video'; recipe.brand=st.B.id;
   const target=st.design?st.design.id:null; if(!target&&!st.retryId&&L.newDesignId) st.retryId=L.newDesignId();
-  const args={id:target,newId:target?undefined:st.retryId||undefined,brand:st.B.id,tool:TOOL,name,kind:'design',recipe,photos:[],thumb:await thumbBlob(),collections:cols,format:'story',onProgress:o.onProgress};
-  const id=await L.teamSend(C,args);   // 2.66.0: write-ahead + outbox
+  /* 3.45.1: baseSig = the video's content when it was opened here: the save stops if someone else saved it since (asked below) */
+  const args={id:target,newId:target?undefined:st.retryId||undefined,brand:st.B.id,tool:TOOL,name,kind:'design',recipe,photos:[],thumb:await thumbBlob(),thumbRemake:()=>thumbBlob(240),collections:cols,format:'story',baseSig:target&&st.designSig||undefined,force:!!o.force,onProgress:o.onProgress};
+  let id; try{ id=await L.teamSend(C,args); }   // 2.66.0: write-ahead + outbox
+  catch(err){ if(err&&err.queued) st.designSig=null;
+    if(err&&err.code==='conflict'&&L.conflictAsk){ const pick=await L.conflictAsk({name:st.design&&st.design.name||name,who:err.who,at:err.at});
+      if(pick==='force') return teamSave({...o,force:true});
+      if(pick==='copy'){ const keep=st.design; st.design=null; try{ $('vdName').value=name+' (copy)'; return await teamSave({...o,force:false,collections:cols}); }catch(e){ if(!st.design) st.design=keep; throw e; } }
+      throw new Error('Not saved.'); }
+    throw err; }
   st.retryId=null;
+  try{ const fr=await C.getDesign(id); st.designSig=fr.sig||null; }catch(_){ st.designSig=null; }   // its content now (a read that fails is not a failed save)
   st.design={id,name,collections:cols}; st.base=cur(); history.replaceState(null,'',location.pathname+'?design='+id); syncStatus(); if(st.draftId) writeDraft(true);
   Studio.ideaBack(id,C);   // 2.43.0: made from an idea
   return id;
@@ -530,12 +540,12 @@ async function openSave(){
     body.querySelector('#vsCols').addEventListener('click',e=>{ const x=e.target.closest('[data-col]'); if(!x) return; const n=x.dataset.col; ctl.picked.has(n)?ctl.picked.delete(n):ctl.picked.add(n); sync(); });
     body.querySelector('#vsCol').addEventListener('input',()=>{ ctl.hint=false; sync(); });
     bind('vsGo',async()=>{ if(needCol()){ nudge(); return; }
-      if(ctl.team){ const s=body.querySelector('#vsSt'); s.textContent='Saving to the team…'; try{ await teamNow(); }catch(err){ s.textContent=err.message||'Could not save to the team. Try again.'; if(!(err&&err.queued)) return; } }   // 2.65.0: kept on the device = go on   // the edits first: quick, and safe if the video is stopped
+      if(ctl.team){ const s=body.querySelector('#vsSt'); s.textContent='Saving to the team…'; try{ await teamNow(); }catch(err){ s.textContent=L.saveText?L.saveText(err):err.message||'Could not save to the team. Try again.'; if(!(err&&err.queued)) return; } }   // 2.65.0: kept on the device = go on   // the edits first: quick, and safe if the video is stopped
       exportIt(); });
     bind('vsTeam',async()=>{
       const b=body.querySelector('#vsTeam'), s=body.querySelector('#vsSt'); if(!(await setWhere('team'))) return; if(needCol()){ nudge(); return; }
       b.disabled=true; s.textContent='Saving to the team…';
-      try{ const o=await teamNow(); s.innerHTML=''; s.textContent=ctl.teamNote; L.celebrate&&L.celebrate(); }catch(err){ s.textContent=err.message||'Could not save. Try again.'; }
+      try{ const o=await teamNow(); s.innerHTML=''; s.textContent=ctl.teamNote; L.celebrate&&L.celebrate(); }catch(err){ s.textContent=L.saveText?L.saveText(err):err.message||'Could not save. Try again.'; }
       b.disabled=false; });
     sync(); if(ctl.team) loadCols();
     body.querySelector('#vsGo:not(:disabled)')&&body.querySelector('#vsGo').focus({preventScroll:true});
@@ -647,7 +657,7 @@ async function openProject(recipe,design,draft){
   st.R.clips.forEach(c=>{ if(c.kind==='reel'&&c.out==null) c.out=st.reels[c.reel].M.duration; });
   try{ const u=P.update(); if(u&&u.then) await u; }catch(err){ V.fail(err,'update'); }
   const first=st.R.clips.find(c=>c.kind==='reel'); st.defName=first&&st.reels[first.reel]?st.reels[first.reel].M.title:(st.defTitle||'Video');
-  if(design){ st.design={id:design.id,name:design.name,collections:(design.collectionNames||design.collections||[]).filter(Boolean)}; $('vdName').value=design.name; }
+  if(design){ st.design={id:design.id,name:design.name,collections:(design.collectionNames||design.collections||[]).filter(Boolean)}; st.designSig=design.sig||null; $('vdName').value=design.name; }   // designSig: 3.45.1
   if(draft&&draft.name) $('vdName').value=draft.name;
   $('vdName').placeholder=st.defName;
   $('vdLoad').hidden=true; $('vdErr').hidden=true;
