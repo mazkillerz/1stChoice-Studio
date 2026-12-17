@@ -785,10 +785,13 @@ function saveWord(x){ if(!x) return 'Saving to the team…'; const pc=x.pct>0&&x
   if(x.step==='cover') return 'Sending the cover'+pc+'…'; if(x.step==='check') return 'Checking it arrived…'; if(x.step==='resume') return 'The connection was cut off. Trying again…'; return 'Saving to the team…'; }
 const newDesignId=()=>(crypto.randomUUID?crypto.randomUUID():'x'+Date.now().toString(36)+Math.random().toString(36).slice(2));
 /* 2.59.0: Safari can run out of picture memory and then never answers toBlob: give up after 20 s (null = "could not make it").
-   3.45.1: toBlob that gives nothing (or an empty file) is tried once more the other way (toDataURL); still nothing = null */
+   3.45.1: toBlob that gives nothing (or an empty file) is tried once more the other way (toDataURL), for a canvas up to the size of a
+   1× story (2.1 MP: covers, Ideas pictures, the last export size). A bigger one gives null and the save steps down a size instead:
+   toDataURL needs several times the memory, and a phone that is out of picture memory could close the page. Still nothing = null */
 async function canvasBlob(c,type,q){ let b=await new Promise(r=>{ let done=false; const t=setTimeout(()=>{ if(!done){ done=true; r(null); } },20000);
     try{ c.toBlob(b=>{ if(!done){ done=true; clearTimeout(t); r(b); } },type,q); }catch(_){ done=true; clearTimeout(t); r(null); } });
   if(b&&b.size>0) return b;
+  if(!(c.width*c.height<=2.1e6)) return null;
   try{ const u=c.toDataURL(type,q), i=u.indexOf(','); if(i>0&&u.length>i+64){ const t=(/^data:([^;,]+)/.exec(u)||[])[1]||type, bin=atob(u.slice(i+1)), a=new Uint8Array(bin.length); for(let k=0;k<bin.length;k++) a[k]=bin.charCodeAt(k); b=new Blob([a],{type:t}); } }catch(_){ b=null; }
   return b&&b.size>0?b:null; }
 /* 3.45.1 (two people, one design): someone else saved the design after it was opened here. Resolves 'force' (Update anyway: the other
@@ -2892,7 +2895,7 @@ async function tool(cfg){
       const touch=matchMedia('(pointer:coarse)').matches;
       if(!inClaude&&touch){
         const r=await shareFiles(files);
-        if(r==='shared'){ finish('Saved!','Choose “Save Image” if you haven’t yet. '+what+' '+(pages>1?'are':'is')+' full quality.'+small); return; }
+        if(r==='shared'){ finish('Saved!','Choose “Save Image” if you haven’t yet.'+(small?'':' '+what+' '+(pages>1?'are':'is')+' full quality.')+small); return; }   // 3.45.1: never "full quality" next to "a little smaller"
         if(r==='cancelled'){ progress(null); done(null); status('Not saved. Tap Save again when you are ready.'); showResult(files,true); return; }
         if(r==='needtap'){ progress(null); showResult(files,true); finish('Ready!','Tap “Save to Photos” to put it in your photos.'+small,true); return; }
       }

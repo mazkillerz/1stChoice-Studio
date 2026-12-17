@@ -16,7 +16,7 @@
 import { chromium } from 'playwright';
 import { execSync } from 'child_process';
 import { supa, realCloudPage, IOS_EMPTY_UPLOADS } from './_supa.mjs';
-import { chooseTeam } from './_saveflow-helpers.mjs';
+import { chooseTeam, chooseMe } from './_saveflow-helpers.mjs';
 const BASE=process.env.BASE||'http://127.0.0.1:8080/';
 const ROOT=new URL('..',import.meta.url).pathname;
 const PHOTO=ROOT+'brands/1stchoice/samples/pair.jpg', PHOTO2=ROOT+'brands/1stchoice/samples/shelf.jpg';
@@ -28,6 +28,11 @@ const t0=Date.now(), b=await chromium.launch(), errs=[];
 process.on('uncaughtException',e=>{ console.log(res.join('\n')); console.log('CRASH after '+res.length+' checks: '+String(e&&e.message||e).split('\n').slice(0,4).join(' | ')); process.exit(1); });
 const STANDALONE=()=>{ Object.defineProperty(navigator,'standalone',{get:()=>true,configurable:true}); const mm=window.matchMedia.bind(window);
   window.matchMedia=q=>/display-mode:\s*standalone/.test(q)?{matches:true,media:q,onchange:null,addListener(){},removeListener(){},addEventListener(){},removeEventListener(){},dispatchEvent(){ return false; }}:mm(q); };
+/* A1: the phone refuses a canvas over a memory budget (window.__noBig pixels), the way iOS gives no 2D context when it runs out:
+   only canvases made after the page started (the export ones), so the screen keeps working */
+const NOBIG=()=>{ const mk=document.createElement.bind(document), g=HTMLCanvasElement.prototype.getContext;
+  document.createElement=function(t,o){ const el=mk(t,o); if(String(t).toLowerCase()==='canvas') el.__late=true; return el; };
+  HTMLCanvasElement.prototype.getContext=function(k,o){ if(this.__late&&window.__noBig&&this.width*this.height>window.__noBig) return null; return g.call(this,k,o); }; };
 const FULL=()=>{ const put=IDBObjectStore.prototype.put; IDBObjectStore.prototype.put=function(v,k){ if(window.__full&&String(k).startsWith('outbox:')) throw new DOMException('The quota has been exceeded.','QuotaExceededError'); return put.call(this,v,k); }; };
 /* a phone: iPhone Safari unless o.ua says otherwise; the iPhone bug unless o.ios===false */
 async function phone(o={}){ const ctx=await b.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block',userAgent:o.ua||IOS});
@@ -35,6 +40,7 @@ async function phone(o={}){ const ctx=await b.newContext({viewport:{width:390,he
   if(o.ios!==false) await ctx.addInitScript(IOS_EMPTY_UPLOADS,o.bug||{});
   if(o.standalone) await ctx.addInitScript(STANDALONE);
   if(o.full) await ctx.addInitScript(FULL);
+  if(o.nobig) await ctx.addInitScript(NOBIG);
   await ctx.addInitScript(()=>{ navigator.canShare=()=>true; navigator.share=async()=>{}; });
   if(o.old) for(const [f,body] of Object.entries(o.old)) await ctx.route(new RegExp(f.replace(/[./]/g,m=>'\\'+m)+'(\\?|$)'),r=>r.fulfill({contentType:'application/javascript',body}));
   api.db.collections.push({id:'c-phones',brand:'1stchoice',name:'Phones'},{id:'c-collabs',brand:'1stchoice',name:'Collabs'});
@@ -97,6 +103,12 @@ else res.push('SKIP 0. the 3.45.0 code is not in git here');
   ok(N+'...the design it replaced is kept in Versions',api.db.design_versions.some(v=>v.design_id===id),api.db.design_versions.length);
   const l=await log(pg);
   ok(N+'the save log has it: iPhone, Safari, browser tab, "updated", each file with its size',l[0]&&l[0].job==='update'&&l[0].res==='updated'&&/^iPhone iOS 18\.1 · Safari 18\.1 · browser tab$/.test(l[0].dev)&&(l[0].files||[]).some(f=>f.ok&&f.kb>0),l[0]);
+  /* a double tap on "Only save to the team" is one save */
+  await pg.keyboard.press('Escape'); await pg.waitForTimeout(300); await pg.evaluate(()=>CR.addElement('divider')); await pg.waitForTimeout(400);
+  await pg.tap('#crBar [data-cr="save"]'); await pg.waitForSelector('#crTeamOnly'); await pg.waitForTimeout(500);
+  api.mode.slowMs=500; const v1=api.db.design_versions.length;
+  await pg.evaluate(()=>{ const b=document.getElementById('crTeamOnly'); b.click(); setTimeout(()=>b.click(),120); }); const s3=await crDone(pg); await pg.waitForTimeout(1500); api.mode.slowMs=0;
+  ok(N+'a double tap on "Only save to the team" is ONE save (one version kept, still one design)',s3.ok&&api.db.designs.length===1&&api.db.design_versions.length-v1===1,{s3,versions:api.db.design_versions.length-v1});
   await ctx.close(); }
 
 /* ---- 2. the Home Screen app: a tool page from Continue editing (its photo comes back from IndexedDB) ---- */
@@ -195,6 +207,31 @@ async function cloudPage(o){ const x=await phone(o); await hub(x.pg);
   const a10=await pg.evaluate(async()=>{ const r=await T.save({name:'Raw',photos:[{blob:await T.pic()}]}); return {...r,raw:StudioCloud._rawOnly&&StudioCloud._rawOnly()}; });
   const row=api.db.designs.find(d=>d.name==='Raw'), ph=row&&row.photo_paths[0], tries=api.uploads.filter(u=>u.path===ph);
   ok(N+'every multipart upload arrives empty: the photo is sent again as raw bytes, then everything goes that way',!!a10.id&&arrived(api,row)&&tries.length===2&&tries[0].len===0&&tries[1].ct==='image/jpeg'&&tries[1].status===200&&a10.raw===true&&api.uploads.filter(u=>u.path===row.thumb_path).length===1,{id:a10.id,err:a10.err,tries,raw:a10.raw});
+  await ctx.close(); }
+
+/* ---- 3c. making the picture (A1-A3) ---- */
+{ const {ctx,api,pg}=await phone({nobig:true,tag:'3c'}); const N='3c. making the picture: ';
+  const OTHER=BASE.includes('127.0.0.1')?BASE.replace('127.0.0.1','localhost'):BASE.replace('localhost','127.0.0.1');
+  await tool(pg,'tools/restock.html'); await pick(pg);
+  const c2=await pg.evaluate(async()=>{ const c=document.createElement('canvas'); c.width=300; c.height=200; const g=c.getContext('2d'); g.fillStyle='#c33'; g.fillRect(0,0,300,200);
+    const head=async b=>b?[...new Uint8Array(await b.slice(0,4).arrayBuffer())].join(','):null;
+    c.toBlob=cb=>cb(null); const b1=await Studio.lab.canvasBlob(c,'image/png');
+    c.toBlob=cb=>cb(new Blob([],{type:'image/png'})); const b2=await Studio.lab.canvasBlob(c,'image/png');
+    return {b1:b1&&b1.size,h1:await head(b1),b2:b2&&b2.size,h2:await head(b2)}; });
+  ok(N+'toBlob gives nothing, or an empty file (A2): the picture is made the other way (toDataURL), a real PNG',c2.b1>100&&c2.h1==='137,80,78,71'&&c2.b2>100&&c2.h2==='137,80,78,71',c2);
+  const c3=await pg.evaluate(async u=>{ const im=new Image(); im.src=u; await im.decode(); const c=document.createElement('canvas'); c.width=200; c.height=150; c.getContext('2d').drawImage(im,0,0,200,150);
+    let tainted=false; try{ c.toDataURL(); }catch(e){ tainted=e.name==='SecurityError'; }
+    const t=Date.now(); let r, threw=false; try{ r=await Studio.lab.canvasBlob(c,'image/png'); }catch(_){ threw=true; } return {tainted,blob:r===null?null:(r&&r.size),threw,ms:Date.now()-t}; },OTHER+'brands/1stchoice/samples/pair.jpg');
+  ok(N+'a picture from another site spoils the canvas (A3): read as "could not make it" at once, no crash, no wait',c3.tainted&&c3.blob===null&&!c3.threw&&c3.ms<3000,c3);
+  const picSave=async lim=>{ const n0=(await log(pg)).filter(x=>x.job==='picture').length; await sheet(pg); await chooseMe(pg); await pg.evaluate(l=>{ window.__noBig=l; },lim); await pg.tap('#save');
+    await pg.waitForFunction(n=>JSON.parse(localStorage.getItem('studio:savelog')||'[]').filter(x=>x.job==='picture').length>n,n0,{timeout:60000,polling:200}).catch(()=>{}); await pg.waitForTimeout(1500);
+    const out=await pg.evaluate(()=>{ window.__noBig=0; const d=document.getElementById('doneBox'); return {done:d&&!d.hidden?document.getElementById('doneTxt').textContent:'',msg:document.getElementById('status').textContent.trim()}; });
+    return {...out,l:(await log(pg)).find(x=>x.job==='picture')}; };
+  const r1=await picSave(6e6);
+  ok(N+'the phone refuses the full-size canvas (A1/A7, out of picture memory): made at 1.5× (1620×2880), said in plain words (never "full quality" next to it), logged',!!r1.l&&r1.l.res==='made'&&r1.l.scale===1.5&&r1.l.size==='1620×2880'&&/a little smaller \(1620×2880\)/.test(r1.done)&&!/full quality/.test(r1.done),r1);
+  await tool(pg,'tools/restock.html'); await pick(pg);
+  const r2=await picSave(1e6), kept=await pg.evaluate(()=>{ const p=Studio.debug.S.photos[0]; return !!(p&&p.img&&!p.sample); });
+  ok(N+'no size can be made at all: "could not make the image. Close other apps…", logged as failed, the design stays in the editor',!!r2.l&&r2.l.res==='failed'&&/could not make the image\. Close other apps or tabs and try again/.test(r2.msg)&&kept,{r2,kept});
   await ctx.close(); }
 
 /* ---- 4. the editor ---- */

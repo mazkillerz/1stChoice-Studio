@@ -443,7 +443,13 @@ function renderFrame(f,scale){ const s=fsize(f), vis=f.visible(), sel=tr.nodes()
   stage.scale({x:1,y:1}); stage.position({x:0,y:0}); const undo=sharpen(f,scale); BD.rendering=true;
   try{ return f.toCanvas({x:f.x(),y:f.y(),width:s.w,height:s.h,pixelRatio:scale}); }
   finally{ BD.rendering=false; undo(); stage.scale({x:old.k,y:old.k}); stage.position({x:old.x,y:old.y}); f.visible(vis); tr.nodes(sel); main.batchDraw(); } }
-async function exportFrame(f,opt){ opt=opt||{}; await hdReady(); const s=fsize(f), want=opt.scale||2;
+/* 3.45.1 (save rebuild, A4): before a picture is made, wait (4 s at most) for photos still decoding and fonts still loading,
+   so a saved picture never has a stand-in font or a blank photo. The cover (create.js thumbReady) uses it too. */
+function settle(){ const w=[...IMGS.values()].map(i=>i&&i.el&&typeof i.el.decode==='function'?i.el.decode().catch(()=>{}):null);
+  try{ if(document.fonts&&document.fonts.ready) w.push(Promise.resolve(document.fonts.ready).catch(()=>{})); }catch(_){}
+  return Promise.race([Promise.all(w),new Promise(r=>setTimeout(r,4000))]); }
+BD.settle=settle;
+async function exportFrame(f,opt){ opt=opt||{}; await hdReady(); await settle(); const s=fsize(f), want=opt.scale||2;
   for(const k of [want,1.5,1].filter((v,i,a)=>v<=want&&a.indexOf(v)===i)){ if(s.w*s.h*k*k>MAX_PX) continue; let c=null;
     try{ c=renderFrame(f,k); const blob=await L.canvasBlob(c,opt.type||'image/png'); c.width=c.height=0; if(blob&&blob.size>1000) return {blob,scale:k}; }catch(_){ if(c) c.width=c.height=0; } }
   throw new Error('Your phone could not make the image. Close other apps or tabs and try again.'); }

@@ -71,6 +71,9 @@ function make(o){
   try{ if(hydrate()) lastExtra=extraSig(); }catch(_){}
   /* ---------- load ---------- */
   async function ensure(){ if(!C) C=await o.cloud(); return C; }
+  /* 3.45.1 (save rebuild): why a save failed, in the shared plain words (cloud.js), never the technical text */
+  const why=err=>{ const m=String(err&&err.message||''); if((err&&err.plain)||/^Sign in|switches on once/.test(m)) return m;   // already plain words
+    try{ const e=C&&C.plainError?C.plainError(err):null; if(e&&e.code&&e.code!=='other') return e.message; }catch(_){} return 'Try again.'; };
   async function load(){
     const my=++run; clearTimeout(slowT);
     if(state!=='ok'){ state='loading'; drawBody(); }
@@ -299,7 +302,7 @@ function make(o){
   /* ---------- changes ---------- */
   async function patch(id,p,msg){
     const it=items.find(x=>x.id===id); if(!it||pending(it)) return; const was={}; Object.keys(p).forEach(k=>{ was[k]=it[k]; }); Object.assign(it,p); drawTop(); drawBody(); thumbsFor([it]);
-    try{ await ensure(); const r=await C.updateIdea(id,p); Object.assign(it,r); if(msg) o.toast(msg); drawTop(); drawBody(); }catch(err){ Object.assign(it,was); drawTop(); drawBody(); o.toast('Could not save: '+(err.message||err)); }
+    try{ await ensure(); const r=await C.updateIdea(id,p); Object.assign(it,r); if(msg) o.toast(msg); drawTop(); drawBody(); }catch(err){ Object.assign(it,was); drawTop(); drawBody(); o.toast('Could not save. '+why(err)); }
   }
   /* 2.88.0: an idea moved to Planned with no day yet: the toast offers "Pick a day" (the calendar's planner, then the idea links to the post) */
   const moveTo=async(id,st)=>{ const it=items.find(x=>x.id===id); if(!it||it.stage===st) return; hap('tick');
@@ -445,7 +448,7 @@ function make(o){
       notes.push(n); paintThread(true); hap('tick');
       try{ await ensure(); const r=await C.addIdeaNote({brand:o.brand,idea_id:it.id,author:me,body:txt,audio:voice?voice.blob:undefined,secs:voice?voice.secs:undefined});
         const i=notes.indexOf(n); if(i>=0) notes[i]=r; else notes.push(r); if(voice&&r.audio_path) urls[r.audio_path]=urls['tmp:'+tid]; lastSig=''; }
-      catch(err){ const i=notes.indexOf(n); if(i>=0) notes.splice(i,1); if(!voice) $('#idReply').value=txt; rst(err.message||String(err)); }
+      catch(err){ const i=notes.indexOf(n); if(i>=0) notes.splice(i,1); if(!voice) $('#idReply').value=txt; rst('Could not send. '+why(err)); }
       paintThread(true); drawBody(); }
     const startReply=()=>{ if(rec&&rec.active()) return; stopAudio(); rst(''); const host=$('#idRecHost'); $('.id-crow').hidden=true;
       rec=recordInto(host,(r,msg2)=>{ $('.id-crow').hidden=false; if(msg2) rst(msg2); if(r) send(r); },{compact:true}); };
@@ -495,7 +498,7 @@ function make(o){
       if(img.blob){ row.image=img.blob; row.image_path_old=it.image_path||undefined; } else if(img.removed&&it.image_path){ row.image_path=null; row.image_path_old=it.image_path; }
       try{ await ensure(); const r=await C.saveIdea(row); const i=items.findIndex(x=>x.id===it.id); if(i>=0){ items[i]={...items[i],...r}; src=items[i]; } Object.assign(it,src); if(img.url){ URL.revokeObjectURL(img.url); } img={blob:null,url:null,removed:false};
         busy=false; sv.disabled=false; st(''); o.toast('Saved'); hap('tick'); drawTop(); drawBody(); paintRead(); paintPic(); paintDes(); paintCal(); fillForm(); setMode('read'); thumbsFor([src]).then(()=>{ paintRead(); paintPic(); }); }
-      catch(err){ busy=false; sv.disabled=false; st('Could not save: '+(err.message||err)+' Try again.'); } });
+      catch(err){ busy=false; sv.disabled=false; st('Could not save. '+why(err)); } });
   }
 
   /* ---------- quick capture: one sheet, seconds to save ---------- */
@@ -571,7 +574,7 @@ function make(o){
         if(row.image_path&&imgUrl) urls[row.image_path]=imgUrl; if(row.audio_path&&audUrl) urls[row.audio_path]=audUrl;
         const i=items.findIndex(x=>x.id===id); if(i>=0) items[i]=row; else if(!items.some(x=>x.id===row.id)) items.unshift(row);
         if(built&&state==='ok'){ drawTop(); drawBody(); thumbsFor([row]); }
-      }catch(err){ failToast('Could not save the idea: '+(err.message||err),go); }
+      }catch(err){ failToast('Could not save the idea. '+why(err),go); }
     };
     go();
   }

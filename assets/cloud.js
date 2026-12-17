@@ -431,7 +431,9 @@ async function saveDesign1(o){
   /* 3.45.1 (two people, one design): someone else saved this design after it was opened here (o.baseSig = its content then). Asked
      before anything is sent; "Update anyway" sends o.force. A save kept on this device and sent later always goes (o.force: the last
      save wins, and the one it replaces is kept in Versions). */
-  if(o.id&&o.baseSig&&!o.force){ const r=await c.from('designs').select('recipe,author,updated_at').eq('id',id).maybeSingle(); if(r.error) throw saveErr(pgErr(r));
+  if(o.id&&o.baseSig&&!o.force){ let r=await c.from('designs').select('recipe,author,updated_at').eq('id',id).maybeSingle();
+    if(r.error&&missing(r.error)) r=await c.from('designs').select('recipe,updated_at').eq('id',id).maybeSingle();   // a database from before the author column
+    if(r.error) throw saveErr(pgErr(r));
     if(r.data&&recipeSig(r.data.recipe)!==o.baseSig) throw mkErr('conflict',null,{who:r.data.author||null,at:r.data.updated_at||null}); }
   /* every file is read and checked before the first one is sent: a picture that cannot be read stops the save here, with nothing half done */
   const p2=await prepareDesign(o);
@@ -452,7 +454,9 @@ async function saveDesign1(o){
     tell({step:'design'});
     const row={id,brand:o.brand,tool:o.tool,name:o.name.trim(),kind:o.kind||'design',schema_version:o.recipe.v||1,recipe:{...o.recipe,photoPaths:paths,words:recipeWords(o.recipe)},thumb_path:thumb,photo_paths:paths.filter(Boolean)};
     /* the design as it was is kept as a version first (a read that fails stops the save: an update never loses the one it replaces) */
-    if(o.id){ const pr=await c.from('designs').select('id,name,recipe,thumb_path,photo_paths,author').eq('id',id).maybeSingle(), prev=pr.data; if(pr.error) throw saveErr(pgErr(pr));
+    if(o.id){ let pr=await c.from('designs').select('id,name,recipe,thumb_path,photo_paths,author').eq('id',id).maybeSingle();
+      if(pr.error&&missing(pr.error)) pr=await c.from('designs').select('id,name,recipe,thumb_path,photo_paths').eq('id',id).maybeSingle();   // before the author column
+      const prev=pr.data; if(pr.error) throw saveErr(pgErr(pr));
       if(prev) verId=await keepAsVersion(prev,o.author); }
     const extra={}; if(o.author) extra.author=o.author; if(o.format) extra.format=o.format;   // format: a design's shape (2.4.0)
     /* the row: tried up to 3 times when the connection drops or the server is busy (an upsert by id: safe to repeat, never a copy) */

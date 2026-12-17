@@ -91,10 +91,11 @@ const q=await pg2.evaluate(async src=>{
   const C=window.StudioCloud, o={};
   o.list=(await C.designs('t')).map(d=>[d.id,d.review,d.caption]);
   o.versions=await C.versions('d1'); o.cal=await C.calendar('t',{}); o.com=await C.comments('d1'); o.ph=await C.phrases('t'); o.camp=await C.campaigns('t');
-  const id=await C.saveDesign({id:'d1',brand:'t',tool:'x',name:'New',kind:'design',recipe:{v:2},photos:[],thumb:new Blob(['x'],{type:'image/jpeg'}),author:'Sara'});
+  const jpg=await new Promise(r=>{ const c=document.createElement('canvas'); c.width=c.height=8; c.toBlob(r,'image/jpeg',.8); });   // 3.45.1: the save checks the bytes are a real picture
+  let id=null; try{ id=await C.saveDesign({id:'d1',brand:'t',tool:'x',name:'New',kind:'design',recipe:{v:2},photos:[],thumb:jpg,author:'Sara'}); }catch(e){ o.err=e.message; }
   o.saved=id; o.name=rows.designs[0].name; o.files=[...files].length;
   return o; },real);
 ok('before the migration: designs() still lists (old columns)',JSON.stringify(q.list)==='[["d1",null,null]]',q.list);
 ok('before the migration: versions/calendar/comments/phrases/campaigns give []',[q.versions,q.cal,q.com,q.ph,q.camp].every(x=>Array.isArray(x)&&!x.length));
-ok('before the migration: saveDesign with an author still saves, the old preview is tidied',q.saved==='d1'&&q.name==='New'&&q.files===1,[q.saved,q.name,q.files]);
+ok('before the migration: saveDesign with an author still saves; with no versions table nothing is tidied (3.45.1: a file a version may use is never removed)',q.saved==='d1'&&q.name==='New'&&q.files===2,[q.saved,q.name,q.files,q.err]);
 await b.close(); console.log(res.join('\n')); const f=res.filter(x=>x.startsWith('FAIL')).length; console.log((res.length-f)+' passed, '+f+' failed'); process.exit(f?1:0);

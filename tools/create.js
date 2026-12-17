@@ -658,7 +658,7 @@ const usedImgs=doc=>[...BD.collectImgs({k:doc.nodes||[]},new Set())].filter(id=>
 function templateDoc(doc){ const swap=o=>{ (o.k||[]).forEach((k,i)=>{ if(k.c==='Image'&&k.a&&k.a.kind==='image'&&!String(k.a.imgId||'').startsWith('brand:')){ const n=BD.rebuild(k), g=CR.slotFromImage(n); o.k[i]=BD.toObj(g); n.destroy(); g.destroy(); } else swap(k); }); };
   doc=JSON.parse(JSON.stringify(doc)); swap({k:doc.nodes}); return doc; }
 /* saved-versions (mega): the cover waits for every photo to decode and every font to load (it used to be drawn black over a photo that was still decoding) */
-async function thumbReady(){ await Promise.race([Promise.all([...BD.IMGS.values()].map(i=>i&&i.el&&typeof i.el.decode==='function'?i.el.decode().catch(()=>{}):null)),new Promise(r=>setTimeout(r,4000))]); try{ if(document.fonts&&document.fonts.ready) await document.fonts.ready; }catch(_){} }
+async function thumbReady(){ if(BD.settle) await BD.settle(); }   // 3.45.1: one wait for the cover and the full-size picture (create-core settle)
 async function thumbBlob(tw){ await thumbReady(); const f=frames()[0]; const s=fsize(f), c=BD.renderFrame(f,(tw||360)/s.w); return L.canvasBlob(c,'image/jpeg',.85).finally(()=>{ c.width=c.height=0; }); }
 function defaultName(){ const n=($('crName').value||'').trim(); if(n) return n; const d=new Date(); return TITLE+' – '+d.getDate()+' '+d.toLocaleString('en',{month:'short'}); }
 
@@ -867,8 +867,9 @@ function openSave(){ reopen=null; const fs=frames(); if(!fs.length){ toast('Add 
       if(it) p.textContent='On the calendar ✓'; }finally{ p.disabled=false; } };
   $('crGo').onclick=async()=>{ const list=checked(); if(needCol()){ nudge(); return; } if(!list.length){ line('Pick at least one page.'); return; } const team=!!($('crTeamOn')&&$('crTeamOn').checked); let h=null; await saveImages(list,team?{beforeShare:()=>{ h=startTeam(opts()); }}:null); planShow(); if(team){ await runTeam(opts(),h); seen(); } };
   if($('crAlt')) $('crAlt').onclick=async()=>{ altMode=wantsNew()?'upd':'new'; if(isTplOpen()&&altMode==='upd'&&!picked.size) (st.design.collections||[]).forEach(n=>{ if(n) picked.add(n); }); if(!(await setWhere('team'))) return; syncT(); $('crGo').click(); };
-  $('crTeamOnly').onclick=()=>{ if(st.saving) return; if(needCol()){ nudge(); return; } runTeam(opts()).then(seen); };   // 3.45.1: a second tap while saving does nothing
-  $('crAsTpl').onclick=async()=>{ if(st.saving) return; if(!(await setWhere('team'))) return; if(needCol()){ nudge(); return; } await runTeam(Object.assign(opts(),{kind:'template',asNew:!(st.design&&st.design.kind==='template'),name:$('crTName').value})); seen(); };
+  /* 3.45.1 (double tap): a tap while a team save of this page runs (st.team) does nothing; a picture still finishing does not block it */
+  $('crTeamOnly').onclick=()=>{ if(st.team) return; if(needCol()){ nudge(); return; } runTeam(opts()).then(seen); };
+  $('crAsTpl').onclick=async()=>{ if(st.team||st.tplAsk) return; st.tplAsk=true; try{ if(!(await setWhere('team'))) return; if(needCol()){ nudge(); return; } } finally{ st.tplAsk=false; } await runTeam(Object.assign(opts(),{kind:'template',asNew:!(st.design&&st.design.kind==='template'),name:$('crTName').value})); seen(); };
   if($('crTeamOn').checked) loadCols();
   syncT(); rulesRun(); }
 const CLOCK='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
@@ -876,7 +877,7 @@ const CLOCK='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke=
 function line(t,ok,spin,again){ const el=$('crSt'); if(!el) return; el.classList.toggle('ok',ok===true); el.classList.toggle('wait',ok==='wait'); el.innerHTML=t?(ok==='wait'?CLOCK:spin?'<span class="spin" aria-hidden="true"></span>':'')+'<span>'+esc(t)+'</span>'+(again?'<button type="button" class="btn ghost team-retry" id="crRetryBtn">Try again</button>':''):'';
   if(again){ const b=el.querySelector('#crRetryBtn'); if(b) b.onclick=()=>{ if(st.saving) return; again(); }; } }
 /* 2.65.0: a team save can start early (side by side with the share sheet) and be shown later: startTeam() keeps its last progress */
-function startTeam(o){ const h={last:null,show:null}; h.p=teamSave({...o,onProgress:x=>{ h.last=x; if(h.show) h.show(x); }}); h.p.catch(()=>{}); return h; }
+function startTeam(o){ const h={last:null,show:null}; st.team=(st.team||0)+1; h.p=teamSave({...o,onProgress:x=>{ h.last=x; if(h.show) h.show(x); }}); h.p.catch(()=>{}).then(()=>{ st.team--; }); return h; }
 async function runTeam(o,h){ st.saving=true; h=h||startTeam(o); const word=x=>L.saveWord?L.saveWord(x):'Saving to the team…';
   h.show=x=>line(word(x),false,true); line(h.last?word(h.last):o.kind==='template'?'Saving the team template…':'Saving to the team…',false,true);
   try{ const r=await h.p; try{ localStorage.setItem('studio:lastCols:'+B.id,JSON.stringify(o.collections||[])); }catch(_){}
