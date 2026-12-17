@@ -13,6 +13,13 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 3.45.0 · 17 Dec 2026
+24 new cat poses to build stories with.
+
+### Cat poses
+type: feature
+The hoodie cat in 24 poses, all cut out with a clear background: big crops for the bottom of a story, full body, feelings, seasons, and the cats from both Classic labels. Find them in Add asset, under the Cat groups.
+
 ## 3.44.0 · 16 Dec 2026
 A fun "emergency box" story.
 
