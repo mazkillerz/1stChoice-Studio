@@ -218,6 +218,7 @@ Studio.registerPack({
     {"id": "dec26-mla-mocha-port", "label": "\u0645\u0646 \u0627\u0644\u0622\u062e\u0631 \u00b7 Mokha harbour", "file": "packs/dec26/assets/mla-mocha-port.jpg", "prev": "packs/dec26/prev/mla-mocha-port.webp", "group": "\u0645\u0646 \u0627\u0644\u0622\u062e\u0631 \u00b7 AI scenes", "noFlip": true},
     {"id": "dec26-mla-mocha-loading", "label": "\u0645\u0646 \u0627\u0644\u0622\u062e\u0631 \u00b7 loading coffee sacks", "file": "packs/dec26/assets/mla-mocha-loading.jpg", "prev": "packs/dec26/prev/mla-mocha-loading.webp", "group": "\u0645\u0646 \u0627\u0644\u0622\u062e\u0631 \u00b7 AI scenes", "noFlip": true},
     {"id": "dec26-mla-mocha-ship", "label": "\u0645\u0646 \u0627\u0644\u0622\u062e\u0631 \u00b7 dhow at sea", "file": "packs/dec26/assets/mla-mocha-ship.jpg", "prev": "packs/dec26/prev/mla-mocha-ship.webp", "group": "\u0645\u0646 \u0627\u0644\u0622\u062e\u0631 \u00b7 AI scenes", "noFlip": true},
+    {"id": "dec26-pose-writing", "label": "Cat, writing with a big pencil", "file": "packs/dec26/assets/pose-writing.webp", "prev": "packs/dec26/prev/pose-writing.webp", "group": "Cat \u00b7 full body", "noFlip": true},
     {"id": "dec26-mla-mocha-stall", "label": "\u0645\u0646 \u0627\u0644\u0622\u062e\u0631 \u00b7 coffee stall, traders from many lands", "file": "packs/dec26/assets/mla-mocha-stall.jpg", "prev": "packs/dec26/prev/mla-mocha-stall.webp", "group": "\u0645\u0646 \u0627\u0644\u0622\u062e\u0631 \u00b7 AI scenes", "noFlip": true}
   ],
   templates:[],

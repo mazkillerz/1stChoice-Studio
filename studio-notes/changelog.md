@@ -13,6 +13,13 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 3.49.0 · 18 Dec 2026
+A new Games section in Templates.
+
+### Games in Templates
+type: feature
+A new Games chip in Templates holds story games to play with followers. The first one is «كمل الجملة»: a poll asking if they want to play, the intro, six sentences, an end story, a reply story for their answers with a meme, and two story templates for anything else. Every word is editable, and the cat writing with a big pencil is a new pose in Add asset.
+
 ## 3.48.0 · 18 Dec 2026
 New can cut-outs from a better photo.
 
