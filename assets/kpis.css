@@ -65,3 +65,26 @@
 .kp-pace{display:block;margin-top:2px;font:500 var(--fs-xs)/1.35 var(--sans);color:var(--muted)}
 .kp-pace.on{color:var(--ok)}
 .kp-pace.behind{color:var(--danger)}
+
+/* 3.52.0 (bsr-insta): Instagram line / Connect card, tiny 6-month trend per number, Connect sheet */
+.kp-ig{display:flex;align-items:center;gap:var(--sp-3);margin:0 0 var(--sp-2);padding:var(--sp-3) var(--sp-4);border-radius:var(--r-l);background:var(--surface);box-shadow:var(--shadow-1);min-width:0}
+.kp-ig.on{box-shadow:none;background:transparent;border:1px solid var(--line);padding:var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-3)}
+.kp-body>.kp-ig.on:first-child{margin-top:0}
+.kp-ig p{flex:1;min-width:0;margin:0;font:400 var(--fs-s)/1.4 var(--sans);color:var(--muted)}
+.kp-ig p b{color:var(--fg);font-weight:600}
+.kp-ig p>span{display:block}
+.kp-ig .btn{flex:none;min-height:44px}
+.kp-igic{flex:none;display:inline-flex;color:var(--muted)}
+.kp-igic svg{width:20px;height:20px}
+.kp-igwarn{color:var(--danger)}
+.kp-spark{display:block;margin:6px 0 2px;overflow:visible}
+.kp-spark rect{fill:var(--muted);opacity:.45}
+.kp-spark rect.cur{fill:var(--accent);opacity:1}
+.kp-spark rect.none{fill:var(--line);opacity:1}
+.kp-engrid>.kp-eng:last-child:nth-child(odd){grid-column:1/-1}
+@media (min-width:760px){ .kp-engrid{grid-template-columns:repeat(5,1fr)} .kp-engrid>.kp-eng:last-child:nth-child(odd){grid-column:auto} }
+.kp-igsteps{margin:0 0 var(--sp-3);padding-inline-start:1.3em;color:var(--muted);font:400 var(--fs-s)/1.5 var(--sans)}
+.kp-iglbl{display:block;font:600 var(--fs-m) var(--sans);margin:0 0 6px}
+.kp-tok{width:100%;box-sizing:border-box;min-height:88px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--bg);color:var(--fg);font:400 14px/1.4 ui-monospace,Menlo,Consolas,monospace;word-break:break-all;resize:vertical}
+@media (forced-colors:active){ .kp-spark rect{fill:CanvasText;opacity:1} .kp-spark rect.cur{fill:Highlight} }
+/* /bsr-insta */
