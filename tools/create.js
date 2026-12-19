@@ -673,8 +673,10 @@ function teamSave(o){ const run=teamQ.then(()=>teamSave1(o)); teamQ=run.catch(()
 /* 2.4.0: the board's shape from its first frame (post 1080×1350, story, square), stored with the design so lists tell posts from stories */
 function docFormat(doc){ try{ const f=(doc.nodes||[]).map(n=>n&&n.a).find(a=>a&&a.kind==='frame'); return f?Studio.fmtFromSize(+f.fw||+f.clipWidth,+f.fh||+f.clipHeight):null; }catch(_){ return null; } }
 async function teamSave1(o){ o=o||{};
-  /* r3-save: the team needs a collection (an update of a design that has none is refused too; the leave prompt may keep a legacy design as it is) */
-  if(!o.keepCols&&!(o.collections||(st.design&&!o.asNew?st.design.collections:[])||[]).some(n=>String(n).trim())) throw new Error('Pick a collection first.');
+  /* r3-save → bsr-saved: the team needs a folder (an opened design keeps its own) */
+  /* bsr-saved (3.50.0): one folder (always picked in the sheet) + optional tags */
+  const folder=o.folder||(st.design&&(!o.asNew||o.keepCols)?st.design.folder:null);
+  if(!folder) throw new Error('Pick a folder first.');
   const C=await L.cloud();
   /* 2.65.0 (save round): no signal on a device signed in to the team: go on, the save waits in the outbox */
   let mem; try{ mem=await L.ensureMember('Saved designs go to the team, so anyone on the team can find and reuse them.'); }catch(e){ if(e&&e.offline&&C.signedInHere&&C.signedInHere()) mem=true; else throw e; }
@@ -694,26 +696,26 @@ async function teamSave1(o){ o=o||{};
   const sameRow=!asNew&&!!st.design&&target===st.design.id;
   const photos=await Promise.all(imgs.map(async id=>{ const p=st.paths.get(id); if(p&&sameRow) return {path:p}; const b=await blobOf(id), png=!!b&&b.type==='image/png';
     return b?{blob:b,remake:()=>redrawOf(id,png)}:BD.IMGS.get(id)?{remake:()=>redrawOf(id)}:null; }));   // remake: 3.45.1
-  const cols=o.collections||(st.design&&!asNew?st.design.collections:[])||[];
+  const F=Studio.folders, tags=F.cleanTags(o.tags||(st.design?st.design.tags:[])), sc=F.saveCols(B,folder,tags,st.design&&!asNew?st.design.legacy:[]), cols=sc.collections;
   /* 2.65.0: a new design keeps the id of a try that did not finish (never a copy); a save with no signal waits in the outbox */
   if(!target&&!crRetry) crRetry=L.newDesignId?L.newDesignId():null;
   /* 3.45.1: baseSig = the design's content when it was opened here: the save stops if someone else saved it since (asked below) */
-  const args={id:target,newId:target?undefined:crRetry||undefined,brand:B.id,tool:TOOL,name,kind:kindOut,recipe:Studio.campaignStamp(TOOL,{v:1,kind:'board',doc,imgs}),photos,thumb:await thumbBlob(),thumbRemake:()=>thumbBlob(240),collections:cols,author:whoNow(),format:docFormat(doc),baseSig:sameRow&&st.designSig||undefined,force:!!o.force,onProgress:o.onProgress};
+  const args={id:target,newId:target?undefined:crRetry||undefined,brand:B.id,tool:TOOL,name,kind:kindOut,recipe:Studio.campaignStamp(TOOL,{v:1,kind:'board',doc,imgs}),photos,thumb:await thumbBlob(),thumbRemake:()=>thumbBlob(240),collections:cols,tags,tagCols:sc.tagCols,author:whoNow(),format:docFormat(doc),baseSig:sameRow&&st.designSig||undefined,force:!!o.force,onProgress:o.onProgress};
   let id; try{ id=await L.teamSend(C,args); }   // 2.66.0: write-ahead (a save cut off by leaving is finished next time)
   catch(err){ if(err&&err.queued){ crQueued=args.id||args.newId; st.designSig=null; }
     if(err&&err.code==='conflict'&&L.conflictAsk){ const pick=await L.conflictAsk({name:st.design&&st.design.name||name,who:err.who,at:err.at});
       if(pick==='force') return teamSave1({...o,force:true}); if(pick==='copy') return teamSave1({...o,force:false,asNew:true,name:name+' (copy)'}); throw new Error('Not saved.'); }
     throw err; }
   crRetry=null;
-  if(tpl&&o.kind==='template'&&!st.design) return {id,name,kind:kindOut};   // a template saved from a draft: keep working on the draft
+  if(tpl&&o.kind==='template'&&!st.design) return {id,name,kind:kindOut,folder,tags};   // a template saved from a draft: keep working on the draft
   /* the saved design read back; a read that fails does not make the save fail (it IS saved) */
   let fresh; try{ fresh=await C.getDesign(id); }catch(_){ fresh={recipe:{photoPaths:[]},updated_at:null,sig:null}; }
   (fresh.recipe.photoPaths||[]).forEach((p,i)=>{ if(p&&imgs[i]) st.paths.set(imgs[i],p); });
   for(const im of imgs){ if(!st.blobs.has(im)){ const b=await blobOf(im); if(b) st.blobs.set(im,b); } }
   { const dk=st.draftKey||(S.id?DKEY():null); if(dk) L.removeDraft(dk); st.draftKey=null; } S.id=null; st.dirty=false;   // the draft is gone even if it was never written yet (no copy left in Continue editing)
-  st.design={id,name,kind:kindOut,collections:cols}; st.designAt=fresh.updated_at||null; st.designSig=fresh.sig||null; altMode=null; markSaved(); history.replaceState(null,'',location.pathname+'?design='+id); syncSaved();
+  st.design={id,name,kind:kindOut,collections:cols,folder,tags,legacy:fresh.collectionList?fresh.collectionList.filter(c=>!F.folderFor(B,c.name)):[]}; st.designAt=fresh.updated_at||null; st.designSig=fresh.sig||null; altMode=null; markSaved(); history.replaceState(null,'',location.pathname+'?design='+id); syncSaved();
   if(kindOut!=='template') Studio.ideaBack(id,C,toast);   // 2.43.0: made from an idea
-  return {id,name,kind:kindOut}; }
+  return {id,name,kind:kindOut,folder,tags}; }
 const curJson=()=>{ const d=JSON.parse(BD.docJson()); delete d.name; return JSON.stringify(d); };
 function markSaved(){ st.base=curJson(); }
 const designDirty=()=>!!st.design&&st.base!=null&&curJson()!==st.base;
@@ -765,7 +767,7 @@ async function openDesign(id,ready){
     if(d.kind!=='template') await Promise.all(imgs.map(async(img,i)=>{ const p=paths[i]; if(!p) return; try{ const blob=await C.download(p); const el=await L.loadFile(blob); BD.IMGS.set(img,{el,w:el.width,h:el.height}); st.blobs.set(img,blob); st.paths.set(img,p); }catch(_){} }));
     clearAll(); await addDocNodes(r.doc||{nodes:[]}); S.id=null; S.name=d.name; S.imgs=new Set(imgs);
     BD.showPage(frames()[0]); BD.resetHistory();
-    st.design={id:d.id,name:d.name,kind:d.kind,collections:d.collectionNames||[]}; st.designAt=d.updated_at||null; st.designSig=d.sig||null; markSaved();
+    st.design={id:d.id,name:d.name,kind:d.kind,collections:d.collectionNames||[],...Studio.folders.designPlace(B,d)}; st.designAt=d.updated_at||null; st.designSig=d.sig||null; markSaved();
     if(d.kind!=='template'&&!RENDER) setTimeout(()=>L.healCover&&L.healCover(C,d,thumbBlob),600);   // a blank cover is redrawn quietly (saved-versions, mega)
     if(ready&&d.kind!=='template'){ C.touchUsed&&C.touchUsed(id); st.openSaveAfter=true; }
     return true; }
@@ -806,9 +808,7 @@ function openSave(){ reopen=null; const fs=frames(); if(!fs.length){ toast('Add 
       </div><input type="checkbox" id="crTeamOn" hidden></div>
     <div id="crTeamBox" class="team-box" hidden style="display:flex;flex-direction:column;gap:10px">
       <div class="tb-field"><label class="lbl" for="crTName">Name</label><input type="text" id="crTName" dir="auto" maxlength="80"></div>
-      <div class="tb-field"><span class="lbl" id="crColsLbl">Collection <span class="lbl-req">required</span></span><div class="chips tb-cols" id="crCols" role="group" aria-labelledby="crColsLbl"></div>
-        <input type="text" id="crCol" dir="auto" maxlength="60" placeholder="Or name a new collection" aria-label="New collection">
-        <small class="tb-hint" id="crHint" dir="auto" role="status" aria-live="polite"></small></div>
+      <div class="fp-host" id="crPlace"></div><!-- bsr-saved: one folder + optional tags -->
       <label class="check"><input type="checkbox" id="crKeep" checked> Keep the photos (off = a template)</label>
       ${st.design?'<label class="check"><input type="checkbox" id="crAsNew"> Save as a copy instead of updating</label>':''}
       <button type="button" class="mini" id="crTeamOnly">Only save to the team</button>
@@ -828,36 +828,32 @@ function openSave(){ reopen=null; const fs=frames(); if(!fs.length){ toast('Add 
   if(many){ let k=0; const next=()=>{ if(k>=fs.length||!sheet||sheet.name!=='save') return; const f=fs[k++]; try{ const s=fsize(f), c=BD.renderFrame(f,112/s.w), im=body.querySelector(`[data-pth="${f.id()}"]`); if(im) im.src=c.toDataURL('image/jpeg',.7); c.width=c.height=0; }catch(_){} requestAnimationFrame(next); }; setTimeout(next,280); }
   const hasPhotos=usedImgs(JSON.parse(BD.docJson())).length>0; $('crKeep').checked=hasPhotos; $('crKeep').disabled=!hasPhotos; if(st.design&&!isTplOpen()) $('crTeamOn').checked=true;   // r3-save: a new design starts on My phone; an opened saved design starts on Phone + Team (Update)
   $('crTName').value=st.design?st.design.name:defaultName();
-  const picked=new Set(st.design&&!isTplOpen()?(st.design.collections||[]).filter(Boolean):[]); let teamCols=null, needHint=false;
+  /* bsr-saved (3.50.0): the shared folder + tags picker; an opened design starts with its own, a new one by its shape (story / post) */
+  const FO=Studio.folders, fmtNow=()=>docFormat(JSON.parse(BD.docJson()))||'story';
+  const fp=FO.picker({B,ids:{cols:'crCols',hint:'crHint',tags:'crTags',tagIn:'crTagIn'},tool:TOOL,onChange:()=>{ if($('crGo')) syncT(); }});
+  const placeReset=()=>{ const p=FO.placeStart(B,{design:st.design,asNew:wantsNew(),tool:TOOL,format:fmtNow()}); fp.set(p.folder,p.tags,st.design?st.design.tags:[]); };
+  $('crPlace').innerHTML=fp.html(); st.fp=fp;
   const checked=()=>many?[...body.querySelectorAll('#crPP input:checked')].map(i=>BD.main.findOne('#'+i.dataset.f)).filter(Boolean):fs;
   const short=n=>{ n=String(n||''); return n.length>22?n.slice(0,21)+'…':n; };
-  const pickedNow=()=>{ const l=[...picked], t=$('crCol').value.trim(); if(t&&!l.includes(t)) l.push(t); return l; };
-  const needCol=()=>$('crTeamOn').checked&&!pickedNow().length;
-  const paintCols=()=>{ if(!$('crCols')) return; const last=(()=>{ try{ return JSON.parse(localStorage.getItem('studio:lastCols:'+B.id))||[]; }catch(_){ return []; } })();
-    const names=[...new Set([...(teamCols||[]),...picked])], all=[...last.filter(n=>names.includes(n)),...names.filter(n=>!last.includes(n)).sort((a,b)=>a.localeCompare(b))];
-    $('crCols').innerHTML=all.map(n=>`<button type="button" class="chip col-pick" dir="auto" data-col="${esc(n)}" aria-pressed="${picked.has(n)}">${picked.has(n)?I.check:''}<span>${esc(n)}</span></button>`).join('');
-    $('crCols').hidden=!all.length; const on=pickedNow();
-    $('crHint').textContent=on.length?'It goes in '+on.map(n=>'“'+n+'”').join(' and ')+'.':needHint?'Pick a collection first, then save.':all.length?'Choose where it goes in Saved, or name a new one.':'Name your first collection.';
-    $('crHint').classList.toggle('need',!on.length&&needHint); };
-  const syncT=()=>{ const on=$('crTeamOn').checked, d=st.design, nw=wantsNew(), upd=!!d&&!nw, c=pickedNow(); $('crTeamBox').hidden=!on; if(!c.length) ; else needHint=false;
+  const needCol=()=>$('crTeamOn').checked&&!fp.folder();
+  let syncing=false;
+  const syncT=()=>{ if(syncing) return; syncing=true; try{ syncT1(); } finally{ syncing=false; } };
+  const syncT1=()=>{ const on=$('crTeamOn').checked, d=st.design, nw=wantsNew(), upd=!!d&&!nw, f=fp.folder(); $('crTeamBox').hidden=!on;
     document.querySelectorAll('#crWhere [data-where]').forEach(b=>b.setAttribute('aria-checked',String(b.dataset.where===(on?'team':'me'))));
     if($('crAsNew')) $('crAsNew').checked=nw;
     if($('crAlt')) $('crAlt').textContent=nw?(isTplOpen()?'Update the template':'Update “'+short(d.name)+'”'):'Save as a copy';
-    $('crGo').textContent=!on?(many?'Save '+checked().length+' pages':'Save image'):!c.length?'Pick a collection':upd?'Update “'+short(d.name)+'”':c.length>1?'Save to '+c.length+' collections':'Save to “'+short(c[0])+'”';
-    $('crGo').setAttribute('aria-disabled',String(needCol())); $('crGo').classList.toggle('is-need',needCol()); paintCols(); };
-  const nudge=()=>{ needHint=true; syncT(); const c=$('crCols'); c.classList.remove('nudge'); void c.offsetWidth; c.classList.add('nudge'); setTimeout(()=>c.classList.remove('nudge'),1200); try{ navigator.vibrate&&navigator.vibrate(30); }catch(_){}
+    $('crGo').textContent=!on?(many?'Save '+checked().length+' pages':'Save image'):!f?'Pick a folder':upd?'Update “'+short(d.name)+'”':'Save to “'+short(f)+'”';
+    $('crGo').setAttribute('aria-disabled',String(needCol())); $('crGo').classList.toggle('is-need',needCol()); };
+  const nudge=()=>{ syncT(); const c=$('crCols'); c.classList.remove('nudge'); void c.offsetWidth; c.classList.add('nudge'); setTimeout(()=>c.classList.remove('nudge'),1200); try{ navigator.vibrate&&navigator.vibrate(30); }catch(_){}
     try{ $('crHint').scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}); }catch(_){} };
   /* choosing the team while signed out runs the sign-in; cancel = back to My phone */
   const setWhere=async w=>{ const sw=$('crTeamOn'); if(w!=='team'){ sw.checked=false; syncT(); return false; }
     sw.checked=false; if(!(await L.ensureMember('Saved designs go to the team, so anyone on the team can find and reuse them.'))){ syncT(); return false; }
-    sw.checked=true; syncT(); loadCols(); return true; };
-  const loadCols=async()=>{ if(teamCols) return; try{ teamCols=((await (await L.cloud()).collections(B.id))||[]).map(c=>c.name); }catch(_){ teamCols=[]; } syncT(); };
+    sw.checked=true; syncT(); return true; };
   $('crWhere').addEventListener('click',e=>{ const b=e.target.closest('[data-where]'); if(b&&b.dataset.where!==($('crTeamOn').checked?'team':'me')) setWhere(b.dataset.where); });
-  $('crCols').addEventListener('click',e=>{ const b=e.target.closest('[data-col]'); if(!b) return; const n=b.dataset.col; picked.has(n)?picked.delete(n):picked.add(n); syncT(); });
-  $('crCol').addEventListener('input',()=>{ needHint=false; syncT(); });
   $('crTeamOn').onchange=syncT; if($('crAsNew')) $('crAsNew').onchange=()=>{ altMode=$('crAsNew').checked?'new':'upd'; syncT(); }; body.querySelectorAll('#crPP input').forEach(i=>i.onchange=syncT);
   /* "Update the template" (an opened team template) saves over the template itself; everything else follows the New / Update choice */
-  const opts=()=>{ const o={name:$('crTName').value,keep:$('crKeep').disabled?undefined:$('crKeep').checked,asNew:!!st.design&&wantsNew(),collections:pickedNow()};
+  const opts=()=>{ const o={name:$('crTName').value,keep:$('crKeep').disabled?undefined:$('crKeep').checked,asNew:!!st.design&&wantsNew(),folder:fp.folder(),tags:fp.tags()};
     if(isTplOpen()&&!wantsNew()){ o.kind='template'; o.asNew=false; } return o; };
   const seen=()=>{ const el=$('crSeeSaved'); if(el) el.hidden=!st.design; planShow(); };
   /* 2.4.0: Add to calendar once something is saved (the team design is linked; its frame decides Post / Story) */
@@ -866,11 +862,11 @@ function openSave(){ reopen=null; const fs=frames(); if(!fs.length){ toast('Add 
       const it=await Studio.planDesign(d?{id:d.id,name:d.name,tool:TOOL,format:fmt,thumb:im&&im.src||null,caption:d.caption||'',hashtags:d.hashtags||[]}:{title:$('crTName').value||defaultName(),format:fmt});
       if(it) p.textContent='On the calendar ✓'; }finally{ p.disabled=false; } };
   $('crGo').onclick=async()=>{ const list=checked(); if(needCol()){ nudge(); return; } if(!list.length){ line('Pick at least one page.'); return; } const team=!!($('crTeamOn')&&$('crTeamOn').checked); let h=null; await saveImages(list,team?{beforeShare:()=>{ h=startTeam(opts()); }}:null); planShow(); if(team){ await runTeam(opts(),h); seen(); } };
-  if($('crAlt')) $('crAlt').onclick=async()=>{ altMode=wantsNew()?'upd':'new'; if(isTplOpen()&&altMode==='upd'&&!picked.size) (st.design.collections||[]).forEach(n=>{ if(n) picked.add(n); }); if(!(await setWhere('team'))) return; syncT(); $('crGo').click(); };
+  if($('crAlt')) $('crAlt').onclick=async()=>{ altMode=wantsNew()?'upd':'new'; placeReset(); if(!(await setWhere('team'))) return; syncT(); $('crGo').click(); };
   /* 3.45.1 (double tap): a tap while a team save of this page runs (st.team) does nothing; a picture still finishing does not block it */
   $('crTeamOnly').onclick=()=>{ if(st.team) return; if(needCol()){ nudge(); return; } runTeam(opts()).then(seen); };
   $('crAsTpl').onclick=async()=>{ if(st.team||st.tplAsk) return; st.tplAsk=true; try{ if(!(await setWhere('team'))) return; if(needCol()){ nudge(); return; } } finally{ st.tplAsk=false; } await runTeam(Object.assign(opts(),{kind:'template',asNew:!(st.design&&st.design.kind==='template'),name:$('crTName').value})); seen(); };
-  if($('crTeamOn').checked) loadCols();
+  fp.mount($('crPlace')); placeReset();
   syncT(); rulesRun(); }
 const CLOCK='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
 /* again (3.45.1): a Try again button after the words of a save that did not work */
@@ -880,10 +876,10 @@ function line(t,ok,spin,again){ const el=$('crSt'); if(!el) return; el.classList
 function startTeam(o){ const h={last:null,show:null}; st.team=(st.team||0)+1; h.p=teamSave({...o,onProgress:x=>{ h.last=x; if(h.show) h.show(x); }}); h.p.catch(()=>{}).then(()=>{ st.team--; }); return h; }
 async function runTeam(o,h){ st.saving=true; h=h||startTeam(o); const word=x=>L.saveWord?L.saveWord(x):'Saving to the team…';
   h.show=x=>line(word(x),false,true); line(h.last?word(h.last):o.kind==='template'?'Saving the team template…':'Saving to the team…',false,true);
-  try{ const r=await h.p; try{ localStorage.setItem('studio:lastCols:'+B.id,JSON.stringify(o.collections||[])); }catch(_){}
-    line(r.kind==='template'?'Saved as a team template: “'+r.name+'”':'Saved to the team as “'+r.name+'”'+((o.collections||[]).length?' in '+o.collections.map(n=>'“'+n+'”').join(', '):''),true); L.celebrate&&L.celebrate(); }
+  try{ const r=await h.p; if(st.fp) st.fp.remember();
+    line((r.kind==='template'?'Saved as a team template: “'+r.name+'”':'Saved to the team as “'+r.name+'”')+(r.folder?' in “'+r.folder+'”':''),true); L.celebrate&&L.celebrate(); }
   catch(err){ if(err&&err.queued) line(err.message,'wait');
-    else { const t=L.saveText?L.saveText(err):(err&&err.message)||'Couldn’t save. Try again.'; line(t,false,false,/^(Not saved\.|Pick a collection)/.test(t)?null:()=>runTeam(o)); } }   // 3.45.1: plain words + Try again
+    else { const t=L.saveText?L.saveText(err):(err&&err.message)||'Couldn’t save. Try again.'; line(t,false,false,/^(Not saved\.|Pick a folder)/.test(t)?null:()=>runTeam(o)); } }   // 3.45.1: plain words + Try again
   finally{ st.saving=false; } }
 async function saveImages(list,opt){ if(st.saving) return; st.saving=true; const btn=$('crGo'); if(btn) btn.disabled=true; const keep=S.sel.slice(); BD.select([],{quiet:true});
   const files=[], stamp=new Date(), sizes=[]; let low=false;

@@ -168,9 +168,13 @@ async function removeMember(email){ const c=await client(); const {error}=await 
 /* ---------- collections ---------- */
 async function collections(brand){
   const c=await client();
-  const {data,error}=await c.from('collections').select('id,name,cover_design,updated_at,design_collections(design_id)').eq('brand',brand).order('name');
-  fail(error,'Collections');
-  return data.map(r=>({id:r.id,name:r.name,cover:r.cover_design,count:(r.design_collections||[]).length,designs:(r.design_collections||[]).map(x=>x.design_id)}));
+  /* 3.50.0 (folders + tags): archived collections (the old month / style ones, kept, never deleted) are left out; a database from
+     before the migration has no archived_at yet: every collection then */
+  const q=s=>c.from('collections').select(s).eq('brand',brand);
+  let r=await q('id,name,cover_design,created_at,updated_at,design_collections(design_id)').is('archived_at',null).order('name');
+  if(r.error&&missing(r.error)) r=await q('id,name,cover_design,created_at,updated_at,design_collections(design_id)').order('name');
+  const {data,error}=r; fail(error,'Collections');
+  return data.map(r=>({id:r.id,name:r.name,cover:r.cover_design,created_at:r.created_at||null,count:(r.design_collections||[]).length,designs:(r.design_collections||[]).map(x=>x.design_id)}));
 }
 async function ensureCollections(brand,names){
   const c=await client(); names=[...new Set((names||[]).map(n=>String(n).trim()).filter(Boolean))]; if(!names.length) return [];
@@ -215,14 +219,21 @@ async function designWords(ids){ ids=(ids||[]).slice(0,20); if(!ids.length) retu
   const o={}; (r.data||[]).forEach(d=>{ o[d.id]=(d.recipe&&(d.recipe.words||recipeWords(d.recipe)))||''; }); return o; }
 async function designs(brand){
   const c=await client();
-  let r=await c.from('designs').select(DESIGN_COLS+',words:recipe->>words,author,review,review_by,review_at,caption,hashtags,campaign_id,format,design_collections(collection_id)').eq('brand',brand).order('updated_at',{ascending:false});
-  if(r.error) r=await c.from('designs').select(DESIGN_COLS+',author,review,review_by,review_at,caption,hashtags,campaign_id,format,design_collections(collection_id)').eq('brand',brand).order('updated_at',{ascending:false});
-  if(r.error&&missing(r.error)) r=await c.from('designs').select(DESIGN_COLS+',design_collections(collection_id)').eq('brand',brand).order('updated_at',{ascending:false});
+  const q=s=>c.from('designs').select(s).eq('brand',brand).order('updated_at',{ascending:false}), TAIL=',author,review,review_by,review_at,caption,hashtags,campaign_id,format,design_collections(collection_id)';
+  /* 3.50.0: tags (a database from before the folders migration has no tags column: the same list without them) */
+  let r=await q(DESIGN_COLS+',words:recipe->>words,tags'+TAIL);
+  if(r.error&&missing(r.error)) r=await q(DESIGN_COLS+',words:recipe->>words'+TAIL);
+  if(r.error) r=await q(DESIGN_COLS+TAIL);
+  if(r.error&&missing(r.error)) r=await q(DESIGN_COLS+',design_collections(collection_id)');
   fail(r.error,'Saved designs');
-  return r.data.map(d=>({review:null,caption:null,hashtags:null,author:null,campaign_id:null,format:null,...d,words:typeof d.words==='string'?d.words:'',collections:(d.design_collections||[]).map(x=>x.collection_id)}));
+  return r.data.map(d=>({review:null,caption:null,hashtags:null,author:null,campaign_id:null,format:null,...d,tags:Array.isArray(d.tags)?d.tags:[],words:typeof d.words==='string'?d.words:'',collections:(d.design_collections||[]).map(x=>x.collection_id)}));
 }
 /* sig (3.45.1): the content as opened, taken before a shipped layout is read into the recipe (the save's conflict check compares it) */
-async function getDesign(id){ const c=await client(); const {data,error}=await c.from('designs').select('*,design_collections(collection_id,collections(name))').eq('id',id).single(); fail(error,'Open design'); data.sig=recipeSig(data.recipe); await siteDoc(data.recipe); data.collectionNames=(data.design_collections||[]).map(x=>x.collections&&x.collections.name).filter(Boolean); return data; }
+async function getDesign(id){ const c=await client(); const {data,error}=await c.from('designs').select('*,design_collections(collection_id,collections(name,created_at))').eq('id',id).single(); fail(error,'Open design'); data.sig=recipeSig(data.recipe); await siteDoc(data.recipe); data.collectionNames=(data.design_collections||[]).map(x=>x.collections&&x.collections.name).filter(Boolean);
+  data.collectionList=(data.design_collections||[]).map(x=>x.collections&&x.collections.name?{name:x.collections.name,created_at:x.collections.created_at||null}:null).filter(Boolean);   /* 3.50.0: an old month collection's year */ data.tags=Array.isArray(data.tags)?data.tags:[]; return data; }
+/* 3.50.0: a design's tags (free words: a month, a style, a partner). A database from before the migration: refused in plain words */
+async function setDesignTags(id,tags){ const c=await client(); const t=[...new Set((tags||[]).map(x=>String(x||'').replace(/\s+/g,' ').trim()).filter(Boolean))];
+  const {error}=await c.from('designs').update({tags:t}).eq('id',id); if(error&&missing(error)) throw Object.assign(new Error('Tags switch on once the owner updates the database.'),{plain:true}); fail(error,'Tags'); return t; }
 /* ---------- 3.45.1 save rebuild: every file that goes to the team ----------
    The iPhone bug (SAVE_AUDIT.md): Safari sends an EMPTY body (Content-Length 0) for a Blob that was read back from the phone's own
    storage (IndexedDB: Create's photos, drafts, the outbox) when it goes in an upload form, and the cloud answers "No content provided".
@@ -459,17 +470,20 @@ async function saveDesign1(o){
       const prev=pr.data; if(pr.error) throw saveErr(pgErr(pr));
       if(prev) verId=await keepAsVersion(prev,o.author); }
     const extra={}; if(o.author) extra.author=o.author; if(o.format) extra.format=o.format;   // format: a design's shape (2.4.0)
+    if(Array.isArray(o.tags)) extra.tags=[...new Set(o.tags.map(x=>String(x||'').replace(/\s+/g,' ').trim()).filter(Boolean))];   // 3.50.0: tags
     /* the row: tried up to 3 times when the connection drops or the server is busy (an upsert by id: safe to repeat, never a copy) */
-    rowSent=true; let error=null, renewed=false;
+    rowSent=true; let error=null, renewed=false, tagsOff=false;
     for(let a=0;a<3;a++){ if(a){ tell({step:'design',retry:a+1}); await sleep(a===1?1000:3000); }
       let r=await c.from('designs').upsert({...row,...extra});
-      if(r.error&&Object.keys(extra).length&&missing(r.error)) r=await c.from('designs').upsert(row);   // a migration is not applied yet: save as before
+      if(r.error&&extra.tags&&missing(r.error)){ delete extra.tags; tagsOff=true; r=await c.from('designs').upsert({...row,...extra}); }   // 3.50.0: no tags column yet: the rest as before
+      if(r.error&&Object.keys(extra).length&&missing(r.error)){ if(extra.tags) tagsOff=true; r=await c.from('designs').upsert(row); }   // a migration is not applied yet: save as before
       error=pgErr(r);
       if(error&&!renewed&&errKind(error)==='signin'){ renewed=true; try{ await within(c.auth.refreshSession(),15000,'sign-in'); }catch(_){} a--; continue; }   // a sign-in that ran out: renewed once
       if(!error||!(netErr(error)||errKind(error)==='busy')||(typeof navigator!=='undefined'&&navigator.onLine===false)) break; }   // a dropped answer or a busy server: try again
     if(error) throw saveErr(error);
     // collections straight after the row (not after the slow tidy below), so they are in before anyone leaves the page
-    if(o.collections){ try{ await setDesignCollections(o.brand,id,o.collections); }catch(e){ colErr=e; } }
+    /* 3.50.0: a database with no tags column yet keeps the tags as collections (o.tagCols), as before the folders: the migration turns them into tags */
+    if(o.collections){ try{ await setDesignCollections(o.brand,id,tagsOff&&o.tagCols&&o.tagCols.length?[...new Set([...o.collections,...o.tagCols])]:o.collections); }catch(e){ colErr=e; } }
     if(verId) await pruneVersions(id);
     /* tidy: files in this design's folder that the new version and every kept version don't use, and that are older than 10 minutes
        (3.45.1: a save of the same design running on another phone right now is never tidied away). No list of versions = no tidy. */
@@ -525,7 +539,9 @@ async function duplicateDesign(id,newName){
   const photoPaths=[]; for(const p of (d.recipe.photoPaths||[])) photoPaths.push(await copy(p));
   const thumb=await copy(d.thumb_path);
   const recipe={...d.recipe,photoPaths};
-  const {error}=await c.from('designs').insert({id:nid,brand:d.brand,tool:d.tool,name:newName||(d.name+' (copy)'),kind:d.kind,schema_version:d.schema_version,recipe,thumb_path:thumb,photo_paths:photoPaths.filter(Boolean)});
+  const row={id:nid,brand:d.brand,tool:d.tool,name:newName||(d.name+' (copy)'),kind:d.kind,schema_version:d.schema_version,recipe,thumb_path:thumb,photo_paths:photoPaths.filter(Boolean)};
+  let {error}=await c.from('designs').insert(d.tags.length?{...row,tags:d.tags}:row);   // 3.50.0: the copy keeps the tags
+  if(error&&d.tags.length&&missing(error)) ({error}=await c.from('designs').insert(row));
   fail(error,'Duplicate'); if(d.collectionNames.length) await setDesignCollections(d.brand,nid,d.collectionNames); return nid;
 }
 
@@ -685,7 +701,7 @@ async function saveKpiMonth(o){ const c=await client(); const row={...o,updated_
 async function setFormat(id,format){ const c=await client(); const {error}=await c.from('designs').update({format}).eq('id',id); if(missing(error)) return; fail(error,'Format'); }
 
 window.StudioCloud={_lockSkips:()=>lockSkips,_rawOnly:()=>rawOnly,checkUpload,prepareFile:prepare,prepareDesign,putFile,plainError:saveErr,errWords:words,recipeSig,sniff,client,designsNamed,session,sessionState,signedInHere,netErr,user,isMember,checkMember,sendCode,verifyCode,signInTeam,signOut,onAuth,get teamEmail(){ return CFG.teamEmail; },members,addMember,removeMember,
-  collections,ensureCollections,renameCollection,deleteCollection,setDesignCollections,
+  collections,ensureCollections,renameCollection,deleteCollection,setDesignCollections,setDesignTags,
   designs,getDesign,saveDesign,renameDesign,touchUsed,deleteDesign,duplicateDesign,fileUrl,fileUrls,download,
   designWords,versions,restoreVersion,setThumb,setReview,setCaption,calendar,saveCalendarItem,deleteCalendarItem,comments,addComment,resolveComment,phrases,suggestPhrase,setPhraseStatus,campaigns,saveCampaign,deleteCampaign,setCampaign,teamAssetsReady,teamAssets,saveTeamAsset,updateTeamAsset,updateTeamAssetPicture,removeTeamAsset,restoreTeamAsset,ideas,saveIdea,updateIdea,linkIdea,linkPost,deleteIdea,ideaNotes,addIdeaNote,archiveIdeaNote,restoreIdeaNote,archivedIdeas,archiveIdea,restoreIdea,markIdeaSeen,archiveIdeaVoice,kpiMonths,saveKpiMonth,setFormat};
 })();

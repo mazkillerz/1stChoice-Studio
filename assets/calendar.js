@@ -44,29 +44,33 @@ function legacyItems(brand){
   return out;
 }
 
-/* ---------- the design picker: search and collection chips, one grid; resolves with the picked design or null ---------- */
+/* ---------- the design picker: search and folder chips, one grid; resolves with the picked design or null ----------
+   3.50.0 (folders + tags): the chips are the brand's fixed folders that hold designs; search also finds a design by its folder and tags */
 async function pickSheet(o){
   const esc=o.esc, ic=k=>(o.icons&&o.icons[k])||'', C=o.cloud, urls=o.urls||{}; let list=(o.designs||[]).slice();
   let cols=[]; try{ cols=C&&C.collections?(await C.collections(o.brand))||[]:[]; }catch(_){ cols=[]; }
-  const colName=Object.fromEntries(cols.map(c=>[c.id,c.name])), sel=o.selected||[];
-  const hayOf=g=>nrm([g.name,String(g.tool||'').replace(/[-_]/g,' '),...(g.collections||[]).map(c=>colName[c]||c)].join(' '));
+  const colOf=Object.fromEntries(cols.map(c=>[c.id,c])), sel=o.selected||[], FO=window.Studio&&Studio.folders, BK=FO&&FO.brand&&FO.brand();
+  const plOf=g=>FO&&BK?FO.placeOf(BK,g,(g.collections||[]).map(c=>colOf[c]).filter(Boolean)):{folder:'',tags:(g.collections||[]).map(c=>(colOf[c]||{}).name).filter(Boolean)};
+  const place=new Map(list.map(g=>[g.id,plOf(g)])), fOf=g=>(place.get(g.id)||plOf(g)).folder;
+  const folders=FO&&BK?FO.foldersOf(BK).map(f=>f.name).filter(n=>list.some(g=>fOf(g)===n)):[];
+  const hayOf=g=>{ const p=place.get(g.id)||plOf(g); return nrm([g.name,String(g.tool||'').replace(/[-_]/g,' '),p.folder,...p.tags].join(' ')); };
   let hay=new Map(list.map(g=>[g.id,hayOf(g)])), q='', col='', fail=!!o.fail;
   return new Promise(resolve=>{ let picked=null;
     const d=o.dialog(`<div class="dlg-body cal-pick"><div class="cp-top"><div class="cp-bar"><button type="button" class="cs-x" data-back aria-label="Back">${ic('back')}</button><h3 id="calPH">Pick a design</h3><button type="button" class="link cp-skip" data-skip>${o.skipLabel||'Skip for now'}</button></div>
-      <label class="cp-search"><span class="sr-only">Search designs</span>${ic('search')}<input type="search" id="calQ" dir="auto" autocomplete="off" placeholder="Search by name, tool or collection" enterkeyhint="search"></label>
-      <div class="chips cp-chips" role="group" aria-label="Collection"><button type="button" class="chip" data-col="" aria-pressed="true">All</button>${cols.map(c=>`<button type="button" class="chip" data-col="${esc(c.id)}" aria-pressed="false" dir="auto">${esc(c.name)}</button>`).join('')}</div></div>
+      <label class="cp-search"><span class="sr-only">Search designs</span>${ic('search')}<input type="search" id="calQ" dir="auto" autocomplete="off" placeholder="Search by name, tool, folder or tag" enterkeyhint="search"></label>
+      <div class="chips cp-chips" role="group" aria-label="Folder"><button type="button" class="chip" data-col="" aria-pressed="true">All</button>${folders.map(n=>`<button type="button" class="chip" data-col="${esc(n)}" aria-pressed="false" dir="auto">${esc(n)}</button>`).join('')}</div></div>
       <div class="cp-grid" id="calG"></div><div class="cp-none" id="calNone" hidden><p class="small" id="calNoneT"></p><button type="button" class="link" id="calRetry" hidden>Try again</button></div></div>`,'cal-dlg cal-full');
     d.setAttribute('aria-labelledby','calPH'); const $=s=>d.querySelector(s);
     const fill=()=>d.querySelectorAll('img[data-path]').forEach(i=>{ const u=urls[i.dataset.path]; if(u&&i.getAttribute('src')!==u) i.src=u; });
     const pending=new Set(); let ft=0;
     const flush=()=>{ ft=0; const need=[...pending].filter(p=>!urls[p]); pending.clear(); if(!need.length||!C||!C.fileUrls){ fill(); return; } C.fileUrls(need).then(u=>{ Object.assign(urls,u); fill(); }).catch(()=>{}); };
     const io=typeof IntersectionObserver==='function'?new IntersectionObserver(es=>{ es.forEach(en=>{ if(!en.isIntersecting) return; const im=en.target; io.unobserve(im); const p=im.dataset.path; if(urls[p]) im.src=urls[p]; else if(p){ pending.add(p); clearTimeout(ft); ft=setTimeout(flush,40); } }); },{root:d,rootMargin:'400px 0px'}):null;
-    const paint=()=>{ const nq=nrm(q), shown=list.filter(g=>(!col||(g.collections||[]).includes(col))&&(!nq||hay.get(g.id).includes(nq)));
+    const paint=()=>{ const nq=nrm(q), shown=list.filter(g=>(!col||fOf(g)===col)&&(!nq||hay.get(g.id).includes(nq)));
       $('#calG').innerHTML=shown.map(g=>`<button type="button" class="cal-pcard" data-pick="${esc(g.id)}" data-shape="${dShape(g)}" aria-pressed="${sel.includes(g.id)}"><img alt="" decoding="async" data-path="${esc(g.thumb_path||'')}"${urls[g.thumb_path]?` src="${urls[g.thumb_path]}"`:''}><span dir="auto">${esc(g.name)}</span></button>`).join('');
       $('#calNone').hidden=!!shown.length; $('#calNoneT').textContent=list.length?'No designs match. Clear the search or pick All.':fail?'Could not load your saved designs.':'No saved designs yet. Save one from a tool and it shows here.'; $('#calRetry').hidden=!!list.length||!fail||!o.reload;
       d.querySelectorAll('.cal-pcard img').forEach(im=>{ if(im.getAttribute('src')) return; if(io) io.observe(im); else pending.add(im.dataset.path); }); if(!io) flush(); };
     paint();
-    $('#calRetry').addEventListener('click',async()=>{ const b=$('#calRetry'); b.disabled=true; try{ list=(await o.reload()).slice(); hay=new Map(list.map(g=>[g.id,hayOf(g)])); fail=false; }catch(_){ fail=true; } b.disabled=false; paint(); });
+    $('#calRetry').addEventListener('click',async()=>{ const b=$('#calRetry'); b.disabled=true; try{ list=(await o.reload()).slice(); list.forEach(g=>place.set(g.id,plOf(g))); hay=new Map(list.map(g=>[g.id,hayOf(g)])); fail=false; }catch(_){ fail=true; } b.disabled=false; paint(); });
     $('#calQ').addEventListener('input',e=>{ q=e.target.value; paint(); });
     d.addEventListener('click',e=>{ const t=e.target;
       if(t.closest('[data-back],[data-skip]')){ d.close(); return; }
@@ -153,7 +157,7 @@ function make(o){
   /* ---------- instant plan (Session 7): the last good data lives on this device and paints at once; fresh data replaces it quietly ---------- */
   const CKEY='studio:plan:cal:'+o.brand;
   const shapeRows=list=>list.map(x=>({...x,at:hhmm(x.at)||null,hashtags:x.hashtags||[],design_ids:x.design_ids||[]}));
-  const slimD=d=>({id:d.id,name:d.name,tool:d.tool,kind:d.kind,format:d.format,thumb_path:d.thumb_path,caption:d.caption,hashtags:d.hashtags,campaign_id:d.campaign_id,updated_at:d.updated_at,collections:d.collections,words:d.words});
+  const slimD=d=>({id:d.id,name:d.name,tool:d.tool,kind:d.kind,format:d.format,thumb_path:d.thumb_path,caption:d.caption,hashtags:d.hashtags,campaign_id:d.campaign_id,updated_at:d.updated_at,collections:d.collections,tags:d.tags||[],words:d.words});
   const saveCache=(list,w)=>{ wr(CKEY,{v:1,at:Date.now(),from:w[0],to:w[1],items:list,designs:designs.map(slimD)}); };
   { const c=rd(CKEY); if(c&&c.v===1&&Array.isArray(c.items)&&c.from&&c.to){ pool=shapeRows(c.items); designs=Array.isArray(c.designs)?c.designs:[]; win=[c.from,c.to]; dataAt=+c.at||0; fetchedAt=0; items=slice(); lastSig=sigNow(); state='ok'; } }
   const ago=t=>{ const m=Math.max(0,Math.round((Date.now()-t)/60000)); return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+(m<2880?' day ago':' days ago'); };
