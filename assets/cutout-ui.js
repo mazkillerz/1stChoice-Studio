@@ -111,13 +111,13 @@ function mount(host,c,o){
     const d=b.getContext('2d').getImageData(a,t,bw,bh).data; let r=0,g=0,bl=0,n=0; for(let i=0;i<d.length;i+=4){ if(d[i+3]<128) continue; r+=d[i]; g+=d[i+1]; bl+=d[i+2]; n++; } if(!n) return null; return {rgb:[Math.round(r/n),Math.round(g/n),Math.round(bl/n)],at:[+fx.toFixed(4),+fy.toFixed(4)]}; }
   /* one row for the hand tools (Pick the background in Logo, Touch up everywhere); the edit count and Undo all wrap after them */
   function toolsRow(pick){ const n=c.strokes.length; return `<div class="ta-pickrow ta-touchrow ta-tools">${pick?`<button type="button" class="link ta-pick" id="taPick" aria-pressed="${c.picking}">${PIPETTE}<span>Pick the background</span></button>`:''}<button type="button" class="link ta-pick" id="taTouch">${BRUSH}<span>Touch up</span></button>${n?`<span class="ta-touchst"><span class="small ta-touchn">${n===1?'1 edit':n+' edits'}</span><button type="button" class="link" id="taTouchReset">Undo all</button></span>`:''}</div>`; }
-  const strength=`<label class="ta-row"><span class="lbl">Strength</span><input type="range" id="taTol" min="0" max="100" step="1" value="${c.tol}" aria-label="Strength"></label>`;
+  const strength=()=>`<label class="ta-row"><span class="lbl">Strength</span><input type="range" id="taTol" min="0" max="100" step="1" value="${c.tol}" aria-label="Strength"></label>`;
   function paintOpts(){ const el=$('#taOpts'); if(!el) return;
-    el.innerHTML=c.mode==='logo'?`<div class="ta-inrow" id="taIn" hidden></div>${strength}${toolsRow(true)}
+    el.innerHTML=c.mode==='logo'?`<div class="ta-inrow" id="taIn" hidden></div>${strength()}${toolsRow(true)}
       <p class="small ta-pickhint" id="taPickHint" aria-live="polite">${esc(pickHint())}</p>
       <div class="ta-swrow" id="taSw">${c.picks.map((q,i)=>`<span class="ta-swatch"><i style="background:rgb(${q.rgb.join(',')})"></i><button type="button" data-unpick="${i}" aria-label="Remove this colour">${ic('close')}</button></span>`).join('')}${c.picks.length?'<button type="button" class="link" id="taPickReset">Reset</button>':''}</div>
       <label class="ta-row ta-sw" id="taShRow" hidden><span>Keep the soft shadow<small class="small">It stays see-through under the picture</small></span><input type="checkbox" class="switch" id="taShadow" role="switch" ${c.shadow?'checked':''}></label>`
-      :c.mode==='photo'?`<div class="ta-inrow" id="taIn" hidden></div>${strength}
+      :c.mode==='photo'?`<div class="ta-inrow" id="taIn" hidden></div>${strength()}
       <p class="small">For people, products and busy backgrounds. More strength trims the edge closer.</p>${toolsRow(false)}`
       :`<p class="small">${o.keepNote||'The picture stays exactly as it is.'}</p>${toolsRow(false)}`;
     const cmp=$('#cuCmp'); if(cmp) cmp.hidden=c.mode==='keep'&&!c.strokes.length;
