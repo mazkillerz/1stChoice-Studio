@@ -75,7 +75,7 @@ $('exportB').onclick=()=>UI.exportDialog();
 
 /* ---------- board menu ---------- */
 $('fileMenu').onclick=e=>{ const r=e.currentTarget.getBoundingClientRect(); UI.openMenu(r.left,r.bottom+6,[
-  {label:'New board',run:()=>newBoardDialog()},{label:'All boards',run:()=>{ BD.saveNow().then(()=>location.href='index.html'); }},{label:'Duplicate this board',run:dupBoard},'-',
+  {label:'New board',run:()=>newBoardDialog()},{label:'All boards',run:()=>{ BD.saveNow().then(()=>location.href='../tools/board.html'); }},{label:'Duplicate this board',run:dupBoard},'-',
   {label:'Rename',run:()=>{ $('bName').focus(); $('bName').select(); }},{label:'Versions…',run:()=>UI.versionsDialog()},{label:'Save a version now',run:()=>BD.tools.saveVersion().then(()=>toast('Version saved.'))},'-',
   {label:'Download board file',run:()=>UI.downloadBoard()},{label:'Open board file…',run:()=>$('pickBoard').click()},'-',
   {label:'Keyboard shortcuts',key:'?',run:()=>UI.shortcuts()},{label:'Delete this board',danger:true,run:deleteBoard}]); };
@@ -86,7 +86,7 @@ function deleteBoard(){ const d=L.dialog(`<div class="dlg-body"><h3>Delete “${
   d.querySelector('#dNo').onclick=()=>d.close();
   d.querySelector('#dYes').onclick=async()=>{ const raw=await L.idb.get('board:'+S.id); try{ const others=new Set(); for(const o of BD.boards()){ if(o.id===S.id) continue; const r=await L.idb.get('board:'+o.id); if(r) (JSON.parse(r).imgs||[]).forEach(x=>others.add(x)); } const doc=JSON.parse(raw); for(const id of (doc.imgs||[])) if(!others.has(id)) await L.idb.del('bimg:'+id); }catch(_){}
     for(const v of await BD.tools.versions()) await L.idb.del('bver:'+v.id); await L.idb.del('bvers:'+S.id);
-    await L.idb.del('board:'+S.id); await L.idb.del('bthumb:'+S.id); BD.saveIndex(BD.boards().filter(b=>b.id!==S.id)); S.id=null; location.href='index.html'; }; }
+    await L.idb.del('board:'+S.id); await L.idb.del('bthumb:'+S.id); BD.saveIndex(BD.boards().filter(b=>b.id!==S.id)); S.id=null; location.href='../tools/board.html'; }; }
 function newBoardDialog(){ const d=L.dialog(`<div class="dlg-body"><h3>New board</h3><p class="small">Start with one frame. You can add frames of any size later.</p>
   <div class="preset-grid">${BD.PRESETS.slice(0,8).map(p=>`<button type="button" class="preset" data-p="${p.id}"><span class="pv" style="${UI.pv(p.w,p.h,28)}"></span><b>${esc(p.label)}</b><small>${p.w} × ${p.h}</small></button>`).join('')}</div>
   <span class="lbl">Print</span><div class="chips">${BD.PRINT.slice(0,6).map(p=>`<button type="button" class="chip" data-pp="${p.id}">${esc(p.label)}</button>`).join('')}</div>

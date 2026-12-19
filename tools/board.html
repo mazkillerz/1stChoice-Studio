@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script>/* bsr-board: Board is a normal tool (no passcode). A link with a board, design, size or template opens the editor (lab/board.html, kept there so old links work) */
+(function(){ var q=location.search; if(/[?&](id|design|preset|template|render|draft|new)=/.test(q)) location.replace('../lab/board.html'+q); })();</script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Board · Studio</title>
+<style>@view-transition{navigation:auto}</style>
+<link rel="icon" href="../assets/icon.png">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f5f4f1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121110" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-title" content="Studio">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="../assets/studio.css">
+<link rel="stylesheet" href="../lab/lab.css">
+</head>
+<body class="lab boards-home">
+<nav class="top"><a class="back" href="../index.html" data-back aria-label="Back"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg><span class="back-txt">Back</span></a><span class="spacer"></span></nav>
+<main class="lab-main">
+  <header class="lab-hero"><h1>Board</h1><p>A free canvas like Figma or Canva: frames of any size, text, shapes, photos, brand and team assets. Add any saved design or template and every piece stays editable. Save to Saved designs with a folder and tags.</p></header>
+  <section class="lab-sec" aria-labelledby="bH">
+    <div class="lab-sec-head"><h2 id="bH">Your boards</h2><span class="b-heads"><button type="button" class="mini" id="importB">Open board file</button><button type="button" class="btn slim" id="newB">New board</button></span></div>
+    <div class="b-tools" id="bTools" hidden><label class="search"><span class="sr-only">Search boards</span><input type="search" id="bQ" placeholder="Search boards" dir="auto"></label><label class="sr-only" for="bSort">Sort boards</label><select id="bSort" class="sel sort"><option value="recent">Recent</option><option value="name">Name</option><option value="old">Oldest</option></select></div>
+    <p class="small muted">Boards are kept on this device while you work. Tap <b>Save</b> on a board to put it in Saved designs for the team.</p>
+    <div class="bgrid" id="boards"></div>
+  </section>
+</main>
+<input type="file" id="pickBoard" accept=".board,application/json" hidden>
+<script src="../assets/back.js"></script>
+<script src="../assets/studio.js"></script>
+<script src="../brands/brands.js"></script>
+<script src="../lab/board-lib.js"></script>
+<script src="../lab/lab.js"></script>
+</body>
+</html>

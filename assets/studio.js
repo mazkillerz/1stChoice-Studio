@@ -160,7 +160,8 @@ const TOOLS={
   'carousel':{title:'Carousel',blurb:'Slides with page dots',quick:'Up to 10 photos, a slide each',icon:'carousel',multi:true,max:10,qi:4,group:'post',type:'post',keys:'slides swipe feed post 1080×1350 several'},
   'highlight':{title:'Highlight covers',blurb:'Round highlight covers',quick:'Up to 12 photos, a cover each',icon:'highlight',multi:true,max:12,qi:5,group:'post',type:'highlight',keys:'circle icons profile story icon word photo'},
   'create':{title:'Create',blurb:'Make anything, from a template',group:'free',type:'free',keys:'design blank free templates canvas element pages'},
-  'video':{title:'Video editor',blurb:'Reels: words, sound, MP4',group:'free',type:'video',keys:'reel reels video coded change save mp4 movie animation motion sound music audio mixer edit'}
+  'video':{title:'Video editor',blurb:'Reels: words, sound, MP4',group:'free',type:'video',keys:'reel reels video coded change save mp4 movie animation motion sound music audio mixer edit'},
+  'board':{title:'Board',blurb:'A free canvas, like Figma or Canva',group:'free',type:'free',keys:'canvas figma canva free frames artboard layers print mm pdf svg whiteboard moodboard'}   /* bsr-board */
 };
 const toolPage=id=>ROOT+'tools/'+id+'.html';
 /* campaigns were retired (r6-saved, archive/campaigns): these stay so callers keep working and return the recipe unchanged */
