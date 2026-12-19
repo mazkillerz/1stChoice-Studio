@@ -18,7 +18,8 @@ const stage=new Konva.Stage({container:'stage',width:wrap.clientWidth||800,heigh
 const main=new Konva.Layer();               // the design: frames and loose objects
 const ui=new Konva.Layer();                 // selection box, guides, frame names (never exported)
 stage.add(main); stage.add(ui);
-const tr=new Konva.Transformer({rotateAnchorOffset:26,anchorSize:9,anchorCornerRadius:2,anchorStroke:ACCENT,anchorFill:'#fff',borderStroke:ACCENT,borderStrokeWidth:1.5,
+const COARSE=matchMedia('(pointer:coarse)').matches;   /* bsr-board: finger-sized handles on a phone */
+const tr=new Konva.Transformer({rotateAnchorOffset:COARSE?34:26,anchorSize:COARSE?18:9,anchorCornerRadius:2,anchorStroke:ACCENT,anchorFill:'#fff',borderStroke:ACCENT,borderStrokeWidth:1.5,
   ignoreStroke:true,flipEnabled:false,rotationSnaps:[0,45,90,135,180,225,270,315],rotationSnapTolerance:4,padding:0,keepRatio:true});
 ui.add(tr);
 const hoverBox=new Konva.Rect({stroke:ACCENT,strokeWidth:1.5,strokeScaleEnabled:false,listening:false,visible:false});
@@ -181,8 +182,20 @@ function textScene(ctx,shape){
   if(bg){ const r=shape.getAttr('tbgR')||0, w=shape.width(), h=shape.height(); ctx.beginPath(); if(ctx.roundRect) ctx.roundRect(0,0,w,h,Math.min(r,w/2,h/2)); else ctx.rect(0,0,w,h); ctx.fillStyle=bg; ctx.fill(); }
   Konva.Text.prototype._sceneFunc.call(shape,ctx);
 }
-function prepText(n){ n.sceneFunc(textScene); n.direction(AR.test(n.text()||'')?'rtl':'inherit'); }
+function prepText(n){ n.sceneFunc(textScene); n.direction(AR.test(n.text()||'')?'rtl':'inherit'); texApply(n); }
 BD.prepText=prepText;
+/* bsr-board: Create's extras, so a Create design or template added from Studio looks the same here.
+   Picture-filled text (fillTex:'brand:<id>', the fill colour stays the fallback) and the sticker look on a picture (stk:{col,w}, stkShadow). */
+function texApply(n){ const id=n.getAttr('fillTex'); if(!id){ if(n.getAttr('fillPriority')==='pattern'&&n.fillPatternImage()){ n.fillPatternImage(null); n.fillPriority('color'); } return; }
+  const set=v=>{ if(!v||!v.el||n.getAttr('fillTex')!==id) return; const k=Math.min(1,Math.max(.15,(n.fontSize()||96)/300)); n.fillPatternImage(v.el); n.fillPatternRepeat('repeat'); n.fillPriority('pattern'); n.fillPatternScale({x:k,y:k}); n.getLayer&&n.getLayer()&&n.getLayer().batchDraw(); };
+  const have=IMGS.get(id); if(have) set(have); else getImg(id).then(set).catch(()=>{}); }
+function stkScene(ctx,shape){ const o=shape.getAttr('stk'), sh=!!shape.getAttr('stkShadow'), img=shape.image();
+  if(!Studio.sticker||!img||(shape.filters()&&shape.filters().length)||!(o&&o.col&&o.w>0||sh)){ Konva.Image.prototype._sceneFunc.call(shape,ctx); return; }
+  const c=shape.crop(); let src=img; if(c&&c.width&&(c.x||c.y||c.width<img.width-.5||c.height<img.height-.5)){ src=document.createElement('canvas'); src.width=Math.max(1,Math.round(c.width)); src.height=Math.max(1,Math.round(c.height)); src.getContext('2d').drawImage(img,c.x,c.y,c.width,c.height,0,0,src.width,src.height); }
+  const nc=ctx._context, m=nc.getTransform(), px=Math.hypot(m.a,m.b)||1, r=o&&o.col?Math.max(0,Math.min(Studio.sticker.PAD,o.w||0)):0;
+  nc.save(); nc.translate(-r,-r); Studio.sticker.draw(nc,{src,pic:src,w:shape.width(),hh:shape.height(),r,col:r>0?o.col:null,shadow:sh,px,preview:true}); nc.restore(); }
+function prepPic(n){ if(!n||n.getClassName()!=='Image') return; if(n.getAttr('stk')||n.getAttr('stkShadow')){ n.sceneFunc(stkScene); n.hitFunc(Konva.Image.prototype._hitFunc); } }
+BD.prepPic=prepPic;
 
 /* fills: solid, linear or radial gradient (angle in degrees) */
 function applyFill(n){
@@ -494,7 +507,11 @@ wrap.addEventListener('pointerdown',e=>{
     const n=hit.node;
     if(e.shiftKey){ if(S.sel.includes(n)) select(S.sel.filter(x=>x!==n)); else select([...S.sel.filter(x=>!isFrame(x)||isFrame(n)),n]); }
     else if(!S.sel.includes(n)&&!inSelBox) select([n]);
-    drag={type:'pending',p0:p,w0:w,alt:e.altKey,via:hit.label?'label':'node',prevSel}; return;
+    drag={type:'pending',p0:p,w0:w,alt:e.altKey,via:hit.label?'label':'node',prevSel,n};
+    /* bsr-board: on a phone, press and hold a thing to add it to the selection (or take it out): several at once without a keyboard */
+    if(e.pointerType==='touch'&&!isFrame(n)){ const d0=drag; d0.hold=setTimeout(()=>{ if(drag!==d0) return; const base=d0.prevSel.filter(x=>!isFrame(x)&&x!==n);
+      select(d0.prevSel.includes(n)?base:[...base,n]); drag=null; d0.held=true; try{ Studio.lab.haptic&&Studio.lab.haptic(); }catch(_){} toast(S.sel.length>1?S.sel.length+' selected. Hold another to add it.':'Hold another thing to select it too.'); },480); }
+    return;
   }
   if(inSelBox){ drag={type:'pending',p0:p,w0:w,alt:e.altKey,prevSel}; return; }
   if(hit&&hit.bg&&!items(hit.bg).length&&!e.shiftKey){ select([hit.bg]); drag={type:'pending',p0:p,w0:w,alt:e.altKey,prevSel}; return; }
@@ -513,7 +530,7 @@ wrap.addEventListener('pointermove',e=>{ if(!drag&&e.target.closest(OVER)) retur
   if(drag.type==='guide'){ const f=drag.f||frameAt(w)||activeFrame(); if(!f) return; drag.f=f; const v=Math.round(drag.axis==='v'?w.x-f.x():w.y-f.y()); drag.v=v; drag.out=S.rulers&&(drag.axis==='v'?p.x<20:p.y<20);
     guideG.destroyChildren(); if(!drag.out) guideG.add(guideLine(f,drag.axis,-1,v)); ui.batchDraw(); badgeEl.textContent=(drag.axis==='v'?'X ':'Y ')+fmtU(v,dpiOf(f))+(S.unit==='px'?'':' '+S.unit); badgeEl.hidden=false; placeBadge(p); return; }
   if(drag.type==='erase'){ eraseAt(w); return; }
-  if(drag.type==='pending'){ if(Math.hypot(p.x-drag.p0.x,p.y-drag.p0.y)<4) return; startMove(drag.alt); }
+  if(drag.type==='pending'){ if(Math.hypot(p.x-drag.p0.x,p.y-drag.p0.y)<(e.pointerType==='touch'?8:4)) return; clearTimeout(drag.hold); startMove(drag.alt); }
   if(drag.type==='move'){ moveTo(w,e); return; }
   if(drag.type==='marquee'){ const r=normRect(drag.w0,w); marquee.setAttrs({...r,visible:true});
     const hits=items(drag.scope).filter(n=>n.visible()&&!isLocked(n)&&Konva.Util.haveIntersection(r,wrect(n)));
@@ -524,7 +541,10 @@ function endPtr(e){
   ptrs.delete(e.pointerId);
   if(!drag) return;
   if(drag.type==='pinch'){ if(ptrs.size<2){ drag=null; } return; }
-  const d=drag; drag=null;
+  const d=drag; drag=null; clearTimeout(d.hold);
+  /* bsr-board: a double tap on a phone edits the words (text) or crops (photo), like a double-click */
+  if(d.type==='pending'&&e.pointerType==='touch'&&e.type==='pointerup'&&d.n){ const t=Date.now(), l=lastTap; lastTap={n:d.n,t,p:d.p0};
+    if(l&&l.n===d.n&&t-l.t<380&&Math.hypot(l.p.x-d.p0.x,l.p.y-d.p0.y)<30){ lastTap=null; dtapAt=t; const k=kind(d.n); if(k==='text'&&!isLocked(d.n)) startEdit(d.n); else if(k==='image') emit('crop',d.n); return; } }
   if(d.type==='pan'){ wrap.classList.remove('panning'); if(d.tap&&e.type==='pointerup'&&S.sel.length) select([]); return; }   // a still tap on the empty canvas lets go of the selection (1.42.0)
   if(d.type==='move'){ endMove(d.list); return; }
   if(d.type==='marquee'){ marquee.visible(false); ui.batchDraw(); emit('select',S.sel); return; }
@@ -536,7 +556,8 @@ function endPtr(e){
     f.setAttr('guides',gd); paintUI(); changed(); return; }
 }
 wrap.addEventListener('pointerup',endPtr); wrap.addEventListener('pointercancel',endPtr);
-wrap.addEventListener('dblclick',e=>{ if(e.target.closest(OVER)) return;
+let lastTap=null, dtapAt=0;
+wrap.addEventListener('dblclick',e=>{ if(e.target.closest(OVER)||Date.now()-dtapAt<700) return;
   const p=spt(e), shape=stage.getIntersection(p); if(shape&&trPart(shape)){ const n=S.sel[0]; if(n&&kind(n)==='text') startEdit(n); else if(n&&kind(n)==='image') emit('crop',n); return; }
   const hit=pick(shape); if(!hit) return;
   if(hit.label){ emit('rename',hit.node); return; }
@@ -775,10 +796,10 @@ BD.copy=copy; BD.paste=paste;
 const SKIP=new Set(['image','filters','sceneFunc','dragBoundFunc','container']);
 function toObj(n){ const a={}; Object.entries(n.attrs).forEach(([k,v])=>{ if(SKIP.has(k)||typeof v==='function'||v==null) return; if(typeof v==='object'&&!Array.isArray(v)&&v.constructor!==Object) return; a[k]=v; });
   const o={c:n.getClassName(),a}; if(n.getChildren) o.k=n.getChildren().map(toObj); return o; }
-function collectImgs(o,set){ if(o.a&&o.a.imgId){ set.add(o.a.imgId); if(o.a.path&&String(o.a.imgId).startsWith('team:')) TEAMP.set(o.a.imgId,o.a.path); } (o.k||[]).forEach(k=>collectImgs(k,set)); return set; }
+function collectImgs(o,set){ if(o.a&&o.a.imgId){ set.add(o.a.imgId); if(o.a.path&&String(o.a.imgId).startsWith('team:')) TEAMP.set(o.a.imgId,o.a.path); } if(o.a&&o.a.fillTex) set.add(o.a.fillTex); (o.k||[]).forEach(k=>collectImgs(k,set)); return set; }
 function rebuild(o,fresh){ const a=Object.assign({},o.a); if(fresh&&a.id) a.id=uid();
   const n=new Konva[o.c](a); (o.k||[]).forEach(k=>n.add(rebuild(k,fresh)));
-  if(o.c==='Image'){ const im=IMGS.get(a.imgId); if(im) n.image(im.el); applyCrop(n); }
+  if(o.c==='Image'){ const im=IMGS.get(a.imgId); if(im) n.image(im.el); applyCrop(n); prepPic(n); }
   if(o.c==='Text') prepText(n);
   decorate(n); if(a.lblur) setTimeout(()=>{ applyFx(n); main.batchDraw(); },0);
   if(o.c==='Image') setTimeout(()=>{ applyFx(n); main.batchDraw(); },0);
@@ -909,7 +930,8 @@ BD.start=async function(){
   /* when a font finishes loading later, measure and draw the words again */
   if(document.fonts) document.fonts.addEventListener('loadingdone',()=>{ main.find('Text').forEach(t=>{ if(t._setTextData) t._setTextData(); }); if(BD.flex) BD.flex.reflow(); main.batchDraw(); if(tr.nodes().length) tr.forceUpdate(); });
   const q=new URLSearchParams(location.search);
-  const id=q.get('id');
+  const id=q.get('id'), dsg=q.get('design');
+  if(dsg&&BD.studio&&await BD.studio.openDesign(dsg,q.get('render')==='1')) return;   /* bsr-board: a board design from Saved */
   if(id&&await openBoard(id)) return;
   await newBoard({template:q.get('template')||null,preset:q.get('preset')||null});
 };

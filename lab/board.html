@@ -35,7 +35,8 @@
     <button type="button" class="bt-btn bt-panel" id="panelL" aria-label="Layers and assets" title="Layers and assets" aria-pressed="false"></button>
     <button type="button" class="bt-btn bt-panel" id="panelR" aria-label="Design panel" title="Design panel" aria-pressed="false"></button>
     <button type="button" class="bt-btn" id="presentB" aria-label="Present" title="Present (full screen)"></button>
-    <button type="button" class="bt-export" id="exportB" title="Export (Ctrl+E)">Export</button>
+    <button type="button" class="bt-export bt-ghost" id="exportB" title="Export (Ctrl+E)" aria-label="Export"><svg class="bt-exi" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span class="bt-exl">Export</span></button>
+    <button type="button" class="bt-export bt-team" id="teamB" title="Save to Saved designs" aria-label="Save to Saved designs">Save</button>
   </div>
 </header>
 <div class="bw">
@@ -89,6 +90,7 @@
 <script src="board-comp.js"></script>
 <script src="board-flex.js"></script>
 <script src="board-io.js"></script>
+<script src="board-studio.js"></script>
 <script src="board-ui.js"></script>
 <script src="board-panel.js"></script>
 <script src="board-dialogs.js"></script>

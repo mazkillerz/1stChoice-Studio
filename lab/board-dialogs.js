@@ -75,6 +75,7 @@ $('exportB').onclick=()=>UI.exportDialog();
 
 /* ---------- board menu ---------- */
 $('fileMenu').onclick=e=>{ const r=e.currentTarget.getBoundingClientRect(); UI.openMenu(r.left,r.bottom+6,[
+  {label:'Save to Saved designs…',run:()=>BD.studio.openSave()},{label:'Add from Studio…',run:()=>BD.studio.open()},{label:'Export…',key:UI.mod+'+E',run:()=>UI.exportDialog()},'-',   /* bsr-board */
   {label:'New board',run:()=>newBoardDialog()},{label:'All boards',run:()=>{ BD.saveNow().then(()=>location.href='../tools/board.html'); }},{label:'Duplicate this board',run:dupBoard},'-',
   {label:'Rename',run:()=>{ $('bName').focus(); $('bName').select(); }},{label:'Versions…',run:()=>UI.versionsDialog()},{label:'Save a version now',run:()=>BD.tools.saveVersion().then(()=>toast('Version saved.'))},'-',
   {label:'Download board file',run:()=>UI.downloadBoard()},{label:'Open board file…',run:()=>$('pickBoard').click()},'-',

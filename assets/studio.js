@@ -1138,6 +1138,7 @@ const groundField=(when,label)=>({id:'gfx',type:'seg',in:'style',label:label||'B
   /* r3-backgrounds: the Strength choice rides along as a second field (shown once a finish is chosen) */
   more:[{id:'gfxs',type:'seg',in:'style',label:'Strength',default:'medium',cols:3,when:{...(when||{}),field:'gfx',is:GROUNDS.filter(g=>g.v!=='plain').map(g=>g.v)},options:[{v:'soft',l:'Soft'},{v:'medium',l:'Medium'},{v:'strong',l:'Strong'}]}]});
 const BLURS=new WeakMap();   // photo -> blurred tiny copies for h.backdrop
+let pieceTap=null;   /* bsr-board: set by Studio.renderer.pieces() while it cuts a page into Board layers */
 let framePass=false;   // set by renderPage() while it draws a frame-only PNG (see the end of makeHelpers)
 function makeHelpers(ctx,S,preview,reg,scale,off,perPage){
   off=off||0;   // first photo of the current page (carousels)
@@ -1150,11 +1151,13 @@ function makeHelpers(ctx,S,preview,reg,scale,off,perPage){
   function layer(id,label,bx,draw,opt){
     const l=L(id); const cx=bx.x+bx.w/2+l.dx, cy=bx.y+bx.h/2+l.dy, k=l.k;
     if(l.hidden){ reg.push({id,label,hidden:true,...opt}); return; }
+    if(pieceTap) pieceTap.cut();   /* bsr-board */
     const rot=(l.rot||0)*Math.PI/180;   // rotation in degrees, around the layer's centre
     const fl=l.flip&&canFlip(opt)?-1:1;   // flip: mirrored in the layer's own frame, so it turns the same way after
     ctx.save(); if(l.op!=null&&l.op<1) ctx.globalAlpha*=Math.max(0,l.op); ctx.translate(cx,cy); if(rot) ctx.rotate(rot); ctx.scale(k*fl,k); ctx.translate(-bx.w/2,-bx.h/2); draw(l.color); ctx.restore();
     const rw=bx.w*k, rh=bx.h*k, c=Math.abs(Math.cos(rot)), s=Math.abs(Math.sin(rot)), ew=rw*c+rh*s, eh=rw*s+rh*c;   // box around the turned layer
     reg.push({id,label,x:cx-ew/2,y:cy-eh/2,w:ew,h:eh,cx,cy,rw,rh,rot,...opt});
+    if(pieceTap) pieceTap.layer({...reg[reg.length-1],k,flip:fl<0,color:l.color||null});   /* bsr-board */
   }
   const h={W,H,ctx,rr,brand:B,C,dir,isLight,glyph,   /* components (mega w2): h.glyph for Studio.comp */
     get tok(){ return tokens(tokFormat(W,H)); },   // tokens (mega w1): the brand's design tokens for this canvas, read-only
@@ -1164,8 +1167,9 @@ function makeHelpers(ctx,S,preview,reg,scale,off,perPage){
     photoAspect(i,opt){const p=S.photos[ix(i,opt)];return p&&p.img?p.img.width/p.img.height:1.5;},
     photo(i,x,y,w,hh,opt){
       opt=opt||{}; const p=S.photos[ix(i,opt)], rot=(opt.rot||0)*Math.PI/180;   // rot: degrees, around the box centre
+      if(pieceTap){ pieceTap.cut(); pieceTap.photo({i:ix(i,opt),p,x,y,w,h:hh,r:opt.r||0,rot:opt.rot||0,mode:opt.mode||'cover'}); }   /* bsr-board */
       ctx.save(); if(rot){ ctx.translate(x+w/2,y+hh/2); ctx.rotate(rot); ctx.translate(-x-w/2,-y-hh/2); } ctx.beginPath(); rr(ctx,x,y,w,hh,opt.r||0); ctx.clip();
-      if(p&&p.img){
+      if(p&&p.img&&!pieceTap){
         const im=p.img, mode=opt.mode||'cover';
         const base=mode==='contain'?Math.min(w/im.width,hh/im.height):Math.max(w/im.width,hh/im.height);
         const sc=base*(mode==='contain'?1:p.zoom), dw=im.width*sc, dh=im.height*sc;
@@ -1175,7 +1179,7 @@ function makeHelpers(ctx,S,preview,reg,scale,off,perPage){
         if(p.flip){ ctx.translate(2*(x+w/2+p.ox),0); ctx.scale(-1,1); }   // Flip (1.33.0): mirrored around the photo's own centre, so dragging still moves it the same way
         ctx.drawImage(preview?prev(im):sharp(im,dw*scale,dh*scale),x+w/2+p.ox-dw/2,y+hh/2+p.oy-dh/2,dw,dh);
         if(hasFx(p.fx)) photoFx(ctx,p.fx,x+w/2+p.ox-dw/2,y+hh/2+p.oy-dh/2,dw,dh);
-      } else if(preview){
+      } else if(preview&&!pieceTap){
         ctx.fillStyle='#d8d6d1'; ctx.fillRect(x,y,w,hh); ctx.fillStyle='#8b8882'; ctx.font='800 '+Math.max(28,Math.min(56,w/8))+'px "'+B.fonts.body+'"'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('+',x+w/2,y+hh/2);
       }
       ctx.restore();
@@ -1233,7 +1237,7 @@ function makeHelpers(ctx,S,preview,reg,scale,off,perPage){
         if(shadow){ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=24;ctx.shadowOffsetY=2;}
         lines.forEach((t,i)=>{ const w=ms[i].width, lx=lineAl==='center'?(tw-w)/2:lineAl==='right'?tw-w:0; ctx.fillText(t,px+lx,py+b.a+i*adv); });
         setLS(0);
-      },{kind:'text',typ:true,shadow:!!o.shadow,txt:str,tsize:size,tcolor:l.color||o.color||C.ink,tbg:pill});   /* rules (mega): what the brand check reads */
+      },{kind:'text',typ:true,shadow:!!o.shadow,txt:str,tsize:size,tcolor:l.color||o.color||C.ink,tbg:pill,tfam:fam,twt:wt,tal:lineAl,tlh:l.lh||1.2,tls:ls,tsh:!!shadow,tpx:px,tpy:py,tlines:lines.length});   /* bsr-board: tfam… so Board rebuilds it as real text */   /* rules (mega): what the brand check reads */
       return l.hidden?0:th;
     },
     /* rounded button layer (drawn by Studio.comp.pill, assets/components.js: the brand's pill radius token) */
@@ -3219,6 +3223,26 @@ async function tool(cfg){
   if(q.get('render')==='1') Studio.renderer={ok:design?design.kind!=='template':!!draftId,missing:cfg.allowSamples?[]:missingPhotos(),pages:pageCount(),W,H,
     async page(pg,max){ await assetsHD(); await saveFonts();   // the same waits as Save
       for(const K of [EXPORT_SCALE,1.5,1]){ if(max&&K>max) continue; const blob=await renderPage(pg,K,true); if(blob) return {blob,K}; } return null; }};   // the same steps down as Save
+  /* bsr-board: Board's "Add from Studio" rebuilds this design as Board layers. pieces(pg,K) draws page pg once and cuts it in drawing
+     order: the tool's own drawing between two layers is one picture ('pic'), every photo is its file + crop ('photo', not drawn), every
+     layer is its own see-through picture with its box ('layer'; a text layer also gives its words, font, size and colour). */
+  if(Studio.renderer) Studio.renderer.pieces=async function(pg,K){ await assetsHD(); await saveFonts(); K=K||2;
+    const c=document.createElement('canvas'); c.width=Math.round(W*K); c.height=Math.round(H*K); const cx=c.getContext('2d'); if(!cx) return null;
+    const t=document.createElement('canvas'); t.width=108; t.height=192; const tx=t.getContext('2d',{willReadFrequently:true}), out=[];
+    const blank=()=>{ tx.clearRect(0,0,108,192); tx.drawImage(c,0,0,108,192); const d=tx.getImageData(0,0,108,192).data; for(let i=3;i<d.length;i+=4) if(d[i]>1) return false; return true; };
+    const copy=b=>{ let x=0,y=0,w=c.width,h=c.height; if(b){ const pad=40*K; x=Math.max(0,Math.floor(b.x*K-pad)); y=Math.max(0,Math.floor(b.y*K-pad)); w=Math.min(c.width,Math.ceil((b.x+b.w)*K+pad))-x; h=Math.min(c.height,Math.ceil((b.y+b.h)*K+pad))-y; }
+      if(w<1||h<1) return null; const o=document.createElement('canvas'); o.width=w; o.height=h; o.getContext('2d').drawImage(c,x,y,w,h,0,0,w,h); return {cv:o,x:x/K,y:y/K,w:w/K,h:h/K}; };
+    const clear=()=>{ cx.save(); cx.setTransform(1,0,0,1,0,0); cx.clearRect(0,0,c.width,c.height); cx.restore(); };
+    pieceTap={ cut(){ if(!blank()) out.push({type:'pic',...copy(null)}); clear(); },
+      layer(r){ const g=blank()?null:copy(r); if(g) out.push({type:'layer',r:{...r},...g}); clear(); },
+      photo(x){ out.push({type:'photo',...x}); } };
+    try{ withPage(pg,()=>draw(cx,false,K)); pieceTap.cut(); } finally{ pieceTap=null; freeSharp(); c.width=c.height=0; }
+    for(const x of out){
+      if(x.cv){ x.blob=await canvasBlob(x.cv,'image/png'); x.cv.width=x.cv.height=0; delete x.cv; }
+      if(x.type==='photo'){ const p=x.p; delete x.p; if(!p||!p.img) continue; const im=p.img, iw=im.naturalWidth||im.width, ih=im.naturalHeight||im.height;
+        const pc=document.createElement('canvas'); pc.width=iw; pc.height=ih; const px=pc.getContext('2d'); px.drawImage(im,0,0,iw,ih); if(hasFx(p.fx)) photoFx(px,p.fx,0,0,iw,ih);
+        Object.assign(x,{iw,ih,zoom:p.zoom||1,ox:p.ox||0,oy:p.oy||0,flip:!!p.flip,blob:await canvasBlob(pc,'image/jpeg',.95)}); pc.width=pc.height=0; } }
+    return {W,H,pages:pageCount(),list:out}; };
   Studio.debug={S,reg:()=>reg,recipe,render,stkBuilds:()=>STK_N,syncUI:()=>syncUI(),draftId:()=>draftId,rulesDesign:a=>rulesDesign(a||[]),teamSave:o=>teamSave(o)};   /* r3-save: teamSave for the engine-guard test */   // used by the automated tests
   // web fonts can finish after the first drawing: draw again so the preview uses the right font
   if(document.fonts&&document.fonts.addEventListener) document.fonts.addEventListener('loadingdone',()=>render());
