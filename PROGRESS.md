@@ -1,74 +1,71 @@
-# Overnight round 6 — progress log (16–17 Nov 2026)
+# Big System Round: progress log (19 Dec 2026)
 
-Owner's brief: 10 parts (Continue/resume, one editor, navigation, voice player, Ideas tab, Saved, What's New, Home, alignment, extra time).
-Rule for every part: the owner's notes are **examples** — fix the same problem everywhere in Studio.
+Owner's brief: 9 parts (Saved folders + tags, Settings, Instagram Goals, Board, Home tiles, Templates, one Remove background, Series, Search).
+Rule for every part: the owner's notes are **examples**: fix the same problem everywhere in Studio.
+Start state: Studio **3.49.0** on `main` (e78fd28). Lead branch: `claude/fervent-goodall-npc5c0` (main checkout, port 8080).
 
-**Resume instructions (for a 4 a.m. run or after a usage-limit stop):** read this file top to bottom, then
-`git worktree list` and `git branch --list 'claude/r6-*'`. Each builder works in `/home/user/studio-<topic>` on `claude/r6-<topic>`
-and commits every working step. A branch marked "merged" below is done. For a branch not merged: check its last commits and
-`studio-notes/pending/r6-<topic>.md`; finish it (or resume the builder) and merge it into the lead branch `claude/kind-rubin-o2srxm`
-one at a time, run `node tests/run.mjs --changed`, then merge to `main` when green.
+**Resume instructions:** read this file top to bottom, then `git worktree list` and `git branch --list 'claude/bsr-*'`.
+Each builder works in `/home/user/studio-<topic>` on `claude/bsr-<topic>` and commits every working step; its notes go in
+`studio-notes/pending/bsr-<topic>.md`. A row marked **merged** is done. For a row not merged: read its last commits + pending note,
+finish it, merge it into the lead branch one at a time, run `node tests/run.mjs --changed`, then merge to `main` when green.
+Briefs: `studio-notes/pending/bsr-briefs/`.
 
-**Scheduling:** a 4:00 a.m. Oman (00:00 UTC, 17 Nov) resume is scheduled in this session (scheduled task "Studio overnight round: 4 a.m. resume").
+## Audit (what exists today, 19 Dec)
+- **Saved:** 256 designs (164 team templates). Collections in Supabase: Stories 48, Posts 35, Restock Photos 19, Occasions 25, Games 13,
+  "November · Omani cat" 78, "December · hoodie cat" 70, Collabs 0, Icons 0; 6 designs in none. Saved shows a chip per collection;
+  Templates shows collections that hold only templates as chips (`tplCols`) next to the brand kit's template categories (two "Icons").
+  The Save sheet asks for one or more collections (multi-select) before a team save (tool pages, Create, Video).
+- **Settings:** You (account, who, owner) · Brand and team · On this phone · Help and more, with Previews (team, import, motion, cutout) and Experimental.
+- **Goals:** `kpi_months` (targets + engagement `{v,src,at}`), manual numbers only; plan for Instagram in `studio-notes/instagram-phase2.md`.
+- **Board:** `lab/board*.js` (Konva), behind the Experimental passcode.
+- **Home tools:** `toolRow()` big rows (picture, title, blurb, camera button) in `#toolGrid`.
+- **Remove background:** three pieces: `cutout.js` (U²-Net, tool pages + Create, behind the `cutout` flag), `cutout-pro.js` (team assets: logo/photo modes, picks), `cutout-touch.js` (Touch up brush, team assets only).
+- **Search:** `assets/search.js` + `searchEntries()` in `home()`; designs (name, collections, words), templates, tools, plan items, actions.
 
-## Plan (ranked by impact)
-| Wave | Part | Branch / worktree | Who | Status |
-|---|---|---|---|---|
-| 1 | 1 Continue / resume everywhere (tools, Create, templates, saved designs) | r6-resume | sonnet builder | **merged** |
-| 1 | 4 + 5 Voice player rebuild + Ideas tab restructure | r6-ideas | sonnet builder | **merged**; lead also removed Calendar's separate New (the + plans a post) |
-| 1 | 7 What's New page (drop Jump to, one filter row, polish) | r6-whatsnew | sonnet builder | **merged** (lead: 2-line summaries) |
-| 1 | 8 Home: archive New Home preview (home2), Ideas pill info, polish | lead branch | lead | **done** (5a23de5); polish in Part 9 |
-| 2 | 3 Back always returns to where you came from (button + phone gesture, scroll, tab, collection) | r6-nav | sonnet builder | **merged** |
-| 2 | 6 Saved: Campaigns verdict, "⋯" over previews, cut titles, every grid | r6-saved | sonnet builder | **merged** (+ lead: names full width) |
-| 2 | 2 One editor: same panels/sheets in Create (templates) and tool pages | r6-editor | sonnet builder | **merged** (inspector still differs: tabs vs edit bar — left for later) |
-| 3 | 9 Alignment / consistency pass, every screen | r6-align | sonnet builder | **merged** |
-| 3 | Release: versions, What's New cards, skill upgrade, summary | lead | | **released to main as 2.35.0** (full --changed run: 144/147 green, the 3 reds were test assumptions + one real Back bug, all fixed and re-run green); skill + notes done |
+## Plan (ranked by impact) and waves
+| Wave | Part | Version | Branch / worktree / port | Effort | Status |
+|---|---|---|---|---|---|
+| 1 | 1 Saved: fixed folders + tags, Save sheet picks one folder, tag suggestions, Past, migration | 3.50.0 | bsr-saved · 8081 | high | building |
+| 1 | 2 Settings groups + previews out · 5 Home tool tiles | 3.51.0 / 3.54.0 | bsr-settings · 8082 | medium | building |
+| 1 | 3 Instagram Graph API: edge function, tokens, daily insights, Goals real numbers, SETUP_INSTAGRAM.md | 3.52.0 | bsr-insta · 8083 | high | building |
+| 1 | 4 Board: audit, missing features, phone, connect to Studio, out of experimental | 3.53.0 | bsr-board · 8084 | high | building |
+| 1 | 7 One Remove background (one sheet everywhere, better edges, touch-up brush) | 3.56.0 | bsr-cutout · 8085 | high | building |
+| 2 | 6 Templates: folders + tags, Recent row, straight into the editor | 3.55.0 | bsr-tpl | medium | waits for Part 1 |
+| 2 | 8 Content Series (plan below) | 3.57.0 | bsr-series | high | waits for Part 1 |
+| 3 | 9 Search rebuild (everything, typo-tolerant, grouped) | 3.58.0 | bsr-search | high | last |
+| end | What's New, skill upgrade, summary, merge to main | | lead | | |
+
+## Contracts (written first, builders code against them)
+### Folders + tags (Part 1)
+- Folders are a **fixed list in the brand kit**: `folders:[{id,name,icon?,match?}]` in `brands/1stchoice/brand.js`
+  (Stories, Posts, Restock, Occasions, Collabs, Games). Engine reads `B.folders`; a brand without it falls back to its collections.
+- Storage keeps the save service intact: a folder **is** a row in `collections` (same name), and a design is linked to **exactly one**
+  folder collection through `design_collections` (old cached apps keep working, they just see folders). New: `designs.tags text[]`
+  (default `{}`) and `collections.archived_at timestamptz` (old month/style collections are archived, never deleted).
+- `C.saveDesign({... collections:[folderName], tags:[...]})`: `tags` follows the same missing-column fallback as other new columns.
+  `C.designs()` returns `d.tags` ([] when the column is missing). `C.setDesignTags(id,tags)` for the design menu.
+- Tags: free text, trimmed, case-folded for matching (`Studio.normText`), shown as chips. Suggested on save: the month
+  (`December 2026`), tags used with that tool recently, the design's series (Part 8). A month tag whose month has ended sits under **Past** in filters.
+- Migration (lead applies it, after a backup in `private.backup_*_20261219`): rename "Restock Photos" → "Restock"; each design keeps one
+  folder (priority Restock > Occasions > Collabs > Games > Posts/Stories by format) and every other collection becomes a tag
+  ("November · Omani cat" → tags `November 2026`, `Omani cat`); old non-folder collections get `archived_at`.
+
+### Series (Part 8, plan; built in wave 2)
+- Table `series` (id, brand, name, cover_path, cover_design, sections text[] (brand asset groups + 'team:<section>'), asset_refs text[]
+  (assets added by hand: brand asset ids or `team:<id>`), caption jsonb `{format, hashtags}`, sort int, created_at, archived_at).
+- `designs.series_id`, `calendar_items.series_id`, `ideas.series_id` (nullable uuid). A series template = a team template with `series_id`.
+- **Series page** (`#series/<id>`, hub view, lazy `assets/series.js`): header (cover, name), **Make an episode** (opens the first template
+  with `?series=<id>`), Templates row, Asset kit (sections chips + added assets, "Add" from anywhere), **History** (designs + posted calendar
+  items of the series, oldest → newest with date and caption, so topics never repeat), **Coming** (future calendar items + ideas of the series),
+  Caption style (format with `{topic}` + hashtags, copied into the Save sheet's caption for a new episode).
+- **New series sheet:** name → cover (a saved design or a photo) → asset sections (chips) → a template (pick) → Done. Four steps, one sheet.
+- `?series=<id>` on a tool / Create page: the Asset sheet shows only the series kit with a small **Show all assets** button and a "+ Add to
+  this series" on every other asset; the Save sheet pre-picks the series' folder, its tag, and fills the caption from the style.
+- Entry points: Templates (a Series row at the top), Home (Today: next planned episode), Calendar/Ideas (a series chip on items), search.
+- Seed: «بين الرفوف» and «من الآخر» with their existing templates (owner's own names).
 
 ## Decisions made for the owner
-- Campaigns: archived. Supabase had 0 campaigns and 0 linked designs/calendar items (checked 16 Nov); table and data kept, UI and module moved to `_archive/campaigns (2026-11-16)/`.
-- New Home preview (home2): archived to `_archive/new-home-preview (2026-11-16)/`, flag removed and cleared on load.
+(filled in as the round goes)
 
 ## Log
-- 21:15 UTC: state read (2.32.3), worktrees made, resume scheduled.
-- 21:50 UTC: Part 8 done, Part 7 merged, nav builder started. Briefs for saved/editor are in the scratchpad (brief-saved.md, brief-editor.md); copies in studio-notes/pending/r6-briefs/.
-- 22:40 UTC: resume + ideas merged; saved, nav, editor builders running. calendar suite's date-dependent desktop check fixed.
-- 23:05 UTC: saved merged (Campaigns archived, sw.js shell updated, README). align builder started. nav + editor still running.
-- 23:55 UTC: nav + editor merged; changelog 2.33.0/2.34.0/2.35.0 written; waiting for align, then full --changed run and merge to main.
-- 00:20 UTC 17 Nov: align merged; skill + taste + lessons updated; full `--changed` run (146 suites) started; then merge to main.
-- 00:20 UTC 17 Nov: merged to main (47b907b, Studio 2.35.0). Next: Part 10 (extra time), owner's summary.
-- 00:40 UTC 17 Nov: 2.35.1 (Back skip fix, one Add in empty Team assets) on main (9245021). Builder worktrees removed (branches `claude/r6-*` kept). **Round complete.** A 4 a.m. resume run only needs to read this and confirm; the open items below are for a next round.
-
-## Final summary for the owner
-**Live now: Studio 2.35.1** (versions 2.33.0, 2.34.0, 2.35.0 Simplify, 2.35.1 fixes). Everything below passed its tests before going to main.
-
-Fixed / improved
-1. **Continue / resume (2.33.0):** saved designs and templates now autosave a linked draft as you edit (tools and Create). Open the design again, or tap it in Continue editing, and your edits are back, still updating the same design. A small bar offers "Saved version". Create also returns to the page you were on. Nothing is dropped unless you Update, Save as new, Discard or ✕.
-2. **One editor (2.35.0):** Create (where templates open) now opens Add and Layers like every tool page: on the bottom bar, design visible above, same header, grey Done, swipe down, same tiles and group names. Done is 48px everywhere.
-3. **Back (2.34.0, 2.35.1):** the top-left Back and the phone's back gesture return to the same screen, Templates category, Saved collection, tab and scroll place. Collections are their own Back step. Every page's button now says "Back".
-4. **Voice notes (2.34.0):** waveform stays and fills while playing, running time, tap/drag to seek, 5 s back/forward, the same player on every note and reply.
-5. **Ideas (2.35.0):** one row (stages + search icon); type is a tag on each card; search also finds types ("reel"); no separate New: the + opens New idea. Same rule applied to Calendar: its New button is gone, the + plans a post there.
-6. **Saved and every grid (2.35.0):** ⋯ moved under the picture, names on two lines at full width; same for Home's row, Team assets, Create picker, calendar picker, Continue editing, Video lists. Saved's sort button moved into the collection row (one row less).
-7. **What's New (2.35.0):** Jump to removed, one filter row (All / New / Improved / Fixed), summaries never cut.
-8. **Home (2.35.0):** current Home kept; Ideas tile now shows "2 new" or "4 ideas"; small polish (tiles match the Calendar row).
-9. **Alignment pass (2.35.0):** radii, text sizes, edges and icon sizes lined up on Home, Saved, Templates, Plan, Goals, What's New, search, welcome, menus.
-
-Archived (nothing deleted)
-- **Campaigns** → `_archive/campaigns (2026-11-16)/`.
-- **New Home preview** (home2) → `_archive/new-home-preview (2026-11-16)/`; its switch is gone from Settings → Previews.
-
-Verdict on Campaigns: a campaign was a group of designs sharing the same words (headline, sub line, button) and look, so changing the words once changed them on every design in it. Supabase showed 0 campaigns and 0 linked designs, and collections already group designs, so I archived it. The table and data are untouched, so it can come back.
-
-Behind preview toggles: nothing new. The existing previews stay as they were (Team workflow, Import, Moving stories, Remove background).
-
-Decisions I made for you
-- Archived Campaigns instead of folding it into collections (unused, and it would add a concept).
-- Create's panels now follow the tool pages' layout and went live, because it is a consistency fix. The "Your photos" tile in Create's Add was removed because the Photo button does the same.
-- A saved design's draft is kept after a picture-only save, because the edits are not in the team copy yet.
-- If a teammate updated a design after your unsaved edits, your edits still come back, and the bar says the saved version was updated since.
-- No Supabase changes were needed (no migrations).
-
-Still left (for a next round)
-- The **inspector** still differs: the tool pages use tabs in one sheet, while Create uses an edit bar with one sheet per job. Unifying it is a bigger redesign and should go behind a preview first.
-- Calendar keeps two control rows (Week/Month/Feed, then the date arrows). They do different jobs, so I kept them.
-- What's New has one before/after pair (Saved); the other alignment shots are in `assets/whatsnew/r6-align-*`.
-- Wording to approve: none (no new Arabic wording was added).
+- 19 Dec: audit done (above), plan written, wave 1 started.
