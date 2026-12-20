@@ -4112,7 +4112,7 @@ async function home(){
   async function pbOpen(){ try{ (await lazy('phrasebook',{css:1})).open({brand:B,cloud:getCloud,dialog,esc,haptic,who:whoLib,onChange:rows=>{ try{ localStorage.setItem('studio:phrases:'+B.id,JSON.stringify(rows)); }catch(_){} phMerge(B,rows); }}); }catch(_){ const d=dialog('<div class="dlg-body"><h3>The phrasebook did not open</h3><p class="small">Check your connection and try again.</p><div class="dlg-actions"><button type="button" class="btn" data-x>OK</button></div></div>'); d.querySelector('[data-x]').onclick=()=>d.close(); } }
   /* r3-assets: the team's asset library from the hub (Settings and search), in manage mode */
   async function taOpen(){ try{ (await lazy('teamassets',{css:1,global:'StudioTeamAssets'})).open({brand:B.id,mode:'manage'}); }catch(_){ hubToast('Team assets did not open. Check your connection.'); } }
-  async function bkOpen(){ try{ (await lazy('brandkit',{css:1})).open({brand:B,dialog,esc,toast:hubToast,fontsReady,normText,season:p=>packSeason(p),openPack:cat=>{ tplWant=tplCatWant(cat); openView('templates'); if(tplApi){ tplWant=null; tplApi.show(tplCatWant(cat)); } }});   /* 3.18.0: season + open a pack's chip */ }catch(_){ hubToast('The brand kit did not open. Check your connection.'); } }   /* brandpage 2.17 */
+  async function bkOpen(aid){ try{ (await lazy('brandkit',{css:1})).open({asset:typeof aid==='string'?aid:null/* bsr-search */,brand:B,dialog,esc,toast:hubToast,fontsReady,normText,season:p=>packSeason(p),openPack:cat=>{ tplWant=tplCatWant(cat); openView('templates'); if(tplApi){ tplWant=null; tplApi.show(tplCatWant(cat)); } }});   /* 3.18.0: season + open a pack's chip */ }catch(_){ hubToast('The brand kit did not open. Check your connection.'); } }   /* brandpage 2.17 */
   /* bsr-settings (3.51.0): Settings is four groups, one tap deep (Brand · Team · App · About) and the account line on top. Each group
      opens its own sheet over Settings; "‹ Settings" (or the phone's Back) goes back to it. Previews shows only while FLAGS has one. */
   const setRow=(act,ic,title,sub,end)=>`<button type="button" class="act-row set-row" data-set="${act}">${ic}<span class="set-txt"><b>${title}</b><small>${sub}</small></span>${end?`<span class="set-end">${end}</span>`:''}</button>`;
@@ -4207,6 +4207,18 @@ async function home(){
   const thumbFor=p=>{ if(!p||!C) return Promise.resolve(null); if(urls[p]) return Promise.resolve(urls[p]);
     if(!tq){ const q=tq={paths:new Set()}; q.p=new Promise(r=>setTimeout(async()=>{ tq=null; try{ Object.assign(urls,await C.fileUrls([...q.paths])); }catch(_){} r(); },30)); }
     tq.paths.add(p); return tq.p.then(()=>urls[p]||null); };
+  /* bsr-search: series names (window.StudioSeries when loaded, else the list kept on this device: works offline, degrades to none) */
+  const serList=()=>{ let l=null; try{ l=window.StudioSeries&&StudioSeries.cached?StudioSeries.cached(B.id):store('studio:series:'+B.id); }catch(_){} return Array.isArray(l)?l:[]; };
+  const serName=id=>{ if(!id) return ''; const x=serList().find(s=>s&&s.id===id); return x?x.name:''; };
+  const SER_SVG='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="7" height="14" rx="2"/><rect x="14" y="5" width="7" height="14" rx="2"/><path d="M10 12h4"/></svg>';
+  /* team assets: read once per sign-in when the search first needs them (then the search refreshes) */
+  let taList=null, taAsk=false;
+  const taRows=()=>{ if(!taList&&!taAsk&&member&&C&&C.teamAssets){ taAsk=true; Promise.resolve().then(async()=>{ if(C.teamAssetsReady&&!(await C.teamAssetsReady())) return []; return C.teamAssets(B.id); }).then(l=>{ taList=Array.isArray(l)?l:[]; if(taList.length&&window.StudioSearch) StudioSearch.refresh(); },()=>{ taAsk=false; }); } return member&&taList?taList:[]; };
+  /* every row of the four Settings sheets, so "dark", "haptics" or "brand check" open the right sheet */
+  const SET_ROWS={brand:[['Brand check','rules warnings check before saving brand rules']],
+    team:[['Who’s using Studio','name author my name who'],['I’m the owner','owner only buttons'],['On the team','members people teammates list']],
+    app:[['Look','dark mode light mode theme appearance night auto'],['Haptics','vibration vibrate buzz tap feedback'],['Storage on this '+devWord(),'storage space memory data used']],
+    about:[['Studio version','version about '+VERSION]]};
   function searchEntries(){
     const pins=getPins(), out=[];
     Object.entries(TOOLS).forEach(([id,t])=>out.push({kind:'tool',id:'tool:'+id,title:t.title,sub:t.blurb,keys:[TOOL_GROUPS[t.group],t.quick,t.keys].filter(Boolean).join(' '),thumb:toolThumb(id),href:toolPage(id),pinned:pins.includes(id),togglePin:()=>togglePin(id,true)}));
@@ -4218,19 +4230,27 @@ async function home(){
     all.forEach(d=>out.push(designEntry(d)));
     /* 2.24.0: ideas and planned posts, from the Plan pages' last data on this device (studio:plan:ideas / studio:plan:cal) */
     try{ const pi=store('studio:plan:ideas:'+B.id), TY={reel:'Reel',post:'Post',story:'Story',giveaway:'Giveaway',other:'Other'}, ST={inbox:'Idea',idea:'Idea',planned:'Planned',progress:'In progress',posted:'Posted'};
-      const notes={}; ((pi&&pi.notes)||[]).forEach(n=>{ if(n.body) (notes[n.idea_id]=notes[n.idea_id]||[]).push(n.body); });
-      ((pi&&pi.items)||[]).filter(x=>x&&x.id&&!x.deleted_at&&!x._pending).forEach(x=>out.push({kind:'plan',id:'idea:'+x.id,title:x.title||String(x.note||'').split('\n')[0]||'Untitled idea',sub:'Idea · '+(TY[x.type]||'Post')+' · '+(ST[x.stage]||'Idea'),keys:['idea ideas',x.note,x.link,x.author,(notes[x.id]||[]).join(' ')].filter(Boolean).join(' '),icon:IDEA_SVG,run:()=>openIdea(x.id)}));
+      const notes={}, voice={}; ((pi&&pi.notes)||[]).forEach(n=>{ if(n&&n.body&&!n.deleted_at){ const o=n.audio_path?voice:notes; (o[n.idea_id]=o[n.idea_id]||[]).push(n.body); } });   /* bsr-search: a voice note is found by its words (its title), never by its sound */
+      ((pi&&pi.items)||[]).filter(x=>x&&x.id&&!x.deleted_at&&!x._pending).forEach(x=>out.push({kind:'plan',id:'idea:'+x.id,title:x.title||String(x.note||'').split('\n')[0]||'Untitled idea',sub:'Idea · '+(TY[x.type]||'Post')+' · '+(ST[x.stage]||'Idea')+(x.audio_path?' · Voice note':''),fields:[['note',x.note],['voice',voice[x.id]],['reply',notes[x.id]],['series',serName(x.series_id)]],keys:['idea ideas',TY[x.type],ST[x.stage],x.audio_path?'voice note':'',x.link,x.author].filter(Boolean).join(' '),at:+new Date(x.updated_at||x.created_at||0),icon:IDEA_SVG,run:()=>openIdea(x.id)}));
       const pc=store('studio:plan:cal:'+B.id), today=dayKey(new Date());
       ((pc&&pc.items)||[]).filter(x=>x&&x.id&&x.day).sort((a,b)=>Math.abs(new Date(a.day)-new Date(today))-Math.abs(new Date(b.day)-new Date(today))).slice(0,150).forEach(x=>{ const d=new Date(x.day+'T12:00:00');
-        out.push({kind:'plan',id:'post:'+x.id,title:x.title||'Untitled post',sub:'Calendar · '+d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})+(x.at?' · '+nxTime(x.at):'')+(x.status==='posted'?' · Posted':''),keys:['calendar planned post',x.format,x.caption,(x.hashtags||[]).join(' '),x.status].filter(Boolean).join(' '),icon:ICON.clock,run:()=>openCalDay(x.day)}); }); }catch(_){}
+        out.push({kind:'plan',id:'post:'+x.id,title:x.title||'Untitled post',sub:'Calendar · '+d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})+(x.at?' · '+nxTime(x.at):'')+(x.status==='posted'?' · Posted':''),fields:[['caption',x.caption],['hashtags',x.hashtags],['series',serName(x.series_id)],['date',d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'})]],keys:['calendar planned post',x.format,x.status].filter(Boolean).join(' '),icon:ICON.clock,run:()=>openCalDay(x.day)}); }); }catch(_){}
+    /* bsr-search: series (window.StudioSeries, else the list kept on this device), brand kit + team assets */
+    serList().filter(x=>x&&x.id&&x.name&&!x.archived_at).forEach(x=>{ const c=x.caption||{}, n=all.filter(d=>d.series_id===x.id&&d.kind!=='template').length;
+      out.push({kind:'series',id:'series:'+x.id,title:x.name,sub:'Series'+(x.folder?' · '+x.folder:'')+(n?' · '+n+' episode'+(n===1?'':'s'):''),fields:[['folder',x.folder],['caption',c.format],['hashtags',c.hashtags]],keys:'series episode recurring',icon:SER_SVG,run:()=>openSeries(x.id)}); });
+    (B.assets||[]).filter(a=>a&&a.id&&a.file).forEach(a=>out.push({kind:'asset',id:'asset:'+a.id,title:a.label||a.id,sub:'Brand kit · '+(a.group||'Assets'),fields:[['group',a.group]],keys:'asset picture brand kit '+a.id.replace(/[-_]+/g,' '),thumb:(B.base||'')+(a.prev||a.file),icon:ICON.photo,run:()=>bkOpen(a.id)}));
+    taRows().forEach(r=>out.push({kind:'asset',id:'ta:'+r.id,title:r.name||'Team picture',sub:'Team assets'+(r.folder?' · '+r.folder:''),fields:[['folder',r.folder],['tag',r.tags]],keys:'asset picture team assets cut out',thumb:urls[r.prev_path||r.path]||null,thumbAsync:()=>thumbFor(r.prev_path||r.path),icon:ICON.photo,run:taOpen}));
     /* bsr-saved: the folders and the tags of Saved (a tap opens Saved filtered by it) */
     { const sv=savedOnly(), fc=new Map(), tc=new Map(); sv.forEach(d=>{ const p=pl(d); fc.set(p.folder,(fc.get(p.folder)||0)+1); p.tags.forEach(t=>{ const k=normText(t), e=tc.get(k)||{t,n:0}; e.n++; tc.set(k,e); }); });
       foldersOf(B).forEach(f=>{ const n=fc.get(f.name); if(n) out.push({kind:'design',id:'fold:'+f.id,title:f.name,sub:'Folder · '+n+' design'+(n===1?'':'s'),keys:'folder collection '+(f.match||[]).join(' '),icon:ICON.folder,badge:'Folder',run:()=>{ goSaved(); setFilter('f:'+f.name,null); }}); });
       tc.forEach(e=>out.push({kind:'design',id:'tag:'+normText(e.t),title:e.t,sub:'Tag · '+e.n+' design'+(e.n===1?'':'s'),keys:'tag',icon:TAG_SVG,badge:'Tag',run:()=>{ goSaved(); setFilter('all',e.t); }})); }
     return out.concat(searchActions());
   }
-  function designEntry(d){ const p=pl(d), cn=[p.folder,...p.tags], tpl=d.kind==='template';
-    return {kind:tpl?'template':'design',id:'design:'+d.id,title:d.name,sub:(tpl?'Team template · ':'')+toolName(d.tool)+(cn.length?' · '+cn.join(', '):'')+' · '+ago(d.updated_at),keys:cn.join(' ')+' '+toolName(d.tool)+(tpl?' team template':' saved design')+' '+(d.words||''),thumb:urls[d.thumb_path]||null,thumbAsync:()=>thumbFor(d.thumb_path),icon:ICON.bookmark,run:()=>designSheet(d)}; }
+  function designEntry(d){ const p=pl(d), cn=[p.folder,...p.tags], tpl=d.kind==='template', sn=serName(d.series_id);
+    /* bsr-search: matched by name, folder, tags, series, caption, hashtags and the words on the design (each shown as the reason) */
+    return {kind:tpl?'template':'design',id:'design:'+d.id,title:d.name,sub:(tpl?'Team template · ':'')+toolName(d.tool)+(cn.length?' · '+cn.join(', '):'')+' · '+ago(d.updated_at),
+      fields:[['folder',p.folder],['tag',p.tags],['series',sn],['caption',d.caption],['hashtags',d.hashtags],['words',d.words]],keys:toolName(d.tool)+(tpl?' team template':' saved design')+(d.author?' '+d.author:''),at:lastUse(d),
+      thumb:urls[d.thumb_path]||null,thumbAsync:()=>thumbFor(d.thumb_path),icon:ICON.bookmark,run:()=>designSheet(d)}; }
   /* 2.79.0: the empty search shows the last designs the team opened or changed; a search with no result offers what to do next */
   const searchRecent=()=>all.filter(d=>d.kind!=='template').sort((a,b)=>lastUse(b)-lastUse(a)).slice(0,4).map(d=>Object.assign(designEntry(d),{id:'design:'+d.id,sub:toolName(d.tool)+' · '+ago(lastUse(d))}));
   function searchNone(q){ const t=q.trim(), a=[];
@@ -4240,30 +4260,31 @@ async function home(){
     return a; }
   function searchActions(){ const a=[];
     flags.list().forEach(f=>a.push({kind:'action',id:'act:flag-'+f.id,title:(f.on?'Turn off preview: ':'Try preview: ')+f.label,sub:f.sub,keys:'preview try beta new feature '+f.label+' '+f.sub,icon:ICON.sparkle,run:()=>{ flags.set(f.id,!f.on); location.reload(); }}));
-    a.push({kind:'action',id:'act:phrasebook',title:'Phrasebook',sub:'Approved lines, suggest a new one',keys:'phrasebook phrases words lines suggest approve arabic wording',icon:ICON.text||ICON.sparkle,run:pbOpen});
-    a.push({kind:'action',id:'act:remind',title:remindOn()?'Turn off post reminders':'Turn on post reminders',sub:'A badge and a note before today’s planned posts',keys:'remind reminders reminder notification notify badge planned posts calendar alert',icon:ICON.bell,run:()=>{ remindSet(!remindOn()).then(()=>hubToast(remindOn()?'Post reminders are on':'Post reminders are off')); }});   /* 2.11.0 */
-    a.push({kind:'action',id:'act:savecheck',title:'Check team saving',sub:'Test the sign-in and a tiny upload; copy a report',keys:'check test team saving save upload cloud not saving stuck loading problem report debug iphone save log no content provided',icon:ICON.cloudok,run:()=>openSaveCheck()});   /* 2.67.0 */
+    a.push({kind:'setting',id:'act:phrasebook',title:'Phrasebook',sub:'Approved lines, suggest a new one',keys:'phrasebook phrases words lines suggest approve arabic wording',icon:ICON.text||ICON.sparkle,run:pbOpen});
+    a.push({kind:'setting',id:'act:remind',title:remindOn()?'Turn off post reminders':'Turn on post reminders',sub:'A badge and a note before today’s planned posts',keys:'remind reminders reminder notification notify badge planned posts calendar alert',icon:ICON.bell,run:()=>{ remindSet(!remindOn()).then(()=>hubToast(remindOn()?'Post reminders are on':'Post reminders are off')); }});   /* 2.11.0 */
+    a.push({kind:'setting',id:'act:savecheck',title:'Check team saving',sub:'Test the sign-in and a tiny upload; copy a report',keys:'check test team saving save upload cloud not saving stuck loading problem report debug iphone save log no content provided',icon:ICON.cloudok,run:()=>openSaveCheck()});   /* 2.67.0 */
     a.push({kind:'action',id:'act:all-tools',title:'All tools',sub:'Pin or unpin tools on your home screen',keys:'pin unpin star favourite favorite library tools home',icon:ICON.grid,run:openLibrary});
-    a.push({kind:'action',id:'act:brand-kit',title:'Brand kit',sub:'Logo, colours, fonts and approved words',keys:'brand kit colours colors hex fonts logo words phrases approved assets looks palette',icon:ICON.paint,run:bkOpen});   /* brandpage */
-    a.push({kind:'action',id:'act:team-assets',title:'Team assets',sub:'Logos and cut-outs shared with the team',keys:'team assets logo asset library cut out cutout remove background partner shared add picture',icon:ICON.photo,run:taOpen});   /* r3-assets */
+    a.push({kind:'setting',id:'act:brand-kit',title:'Brand kit',sub:'Logo, colours, fonts and approved words',keys:'brand kit colours colors hex fonts logo words phrases approved assets looks palette',icon:ICON.paint,run:bkOpen});   /* brandpage */
+    a.push({kind:'setting',id:'act:team-assets',title:'Team assets',sub:'Logos and cut-outs shared with the team',keys:'team assets logo asset library cut out cutout remove background partner shared add picture',icon:ICON.photo,run:taOpen});   /* r3-assets */
     a.push({kind:'action',id:'act:saved',title:'Saved designs',sub:member?'Your team’s saved designs':'Sign in to see your team’s designs',keys:'saved team designs library',icon:ICON.bookmark,run:goSaved});
-    a.push(me?{kind:'action',id:'act:account',title:'Account',sub:(C&&me.email===C.teamEmail?'Team login':me.email||'Signed in')+' · sign out',keys:'account sign out log out logout team members',icon:ICON.user,run:()=>$('acct').click()}
-             :{kind:'action',id:'act:signin',title:'Sign in',sub:'See and save your team’s designs',keys:'sign in log in login account team password saved designs',icon:ICON.user,run:()=>$('acct').click()});
-    a.push({kind:'action',id:'act:new',title:'What’s new',sub:'Studio '+VERSION+' · every update',keys:"what's new whats news update updates changelog version release notes",icon:ICON.sparkle,href:ROOT+'whats-new.html'});
-    if(!standalone()) a.push({kind:'action',id:'act:install',title:'Install Studio',sub:'Open it from your home screen like an app',keys:'install app home screen add shortcut',icon:ICON.install,run:()=>{ if(installEvt){ installEvt.prompt(); return; }
+    a.push(me?{kind:'setting',id:'act:account',title:'Account',sub:(C&&me.email===C.teamEmail?'Team login':me.email||'Signed in')+' · sign out',keys:'account sign out log out logout team members',icon:ICON.user,run:()=>$('acct').click()}
+             :{kind:'setting',id:'act:signin',title:'Sign in',sub:'See and save your team’s designs',keys:'sign in log in login account team password saved designs',icon:ICON.user,run:()=>$('acct').click()});
+    a.push({kind:'setting',id:'act:new',title:'What’s new',sub:'Studio '+VERSION+' · every update',keys:"what's new whats news update updates changelog version release notes",icon:ICON.sparkle,href:ROOT+'whats-new.html'});
+    if(!standalone()) a.push({kind:'setting',id:'act:install',title:'Install Studio',sub:'Open it from your home screen like an app',keys:'install app home screen add shortcut',icon:ICON.install,run:()=>{ if(installEvt){ installEvt.prompt(); return; }
       const d=dialog(`<div class="dlg-body"><h3>Install Studio</h3><p class="small">${isIOS()?'Tap the Share button, then <b>Add to Home Screen</b>.':'Open the browser menu (⋮) and choose <b>Install app</b> or <b>Add to Home screen</b>.'}</p><div class="dlg-actions"><button type="button" class="btn" data-x>OK</button></div></div>`); d.querySelector('[data-x]').onclick=()=>d.close(); }});
     a.push({kind:'action',id:'act:templates',title:'Templates',sub:'Ready-made stories, posts and covers',keys:'templates ready made start restock story post highlight cover library',icon:ICON.template,run:()=>openView('templates')});
     if(PLAN_ON){ a.push({kind:'action',id:'act:new-idea',title:'New idea',sub:'Type it, paste a link, a picture or a voice note',keys:'idea ideas new capture note voice record reel post story giveaway inbox',icon:IDEA_SVG,run:()=>newIdea('text')});
       a.push({kind:'action',id:'act:ideas',title:'Ideas board',sub:'Every marketing idea, from inbox to posted',keys:'ideas board inbox kanban reel post story giveaway',icon:IDEA_SVG,run:()=>openView('ideas')});
       a.push({kind:'action',id:'act:goals',title:'Monthly goals',sub:'Targets for posts, stories, reels and your numbers',keys:'goals kpi kpis targets month monthly reach likes saves followers growth',icon:GOAL_SVG,run:()=>openView('goals')}); }
     if($('calendarView')) a.push({kind:'action',id:'act:calendar',title:'Calendar',sub:'Plan and see your team’s posts',keys:'calendar content plan schedule posting posted week month',icon:ICON.clock,run:()=>calOpen(true)});
-    a.push({kind:'action',id:'act:settings',title:'Settings',sub:'Brand, Team, App and About',keys:'settings preferences options account gear',icon:ICON.settings,run:openSettings});
+    a.push({kind:'setting',id:'act:settings',title:'Settings',sub:'Brand, Team, App and About',keys:'settings preferences options account gear',icon:ICON.settings,run:openSettings});
     /* bsr-settings: each Settings group straight from the search (its sheet's ‹ Settings opens the list) */
     const SK={brand:'brand settings brand kit fonts colours colors logo logos brand check rules warnings phrasebook team assets',team:'team settings members people who name owner login sign in account teammates',app:'app settings look theme appearance dark mode light mode night haptics vibration vibrate buzz storage space reminders save log debug check saving install',about:'about version what\'s new whats new welcome tour feedback experimental lab help'};
-    Object.entries(SET_GROUPS).forEach(([k,g])=>a.push({kind:'action',id:'act:set-'+k,title:g.title+' settings',sub:g.sub,keys:SK[k],icon:g.ic(),run:()=>openSetGroup(k)}));
-    if(PLAN_ON) a.push({kind:'action',id:'act:feedback',title:'Send feedback',sub:'A note for the team, in Ideas',keys:'feedback suggestion bug problem report idea note',icon:IDEA_SVG,run:()=>newIdea('text','Feedback: ')});
-    a.push({kind:'action',id:'act:welcome',title:'Welcome tour',sub:'The quick intro to Studio',keys:'welcome tour intro introduction help how onboarding tutorial guide start',icon:ICON.play,run:openWelcome});
-    a.push({kind:'action',id:'act:lab',title:'Experimental',sub:'New things being tested (passcode)',keys:'experimental lab labs board beta passcode test',icon:ICON.lab,run:openLab});
+    Object.entries(SET_GROUPS).forEach(([k,g])=>a.push({kind:'setting',id:'act:set-'+k,title:g.title+' settings',sub:g.sub,keys:SK[k],icon:g.ic(),run:()=>openSetGroup(k)}));
+    Object.entries(SET_ROWS).forEach(([k,l])=>l.forEach(([t,w])=>a.push({kind:'setting',id:'set:'+k+':'+normText(t),title:t,sub:'Settings › '+SET_GROUPS[k].title,keys:w,icon:SET_GROUPS[k].ic(),run:()=>openSetGroup(k)})));   /* bsr-search */
+    if(PLAN_ON) a.push({kind:'setting',id:'act:feedback',title:'Send feedback',sub:'A note for the team, in Ideas',keys:'feedback suggestion bug problem report idea note',icon:IDEA_SVG,run:()=>newIdea('text','Feedback: ')});
+    a.push({kind:'setting',id:'act:welcome',title:'Welcome tour',sub:'The quick intro to Studio',keys:'welcome tour intro introduction help how onboarding tutorial guide start',icon:ICON.play,run:openWelcome});
+    a.push({kind:'setting',id:'act:lab',title:'Experimental',sub:'New things being tested (passcode)',keys:'experimental lab labs board beta passcode test',icon:ICON.lab,run:openLab});
     return a; }
   function searchShortcuts(){ const pins=getPins(), q=quickTools(), first=q.find(([id])=>pins.includes(id))||q[0], s=[];
     if(first) s.push({kind:'tool',id:'sc:quick',title:first[1].title+' from a photo',sub:first[1].quick,icon:ICON.camera,quick:{tool:first[0],multi:!!(first[1].multi||first[1].queue)}});
@@ -4469,10 +4490,10 @@ async function home(){
     const ids=new Set(all.map(d=>d.id)); Object.keys(cache).forEach(k=>{ if(!ids.has(k)) delete cache[k]; }); store(WK,cache);
     if(hit){ keepSaved(); if(window.StudioSearch) StudioSearch.refresh(); if(findQ.trim()) paintPage(); } }
   function findHit(d){ if(!findQ.trim()) return true;
-    const hay=normText([d.name,toolName(d.tool),pl(d).folder,...pl(d).tags,...(d.author?[d.author]:[]),d.words||''].join(' '));
+    const hay=normText([d.name,toolName(d.tool),pl(d).folder,...pl(d).tags,...(d.author?[d.author]:[]),serName(d.series_id),d.caption||'',d.words||''].join(' '));   /* bsr-search: + series and caption */
     let q=' '+normText(findQ)+' ';
     for(const [k,w] of getDayWords()) while(q.includes(' '+w+' ')){ if(!hay.includes(w)&&!onDay(d,k)) return false; q=q.replace(' '+w+' ',' '); }
-    return q.split(' ').filter(Boolean).every(w=>hay.includes(w)); }
+    const ws=q.split(' ').filter(Boolean); return ws.every(w=>hay.includes(w))||!!(window.StudioSearch&&StudioSearch.hitText&&StudioSearch.hitText(hay,ws)); }   /* bsr-search: the hub's matcher forgives a small typo */
   function setFind(v,focus){ findQ=v; const i=$('findIn'); if(i.value!==v) i.value=v; $('findClr').hidden=!v; paintPage(); if(focus) i.focus({preventScroll:true}); }
   function openFind(){ haptic('tick'); $('findRow').hidden=false; $('findBtn').hidden=true; $('findBtn').setAttribute('aria-expanded','true'); $('findIn').focus({preventScroll:true}); }
   function closeFind(quiet){ const was=!$('findRow').hidden||findQ; $('findRow').hidden=true; $('findBtn').setAttribute('aria-expanded','false'); $('findIn').value=''; $('findClr').hidden=true; findQ='';

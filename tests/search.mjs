@@ -38,7 +38,7 @@ for(const vp of [{name:'phone',viewport:{width:390,height:844},isMobile:true,has
   ok(N+'no recent searches yet',!(await pg.$('#usPanel [data-q]')));
   /* typing: grouped results */
   await type('restock');
-  const g=await groups(); ok(N+'"restock" finds a tool and a template',g[0]==='Tools'&&g.includes('Templates'),g.join(' / '));
+  const g=await groups(); ok(N+'"restock" finds a tool and a template, groups in the fixed order (bsr-search)',g.includes('Tools')&&g.includes('Templates')&&g.indexOf('Templates')<g.indexOf('Tools'),g.join(' / '));
   ok(N+'Restock is the first tool',(await titles('tool'))[0]==='Restock');
   ok(N+'the match is highlighted',await pg.$eval('#usPanel .us-sec[data-k="tool"] .us-t',e=>e.innerHTML.includes('<mark>')));
   await type('رجع متوفّر');
@@ -49,7 +49,7 @@ for(const vp of [{name:'phone',viewport:{width:390,height:844},isMobile:true,has
   await type('team template');
   ok(N+'team templates are found',(await titles('template')).includes('تعرف ويش؟'));
   await type('install');
-  ok(N+'settings and actions are found',(await titles('action')).includes('Install Studio'));
+  ok(N+'settings rows are found (bsr-search: under Settings)',(await titles('setting')).includes('Install Studio'));
   /* 1.7.0: templates show their real preview, in their own shape (posts 4:5, covers round), not a generic icon */
   await type('post'); await pg.waitForTimeout(900);
   const tp=await pg.$$eval('#usPanel .us-sec[data-k="template"] .us-row',rs=>rs.map(r=>{ const th=r.querySelector('.us-th'), im=th&&th.querySelector('img'), b=th&&th.getBoundingClientRect(); return {t:r.querySelector('.us-t').textContent,img:!!(im&&im.complete&&im.naturalWidth),shape:th&&th.dataset.shape||'story',ar:b?+(b.width/b.height).toFixed(2):0}; }));
@@ -102,9 +102,9 @@ for(const vp of [{name:'phone',viewport:{width:390,height:844},isMobile:true,has
     ok(N+'Restock from a photo opens Restock with the photo in',/restock\.html/.test(pg.url())&&card.shown&&/Your photo is in/.test(card.txt),pg.url()+' '+JSON.stringify(card));
   } else {
     /* keyboard: arrows + Enter open a tool */
-    await pg.click('#uq'); await type('offer'); await pg.keyboard.press('ArrowDown'); await pg.keyboard.press('Enter');
-    await pg.waitForURL(/offer\.html/,{timeout:8000}).catch(()=>{});
-    ok(N+'arrow + Enter opens the result',/tools\/offer\.html/.test(pg.url()),pg.url());
+    await pg.click('#uq'); await type('offer'); const firstHref=await pg.$eval('#usPanel .us-row',a=>a.getAttribute('href')||''); await pg.keyboard.press('ArrowDown'); await pg.keyboard.press('Enter');
+    await pg.waitForURL(/tools\/[\w-]+\.html/,{timeout:8000}).catch(()=>{});
+    ok(N+'arrow + Enter opens the first result',/tools\/[\w-]+\.html/.test(pg.url())&&pg.url().includes(firstHref.split('?')[0].replace(/^.*\//,'')),pg.url()+' '+firstHref);
     await pg.goto(BASE+'index.html'); await pg.waitForTimeout(1000);
     const p=await pg.evaluate(()=>{ document.getElementById('uq').focus(); const a=document.getElementById('uq').getBoundingClientRect(), b=document.getElementById('usPanel').getBoundingClientRect(); return {gap:b.top-a.bottom,w:b.width}; });
     ok(N+'a dropdown card under the field',p.gap>=0&&p.gap<24&&p.w>=420,JSON.stringify(p));
@@ -119,7 +119,7 @@ await ctx.route(/supabase\.co/,r=>r.abort()); await ctx.route(/assets\/cloud\.js
 const pg=await ctx.newPage(); pg.on('pageerror',e=>errs.push('signed out: '+e));
 await pg.goto(BASE+'index.html'); await pg.evaluate(db=>{ localStorage.clear(); localStorage.setItem('fakecloud',db); },db); await pg.reload(); await pg.waitForTimeout(1200);
 await pg.tap('#uq'); await pg.fill('#uq','saved'); await pg.waitForTimeout(250);
-const acts=await pg.$$eval('#usPanel .us-sec[data-k="action"] .us-t',t=>t.map(x=>x.textContent));
+const acts=await pg.$$eval('#usPanel .us-sec[data-k="action"] .us-t,#usPanel .us-sec[data-k="setting"] .us-t',t=>t.map(x=>x.textContent));
 ok('signed out: "saved" offers Sign in, and no designs',acts.includes('Sign in')&&!(await pg.$('#usPanel .us-sec[data-k="design"]')),acts.join(','));
 await ctx.close();
 await b.close();
