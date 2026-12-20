@@ -5,7 +5,7 @@
      the Save sheet shows "Send for review" after a team save (phone light only)
    3 Omar (owner): Home row "N waiting for your review" (only while something waits), queue lists who sent it, opening shows the big picture;
      a pin tapped at a spot stores x,y within 0.02 and shows a numbered pin; an Arabic note is RTL; Resolve toggles; Ask for changes sets changes;
-     Approve sets approved and the design joins "Approved" while keeping its other collections; the row goes when nothing waits
+     Approve sets approved and the design gets the "Approved" tag (3.50.0) and keeps its folder; the row goes when nothing waits
    4 Sara again: chips Approved / Changes asked, Home note "approved by Omar" once (dismiss, reload: gone), "asked for changes" note
    5 phone 390 touch light + dark and 1280; targets >= 44 px; at most two filled buttons per view; no page errors
    Run: node tests/review.mjs (server on :8080, or BASE=...). */
@@ -121,8 +121,7 @@ for(const [name,vp,touch,scheme] of [['phone/light',{width:390,height:844},true,
   ok(N+'3.9.0: after Approve the next waiting design opens, marked as the last one',await pg.evaluate(()=>{ const p=document.querySelector('dialog[open] #rvPos'); return !!p&&/last one waiting/.test(p.textContent)&&!document.querySelector('dialog[open] .rv-qrow'); }));
   d=await rows(pg); const appr=Object.values(d.designs).find(x=>x.review==='approved');
   ok(N+'Approve sets approved by Omar',!!appr&&appr.review_by==='Omar'&&appr.name===firstName,appr&&appr.review);
-  ok(N+'the Approved collection gains it and keeps the others',!!appr&&appr.cols.includes('Approved')&&(appr.id!=='seed0'||appr.cols.includes('Restocks')),appr&&appr.cols);
-  ok(N+'the Approved collection exists',!!d.cols.Approved);
+  ok(N+'3.50.0: it gains the Approved tag and keeps its folder',!!appr&&(appr.tags||[]).includes('Approved')&&(appr.id!=='seed0'||appr.cols.includes('Restocks')||appr.cols.length>0),appr&&[appr.tags,appr.cols]);
   ok(N+'Ask for changes is a text button',await pg.$eval('#rvActs [data-a="changes"]',e=>e.classList.contains('link')));
   await pg.$eval('#rvActs [data-a="changes"]',e=>e.scrollIntoView({block:'center'})); await tap(pg,'#rvActs [data-a="changes"]'); await pg.waitForTimeout(400);
   { const st=await pg.$eval('#rvSt',e=>e.textContent), dd=await rows(pg);
