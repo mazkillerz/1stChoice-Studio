@@ -27,7 +27,7 @@ Briefs: `studio-notes/pending/bsr-briefs/`.
 |---|---|---|---|---|---|
 | 1 | 1 Saved: fixed folders + tags, Save sheet picks one folder, tag suggestions, Past, migration | 3.50.0 | bsr-saved · 8081 | high | building |
 | 1 | 2 Settings groups + previews out · 5 Home tool tiles | 3.51.0 / 3.54.0 | bsr-settings · 8082 | medium | building |
-| 1 | 3 Instagram Graph API: edge function, tokens, daily insights, Goals real numbers, SETUP_INSTAGRAM.md | 3.52.0 | bsr-insta · 8083 | high | building |
+| 1 | 3 Instagram Graph API: edge function, tokens, daily insights, Goals real numbers, SETUP_INSTAGRAM.md | 3.52.0 | bsr-insta · 8083 | high | **merged** into lead (fb65572); migration NOT applied yet (approval prompt timed out, owner away): apply `20261219130000_instagram.sql`, deploy `instagram-sync` verify_jwt=false, secrets, vault (see studio-notes/pending/bsr-insta.md) |
 | 1 | 4 Board: audit, missing features, phone, connect to Studio, out of experimental | 3.53.0 | bsr-board · 8084 | high | building |
 | 1 | 7 One Remove background (one sheet everywhere, better edges, touch-up brush) | 3.56.0 | bsr-cutout · 8085 | high | building |
 | 2 | 6 Templates: folders + tags, Recent row, straight into the editor | 3.55.0 | bsr-tpl | medium | waits for Part 1 |
@@ -68,4 +68,7 @@ Briefs: `studio-notes/pending/bsr-briefs/`.
 (filled in as the round goes)
 
 ## Log
-- 19 Dec: audit done (above), plan written, wave 1 started.
+- 19 Dec: audit done (above), plan written, wave 1 started (5 Opus builders at once).
+- 19 Dec ~20:00 UTC: all 5 builders stopped at the 5-hour usage limit (work committed / in their trees). Lesson: 5 Opus builders at once burn the limit in ~1 h; run 3.
+- 20 Dec 07:15 UTC: resumed saved, settings, insta (3 at once); cutout + board wait for a free slot (their trees hold commits: cutout 3, board 2).
+- 20 Dec ~07:40 UTC: insta merged. Its migration's approval prompt timed out (owner not in chat): ask again when the owner is back. Cutout resumed.

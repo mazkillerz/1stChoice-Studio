@@ -7,7 +7,7 @@ const res=[]; const ok=(n,c,i)=>{ const r=(c?'PASS ':'FAIL ')+n+(!c&&i!==undefin
 const b=await chromium.launch(), errs=[];
 const ctx=await b.newContext({serviceWorkers:'block',viewport:{width:390,height:844},hasTouch:true});
 const pg=await ctx.newPage(); pg.on('pageerror',e=>errs.push(e.message)); pg.on('console',m=>{ if(m.type()==='error'&&!/Failed to load resource|fonts\.g/.test(m.text())) errs.push(m.text()); });
-await pg.goto(BASE+'lab/cutout-pro-test.html'); await pg.addScriptTag({url:BASE+'assets/cutout.js'});
+await pg.goto(BASE+'lab/cutout-pro-test.html');
 ok('page loads, API present, supported',await pg.evaluate(()=>['analyse','run','trim','supported'].every(k=>typeof StudioCutoutPro[k]==='function')&&StudioCutoutPro.supported('logo')===''));
 
 /* measure one case in the page */
@@ -138,15 +138,15 @@ const ph=await pg.evaluate(async()=>{
     for(let i=0;i<W*H;i++){ const a=d[i*4+3]/255,t=gd[i*4]/255; if(a>.5&&t>.5) I++; if(a>.5||t>.5) U++; if(near[i]){ e+=Math.abs(a-t); n++; } if(a<.02) tr++; if(a>.98) op++; }
     for(let y=2;y<H-2;y++) for(let x=2;x<W-2;x++){ const i=(y*W+x)*4+3; const a=d[i]>127; if(a!==(d[i-4]>127)||a!==(d[i+4]>127)||a!==(d[i-W*4]>127)||a!==(d[i+W*4]>127)){ gs+=Math.max(Math.abs(d[i+4]-d[i-4]),Math.abs(d[i+W*4]-d[i-W*4]))/255; gn++; } }
     return {iou:I/U,bandErr:e/n,tr,op,sharp:gs/Math.max(1,gn),w:c.width,h:c.height}; };
-  const t0=performance.now(); const notes=[]; const a=await StudioCutoutPro.run(img,{mode:'photo',onProgress:s=>notes.push(s)}); const ms=performance.now()-t0; const o=await StudioCutout.run(img);
+  const t0=performance.now(); const notes=[]; const a=await StudioCutoutPro.run(img,{mode:'photo',onProgress:s=>notes.push(s)}); const ms=performance.now()-t0; const o=await StudioCutoutPro.run(img,{mode:'photo',raw:true});   /* BSR Part 7: the model's own mask (what the archived one-tap cutout.js gave) */
   /* 3.20.0 keep the inside: with holes:false the whole silhouette is solid (only its rim stays soft) */
   const k=await StudioCutoutPro.run(img,{mode:'photo',holes:false}), kd=k.getContext('2d').getImageData(0,0,W,H).data; let core=0,soft=0;
   for(let y=6;y<H-6;y++) for(let x=6;x<W-6;x++){ let inn=true; for(let dy=-6;dy<=6&&inn;dy+=2) for(let dx=-6;dx<=6;dx+=2) if(gd[((y+dy)*W+x+dx)*4]<=127){ inn=false; break; } if(!inn) continue; core++; if(kd[(y*W+x)*4+3]<250) soft++; }
   return {pro:score(a),old:score(o),keep:Object.assign(score(k),{core,soft}),ms:Math.round(ms),notes,W,H}; });
 ok('photo: a canvas of the right size with transparent and opaque areas ('+ph.pro.w+'x'+ph.pro.h+', '+ph.ms+' ms)',ph.pro.w===ph.W&&ph.pro.h===ph.H&&ph.pro.tr>1e4&&ph.pro.op>1e4,ph.pro);
 ok('photo: IoU against the known can alpha >= 0.97 ('+ph.pro.iou.toFixed(4)+')',ph.pro.iou>=.97,ph.pro);
-ok('photo: edge band error is lower than StudioCutout.run ('+ph.pro.bandErr.toFixed(3)+' vs '+ph.old.bandErr.toFixed(3)+')',ph.pro.bandErr<ph.old.bandErr,ph);
-ok('photo: edge sharpness (mean alpha gradient on the boundary) is higher than StudioCutout.run ('+ph.pro.sharp.toFixed(3)+' vs '+ph.old.sharp.toFixed(3)+')',ph.pro.sharp>ph.old.sharp,ph);
+ok('photo: edge band error is lower than the raw model mask ('+ph.pro.bandErr.toFixed(3)+' vs '+ph.old.bandErr.toFixed(3)+')',ph.pro.bandErr<ph.old.bandErr,ph);
+ok('photo: edge sharpness (mean alpha gradient on the boundary) is higher than the raw model mask ('+ph.pro.sharp.toFixed(3)+' vs '+ph.old.sharp.toFixed(3)+')',ph.pro.sharp>ph.old.sharp,ph);
 ok('photo: reports progress text',ph.notes.length>0,ph.notes);
 ok('photo, keep the inside: nothing inside the silhouette is see-through ('+ph.keep.soft+' of '+ph.keep.core+' inner px under 250) and IoU stays >= 0.97 ('+ph.keep.iou.toFixed(4)+')',ph.keep.core>1e4&&ph.keep.soft<=ph.keep.core*.001&&ph.keep.iou>=.97,ph.keep);
 /* photo mode taps: a ring's hole is kept (filled) by default, a tap clears it, a tap on the ring changes nothing */
@@ -176,6 +176,19 @@ ok('clean edges: a light rim along the edge goes, closer to the truth ('+Object.
 const fr=await pg.evaluate(async()=>{ const k=document.createElement('canvas'); k.width=600; k.height=400; const x=k.getContext('2d'); x.fillStyle='#efe8d8'; x.fillRect(0,0,600,400); x.strokeStyle='#2f8f8a'; x.lineWidth=60; x.strokeRect(30,30,540,340); x.fillStyle='#c8321e'; x.beginPath(); x.roundRect(180,120,240,160,30); x.fill();
   const r=await StudioCutoutPro.run(k,{mode:'logo',holes:false,ground:[[239,232,216]],seeds:[[100/599,200/399]]}), d=r.getContext('2d'), a=(px,py)=>d.getImageData(px,py,1,1).data[3]; return {cream:a(100,200),frame:a(10,200),red:a(300,200)}; });
 ok('Pick the background: a picked ground inside a frame is removed with holes:false (3.20.0 kept it)',fr.cream===0&&fr.frame===255&&fr.red===255,fr);
+/* BSR Part 7: photo mode on busy grounds (hair, a product, a logo), with the hair matte against the same run without it */
+const BZ=await pg.evaluate(async()=>{ const out={};
+  for(const name of ['hair','productBusy','logoBare','logoBusy']){ const c=await CutoutCases.make(name), W=c.truth.width, H=c.truth.height, T=c.truth.getContext('2d').getImageData(0,0,W,H).data;
+    const m=async o=>{ const r=await StudioCutoutPro.run(c.img,Object.assign({mode:'photo',holes:false},o)), d=r.getContext('2d').getImageData(0,0,W,H).data; let e=0,I=0,U=0,be=0,bn=0;
+      for(let y=0;y<H;y++) for(let x=0;x<W;x++){ const i=y*W+x, a=d[i*4+3]/255, t=T[i*4+3]/255; e+=Math.abs(a-t); if(a>.5&&t>.5) I++; if(a>.5||t>.5) U++;
+        let band=T[i*4+3]>5&&T[i*4+3]<250; if(!band&&x>=4&&y>=4&&x<W-4&&y<H-4){ const v=T[i*4+3]>127; for(const q of [i-4,i+4,i-4*W,i+4*W]) if((T[q*4+3]>127)!==v){ band=true; break; } } if(band){ be+=Math.abs(a-t); bn++; } }
+      return {mae:+(e/(W*H)).toFixed(4),iou:+(I/U).toFixed(4),band:+(be/bn).toFixed(4)}; };
+    out[name]={on:await m({}),off:await m({matte:false}),auto:(await StudioCutoutPro.analyse(c.img)).suggest}; }
+  return out; });
+ok('hair on a busy ground: the matte lets the ground between strands go (mae '+BZ.hair.off.mae+' -> '+BZ.hair.on.mae+', edge band '+BZ.hair.off.band+' -> '+BZ.hair.on.band+', IoU '+BZ.hair.off.iou+' -> '+BZ.hair.on.iou+')',BZ.hair.on.mae<BZ.hair.off.mae*.93&&BZ.hair.on.band<BZ.hair.off.band*.93&&BZ.hair.on.iou>BZ.hair.off.iou,BZ.hair);
+ok('a product on a busy ground: IoU >= 0.98 ('+BZ.productBusy.on.iou+'), the matte changes nothing worse',BZ.productBusy.on.iou>=.98&&BZ.productBusy.on.mae<=BZ.productBusy.off.mae+.001,BZ.productBusy);
+ok('a logo on a busy ground (bare letters / on a sticker): IoU >= 0.97 ('+BZ.logoBare.on.iou+' / '+BZ.logoBusy.on.iou+')',BZ.logoBare.on.iou>=.97&&BZ.logoBusy.on.iou>=.97,{a:BZ.logoBare,b:BZ.logoBusy});
+ok('Auto picks Photo for every busy ground ('+['hair','productBusy','logoBare','logoBusy'].map(k=>k+' '+BZ[k].auto).join(', ')+')',['hair','productBusy','logoBare','logoBusy'].every(k=>BZ[k].auto==='photo'),BZ);
 ok('no page errors',errs.length===0,errs);
 await b.close();
 const fails=res.filter(r=>r.startsWith('FAIL')); console.log(res.join('\n')); console.log('\n'+(res.length-fails.length)+' passed, '+fails.length+' failed'); process.exit(fails.length?1:0);

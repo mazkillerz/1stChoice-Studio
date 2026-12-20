@@ -73,7 +73,7 @@ async function phone(dark){
     const e=(await rows(pg)).find(x=>x.month===CUR).engagement;
     ok(T+'numbers stored with src manual',e.reach&&e.reach.v===12300&&e.reach.src==='manual'&&!!e.reach.at&&e.followers.v===2100&&e.likes.v===340,e);
     const eg=await pg.$$eval('.kp-eng',x=>x.map(y=>y.innerText.replace(/\s+/g,' ').trim()));
-    ok(T+'Reach 12,300 shows +23% vs last month, Followers +5%, "Entered by hand"',/12,300/.test(eg[0])&&/▲ \+23%/.test(eg[0])&&/\+5%/.test(eg[3])&&/Entered by hand/.test(eg[0]),eg);
+    ok(T+'Reach 12,300 shows +23% vs last month, Followers +5%, "Entered by hand"',/12,300/.test(eg[0])&&/▲ \+23%/.test(eg[0])&&/\+5%/.test(eg.find(x=>/^Followers/.test(x))||"")&&/Entered by hand/.test(eg[0]),eg);
     /* same as last month */
     await pg.tap('.kp-editbtn'); await pg.waitForSelector('#kpS-post'); await pg.tap('#kpSame');
     ok(T+'Same as last month copies the targets (12/8/2/0)',await pg.evaluate(()=>['post','story','reel','giveaway'].map(k=>document.getElementById('kpS-'+k).value).join()==='12,8,2,0'));

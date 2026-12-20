@@ -1849,20 +1849,28 @@ async function tool(cfg){
   function syncZoom(){ const p=S.photos[S.active], real=p&&p.img&&!p.sample, box=reg.find(r=>r.photo===S.active); $('zoomRow').hidden=!real||cfg.noZoom||!!(box&&box.mode==='contain'); if(p) $('zoom').value=p.zoom; document.querySelectorAll('.slot').forEach(l=>l.classList.toggle('active',+l.dataset.slot===S.active&&slotCount()>1)); syncFlip(); syncLook(); }
   /* Flip (1.33.0): mirrors the chosen photo left to right in its box; p.flip is kept in the recipe only when on */
   function syncFlip(){ const p=S.photos[S.active], real=!!(p&&p.img&&!p.sample&&photoUsed(S.active)); if($('cutRow')) syncCut(real); $('flipRow').hidden=!real; $('photoFlip').setAttribute('aria-pressed',String(real&&!!p.flip)); $('looks')?.classList.toggle('flip',real&&!!p.flip); }
-  /* remove background (cutout, mega): behind the 'cutout' preview flag; the model runs in a Web Worker (assets/cutout.js) */
+  /* remove background (BSR Part 7): the shared sheet (assets/cutout-ui.js, the same as Create, the Board and Team assets); it runs Auto at
+     once, so Done is one tap. The photo before the cut-out is kept (p.cutPrev) with the sheet's settings (p.cutEdit), so the button turns
+     into Edit cut-out and reopens the sheet where it was left; Original + Done puts the photo back. Undo works as for any photo change. */
   const cutNote=t=>{ const n=$('cutNote'); if(n) n.textContent=t||''; };
-  function syncCut(real){ const row=$('cutRow'); row.hidden=!real; if(!real) return; const why=window.StudioCutout?StudioCutout.supported():'', b=$('photoCut'), p=S.photos[S.active];
-    b.disabled=!!why||!!(window.StudioCutout&&StudioCutout.isBusy()); b.hidden=false; if(!why&&!(window.StudioCutout&&StudioCutout.isBusy())) cutNote(p&&p.cutout?'Background removed. Undo brings it back.':(window.StudioCutout?StudioCutout.firstNote():'First time only: this downloads about 15 MB, then it works offline.')); else if(why) cutNote(why); }
-  if($('photoCut')) $('photoCut').addEventListener('click',async()=>{ const i=S.active, p=S.photos[i]; if(!p||!p.img||p.sample) return;
-    try{ await lazy('cutout'); }catch(_){ cutNote('Could not load it. Check the connection.'); return; }
-    const why=StudioCutout.supported(); if(why){ cutNote(why); return; }
-    $('photoCut').disabled=true; haptic('tick');
-    try{ const c=await StudioCutout.run(p.img,{onProgress:t=>{ cutNote(t); }}); if(!c||S.photos[i]!==p) return;
-      const tc=document.createElement('canvas'), tk=240/Math.max(c.width,c.height); tc.width=Math.round(c.width*tk); tc.height=Math.round(c.height*tk); tc.getContext('2d').drawImage(c,0,0,tc.width,tc.height);
-      S.photos[i]={...p,img:c,thumb:tc.toDataURL('image/png'),file:null,key:'p'+Date.now().toString(36)+i,cutout:true};
-      slotsUI(); syncUI(); render(); cutNote('Background removed. Undo brings it back.'); toast('Background removed. Tap undo to bring it back.');
-    }catch(err){ cutNote('That did not work. Try another photo.'); }
-    finally{ if($('photoCut')) syncFlip(); } });
+  const cutWarm=()=>{ try{ return localStorage.getItem('studio:cutout:ready')==='1'; }catch(_){ return false; } };
+  let cutOpen=false;
+  function syncCut(real){ const row=$('cutRow'); row.hidden=!real; if(!real) return; const b=$('photoCut'), p=S.photos[S.active], ed=!!(p&&p.cutout&&p.cutPrev), sp=b.querySelector('span');
+    b.disabled=cutOpen; b.hidden=false; if(sp) sp.textContent=ed?'Edit cut-out':'Remove background';
+    cutNote(p&&p.cutout?(ed?'Background removed. Tap to fix an edge or bring it back.':'Background removed. Undo brings it back.'):(cutWarm()?'':'First time only: this downloads about 15 MB, then it works offline.')); }
+  function cutThumb(c){ const tc=document.createElement('canvas'), tk=240/Math.max(c.width,c.height); tc.width=Math.max(1,Math.round(c.width*tk)); tc.height=Math.max(1,Math.round(c.height*tk)); tc.getContext('2d').drawImage(c,0,0,tc.width,tc.height); return tc.toDataURL('image/png'); }
+  if($('photoCut')) $('photoCut').addEventListener('click',async()=>{ const i=S.active, p=S.photos[i]; if(!p||!p.img||p.sample||cutOpen) return;
+    let U; try{ U=await lazy('cutout-ui',{css:1,global:'StudioCutoutUI'}); }catch(_){ cutNote('Could not load it. Check the connection.'); return; }
+    const why=U.supported(); if(why){ cutNote(why); return; }
+    haptic('tick'); cutOpen=true; syncFlip();
+    const prev=p.cutPrev||{img:p.img,thumb:p.thumb,file:p.file,key:p.key,path:p.path};   /* path: a saved design's photo; a cut-out is a new picture, so it is uploaded again */
+    await U.open(prev.img,{title:p.cutPrev?'Edit cut-out':'Remove background',settings:p.cutPrev?p.cutEdit:null,toast,
+      onCancel:()=>{ cutOpen=false; if($('photoCut')) syncFlip(); },
+      onDone:(c,meta)=>{ cutOpen=false; if(S.photos[i]!==p){ if($('photoCut')) syncFlip(); return; }
+        if(!meta.cut){ if(p.cutPrev){ const q={...p,...prev}; delete q.cutout; delete q.cutPrev; delete q.cutEdit; S.photos[i]=q; slotsUI(); syncUI(); render(); toast('The photo is back.'); } if($('photoCut')) syncFlip(); return; }
+        S.photos[i]={...p,img:c,thumb:cutThumb(c),file:null,path:undefined,key:'p'+Date.now().toString(36)+i,cutout:true,cutPrev:prev,cutEdit:meta.settings};
+        slotsUI(); syncUI(); render(); toast('Background removed. Tap undo to bring it back.'); if($('photoCut')) syncFlip(); } });
+    if(!document.querySelector('dialog.cu-dlg[open]')){ cutOpen=false; syncFlip(); } });
   $('photoFlip').addEventListener('click',()=>{ const p=S.photos[S.active]; if(!p||!p.img||p.sample) return; if(p.flip) delete p.flip; else p.flip=true; haptic('tick'); slotsUI(); syncFlip(); render(); });
   /* the photo look row: shown for a real photo; its mood buttons are drawn from that photo with the same blend layers */
   const lightTxt=v=>{ v=Math.round((+v||0)*100); return v>0?'+'+v:String(v); };

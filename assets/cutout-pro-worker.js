@@ -1,7 +1,7 @@
 /* Cutout Pro worker: logo-grade background removal, off the main thread.
    In:  {id,cmd:'analyse'|'logo'|'photo', bmp:ImageBitmap, opts}   Out: {id,progress}, {id,done}, {id,error}
    Logo mode = classic image maths (no model): ground field -> OKLab distance -> flood/holes -> soft alpha -> colour decontamination.
-   Photo mode = U2-Net mask (same vendored model as cutout-worker.js) refined with guided filters + blur-fusion decontamination. */
+   Photo mode = U2-Net mask (u2netp.onnx in assets/vendor/cutout; the old one-tap cutout.js is archived since BSR Part 7) refined with guided filters + blur-fusion decontamination. */
 'use strict';
 const BASE=new URL('vendor/cutout/',self.location.href).href, SIZE=320;
 const smooth=(a,b,x)=>{ x=(x-a)/(b-a); x=x<0?0:x>1?1:x; return x*x*(3-2*x); };
@@ -402,13 +402,66 @@ function cleanRim(data,fa,W,H,R,t,w1,w0,bw1,bw0,src,fb,bb){
   return k;
 }
 let CLEAN_DEN=.02;
+/* BSR Part 7 hair / busy-ground matte: the model marks loose hair (and a busy ground seen through it) as solid. Near the outline, the
+   ground behind the subject (B, filled in from the sure ground) and the subject's own colour (F, filled in from its solid middle) are
+   estimated as smooth fields; a pixel whose colour sits on the ground's side of the F-B line is ground showing through. Only such pixels
+   joined to the outside by other ground-looking pixels change (a flood from the outside), so a light label inside a can is never touched.
+   Their alpha (and their neighbours', for the soft edges of strands) becomes where the colour sits between B and F. Returns a mask of
+   what it reached (photoFinish treats it as outside, so "keep the inside" does not fill the gaps between strands again). */
+function pushPull(V,Wt,w,h){ /* V: w*h*3 sums of colour*weight, Wt: weights -> filled colours (w*h*3) */
+  const lv=[{V,Wt,w,h}]; while(lv[lv.length-1].w>1||lv[lv.length-1].h>1){ const a=lv[lv.length-1], nw=Math.max(1,(a.w+1)>>1), nh=Math.max(1,(a.h+1)>>1), nV=new Float32Array(nw*nh*3), nW=new Float32Array(nw*nh);
+    for(let y=0;y<a.h;y++) for(let x=0;x<a.w;x++){ const i=y*a.w+x, j=(y>>1)*nw+(x>>1); nW[j]+=a.Wt[i]; nV[j*3]+=a.V[i*3]; nV[j*3+1]+=a.V[i*3+1]; nV[j*3+2]+=a.V[i*3+2]; }
+    lv.push({V:nV,Wt:nW,w:nw,h:nh}); }
+  let up=null; for(let l=lv.length-1;l>=0;l--){ const a=lv[l], o=new Float32Array(a.w*a.h*3);
+    for(let y=0;y<a.h;y++) for(let x=0;x<a.w;x++){ const i=y*a.w+x, c=Math.min(1,a.Wt[i]); let p0=0,p1=0,p2=0;
+      if(up){ const b=lv[l+1], fx=Math.min(b.w-1,Math.max(0,(x+.5)/2-.5)), fy=Math.min(b.h-1,Math.max(0,(y+.5)/2-.5)), x0=fx|0, y0=fy|0, x1=Math.min(b.w-1,x0+1), y1=Math.min(b.h-1,y0+1), tx=fx-x0, ty=fy-y0;
+        for(let k=0;k<3;k++){ const v=(up[(y0*b.w+x0)*3+k]*(1-tx)+up[(y0*b.w+x1)*3+k]*tx)*(1-ty)+(up[(y1*b.w+x0)*3+k]*(1-tx)+up[(y1*b.w+x1)*3+k]*tx)*ty; if(k===0) p0=v; else if(k===1) p1=v; else p2=v; } }
+      const wt=a.Wt[i]>1e-6?a.Wt[i]:1; o[i*3]=c*(a.V[i*3]/wt)+(1-c)*p0; o[i*3+1]=c*(a.V[i*3+1]/wt)+(1-c)*p1; o[i*3+2]=c*(a.V[i*3+2]/wt)+(1-c)*p2; }
+    up=o; }
+  return up; }
+function hairMatte(data,fa,W,H){
+  const n=W*H, L=Math.max(W,H), DM=Math.max(6,Math.round(L*.09)), ins=new Uint8Array(n); for(let i=0;i<n;i++) ins[i]=fa[i]>=.5?1:0;
+  const Dout=chamfer(ins,0,W,H);   /* distance (inside) to the outside */
+  const s=Math.min(1,256/L), sw=Math.max(1,Math.round(W*s)), sh=Math.max(1,Math.round(H*s)), sn=sw*sh, BV=new Float32Array(sn*3), BW=new Float32Array(sn), FV=new Float32Array(sn*3), FW=new Float32Array(sn);
+  for(let y=0;y<H;y++){ const sy=Math.min(sh-1,(y*s)|0); for(let x=0;x<W;x++){ const i=y*W+x, j=sy*sw+Math.min(sw-1,(x*s)|0), r=data[i*4]/255, g=data[i*4+1]/255, b=data[i*4+2]/255;
+    if(fa[i]<.03){ BW[j]++; BV[j*3]+=r; BV[j*3+1]+=g; BV[j*3+2]+=b; } else if(fa[i]>.97&&Dout[i]>DM){ FW[j]++; FV[j*3]+=r; FV[j*3+1]+=g; FV[j*3+2]+=b; } } }
+  let fs=0,bs=0; for(let j=0;j<sn;j++){ fs+=FW[j]; bs+=BW[j]; } if(fs<16||bs<16) return null;
+  for(let j=0;j<sn;j++){ const k=1/(s*s); BW[j]/=k*.25; FW[j]/=k*.25; BV[j*3]/=k*.25; BV[j*3+1]/=k*.25; BV[j*3+2]/=k*.25; FV[j*3]/=k*.25; FV[j*3+1]/=k*.25; FV[j*3+2]/=k*.25; }   /* a quarter-full cell counts as sure */
+  const Bf=pushPull(BV,BW,sw,sh);
+  const at=(f,x,y,k)=>{ const fx=Math.min(sw-1,Math.max(0,(x+.5)*s-.5)), fy=Math.min(sh-1,Math.max(0,(y+.5)*s-.5)), x0=fx|0, y0=fy|0, x1=Math.min(sw-1,x0+1), y1=Math.min(sh-1,y0+1), tx=fx-x0, ty=fy-y0;
+    return (f[(y0*sw+x0)*3+k]*(1-tx)+f[(y0*sw+x1)*3+k]*tx)*(1-ty)+(f[(y1*sw+x0)*3+k]*(1-tx)+f[(y1*sw+x1)*3+k]*tx)*ty; };
+  /* F also from the picture's own strong colours near the edge (hair strands are far from the ground behind them; the solid middle alone
+     would give a face's colour to the hair around it) */
+  const kq=4/(1/(s*s));
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++){ const i=y*W+x; if(!ins[i]||Dout[i]>DM) continue; let cb=0; for(let k=0;k<3;k++){ const d=data[i*4+k]/255-at(Bf,x,y,k); cb+=d*d; }
+    if(cb>.12){ const j=Math.min(sh-1,(y*s)|0)*sw+Math.min(sw-1,(x*s)|0); FW[j]+=kq; FV[j*3]+=data[i*4]/255*kq; FV[j*3+1]+=data[i*4+1]/255*kq; FV[j*3+2]+=data[i*4+2]/255*kq; } }
+  const Ff=pushPull(FV,FW,sw,sh);
+  /* fine texture (hair over a ground): the mean colour step to the next pixel, over a small window; smooth areas (a face, a can) never flood */
+  const gr=new Float32Array(n), tex=new Float32Array(n), tmp=new Float32Array(n);
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++){ const i=y*W+x; if(x<W-1&&y<H-1){ let g=0; for(let k=0;k<3;k++){ g+=Math.abs(data[i*4+k]-data[(i+1)*4+k])+Math.abs(data[i*4+k]-data[(i+W)*4+k]); } gr[i]=g/1530; } }
+  box(gr,tex,tmp,W,H,Math.max(2,Math.round(L/400)));
+  const ap=new Float32Array(n).fill(1), bgl=new Uint8Array(n), T2=.17*.17, TX=.045;
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++){ const i=y*W+x; if(!ins[i]||Dout[i]>DM) continue;
+    let num=0,den=0,cb=0; for(let k=0;k<3;k++){ const B=at(Bf,x,y,k), F=at(Ff,x,y,k), C=data[i*4+k]/255; num+=(C-B)*(F-B); den+=(F-B)*(F-B); cb+=(C-B)*(C-B); }
+    if(den<T2) continue; const a=num/den; ap[i]=a<0?0:a>1?1:a; if(a<.35&&cb<den*.16&&tex[i]>TX) bgl[i]=1; }
+  /* flood from the outside through ground-looking pixels */
+  const got=new Uint8Array(n), st=new Int32Array(n); let sp=0;
+  for(let i=0;i<n;i++) if(bgl[i]){ const x=i%W, y=(i/W)|0; if((x>0&&!ins[i-1])||(x<W-1&&!ins[i+1])||(y>0&&!ins[i-W])||(y<H-1&&!ins[i+W])){ got[i]=1; st[sp++]=i; } }
+  while(sp){ const p=st[--sp], x=p%W, y=(p/W)|0; for(const q of [x>0?p-1:-1,x<W-1?p+1:-1,y>0?p-W:-1,y<H-1?p+W:-1]) if(q>=0&&bgl[q]&&!got[q]){ got[q]=1; st[sp++]=q; } }
+  let k=0; for(let i=0;i<n;i++) if(got[i]) k++; if(k<Math.max(32,n*2e-4)) return null;
+  /* the reached pixels and the strand pixels right next to them take the matte's alpha */
+  const near=morph(got,W,H,1,true);
+  for(let i=0;i<n;i++) if(near[i]&&ins[i]&&Dout[i]<=DM+1){ const a=got[i]?smooth(.12,.88,ap[i]):smooth(.05,.75,ap[i]); if(a<fa[i]) fa[i]=a; }
+  return got; }
+
 /* 3.22.0: the model's outline for the last picture (o.key from the page), so a tap or a Strength change does not run the model again */
 let pcache=null;
 async function photo(bmp,o,id){
   const {data,W,H}=decode(bmp,o.maxSide||2048,true), n=W*H;
   let fa;
-  if(o.key&&pcache&&pcache.key===o.key&&pcache.W===W&&pcache.H===H) fa=pcache.fa.slice();
-  else { fa=await photoMask(bmp,o,id,data,W,H); if(o.key) pcache={key:o.key,W,H,fa:fa.slice()}; }
+  if(!o.raw&&o.key&&pcache&&pcache.key===o.key&&pcache.W===W&&pcache.H===H) { fa=pcache.fa.slice(); if(pcache.matte) fa.matte=pcache.matte; }
+  else { fa=await photoMask(bmp,o,id,data,W,H); if(o.key&&!o.raw) pcache={key:o.key,W,H,fa:fa.slice(),matte:fa.matte||null}; }
+  if(o.raw){ const res=new Uint8ClampedArray(n*4); for(let i=0;i<n;i++){ res[i*4]=data[i*4]; res[i*4+1]=data[i*4+1]; res[i*4+2]=data[i*4+2]; res[i*4+3]=fa[i]*255+.5; } return {w:W,h:H,buf:res.buffer,info:{raw:true}}; }
   return photoFinish(data,W,H,fa,o,id);
 }
 async function photoMask(bmp,o,id,data,W,H){ const n=W*H;
@@ -429,6 +482,8 @@ async function photoMask(bmp,o,id,data,W,H){ const n=W*H;
   wx.drawImage(fullC,0,0,ww,wh); const wd=wx.getImageData(0,0,ww,wh).data;
   wx.drawImage(mc,0,0,ww,wh); const md=wx.getImageData(0,0,ww,wh).data;
   const P=new Float32Array(wn); for(let i=0;i<wn;i++) P[i]=md[i*4]/255;
+  if(o.raw){ /* BSR Part 7: the model's own mask, scaled up with a short curve (what the old one-tap remover gave): a baseline for tests */
+    const bc=new OffscreenCanvas(W,H),bx=bc.getContext('2d',{willReadFrequently:true}); bx.imageSmoothingQuality='high'; bx.drawImage(mc,0,0,W,H); const bd=bx.getImageData(0,0,W,H).data, f=new Float32Array(n); for(let i=0;i<n;i++) f[i]=smooth(.3,.7,bd[i*4]/255); return f; }
   const G=gray(wd,wn),r1=Math.max(4,Math.round(Math.max(ww,wh)/70));
   let al=guided(G,P,ww,wh,r1,.004); al=guided(G,al,ww,wh,Math.max(2,r1>>1),.0008);
   for(let i=0;i<wn;i++) al[i]=smooth(.3,.7,al[i]);
@@ -447,6 +502,7 @@ async function photoMask(bmp,o,id,data,W,H){ const n=W*H;
   else fa=al;
   fa=guided(gray(data,n),fa,W,H,Math.max(2,Math.round(Math.max(W,H)/600)),.0012);
   for(let i=0;i<n;i++) fa[i]=smooth(.1,.9,fa[i]);
+  if(o.matte!==false){ post(id,{progress:'Working on hair and fine edges…'}); const m=hairMatte(data,fa,W,H); if(m) fa.matte=m; }
   return fa;
 }
 function photoFinish(data,W,H,fa,o,id){ const n=W*H;
@@ -465,7 +521,7 @@ function photoFinish(data,W,H,fa,o,id){ const n=W*H;
           const k=bgl.lab[y*W+x]; if(k&&!tch[k]){ clr[k]=sp.clear?1:0; hit=1; break; } } }
       info.spots.push(hit); }
     const minA=Math.max(64,Math.round(5e-4*n)); for(let k=1;k<=bgl.n;k++) if(!tch[k]&&bgl.area[k]>=minA){ if(clr[k]) info.cleared++; else info.inside++; }
-    const outer=new Uint8Array(n); let any=0; for(let i=0;i<n;i++){ const k=bgl.lab[i]; if(k&&(tch[k]||clr[k])){ outer[i]=1; any=1; } }
+    const outer=new Uint8Array(n), mt=fa.matte; let any=0; for(let i=0;i<n;i++){ const k=bgl.lab[i]; if((k&&(tch[k]||clr[k]))||(mt&&mt[i])){ outer[i]=1; any=1; } }
     if(any){ const D=chamfer(outer,1,W,H), rim=Math.max(2,Math.round(Math.max(W,H)/400)); for(let i=0;i<n;i++) if(!outer[i]&&D[i]>rim) fa[i]=1; } }
   post(id,{progress:'Cleaning the edges…'});
   /* Strength (3.22.0): 50 = the model's edge; higher takes more away, lower keeps more (up to ~0.2% of the long side) */
