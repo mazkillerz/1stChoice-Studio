@@ -229,39 +229,29 @@ async function teamSave(o){ const C=await L.cloud();
   rememberTags(o.tags); return {id,name}; }
 ST.teamSave=teamSave;
 ST.openSave=async function(){ if(saving) return; await loadLink(); const link=ST.link, fs=folderList();
-  const month=monthTag(), tags=link?[...(link.tags||[])]:[month]; let folder=link&&link.folder&&fs.includes(link.folder)?link.folder:guessFolder();
+  const tags=link?[...(link.tags||[])]:[monthTag()]; let folder=link&&link.folder&&fs.includes(link.folder)?link.folder:guessFolder();
   const nm=link?link.name:(S.name&&S.name!=='Untitled board'?S.name:'');
   const d=L.dialog(`<form method="dialog" class="dlg-body bs-save" action="#"><h3>${link?'Update in Saved designs':'Save to Saved designs'}</h3>
     <p class="small">${link?'Saves your changes over “'+esc(link.name)+'”. The last version stays in Versions.':'The team can find it in Saved and open it back here.'}</p>
     <div class="field"><label class="lbl" for="bsName">Name</label><input type="text" id="bsName" maxlength="80" dir="auto" autocomplete="off" placeholder="Name this design"></div>
-    <div class="field"><span class="lbl" id="bsFolderL">Folder</span><div class="chips" id="bsFolder" role="radiogroup" aria-labelledby="bsFolderL">${fs.map(n=>`<button type="button" class="chip" role="radio" data-fold="${esc(n)}" aria-pressed="${n===folder}" aria-checked="${n===folder}">${esc(n)}</button>`).join('')}</div></div>
-    <div class="field"><span class="lbl">Tags <small class="muted">(optional)</small></span><div class="chips bs-tags" id="bsTags"></div>
-      <div class="inline"><input type="text" id="bsTagIn" maxlength="40" dir="auto" placeholder="Add a tag" autocomplete="off" enterkeyhint="done" aria-label="Add a tag"><button type="button" class="mini" id="bsTagAdd">Add</button></div>
-      <div class="chips bs-sugg" id="bsSugg"></div></div>
+    <div class="fp-host bs-place" id="bsPlace"></div><!-- bsr-fixup: the shared folder + tags picker (Studio.folders.picker) -->
     <div class="status" id="bsSt" role="status"></div>
     <div class="dlg-actions"><button type="button" class="mini" id="bsNo">Cancel</button><button type="submit" class="btn" id="bsGo">${link?'Update':'Save'}</button></div>
     ${link?'<button type="button" class="link" id="bsCopy">Save as a new design instead</button>':''}
     <button type="button" class="link" id="bsPng">Save the picture to this ${esc(L.devWord?L.devWord():'phone')} (full quality PNG)</button></form>`,'bs-dlg');
   d.tabIndex=-1; d.focus();
   const $=s=>d.querySelector(s); $('#bsName').value=nm;
-  const paintTags=()=>{ $('#bsTags').innerHTML=tags.length?tags.map((t,i)=>`<button type="button" class="chip" data-tagx="${i}" aria-pressed="true" aria-label="${esc('Remove tag '+t)}" dir="auto">${esc(t)} <i aria-hidden="true">✕</i></button>`).join(''):'<span class="small muted">No tags</span>';
-    const sugg=[month,...recentTags()].filter((t,i,a)=>t&&a.findIndex(x=>norm(x)===norm(t))===i&&!tags.some(x=>norm(x)===norm(t))).slice(0,6);
-    $('#bsSugg').innerHTML=sugg.map(t=>`<button type="button" class="chip bs-sg" data-tagadd="${esc(t)}" dir="auto">+ ${esc(t)}</button>`).join(''); };
-  const addTag=v=>{ v=String(v||'').trim().replace(/\s+/g,' ').slice(0,40); if(v&&!tags.some(x=>norm(x)===norm(v))) tags.push(v); paintTags(); };
-  paintTags();
-  d.addEventListener('click',e=>{ const f=e.target.closest('[data-fold]'); if(f){ folder=f.dataset.fold; d.querySelectorAll('[data-fold]').forEach(b=>{ const on=b===f; b.setAttribute('aria-pressed',String(on)); b.setAttribute('aria-checked',String(on)); }); $('#bsSt').textContent=''; return; }
-    const x=e.target.closest('[data-tagx]'); if(x){ tags.splice(+x.dataset.tagx,1); paintTags(); return; }
-    const a=e.target.closest('[data-tagadd]'); if(a){ addTag(a.dataset.tagadd); return; } });
-  $('#bsTagAdd').onclick=()=>{ addTag($('#bsTagIn').value); $('#bsTagIn').value=''; };
-  $('#bsTagIn').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); addTag(e.target.value); e.target.value=''; } });
+  /* bsr-fixup: the same picker as every other Save sheet: one folder (guessed from the size), optional tags (this month suggested) */
+  const fp=Studio.folders.picker({B:BD.B,ids:{cols:'bsFolder',hint:'bsHint',tags:'bsTags',tagIn:'bsTagIn'},tool:'board',folder,tags,own:link?link.tags||[]:recentTags()});
+  $('#bsPlace').innerHTML=fp.html(); fp.mount($('#bsPlace'));
   $('#bsNo').onclick=()=>d.close();
   $('#bsPng').onclick=()=>{ d.close(); setTimeout(()=>BD.UI.exportDialog&&BD.UI.exportDialog(),60); };
   const go=async asNew=>{ if(saving) return; const st=$('#bsSt'); const name=$('#bsName').value.trim()||(S.name&&S.name!=='Untitled board'?S.name:'Board '+new Date().getDate()+' '+new Date().toLocaleString('en',{month:'short'}));
+    folder=fp.folder(); const tags=fp.tags();
     if(fs.length&&!folder){ st.textContent='Pick a folder first.'; st.className='status err'; return; }
-    if($('#bsTagIn').value.trim()){ addTag($('#bsTagIn').value); $('#bsTagIn').value=''; }
     saving=true; d.querySelectorAll('button,input').forEach(b=>b.disabled=true); st.className='status'; st.textContent='Saving…';
-    try{ const r=await teamSave({name,folder:folder||(fs[0]||'Stories'),tags:[...tags],asNew,onProgress:x=>{ if(x&&x.step) st.textContent='Saving… '+(x.pct!=null?Math.round(x.pct*100)+'%':''); }});
-      saving=false; d.close(); L.haptic&&L.haptic('success'); toast((asNew||!link?'Saved':'Updated')+' in Saved designs · '+(folder||'')+'.',3600); return r; }
+    try{ const r=await teamSave({name,folder:folder||(fs[0]||'Stories'),tags,asNew,onProgress:x=>{ if(x&&x.step) st.textContent='Saving… '+(x.pct!=null?Math.round(x.pct*100)+'%':''); }});
+      fp.remember(); saving=false; d.close(); L.haptic&&L.haptic('success'); toast((asNew||!link?'Saved':'Updated')+' in Saved designs · '+(folder||'')+'.',3600); return r; }
     catch(err){ saving=false; d.querySelectorAll('button,input').forEach(b=>b.disabled=false); st.className='status'+(err&&err.queued?'':' err'); st.textContent=err&&err.queued?err.message:(L.saveText?L.saveText(err):(err&&err.message)||'Couldn’t save. Try again.'); if(err&&err.queued){ d.close(); toast(err.message,5000); } } };
   d.querySelector('form').addEventListener('submit',e=>{ e.preventDefault(); go(false); });
   const cp=$('#bsCopy'); if(cp) cp.onclick=()=>go(true);

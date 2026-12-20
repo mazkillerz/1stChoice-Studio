@@ -1,8 +1,7 @@
 /* Hub fixes (1.46.0) that are not about the connection (those are in tests/hub-offline.mjs):
    1 All tools: with every tool pinned the list is taller than the sheet; holding a dragged row at the sheet's bottom edge scrolls
      the sheet and the row lands near the end (touch, 390); a short drag still works; the top edge scrolls back up.
-   2 Saved: the chosen collection's ⋯ is clear of the chip row's end fade at 360 and 390, first / middle / last collection,
-     a long Arabic name too, light and dark. 3 no page errors.
+   2 Saved: the chosen folder chip is on screen at 360 and 390 (3.50.0: no ⋯ menu), light and dark. 3 no page errors.
    Run: node tests/hub-fixes.mjs (server on :8080, or BASE=...). */
 import { chromium } from 'playwright';
 import fs from 'fs';
@@ -55,18 +54,17 @@ const mk=async(w,h,{dark=false,db,pins}={})=>{
   ok('1 a short drag still moves a tool one place down',(await stored()).indexOf(g3.id)===1,(await stored()).indexOf(g3.id));
   await ctx.close(); }
 
-/* 2 the chosen collection's ⋯ is clear of the end fade */
-{ const db=seedDesigns(); const names=['Restocks','Offers','Eid','Muscat shops','مجموعة رمضان الطويلة جدا','Ramadan','Winter','Zzz last'];
-  names.forEach(n=>{ db.cols[n]={id:n,name:n,brand:'1stchoice'}; }); Object.values(db.designs).forEach((d,i)=>{ d.cols=[names[i%names.length]]; });
+/* 2 (3.50.0: folders are fixed, the chosen chip has no ⋯ menu any more) the chosen folder chip is fully on screen, first / middle / last */
+{ const db=seedDesigns();
   for(const [w,dark] of [[360,false],[360,true],[390,false]]){ const N='2 '+w+(dark?' dark':'')+': ';
     const ctx=await mk(w,800,{dark,db}), pg=await ctx.newPage(); pg.on('pageerror',e=>errs.push(N+e));
-    await pg.goto(BASE+'index.html#saved'); await pg.waitForSelector('#colChips .chip.col'); await pg.waitForTimeout(400);
-    const order=await pg.$$eval('#colChips .chip.col',l=>l.map(c=>c.dataset.f));
-    for(const pick of [order[0],order[Math.floor(order.length/2)],order[order.length-1],'c:مجموعة رمضان الطويلة جدا']){
+    await pg.goto(BASE+'index.html#saved'); await pg.waitForSelector('#colChips [data-f^="f:"]'); await pg.waitForTimeout(400);
+    const order=await pg.$$eval('#colChips [data-f^="f:"]',l=>l.map(c=>c.dataset.f));
+    for(const pick of [order[0],order[Math.floor(order.length/2)],order[order.length-1]]){
       await pg.evaluate(f=>document.querySelector(`#colChips [data-f="${f}"]`).click(),pick); await pg.waitForTimeout(500);
-      const r=await pg.evaluate(()=>{ const box=document.getElementById('colChips'), m=document.getElementById('colMore'); if(!m) return null; const br=box.getBoundingClientRect(), mr=m.getBoundingClientRect();
-        const mask=getComputedStyle(box).webkitMaskImage||getComputedStyle(box).maskImage||''; const fade=/calc\(100% - (\d+)px\)/.exec(mask); return {left:Math.round(mr.left-br.left),right:Math.round(br.right-mr.right),fade:fade?+fade[1]:0}; });
-      ok(N+'⋯ for '+pick.slice(2)+' is fully clear of the end fade',!!r&&r.right>=r.fade&&r.left>=0,r);
+      const r=await pg.evaluate(f=>{ const box=document.getElementById('colChips'), m=document.querySelector(`#colChips [data-f="${f}"]`); if(!m) return null; const br=box.getBoundingClientRect(), mr=m.getBoundingClientRect();
+        return {left:Math.round(mr.left-br.left),right:Math.round(br.right-mr.right),pressed:m.getAttribute('aria-pressed'),more:!!document.getElementById('colMore')}; },pick);
+      ok(N+pick.slice(2)+' chip is chosen, on screen, with no ⋯ menu',!!r&&r.pressed==='true'&&r.left>=0&&r.right>=0&&!r.more,r);
     }
     await ctx.close(); } }
 

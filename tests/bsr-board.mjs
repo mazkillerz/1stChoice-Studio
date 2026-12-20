@@ -38,7 +38,7 @@ const stats=pg=>pg.evaluate(()=>{ const fs=BD.util.frames(); return {frames:fs.l
 const ctx=await context({touch:true}); const pg=watch(await ctx.newPage(),'phone');
 await pg.goto(BASE+'tools/restock.html'); await pg.waitForFunction(()=>window.Studio&&Studio.debug,null,{polling:100}); await pg.waitForTimeout(900);
 await pg.setInputFiles('#pick',PHOTO); await pg.waitForTimeout(1500);
-await pg.evaluate(async()=>{ await Studio.debug.teamSave({name:'BSR Restock',collections:['Restock']}); });
+await pg.evaluate(async()=>{ await Studio.debug.teamSave({name:'BSR Restock',folder:'Restock'}); });
 const restockId=await pg.evaluate(async()=>{ const C=await Studio.lab.cloud(); const d=(await C.designs(Studio.lab.brand().id)).find(x=>x.name==='BSR Restock'); return d?d.id:null; });
 await pg.waitForTimeout(600);
 await board(pg);
@@ -114,12 +114,12 @@ ok('phone: corner handles are finger-sized',await pg.evaluate(()=>BD.tr.anchorSi
 /* ---------- 9. Save: one folder + tags, through the save service ---------- */
 await pg.evaluate(()=>{ window._saves=[]; const C0=window.StudioCloud, s0=C0.saveDesign.bind(C0); C0.saveDesign=async o=>{ window._saves.push({tool:o.tool,collections:o.collections,tags:o.tags,kind:o.kind,hasDoc:!!(o.recipe&&o.recipe.doc),format:o.format,thumb:!!o.thumb}); return s0(o); }; });
 await tap(pg,'#teamB'); await pg.waitForSelector('.bs-save #bsFolder');
-const sheet=await pg.evaluate(()=>({folders:[...document.querySelectorAll('#bsFolder [data-fold]')].map(b=>b.textContent.trim()),on:[...document.querySelectorAll('#bsFolder [aria-pressed="true"]')].map(b=>b.textContent.trim()),tags:[...document.querySelectorAll('#bsTags [data-tagx]')].map(b=>b.textContent.replace('✕','').trim())}));
+const sheet=await pg.evaluate(()=>({folders:[...document.querySelectorAll('#bsFolder [data-col]')].map(b=>b.textContent.trim()),on:[...document.querySelectorAll('#bsFolder [aria-pressed="true"]')].map(b=>b.textContent.trim()),tags:[...document.querySelectorAll('#bsTags [data-tag][aria-pressed="true"]')].map(b=>b.textContent.trim())}));
 const month=new Date().toLocaleString('en-GB',{month:'long'})+' '+new Date().getFullYear();
 ok('Save sheet: the brand folders, one picked (Stories for a story)',sheet.folders.includes('Stories')&&sheet.folders.includes('Restock')&&JSON.stringify(sheet.on)==='["Stories"]',sheet);
 ok('Save sheet: the month is suggested as a tag',sheet.tags.includes(month),sheet.tags);
-await pg.fill('#bsName','BSR Board design'); await pg.fill('#bsTagIn','Omani cat'); await tap(pg,'#bsTagAdd');
-await tap(pg,'#bsFolder [data-fold="Posts"]');
+await pg.fill('#bsName','BSR Board design'); await tap(pg,'#bsTags .fp-addtag'); await pg.fill('#bsTagIn','Omani cat'); await tap(pg,'#bsPlace .fp-tagadd');   // bsr-fixup: the shared picker
+await tap(pg,'#bsFolder [data-col="Posts"]');
 const tg=await pg.$$eval('#bsFolder [aria-pressed="true"]',x=>x.map(b=>b.textContent.trim())); ok('only one folder at a time',JSON.stringify(tg)==='["Posts"]',tg);
 await tap(pg,'#bsGo'); await pg.waitForFunction(()=>!document.querySelector('.bs-save'),null,{timeout:30000}).catch(()=>{}); await pg.waitForTimeout(800);
 const sv=await pg.evaluate(()=>window._saves);

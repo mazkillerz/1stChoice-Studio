@@ -8,6 +8,7 @@
    Run: node tests/cal-make.mjs (server on :8080, or BASE=...). */
 import { chromium } from 'playwright';
 import fs from 'fs';
+import { chooseTeam } from './_saveflow-helpers.mjs';
 import { seedDesigns } from './seed.js';
 const BASE=process.env.BASE||'http://127.0.0.1:8080/';
 const fake=fs.readFileSync(new URL('fakecloud.js',import.meta.url),'utf8');
@@ -58,7 +59,7 @@ for(const scheme of ['light','dark']){
     await pg.$eval('[data-seg="gfx"] .seg[data-v="dots"]',e=>e.click()); await pg.waitForFunction(()=>Studio.debug.draftId(),null,{timeout:8000}); await pg.waitForTimeout(1400);
     ok('its draft keeps the post',await pg.evaluate(()=>Object.keys(localStorage).filter(k=>/^studio:draft:[^:]+:restock:[^:]+$/.test(k)).some(k=>JSON.parse(localStorage.getItem(k)).post==='s1')));
     await pg.tap('#barSave'); await pg.waitForTimeout(700); await pg.waitForFunction(()=>document.getElementById('teamOn'),null,{polling:100}); await pg.waitForTimeout(1200);
-    await pg.tap('#saveWhere [data-where="team"]'); await pg.waitForSelector('#teamCols [data-newcol]',{timeout:15000}); await pg.waitForTimeout(300); if(await pg.isHidden('#teamNewRow')) await pg.tap('#teamCols [data-newcol]'); await pg.fill('#teamNewCol','Plan');
+    await chooseTeam(pg,'Plan');   // 3.50.0: folder picked, the word is a tag
     await pg.tap('#save');
     await pg.waitForFunction(()=>{ const x=JSON.parse(localStorage.getItem('fakecloud')).calendar.find(i=>i.id==='s1'); return x.design_ids.length>0; },null,{timeout:30000,polling:200}).catch(()=>{});
     const items=await cal(pg), s1=items.find(x=>x.id==='s1'), dbs=await pg.evaluate(()=>JSON.parse(localStorage.getItem('fakecloud')).designs);

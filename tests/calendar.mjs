@@ -121,9 +121,9 @@ async function phone(dark){
   ok(T+'search also matches collection names',(await pg.$$('.cal-full .cal-pcard')).length>=4);
   await pg.fill('#calQ',''); await pg.waitForTimeout(100);
   const chips=await pg.$$eval('.cp-chips .chip',e=>e.map(x=>x.textContent.trim()));
-  ok(T+'collection chips: All + every collection by name',chips[0]==='All'&&chips.includes('Restocks')&&chips.includes('Offers'),chips);
-  await pg.tap('.cp-chips [data-col="Restocks"]'); await pg.waitForTimeout(150);
-  const nC=await pg.$$eval('.cal-full .cal-pcard',e=>e.length); ok(T+'Restocks chip filters the grid',nC>=3&&nC<all,nC);
+  ok(T+'3.50.0 folder chips: All + the folders (old "Restocks" reads as Restock)',chips[0]==='All'&&chips.includes('Restock'),chips);
+  await pg.tap('.cp-chips [data-col="Restock"]'); await pg.waitForTimeout(150);
+  const nC=await pg.$$eval('.cal-full .cal-pcard',e=>e.length); ok(T+'Restock chip filters the grid',nC>=3&&nC<all,nC);
   await pg.tap('.cp-chips [data-col=""]'); await pg.waitForTimeout(100);
   await pg.evaluate(()=>document.querySelector('dialog.cal-full').scrollTo(0,0));
   await tap('.cal-full .cal-pcard >> nth=1'); await pg.waitForSelector('dialog.cal-full',{state:'detached'});
