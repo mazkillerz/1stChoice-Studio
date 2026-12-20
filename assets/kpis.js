@@ -1,10 +1,13 @@
 /* Studio Goals (brand-agnostic, behind the "plan" preview flag). Lazy-loaded the first time #goals opens.
    StudioKpis.init(ctx) -> {show(), refresh()}. ctx comes from assets/studio.js (see planCtx).
-   Data: C.kpiMonths / C.saveKpiMonth (targets + hand-entered engagement per month), counts come from the calendar (status 'posted') and the ideas board (giveaways). */
+   Data: C.kpiMonths / C.saveKpiMonth (targets + hand-entered engagement per month), counts come from the calendar (status 'posted') and the ideas board (giveaways).
+   3.52.0 (bsr-insta): when Instagram is connected (assets/instagram.js, edge function instagram-sync) posts/stories/reels are counted from
+   Instagram and the numbers fill in by themselves (src 'instagram'); a number typed by hand still wins until the next import. Not connected:
+   everything works with hand-typed numbers as before; the owner sees one "Connect Instagram" card. */
 (function(){
 'use strict';
 const KINDS=[['post','Posts','post'],['story','Stories','story'],['reel','Reels','reel'],['giveaway','Giveaways','giveaway']];
-const ENG=[['reach','Reach'],['likes','Likes'],['saves','Saves'],['followers','Followers']];
+const ENG=[['reach','Reach'],['likes','Likes'],['saves','Saves'],['comments','Comments'],['followers','Followers']];
 const CHART=[['post','Posts'],['story','Stories'],['reel','Reels'],['followers','Followers'],['reach','Reach']];
 const pad=n=>(n<10?'0':'')+n;
 const mkey=(y,m)=>{ const d=new Date(y,m,1); return d.getFullYear()+'-'+pad(d.getMonth()+1); };
@@ -22,13 +25,14 @@ function init(o){
   let lastSig='', boots=0, C=null, state='loading', note='', run=0, slowT=0, built=false;
   let month=nowKey(), chartKey='post';
   let cal=[], ideas=[], rows={};   // rows by month key
+  let ig=null, igm=null, igBusy=false;   // bsr-insta: Instagram status (null = not set up / not reachable) and month numbers from it
   /* instant plan (Session 7): the last good numbers live on this device and paint at once; fresh ones replace them only when they differ */
   const CKEY='studio:plan:kpi:'+o.brand; let stale=false, dataAt=0;
   const slimCal=list=>(list||[]).map(x=>({id:x.id,day:x.day,status:x.status,format:x.format||null}));
   const slimIdeas=list=>(Array.isArray(list)?list:[]).filter(i=>i.type==='giveaway'&&i.stage==='posted').map(i=>({type:i.type,stage:i.stage,calendar_id:i.calendar_id||null,updated_at:i.updated_at||null}));
   const rd=k=>{ try{ return o.store(k); }catch(_){ return null; } };
-  const sigOf=()=>JSON.stringify([month,slimCal(cal),slimIdeas(ideas),rows]);
-  { const c=rd(CKEY); if(c&&c.v===1&&c.rows&&typeof c.rows==='object'&&c.month===month){ rows=c.rows; cal=Array.isArray(c.cal)?c.cal:[]; ideas=Array.isArray(c.ideas)?c.ideas:[]; dataAt=+c.at||0; state='ok'; lastSig=sigOf(); } }
+  const sigOf=()=>JSON.stringify([month,slimCal(cal),slimIdeas(ideas),rows,ig,igm]);
+  { const c=rd(CKEY); if(c&&c.v===1&&c.rows&&typeof c.rows==='object'&&c.month===month){ rows=c.rows; cal=Array.isArray(c.cal)?c.cal:[]; ideas=Array.isArray(c.ideas)?c.ideas:[]; ig=c.ig||null; igm=c.igm||null; dataAt=+c.at||0; state='ok'; lastSig=sigOf(); } }
   const ago=t=>{ const m=Math.max(0,Math.round((Date.now()-t)/60000)); return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+(m<2880?' day ago':' days ago'); };
   window.addEventListener('online',()=>{ if(built&&stale) load(); });
   const Lm=(k,opt)=>mdate(k).toLocaleDateString('en',opt);
@@ -37,6 +41,18 @@ function init(o){
   const noteBox=(icn,title,text,btn)=>`<div class="sv-note cal-note"><span class="sn-ic" aria-hidden="true">${icn}</span><div class="sn-txt"><b>${title}</b><p>${text}</p></div>${btn||''}</div>`;
   const author=()=>{ try{ return (o.who&&o.who.author&&o.who.author())||null; }catch(_){ return null; } };
   const wr=(k,v)=>{ try{ o.store(k,v); }catch(_){} };
+  const isOwner=()=>{ try{ const W=window.StudioWho; const g=W&&W.get?W.get():rd('studio:who'); return !!(g&&g.owner); }catch(_){ return false; } };
+  const igOn=()=>!!(ig&&ig.connected);
+  const igLib=()=>window.StudioInstagram?Promise.resolve(window.StudioInstagram):(window.Studio&&Studio.lazy?Studio.lazy('instagram'):Promise.reject(new Error('no lazy')));
+  /* bsr-insta: Instagram status + the 6 months' numbers. Never blocks the page: Goals draws first, this redraws if anything changed. */
+  async function igLoad(my,from){
+    let I; try{ I=await igLib(); }catch(_){ return; }
+    const st=await I.status(C,o.brand).catch(()=>null); if(my!==run) return;
+    const mm=st&&st.connected?await I.months(C,o.brand,from,month).catch(()=>null):null; if(my!==run) return;
+    const before=JSON.stringify([ig,igm]); ig=st; igm=mm;
+    if(month===nowKey()){ const c=rd(CKEY); if(c&&c.v===1&&c.month===month) wr(CKEY,{...c,ig,igm}); }
+    if(JSON.stringify([ig,igm])!==before){ lastSig=sigOf(); if(state==='ok') draw(); }
+  }
 
   /* ---------- load ---------- */
   async function load(){
@@ -54,7 +70,8 @@ function init(o){
         (C.ideas?Promise.resolve().then(()=>C.ideas(o.brand)).catch(()=>[]):Promise.resolve([]))]);
       if(my!==run) return;
       cal=list||[]; ideas=idl||[]; rows={}; (km||[]).forEach(r=>{ rows[r.month]=r; });
-      const sig=sigOf(), same=state==='ok'&&sig===lastSig; lastSig=sig; stale=false; dataAt=Date.now(); if(month===nowKey()) wr(CKEY,{v:1,at:dataAt,month,rows,cal:slimCal(cal),ideas:slimIdeas(ideas)});   /* 2.5.0: no redraw when nothing changed (no flicker) */
+      const sig=sigOf(), same=state==='ok'&&sig===lastSig; lastSig=sig; stale=false; dataAt=Date.now(); if(month===nowKey()) wr(CKEY,{v:1,at:dataAt,month,rows,cal:slimCal(cal),ideas:slimIdeas(ideas),ig,igm});
+      igLoad(my,from);   /* 2.5.0: no redraw when nothing changed (no flicker) */
       state='ok'; if(!same||root.querySelector('.cal-stale')) draw();
     }catch(err){ if(my!==run) return;
       if(err&&err.name==='ReferenceError'&&boots++<5){ setTimeout(()=>{ if(my===run) load(); },400); return; }   /* opened by #goals before studio.js finished starting */
@@ -66,9 +83,13 @@ function init(o){
   }
 
   /* ---------- numbers ---------- */
+  /* the first month Instagram has anything for: before it, counts stay with the calendar */
+  const igFirst=()=>{ if(!igm) return null; const ks=Object.keys(igm).filter(k=>{ const m=igm[k]; return m&&(m.post||m.story||m.reel||m.followers!=null); }).sort(); return ks[0]||null; };
+  const igMonth=k=>{ if(!igOn()||!igm||!igm[k]) return null; const f=igFirst(); return f&&k>=f?igm[k]:null; };
   function counts(k){
-    const c={post:0,story:0,reel:0,giveaway:0};
-    cal.forEach(x=>{ if(x.status!=='posted'||String(x.day||'').slice(0,7)!==k) return; const f=x.format==='story'||x.format==='reel'?x.format:'post'; c[f]++; });
+    const c={post:0,story:0,reel:0,giveaway:0}, im=igMonth(k);
+    if(im){ c.post=+im.post||0; c.story=+im.story||0; c.reel=+im.reel||0; }
+    else cal.forEach(x=>{ if(x.status!=='posted'||String(x.day||'').slice(0,7)!==k) return; const f=x.format==='story'||x.format==='reel'?x.format:'post'; c[f]++; });
     (Array.isArray(ideas)?ideas:[]).forEach(i=>{ if(i.type!=='giveaway'||i.stage!=='posted') return;
       let day=null; if(i.calendar_id){ const ci=cal.find(x=>x.id===i.calendar_id); day=ci?ci.day:null; }
       if(!day) day=String(i.updated_at||'').slice(0,10);
@@ -76,7 +97,8 @@ function init(o){
     return c;
   }
   const target=(k,key)=>{ const r=rows[k]; const v=r&&r.targets&&+r.targets[key]; return v>0?v:0; };
-  const eng=(k,key)=>{ const r=rows[k], e=r&&r.engagement&&r.engagement[key]; return e&&e.v!=null&&e.v!==''&&isFinite(+e.v)?{...e,v:+e.v}:null; };
+  const eng=(k,key)=>{ const r=rows[k], e=r&&r.engagement&&r.engagement[key]; if(e&&e.v!=null&&e.v!==''&&isFinite(+e.v)) return {...e,v:+e.v};
+    const im=igMonth(k); return im&&im[key]!=null&&isFinite(+im[key])?{v:+im[key],src:'instagram',at:ig.last_full_sync_at||ig.last_sync_at||null}:null; };   /* bsr-insta: what the function has not written into the month yet */
   const metric=(k,key)=>{ if(['post','story','reel','giveaway'].includes(key)) return counts(k)[key]; const e=eng(k,key); return e?e.v:null; };
 
   /* ---------- drawing ---------- */
@@ -98,8 +120,29 @@ function init(o){
       if(e&&p&&p.v>0){ const pc=Math.round((e.v-p.v)/p.v*1000)/10, up=pc>0, flat=pc===0, txt=(up?'+':pc<0?'−':'')+Math.abs(pc).toLocaleString('en',{maximumFractionDigits:1})+'%';
         ch=`<span class="kp-ch ${flat?'flat':up?'up':'down'}"><span aria-hidden="true">${flat?'●':up?'▲':'▼'}</span> <bdi>${txt}</bdi> <span class="kp-sr">${flat?'no change':up?'up':'down'}</span> vs ${esc(shortM(prev))}</span>`; }
       else if(e) ch=`<span class="kp-ch muted">No ${esc(shortM(prev))} number to compare</span>`;
-      return `<div class="kp-eng"><span class="kp-lbl">${l}</span><b class="kp-val">${e?`<bdi>${fmtN(e.v)}</bdi>`:'–'}</b>${ch}<small class="kp-src">${e?(e.src==='instagram'?'From Instagram':'Entered by hand'):''}</small></div>`; }).join('');
-    return `<section class="kp-sec" aria-labelledby="kpEH"><div class="kp-sh"><h2 id="kpEH">Your numbers</h2><button type="button" class="link" data-kp-nums>${any?'Update numbers':'Add numbers'}</button></div>${any?`<div class="kp-engrid">${cells}</div>`:`<p class="kp-none">No numbers for ${esc(Lm(month,{month:'long'}))} yet. Add reach, likes, saves and followers to see how they change.</p>`}</section>`;   /* 3.5.0: one line instead of four empty tiles */
+      const src=!e?'':e.src==='instagram'?(igOn()?'':'From Instagram'):'Entered by hand';   /* connected: one "From Instagram" line for all, only hand-typed ones say so */
+      return `<div class="kp-eng" data-kp-eng="${k}"><span class="kp-lbl">${l}</span><b class="kp-val">${e?`<bdi>${fmtN(e.v)}</bdi>`:'–'}</b>${ch}${spark(k,l)}<small class="kp-src">${src}</small></div>`; }).join('');
+    return `<section class="kp-sec" aria-labelledby="kpEH"><div class="kp-sh"><h2 id="kpEH">Your numbers</h2><button type="button" class="link" data-kp-nums>${any?(igOn()?'Type a number':'Update numbers'):'Add numbers'}</button></div>${igOn()?'':igLine()}${any?`<div class="kp-engrid">${cells}</div>`:`<p class="kp-none">No numbers for ${esc(Lm(month,{month:'long'}))} yet. ${igOn()?'They fill in from Instagram after the next update.':'Add reach, likes, saves, comments and followers to see how they change.'}</p>`}</section>`;   /* 3.5.0: one line instead of four empty tiles */
+  }
+  /* bsr-insta: a tiny 6-month trend in each number tile (one series, one hue; this month darker; a title per bar, a full label for screen readers) */
+  function spark(key,label){
+    const keys=Array.from({length:6},(_,i)=>shift(month,i-5)), vals=keys.map(k=>{ const e=eng(k,key); return e?e.v:null; });
+    if(vals.filter(v=>v!=null).length<2) return '';
+    const max=Math.max(1,...vals.map(v=>v||0)), W=84, H=24, bw=11, gap=(W-6*bw)/5;
+    const bars=keys.map((k,i)=>{ const v=vals[i], x=Math.round(i*(bw+gap)), h=v?Math.max(2,Math.round(v/max*H)):0;
+      return `<rect class="${i===5?'cur':''}${v?'':' none'}" x="${x}" y="${v?H-h:H-2}" width="${bw}" height="${v?h:2}" rx="${v?2:1}"><title>${esc(Lm(k,{month:'long'}))}: ${v==null?'no number':fmtN(v)}</title></rect>`; }).join('');
+    return `<svg class="kp-spark" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(label)}, last 6 months: ${keys.map((k,i)=>shortM(k)+' '+(vals[i]==null?'none':fmtN(vals[i]))).join(', ')}">${bars}</svg>`;
+  }
+  /* bsr-insta: one quiet line when Instagram is connected; a Connect card for the owner when it is not */
+  function igLine(){
+    if(igOn()){
+      const at=ig.last_sync_at?Date.parse(ig.last_sync_at):0, owner=isOwner(), days=ig.token_days;
+      const warn=owner&&ig.last_error?`<span class="kp-igwarn">${esc(ig.last_error)}</span>`:owner&&days!=null&&days<=10?`<span class="kp-igwarn">The Instagram connection ends in <bdi>${Math.max(0,days)}</bdi> day${days===1?'':'s'}. Connect again to keep the numbers coming.</span>`:'';
+      return `<div class="kp-ig on"><span class="kp-igic" aria-hidden="true">${ic('igframe')||ic('check')}</span><p><b>From Instagram</b>${at?` · updated <bdi>${ago(at)}</bdi>`:''}${warn}</p>
+        ${warn&&owner?'<button type="button" class="btn slim ghost" data-kp-igconnect>Connect again</button>':`<button type="button" class="btn slim ghost" data-kp-igsync${igBusy?' disabled':''}>${igBusy?'Updating…':'Sync now'}</button>`}</div>`;
+    }
+    if(!isOwner()) return '';
+    return `<div class="kp-ig"><span class="kp-igic" aria-hidden="true">${ic('igframe')||ic('sparkle')}</span><p><b>Get these from Instagram</b><span>Reach, likes, saves, comments and followers fill in by themselves every day.</span></p><button type="button" class="btn slim" data-kp-igconnect>Connect</button></div>`;
   }
   function chartSvg(){
     const keys=Array.from({length:6},(_,i)=>shift(month,i-5)), vals=keys.map(k=>metric(k,chartKey));
@@ -111,7 +154,7 @@ function init(o){
   }
   function body(){
     const prev=shift(month,-1), c=counts(month), p=counts(prev), has=!!rows[month]&&KINDS.some(([k])=>target(month,k));
-    return `${has?'':`<div class="kp-empty"><div><b>Set this month’s goals</b><p>Pick how many posts, stories and reels you want in ${esc(Lm(month,{month:'long'}))}. Your posted items count by themselves.</p></div><button type="button" class="btn slim" data-kp-edit>Set goals</button></div>`}
+    return `${igOn()?igLine():''}${has?'':`<div class="kp-empty"><div><b>Set this month’s goals</b><p>Pick how many posts, stories and reels you want in ${esc(Lm(month,{month:'long'}))}. Your posted items count by themselves.</p></div><button type="button" class="btn slim" data-kp-edit>Set goals</button></div>`}
       <section class="kp-sec" aria-label="This month's goals"><div class="kp-grid">${KINDS.map(([k,l])=>card(k,l,c[k],p[k],prev)).join('')}</div></section>
       ${engHtml()}
       <section class="kp-sec" aria-labelledby="kpCH"><div class="kp-sh"><h2 id="kpCH">Last 6 months</h2></div>
@@ -179,7 +222,7 @@ function init(o){
   function editNumbers(){
     const prev=shift(month,-1);
     const d=o.dialog(`<form class="dlg-body cal-sheet kp-sheet" action="#" novalidate>${sheetHead('kpNH','Your numbers for '+esc(Lm(month,{month:'long'})))}
-      <p class="small kp-hint">Type the numbers from Instagram. They are saved as entered by hand.</p>
+      <p class="small kp-hint">${igOn()?'Instagram fills these in by itself. A number you type is kept until the next Instagram update.':'Type the numbers from Instagram. They are saved as entered by hand.'}</p>
       ${ENG.map(([k,l])=>{ const e=eng(month,k), p=eng(prev,k); return `<div class="kp-step field"><label for="kpN-${k}">${l}</label><input id="kpN-${k}" class="kp-num" type="text" inputmode="numeric" pattern="[0-9,]*" autocomplete="off" value="${e?e.v:''}" placeholder="0"><small class="kp-src">${p?`${esc(shortM(prev))}: <bdi>${fmtN(p.v)}</bdi>`:'&nbsp;'}</small></div>`; }).join('')}
       <div class="status" id="kpSt" role="status"></div>
       <div class="cal-foot"><button type="submit" class="btn" id="kpSave">Save</button></div></form>`,'cal-dlg kp-dlg');
@@ -194,6 +237,32 @@ function init(o){
     setTimeout(()=>{ const f=$('#kpN-reach'); f&&f.focus&&f.focus({preventScroll:true}); },60);
   }
 
+  /* bsr-insta: Connect Instagram (owner). Paste the token from the setup steps; the server keeps it, this page never stores it. */
+  function igConnect(){
+    const d=o.dialog(`<form class="dlg-body cal-sheet kp-sheet kp-igsheet" action="#" novalidate>${sheetHead('kpIH','Connect Instagram')}
+      <p class="small kp-hint">Once connected, Studio reads your Instagram numbers every day: posts, stories, reels, reach, likes, saves, comments and followers.</p>
+      <ol class="kp-igsteps"><li>Make a token in Meta’s Graph API Explorer (the steps are in SETUP_INSTAGRAM.md in the Studio folder).</li><li>Copy it and paste it here.</li></ol>
+      <label class="kp-iglbl" for="kpTok">Token</label>
+      <textarea id="kpTok" class="kp-tok" rows="3" dir="auto" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste the token here"></textarea>
+      <div class="status" id="kpSt" role="status" aria-live="polite"></div>
+      <div class="cal-foot"><button type="submit" class="btn" id="kpSave">Connect</button></div></form>`,'cal-dlg kp-dlg');
+    d.setAttribute('aria-labelledby','kpIH'); const $=x=>d.querySelector(x), st=t=>{ $('#kpSt').textContent=t; };
+    d.querySelector('[data-kp-x]').onclick=()=>d.close();
+    d.querySelector('form').addEventListener('submit',async e=>{ e.preventDefault(); const tok=$('#kpTok').value.trim(), sv=$('#kpSave');
+      if(!tok){ st('Paste the token first.'); $('#kpTok').focus(); return; }
+      sv.disabled=true; sv.textContent='Connecting…'; st('Connecting… Studio reads your last 3 months, this can take a minute.');
+      let r; try{ const I=await igLib(); r=await I.connect(C,o.brand,tok); }catch(_){ r={ok:false,message:'Could not reach Studio’s server. Check your internet and try again.'}; }
+      if(!d.isConnected&&!d.open) return;
+      if(!r.ok){ sv.disabled=false; sv.textContent='Connect'; st(r.message); return; }
+      $('#kpTok').value=''; ig=r.status; o.haptic&&o.haptic('success'); o.toast('Instagram connected'+(ig&&ig.username?' (@'+ig.username+')':'')); d.close(); load(); });
+    setTimeout(()=>{ const f=$('#kpTok'); f&&f.focus&&f.focus({preventScroll:true}); },60);
+  }
+  async function igSync(){
+    if(igBusy) return; igBusy=true; draw();
+    let r; try{ const I=await igLib(); r=await I.syncNow(C,o.brand); }catch(_){ r={ok:false,message:'Could not reach Studio’s server. Check your internet and try again.'}; }
+    igBusy=false; if(r.ok){ if(r.status) ig=r.status; o.toast('Instagram numbers updated'); load(); } else { o.toast(r.message); draw(); }
+  }
+
   /* ---------- events ---------- */
   root.addEventListener('click',e=>{ const t=e.target; let b;
     if(t.closest('[data-kp-back]')){ o.onBack(); return; }
@@ -203,6 +272,8 @@ function init(o){
     if((b=t.closest('[data-kp-nav]'))){ const n=+b.dataset.kpNav; month=n===0?nowKey():shift(month,n); o.haptic&&o.haptic('tick'); load(); return; }
     if(t.closest('[data-kp-edit]')||t.closest('[data-kp-card]')){ o.haptic&&o.haptic('tick'); editGoals(); return; }
     if(t.closest('[data-kp-nums]')){ o.haptic&&o.haptic('tick'); editNumbers(); return; }
+    if(t.closest('[data-kp-igconnect]')){ o.haptic&&o.haptic('tick'); igConnect(); return; }
+    if(t.closest('[data-kp-igsync]')){ o.haptic&&o.haptic('tick'); igSync(); return; }
     if((b=t.closest('[data-kp-chart]'))){ chartKey=b.dataset.kpChart; wr('studio:goalsChart',chartKey); draw(); const nb=root.querySelector('[data-kp-chart="'+chartKey+'"]'); nb&&nb.focus(); } });
 
   return {

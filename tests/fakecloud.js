@@ -133,3 +133,44 @@ C.kpiMonths=async(brand,from,to)=>off()?[]:t(db(),'kpi_months').filter(x=>x.bran
 C.saveKpiMonth=async o=>{ if(off()) throw new Error('Save goals: the table is not there yet'); const d=db(), L=t(d,'kpi_months'), i=L.findIndex(x=>x.brand===o.brand&&x.month===o.month); const row={targets:{},engagement:{},note:'',...(i>=0?L[i]:{id:uid()}),...o,updated_at:now()}; if(i>=0) L[i]=row; else L.push(row); put(d); return row; };
 C.setFormat=async(id,format)=>{ const d=db(); if(d.designs[id]){ d.designs[id].format=format; put(d); } };
 })();
+/* bsr-insta (3.52.0): Instagram for Goals. C.client() gets functions.invoke('instagram-sync') and from() for ig_media / ig_daily.
+   localStorage fakecloud-noig=1: the function and tables are not there yet (before the owner's Meta setup).
+   Seed db.ig_account [{brand,ig_user_id,username,last_sync_at,...}], db.ig_media, db.ig_daily to look connected.
+   Connect with the token 'badtoken-xxxxxxxxxxxxxxxx' fails with a plain message; any other token of 20+ characters connects. */
+(function(){
+const C=window.StudioCloud, K='fakecloud';
+const db=()=>JSON.parse(localStorage.getItem(K)||'{"designs":{},"files":{},"cols":{}}'), put=d=>localStorage.setItem(K,JSON.stringify(d));
+const off=()=>localStorage.getItem('fakecloud-noig')==='1', t=(d,n)=>(d[n]=d[n]||[]), now=()=>new Date().toISOString();
+function query(name){
+  const f=[]; let ord=null, rng=null, one=false;
+  const q={select(){ return q; }, eq(k,v){ f.push(r=>r[k]===v); return q; }, gte(k,v){ f.push(r=>String(r[k])>=String(v)); return q; }, lt(k,v){ f.push(r=>String(r[k])<String(v)); return q; },
+    lte(k,v){ f.push(r=>String(r[k])<=String(v)); return q; }, in(k,vs){ f.push(r=>(vs||[]).includes(r[k])); return q; },
+    order(k,o){ ord=[k,!(o&&o.ascending===false)]; return q; }, range(a,b){ rng=[a,b]; return q; }, maybeSingle(){ one=true; return q; },
+    then(res,rej){ return Promise.resolve().then(()=>{
+      if(off()) return {data:null,error:{message:'relation "public.'+name+'" does not exist',code:'42P01'}};
+      let rows=t(db(),name).filter(r=>f.every(fn=>fn(r)));
+      if(ord) rows.sort((a,b)=>(String(a[ord[0]])<String(b[ord[0]])?-1:String(a[ord[0]])>String(b[ord[0]])?1:0)*(ord[1]?1:-1));
+      if(rng) rows=rows.slice(rng[0],rng[1]+1);
+      return {data:one?(rows[0]||null):rows,error:null}; }).then(res,rej); } };
+  return q;
+}
+function status(brand){ const a=t(db(),'ig_account').find(x=>x.brand===brand);
+  return {ok:true,ready:true,connected:!!(a&&a.ig_user_id),username:a&&a.username||null,last_sync_at:a&&a.last_sync_at||null,last_full_sync_at:a&&a.last_full_sync_at||null,
+    token_days:a&&a.token_days!=null?a.token_days:52,last_error:a&&a.last_error||null}; }
+async function invoke(name,o){
+  const b=(o&&o.body)||{}; if(localStorage.getItem('fakecloud-igcalls')!==null) localStorage.setItem('fakecloud-igcalls',localStorage.getItem('fakecloud-igcalls')+','+b.action);
+  if(off()||name!=='instagram-sync') return {data:null,error:{name:'FunctionsHttpError',message:'Edge Function returned a non-2xx status code',context:{status:404}}};
+  await new Promise(r=>setTimeout(r,+(localStorage.getItem('fakecloud-igdelay')||60)));
+  const d=db(), L=t(d,'ig_account');
+  if(b.action==='status') return {data:status(b.brand),error:null};
+  if(b.action==='connect'){ if(/^badtoken/.test(String(b.token||''))) return {data:{ok:false,kind:'token',message:'This token did not work (it may have ended). Make a new one in Graph API Explorer and paste it again.'},error:null};
+    const i=L.findIndex(x=>x.brand===b.brand), row={brand:b.brand,ig_user_id:'1784',page_id:'1001',username:'brandaccount',connected_at:now(),last_sync_at:now(),last_full_sync_at:now(),last_error:null};
+    if(i>=0) L[i]={...L[i],...row}; else L.push(row); put(d); return {data:{...status(b.brand),first:{ok:true,media:0,months:[]}},error:null}; }
+  if(b.action==='sync'){ const a=L.find(x=>x.brand===b.brand); if(!a||!a.ig_user_id) return {data:{ok:false,kind:'notconnected',message:'Instagram is not connected yet. The owner connects it in Goals.'},error:null};
+    if(localStorage.getItem('fakecloud-igsyncfail')==='1') return {data:{ok:false,kind:'rate',message:'Instagram is busy right now. Studio tries again later by itself.'},error:null};
+    a.last_sync_at=now(); a.last_full_sync_at=now(); put(d); return {data:{ok:true,media:0,months:[],status:status(b.brand)},error:null}; }
+  return {data:{ok:false,message:'Unknown action.'},error:null};
+}
+const base=C.client;
+C.client=async()=>{ const c=await base(); return Object.assign(c||{},{functions:{invoke},from:query}); };
+})();
