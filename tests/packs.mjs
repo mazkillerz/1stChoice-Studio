@@ -136,7 +136,7 @@ for(const dark of [false,true]) await blk('phone banner '+(dark?'dark':'light'),
   ok(tag+': targets at least 44px',m.go[1]>=44&&m.x[0]>=44&&m.x[1]>=44,m);
   ok(tag+': no sideways scroll, fits the screen',!m.over&&m.box<=390,m);
   ok(tag+': themed (dark differs from light)',dark?m.bg!==m.fg&&/^rgb\((\d+), (\d+), (\d+)\)/.test(m.bg)&&+/\((\d+)/.exec(m.bg)[1]<80:+/\((\d+)/.exec(m.bg)[1]>200,m.bg);
-  await banner(pg).locator('.pb-go').tap(); await pg.waitForSelector('.tp-chip[data-id="nationalday"][aria-pressed="true"]',{timeout:15000}); ok(tag+': Open templates tap works',true);
+  await banner(pg).locator('.pb-go').tap(); await pg.waitForSelector('.tp-tags [data-t="National Day"][aria-pressed="true"]',{timeout:15000}); ok(tag+': Open templates tap works',true);
   await ctx.close(); });
 
 ok('no page errors',errs.length===0,errs.slice(0,3));
