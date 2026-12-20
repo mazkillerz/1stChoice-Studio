@@ -53,8 +53,8 @@ const seeded=await pg.evaluate(async()=>{ const C=await Studio.lab.cloud(), bran
 ok('seeded a Create design, a Restock design and a team asset',!!seeded.create&&!!restockId&&!!seeded.asset,{seeded,restockId});
 
 /* ---------- 3. phone: the dock and the top bar ---------- */
-const sizes=await pg.evaluate(()=>['#dock [data-dk="studio"]','#teamB','#exportB'].map(s=>{ const e=document.querySelector(s); const r=e&&e.getBoundingClientRect(); return r?[Math.round(r.width),Math.round(r.height),r.right<=innerWidth+.5]:null; }));
-ok('phone: Add from Studio, Save and Export are >= 44px and on screen',sizes.every(x=>x&&x[0]>=44&&x[1]>=44&&x[2]),sizes);
+const sizes=await pg.evaluate(()=>['#dock [data-dk="studio"]','#teamB'].map(s=>{ const e=document.querySelector(s); const r=e&&e.getBoundingClientRect(); return r?[Math.round(r.width),Math.round(r.height),r.right<=innerWidth+.5]:null; }));
+ok('phone: Add from Studio and Save are >= 44px and on screen',sizes.every(x=>x&&x[0]>=44&&x[1]>=44&&x[2]),sizes);
 ok('phone: no sideways scrolling',await pg.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
 
 /* ---------- 4. Add from Studio: a Create design is real layers ---------- */

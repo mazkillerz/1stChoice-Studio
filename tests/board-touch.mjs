@@ -77,7 +77,7 @@ for(const [W,dark] of [[390,false],[360,true]]){
   await pg.evaluate(()=>BD.setTool('select')); await T(100);
   const dw=await pg.evaluate(()=>{ const d=document.getElementById('dock'); return {sw:d.scrollWidth,cw:d.clientWidth,right:d.getBoundingClientRect().right}; });
   ok(`${tag}: the dock fits without scrolling`,dw.sw<=dw.cw&&dw.right<=W,dw);
-  await pg.click('#dock [data-dk="brand"]'); await T(300); await scan('brand pop'); await closeAll(pg);
+  await pg.click('#dock [data-dk="studio"]'); await T(600); await scan('Add from Studio'); await closeAll(pg);   /* bsr-board: the Brand kit button became Add from Studio */
   await pg.evaluate(()=>BD.select([window._shape])); await T(250);
   await pg.click('#qbar [data-q="menu"]'); await T(250); await scan('context menu'); await closeAll(pg);
   await pg.evaluate(()=>BD.UI.openPalette?BD.UI.openPalette():document.getElementById('findB').click()); await T(250);
@@ -147,7 +147,7 @@ for(const [W,dark] of [[390,false],[360,true]]){
 
 /* Export on a story frame: one 2× choice, not "2× (sharp)" and "2×" side by side; a print frame keeps Print size + 1× 2× 3× */
 { const {pg,ctx}=await page({vp:{width:390,height:844},touch:true});
-  await pg.click('#exportB'); await pg.waitForSelector('dialog[open] [data-seg="scale"]');
+  await pg.evaluate(()=>BD.UI.exportDialog()); await pg.waitForSelector('dialog[open] [data-seg="scale"]');   /* bsr-board: on a narrow phone Export is in the board menu */
   const sizes=await pg.$$eval('dialog[open] [data-seg="scale"]',bs=>bs.map(b=>b.textContent.trim()));
   ok('Export: Size offers each scale once (2× (sharp), 1×, 3×)',JSON.stringify(sizes)==='["2× (sharp)","1×","3×"]',sizes);
   ok('Export: 2× (sharp) is chosen and makes 2160 × 3840',await pg.evaluate(()=>document.querySelector('dialog[open] [data-seg="scale"][data-v="auto"]').getAttribute('aria-pressed')==='true'&&/2160 × 3840/.test(document.getElementById('exInfo').textContent)));
@@ -155,7 +155,7 @@ for(const [W,dark] of [[390,false],[360,true]]){
   ok('Export dialog fits the phone screen',box.t>=0&&box.b<=844&&box.l>=0&&box.r<=390,box);
   await pg.evaluate(()=>document.querySelector('dialog[open]').close());
   await pg.evaluate(()=>BD.UI.addPrintFrame(100,150,'Label')); await pg.waitForTimeout(300);
-  await pg.click('#exportB'); await pg.waitForSelector('dialog[open] [data-seg="scale"]');
+  await pg.evaluate(()=>BD.UI.exportDialog()); await pg.waitForSelector('dialog[open] [data-seg="scale"]');   /* bsr-board: on a narrow phone Export is in the board menu */
   const ps=await pg.$$eval('dialog[open] [data-seg="scale"]',bs=>bs.map(b=>b.textContent.trim()));
   ok('Export of a print frame: Print size, 1×, 2×, 3×',JSON.stringify(ps)==='["Print size","1×","2×","3×"]',ps);
   await ctx.close(); }

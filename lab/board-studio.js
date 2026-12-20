@@ -42,8 +42,10 @@ async function importDoc(doc,blobs,what){ doc=JSON.parse(JSON.stringify(doc||{no
   const blank=blankFrame(), at=blank?{x:blank.x(),y:blank.y()}:spot();
   const nodes=(doc.nodes||[]).map(o=>BD.rebuild(o,true)); nodes.forEach(n=>BD.main.add(n));
   nodes.filter(U.isFrame).forEach(f=>{ f.visible(true); const bg=U.frameBg(f); if(bg) bg.moveToBottom(); });
-  settle(nodes,at,blank); return done(nodes,what); }
+  settle(nodes,at,blank); named(blank,what); return done(nodes,what); }
 ST.importDoc=importDoc;
+/* a new, empty board takes the name of the first design put in it */
+function named(blank,what){ if(!blank||(S.name&&S.name!=='Untitled board')) return; S.name=String(what||'').replace(/^“|”$/g,'').slice(0,60)||S.name; const n=document.getElementById('bName'); if(n) n.value=S.name; document.title=S.name+' · Board'; BD.scheduleSave(); }
 
 /* ---------- a hidden page of Studio (a tool, or Create for brand templates) ---------- */
 function hidden(url,ready){ return new Promise((res,rej)=>{ const f=document.createElement('iframe'); f.setAttribute('aria-hidden','true'); f.tabIndex=-1; f.title='';
@@ -91,7 +93,7 @@ async function importTool(d){ const url=L.toolPage(d.tool)+'?design='+encodeURIC
     const blank=blankFrame(), at=blank?{x:blank.x(),y:blank.y()}:spot(), made=[];
     for(let pg=0;pg<(R.pages||1);pg++){ busy('Taking apart “'+d.name+'”'+(R.pages>1?' · '+(pg+1)+' of '+R.pages:'')+'…'); const P=await R.pieces(pg,2); if(P) made.push(await toolFrame(P,d.name||'Design',pg)); }
     let gx=0; made.forEach(m=>{ m.x(gx); m.y(0); gx+=U.fsize(m).w+120; });
-    settle(made,at,blank); return done(made,'“'+(d.name||'Design')+'”'); }
+    settle(made,at,blank); named(blank,d.name); return done(made,'“'+(d.name||'Design')+'”'); }
   finally{ f.remove(); } }
 
 /* ---------- the entry points ---------- */
@@ -133,7 +135,8 @@ ST.open=function(tab){ const series=!!(window.StudioSeries&&StudioSeries.boardIt
     <div class="bs-chips chips" id="bsChips" hidden></div>
     <div class="bs-list" id="bsList" role="tabpanel"></div>
     <p class="small muted bs-note">Everything you add stays editable: words stay words, photos stay photos.</p></div>`,'wide bs-dlg');
-  const $=s=>d.querySelector(s); let cur=null, q='', folder='', more=false, rows=null, teamT=null, urls={};
+  d.tabIndex=-1; d.focus();   // not the first button (a ring on Done) and not the search box (the phone keyboard)
+  const $=s=>d.querySelector(s); let cur=null, q='', folder='', more=false, rows=null, urls={};
   $('#bsClose').onclick=()=>d.close();
   const pick=async fn=>{ d.close(); await sleep(60); await fn(); };
   async function team(){ if(rows) return rows; const C=await L.cloud(); if(!(await C.session())||!(await (C.isMember||C.checkMember)())) return rows=null;
@@ -239,6 +242,7 @@ ST.openSave=async function(){ if(saving) return; await loadLink(); const link=ST
     <div class="dlg-actions"><button type="button" class="mini" id="bsNo">Cancel</button><button type="submit" class="btn" id="bsGo">${link?'Update':'Save'}</button></div>
     ${link?'<button type="button" class="link" id="bsCopy">Save as a new design instead</button>':''}
     <button type="button" class="link" id="bsPng">Save the picture to this ${esc(L.devWord?L.devWord():'phone')} (full quality PNG)</button></form>`,'bs-dlg');
+  d.tabIndex=-1; d.focus();
   const $=s=>d.querySelector(s); $('#bsName').value=nm;
   const paintTags=()=>{ $('#bsTags').innerHTML=tags.length?tags.map((t,i)=>`<button type="button" class="chip" data-tagx="${i}" aria-pressed="true" aria-label="${esc('Remove tag '+t)}" dir="auto">${esc(t)} <i aria-hidden="true">✕</i></button>`).join(''):'<span class="small muted">No tags</span>';
     const sugg=[month,...recentTags()].filter((t,i,a)=>t&&a.findIndex(x=>norm(x)===norm(t))===i&&!tags.some(x=>norm(x)===norm(t))).slice(0,6);
