@@ -77,3 +77,4 @@ Briefs: `studio-notes/pending/bsr-briefs/`.
 - 20 Dec ~08:40 UTC: Board merged (out of the lab, Add from Studio, Save with folder+tags). Saved + Settings still building.
 - 20 Dec ~09:30 UTC: settings + saved merged; folders migration applied (checks clean). Wave 2 started: tpl, series, fixup.
 - 20 Dec ~09:10 UTC: tpl merged. Search started early (series still building).
+- 20 Dec ~10:30 UTC: series, fixup, search stopped at the usage limit again (3 Opus builders ≈ 1.5 h). 10:56 resumed series + fixup only; search waits.
