@@ -1,4 +1,4 @@
-/* Studio 1.16.0: template favourites + recently used (hub Templates page and Create's picker). Phone 390x844 touch, light + dark (hub), 360px. */
+/* Studio 1.16.0 (bsr-tpl 3.55.0: favourites join the one Recent row): template favourites + recently used (hub Templates page and Create's picker). Phone 390x844 touch, light + dark (hub), 360px. */
 import { chromium } from 'playwright';
 import fs from 'fs';
 const BASE=process.env.BASE||'http://127.0.0.1:8080/';
@@ -18,9 +18,9 @@ async function mk(tag,{scheme='light',w=390,h=844,seed={}}={}){
 const hub=async pg=>{ await pg.goto(BASE+'index.html#templates'); await pg.waitForSelector('.tp-li',{timeout:20000}); await pg.waitForTimeout(700); };
 const store=(pg,k)=>pg.evaluate(k=>{ try{ return JSON.parse(localStorage.getItem(k)); }catch(_){ return 'bad'; } },k);
 const chip=async(pg,id)=>{ await pg.tap(`.tp-chip[data-id="${id}"]`); await pg.waitForTimeout(700); };
-const favTitles=pg=>pg.$$eval('[data-cat="fav"] .tp-card',cs=>cs.map(c=>c.getAttribute('href')));
+const favTitles=pg=>pg.$$eval('[data-cat="recent"] .tp-card',cs=>cs.map(c=>c.getAttribute('href')));
 //const starOut=(pg,id)=>pg.locator(`.tp-li:not([data-cat="fav"] *) .tp-star[data-fav="${id}"], .tp-body > :not([data-cat="fav"]) .tp-star[data-fav="${id}"]`).first();
-const tops=(pg,id)=>pg.evaluate(id=>{ const l=[...document.querySelectorAll('.tp-star')].filter(s=>s.dataset.fav===id&&!s.closest('[data-cat="fav"]')); return l[0]?l[0].getBoundingClientRect().top:null; },id);
+const tops=(pg,id)=>pg.evaluate(id=>{ const l=[...document.querySelectorAll('.tp-star')].filter(s=>s.dataset.fav===id&&!s.closest('[data-cat="recent"]')); return l[0]?l[0].getBoundingClientRect().top:null; },id);
 
 for(const scheme of ['light','dark']){
   const N=scheme+': ';
@@ -33,21 +33,21 @@ for(const scheme of ['light','dark']){
     ok(N+'star box >= 44x44',g.every(x=>x.w>=44&&x.h>=44),g.find(x=>x.w<44||x.h<44));
     ok(N+'star at the end side, level with the title',g.every(x=>x.endSide&&x.vy),g.find(x=>!x.endSide||!x.vy));
     const star=id=>pg.locator(`.tp-star[data-fav="${id}"]`);
-    const outside=id=>pg.locator(`section.tp-sec:not([data-cat="fav"]) .tp-star[data-fav="${id}"]`).first();
+    const outside=id=>pg.locator(`section.tp-sec:not([data-cat="recent"]) .tp-star[data-fav="${id}"]`).first();
     await outside('t:ice-cold-post').scrollIntoViewIfNeeded(); await pg.waitForTimeout(300); const t1=await tops(pg,'t:ice-cold-post'); await outside('t:ice-cold-post').tap(); await pg.waitForTimeout(600); const t2=await tops(pg,'t:ice-cold-post');
     ok(N+'star saved',JSON.stringify(await store(pg,FAV))===JSON.stringify(['t:ice-cold-post']),await store(pg,FAV));
-    ok(N+'Favourites first with 1 card',(await pg.$$eval('section.tp-sec',s=>s[0].dataset.cat))==='fav'&&(await pg.locator('[data-cat="fav"] .tp-card').count())===1);
-    ok(N+'aria-pressed true everywhere',await pg.$$eval('.tp-star[data-fav="t:ice-cold-post"]',l=>l.length>=2&&l.every(s=>s.getAttribute('aria-pressed')==='true')));
+    ok(N+'bsr-tpl: the favourite is in the Recent row at the top',(await pg.$$eval('section.tp-sec',s=>s[0].dataset.cat))==='recent'&&(await pg.locator('[data-cat="recent"] .tp-card').count())===1);
+    ok(N+'aria-pressed true everywhere',await pg.$$eval('.tp-star[data-fav="t:ice-cold-post"]',l=>l.length>=1&&l.every(s=>s.getAttribute('aria-pressed')==='true')));
     ok(N+'live region says Added',/Added to favourites/.test(await pg.locator('.tp-sr[role=status]').textContent()));
     ok(N+'anchor drift <= 2px',t1!=null&&t2!=null&&Math.abs(t1-t2)<=2,[t1,t2]);
     await outside('p:rs-cans').tap(); await pg.waitForTimeout(600);
     const f=await favTitles(pg); ok(N+'newest favourite first',f.length===2&&/tpl=ice-cold-post/.test(f[1])&&!/ice-cold-post/.test(f[0]),f);
-    await pg.locator('[data-cat="fav"] .tp-star[data-fav="p:rs-cans"]').tap(); await pg.waitForTimeout(600);
-    ok(N+'unstar from Favourites',JSON.stringify(await store(pg,FAV))===JSON.stringify(['t:ice-cold-post'])&&(await pg.locator('[data-cat="fav"] .tp-card').count())===1&&/Removed from favourites/.test(await pg.locator('.tp-sr[role=status]').textContent()));
+    await outside('p:rs-cans').tap(); await pg.waitForTimeout(600);
+    ok(N+'unstar from Favourites',JSON.stringify(await store(pg,FAV))===JSON.stringify(['t:ice-cold-post'])&&(await pg.locator('[data-cat="recent"] .tp-card').count())===1&&/Removed from favourites/.test(await pg.locator('.tp-sr[role=status]').textContent()));
     /* 3 reload */
     await pg.reload(); await pg.waitForSelector('.tp-li'); await pg.waitForTimeout(700);
-    ok(N+'favourites persist after reload',(await pg.locator('[data-cat="fav"] .tp-card').count())===1);
-    await chip(pg,'post');
+    ok(N+'favourites persist after reload',(await pg.locator('[data-cat="recent"] .tp-card').count())===1);
+    await chip(pg,'Posts');
     const hrefs=()=>pg.$$eval('.tp-body .tp-card',cs=>cs.map(c=>c.getAttribute('href')));
     const h1=await hrefs(); ok(N+'Posts lists favourite first',/tpl=ice-cold-post/.test(h1[0]||''),h1.slice(0,3));
     await pg.locator('.tp-body .tp-star[data-fav="t:did-you-know-post"]').tap(); await pg.waitForTimeout(400);
@@ -68,12 +68,12 @@ for(const scheme of ['light','dark']){
     ok(N+'4 minis visible in one row',m.length===4&&new Set(m).size===1,m);
     await pg.evaluate(()=>document.addEventListener('click',e=>{ if(e.target.closest&&e.target.closest('a.tp-card')) e.preventDefault(); },true));
     const id=await pg.evaluate(()=>{ const l=document.querySelector('[data-cat="fav"]')?null:[...document.querySelectorAll('.tp-grid .tp-card')][5]; const s=l.closest('.tp-li').querySelector('.tp-star'); l.click(); return s.dataset.fav; });
-    const r=await store(pg,REC); ok(N+'tapping a card records it first',Array.isArray(r)&&r[0]===id&&r.length<=8,{id,r});
+    const r=await store(pg,REC); ok(N+'tapping a card records it first',Array.isArray(r)&&r[0]===id&&r.length<=24,{id,r});
     await ctx.close(); });
 }
 /* 6 bad storage */
-{ const {ctx,pg}=await mk('bad',{seed:{[FAV]:'"oops"'}}); await hub(pg); ok('bad: string storage renders',await pg.locator('.tp-li').count()>5&&await pg.locator('[data-cat="fav"]').count()===0); await ctx.close(); }
-{ const {ctx,pg}=await mk('bad2',{seed:{[FAV]:[1,null,'t:ice-cold-post']}}); await hub(pg); ok('bad: mixed array shows 1 favourite',await pg.locator('[data-cat="fav"] .tp-card').count()===1); await ctx.close(); }
+{ const {ctx,pg}=await mk('bad',{seed:{[FAV]:'"oops"'}}); await hub(pg); ok('bad: string storage renders',await pg.locator('.tp-li').count()>5&&await pg.locator('[data-cat="recent"]').count()===0); await ctx.close(); }
+{ const {ctx,pg}=await mk('bad2',{seed:{[FAV]:[1,null,'t:ice-cold-post']}}); await hub(pg); ok('bad: mixed array shows 1 favourite',await pg.locator('[data-cat="recent"] .tp-card').count()===1); await ctx.close(); }
 ok('no page errors in hub tests',errs.length===0,errs);
 /* 7 Create picker */
 const openPicker=async pg=>{ await pg.waitForFunction(()=>window.CRUI&&BD.util.frames().length>0,null,{timeout:20000}); await pg.waitForTimeout(600);
@@ -85,7 +85,7 @@ const order=pg=>pg.$$eval('.cr-tpl[data-tpl]',e=>e.map(x=>x.dataset.tpl));
   ok('create: one star per card, >= 44px',st.length>5&&st.every(x=>x.n===1&&x.w>=44&&x.h>=44),st.find(x=>x.n!==1||x.w<44||x.h<44)); await ctx.close(); }
 await blk('create flow',async()=>{ const {ctx,pg}=await mk('create2',{seed:{[FAV]:['t:this-or-that'],[REC]:['t:good-morning','t:ice-cold-post']}}); await pg.goto(BASE+'tools/create.html'); await openPicker(pg);
   const o0=await order(pg); ok('create: favourite listed first',o0[0]==='this-or-that',o0.slice(0,3));
-  ok('create: Recently used has 2, good-morning first',(await pg.locator('#crRecent .cr-rec').count())===2&&(await pg.locator('#crRecent .cr-rec').first().getAttribute('data-rtpl'))==='good-morning');
+  ok('create: Recently used has 3 (the favourite too), good-morning first',(await pg.locator('#crRecent .cr-rec').count())===3&&(await pg.locator('#crRecent .cr-rec').first().getAttribute('data-rtpl'))==='good-morning');
   ok('create: recent thumbnail loads',await pg.waitForSelector('#crRecent .th img',{timeout:30000}).then(()=>true,()=>false));
   await pg.fill('#crTplQ','zzqq'); ok('create: search hides Recently used',!await pg.locator('#crRecent').isVisible());
   await pg.fill('#crTplQ',''); ok('create: clearing shows it',await pg.locator('#crRecent').isVisible());
@@ -100,7 +100,7 @@ await blk('create flow',async()=>{ const {ctx,pg}=await mk('create2',{seed:{[FAV
   ok('create: applying a recent puts it first and closes the sheet',await pg.waitForFunction(w=>{ try{ return JSON.parse(localStorage.getItem('studio:tplRecent:1stchoice'))[0]===w&&document.getElementById('crSheet').hidden; }catch(_){ return false; } },want,{timeout:20000}).then(()=>true,()=>false)); await ctx.close(); });
 /* 8 360px */
 { const {ctx,pg}=await mk('360',{w:360,h:740,seed:{[FAV]:['t:ice-cold-post','p:rs-cans','t:offer'],[REC]:['t:good-morning','t:offer','t:map-post','p:rs-split','p:hl-cream']}}); await hub(pg);
-  ok('360: hub has Favourites + Recent',await pg.locator('[data-cat="fav"] .tp-card').count()===3&&await pg.locator('[data-cat="recent"]').count()===1);
+  ok('360: hub Recent row holds favourites + recents',await pg.locator('[data-cat="recent"] .tp-card').count()===7);
   ok('360: hub no horizontal scroll',await pg.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth));
   await pg.goto(BASE+'tools/create.html'); await openPicker(pg);
   const v=await pg.$$eval('#crRecent .cr-rec',r=>r.filter(e=>e.offsetParent!==null).length); ok('360: Create shows <= 2 recents',v>=1&&v<=2,v);

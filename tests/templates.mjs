@@ -91,14 +91,14 @@ for(const scheme of ['light','dark']){
     back:document.querySelector('.tp-back').getAttribute('aria-label'),chips:[...document.querySelectorAll('.tp-chip')].map(c=>c.querySelector('.tp-cl').textContent+(c.querySelector('.tp-cn')?' '+c.querySelector('.tp-cn').textContent:'')),
     pressed:[...document.querySelectorAll('.tp-chip')].filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.id),fw:getComputedStyle(document.querySelector('.tp-ttl')).fontWeight}));
   ok(N+'header: title, count, one short line, labelled back button',head.h1==='Templates'&&head.count==='14 templates'&&/^Tap one to start\. Every word and photo can be changed\.$/.test(head.lead)&&head.back==='Back to home'&&head.fw==='600',head);
-  ok(N+'chips show label + count; the empty Seasonal chip is hidden, Team stays',JSON.stringify(head.chips)===JSON.stringify(['All 14','Restock 4','Stories 4','Posts 3','Highlights 3','Team'])&&JSON.stringify(head.pressed)==='["all"]',head.chips);
+  ok(N+'chips show label + count; the empty Seasonal chip is hidden (bsr-tpl: no Team chip, team templates sit in their folders)',JSON.stringify(head.chips)===JSON.stringify(['All 14','Restock 4','Stories 4','Posts 3','Highlights 3'])&&JSON.stringify(head.pressed)==='["all"]',head.chips);
   const bk=(await sizes(pg,'.tp-back'))[0];
   await pg.tap('.tp-back'); await pg.waitForTimeout(100);
   ok(N+'back button: 48px round, tapping it calls onBack',bk.w===48&&bk.h===48&&await pg.evaluate(()=>window.__back)===1&&(await pg.evaluate(()=>window.__hap)).includes('tick'),bk);
 
   /* 2. All: a section per non-empty category, in order (Team shows its note) */
   const secs=await pg.$$eval('.tp-sec .tp-h',h=>h.map(x=>x.textContent));
-  ok(N+'All: one heading per non-empty category, in order, with counts',JSON.stringify(secs)===JSON.stringify(['Restock4','Stories4','Posts3','Highlights3','Team']),secs);
+  ok(N+'All: one heading per non-empty category, in order, with counts',JSON.stringify(secs)===JSON.stringify(['Restock4','Stories4','Posts3','Highlights3','Team templates']),secs);
   const lefts=await pg.evaluate(()=>window.__lefts());
   ok(N+'back button, title, chips and grid share the left edge (16px)',lefts.back===16&&lefts.h1===16&&lefts.chip===16&&lefts.card===16,lefts);
 
@@ -158,7 +158,7 @@ for(const scheme of ['light','dark']){
   const rst=await pg.evaluate(()=>({ids:window.__ids(),sets:window.__sets,pr:[...document.querySelectorAll('.tp-chip')].filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.id),secs:document.querySelectorAll('.tp-sec').length,cat:window.__api.cat,
     bg:getComputedStyle(document.querySelector('.tp-chip[data-id="restock"]')).backgroundColor,acc:getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()}));
   ok(N+'Restock chip: only restock cards, pressed, no section headings',JSON.stringify(rst.ids)===JSON.stringify(['r1','r2','r3','r4'])&&JSON.stringify(rst.pr)==='["restock"]'&&rst.secs===0&&rst.cat==='restock',rst);
-  ok(N+'the choice is remembered (studio:tplCat = restock)',rst.sets.some(s=>s[0]==='studio:tplCat'&&s[1]==='restock'),rst.sets);
+  ok(N+'the choice is remembered (studio:tplCat = restock)',rst.sets.some(s=>s[0]==='studio:tplCat2'&&s[1]==='restock'),rst.sets);
   await shot(pg,'phone-'+scheme+'-restock');
   await pg.evaluate(()=>window.__init()); await pg.waitForTimeout(500);
   const again=await pg.evaluate(()=>({cat:window.__api.cat,ids:window.__ids(),pr:[...document.querySelectorAll('.tp-chip[aria-pressed="true"]')].map(c=>c.dataset.id)}));
@@ -182,10 +182,10 @@ for(const scheme of ['light','dark']){
   ok(N+'changing category cross-fades the grid (<= 200ms) and returns to the top of the chips',fade>0&&back.op==='1'&&back.anims===0&&back.headBottom>=-1&&back.headBottom<=1&&back.ids.length===4,{fade,back});
   await pg.evaluate(()=>window.scrollTo(0,0));
 
-  /* 7. Team: the note and its action */
-  await pg.tap('.tp-chip[data-id="team"]'); await pg.waitForTimeout(450);
+  /* 7. Team: the note and its action (bsr-tpl: at the end of All while there is no team template) */
+  await pg.tap('.tp-chip[data-id="all"]'); await pg.waitForTimeout(450); await pg.evaluate(()=>document.querySelector('.tp-sec[data-cat="team"]').scrollIntoView({block:'center'})); await pg.waitForTimeout(200);
   const tm=await pg.evaluate(()=>{ const n=document.querySelector('.tp-note'); return {text:n&&n.querySelector('.tp-nt').textContent,btn:n&&n.querySelector('button').textContent,cards:document.querySelectorAll('.tp-card').length,cat:window.__api.cat,mini:!!n&&n.querySelector('button').classList.contains('mini')}; });
-  ok(N+'Team without templates shows the note and a Sign in button',tm.text==='Sign in to see your team’s templates.'&&tm.btn==='Sign in'&&tm.cards===0&&tm.cat==='team'&&tm.mini,tm);
+  ok(N+'Team without templates shows the note and a Sign in button',tm.text==='Sign in to see your team’s templates.'&&tm.btn==='Sign in'&&tm.cards>0&&tm.cat==='all'&&tm.mini,tm);
   const tb=(await sizes(pg,'.tp-na'))[0];
   const cnT=await pg.evaluate(s=>window.__contrast(s),['.tp-nt','.tp-na']);
   ok(N+'the Sign in button is >= 48px tall and the note text is readable',tb.h>=48&&tb.w>=44&&cnT.length===2&&cnT.every(x=>x.r>=4.5),{tb,r:cnT.map(x=>+x.r.toFixed(1))});
@@ -245,7 +245,7 @@ for(const scheme of ['light','dark']){
   await ctx.route(/supabase\.co/,r=>r.abort());
   const pg=await BOOT(ctx,'360');
   const flow=async()=>pg.evaluate(()=>({sw:document.documentElement.scrollWidth,cw:document.documentElement.clientWidth,bw:document.body.scrollWidth,wide:[...document.querySelectorAll('.tp-in *')].filter(e=>e.getBoundingClientRect().right>document.documentElement.clientWidth+1).length}));
-  const f1=await flow(); await pg.tap('.tp-chip[data-id="team"]'); await pg.waitForTimeout(450); const f2=await flow(); await pg.tap('.tp-chip[data-id="highlight"]'); await pg.waitForTimeout(450); const f3=await flow();
+  const f1=await flow(); await pg.tap('.tp-chip[data-id="restock"]'); await pg.waitForTimeout(450); const f2=await flow(); await pg.tap('.tp-chip[data-id="highlight"]'); await pg.waitForTimeout(450); const f3=await flow();
   ok('360 wide: no horizontal overflow in All, Team and a category',[f1,f2,f3].every(f=>f.sw<=f.cw&&f.bw<=f.cw&&f.wide===0),[f1,f2,f3]);
   const chipsScroll=await pg.evaluate(()=>{ const c=document.querySelector('.tp-chips'); return {scrolls:c.scrollWidth>c.clientWidth,bar:getComputedStyle(c).scrollbarWidth,ox:getComputedStyle(c).overflowX}; });
   ok('360 wide: the chips scroll sideways inside their own strip (scrollbar hidden)',chipsScroll.scrolls&&chipsScroll.ox==='auto'&&chipsScroll.bar==='none',chipsScroll);
@@ -285,14 +285,13 @@ for(const scheme of ['light','dark']){
   const sk=await pg.evaluate(()=>({shimmer:getComputedStyle(document.querySelector('.tp-wait'),'::before').animationName,busy:document.querySelector('.tp-body').getAttribute('aria-busy'),cards:document.querySelectorAll('.tp-card').length,bones:document.querySelectorAll('.tp-wait').length,pills:document.querySelectorAll('.tp-pill').length,count:document.querySelector('.tp-count').textContent}));
   await pg.waitForTimeout(1100);
   const sk2=await pg.evaluate(()=>({busy:document.querySelector('.tp-body').getAttribute('aria-busy'),cards:document.querySelectorAll('.tp-card').length,chips:document.querySelectorAll('.tp-chip').length,count:document.querySelector('.tp-count').textContent}));
-  ok('a slow list: shimmer cards while waiting, then the real ones (a promise from entries() works)',sk.busy==='true'&&sk.shimmer==='tp-sh'&&sk.cards===0&&sk.bones>=4&&sk.pills>=3&&sk.count===''&&!sk2.busy&&sk2.cards===14&&sk2.chips===6&&sk2.count==='14 templates',{sk,sk2});
+  ok('a slow list: shimmer cards while waiting, then the real ones (a promise from entries() works)',sk.busy==='true'&&sk.shimmer==='tp-sh'&&sk.cards===0&&sk.bones>=4&&sk.pills>=3&&sk.count===''&&!sk2.busy&&sk2.cards===14&&sk2.chips===5&&sk2.count==='14 templates',{sk,sk2});
   await pg.evaluate(()=>{ window.__mode='empty'; window.__api.refresh(); }); await pg.waitForTimeout(400);
   const em=await pg.evaluate(()=>({text:document.querySelector('.tp-empty')&&document.querySelector('.tp-empty').textContent.trim(),chips:[...document.querySelectorAll('.tp-chip')].map(c=>c.dataset.id),cat:window.__api.cat,count:document.querySelector('.tp-count').textContent}));
-  ok('an empty library: the friendly note, only All and Team chips',em.text==='No templates here yet.'&&JSON.stringify(em.chips)==='["all","team"]'&&em.cat==='all'&&em.count==='0 templates',em);
-  await pg.tap('.tp-chip[data-id="team"]'); await pg.waitForTimeout(400);
-  ok('an empty library, Team: the team note with its button',await pg.evaluate(()=>!!document.querySelector('.tp-note .tp-na')));
+  ok('an empty library: the friendly note, only the All chip',em.text==='No templates here yet.'&&JSON.stringify(em.chips)==='["all"]'&&em.cat==='all'&&em.count==='0 templates',em);
+  ok('an empty library: the team note with its button under it',await pg.evaluate(()=>!!document.querySelector('.tp-note .tp-na')));
   /* a saved category that no longer exists falls back to All and is not lost */
-  await pg.evaluate(()=>{ window.__store['studio:tplCat']='seasonal'; window.__mode='sync'; window.__init(); }); await pg.waitForTimeout(500);
+  await pg.evaluate(()=>{ window.__store['studio:tplCat2']='seasonal'; window.__mode='sync'; window.__init(); }); await pg.waitForTimeout(500);
   ok('a remembered category that has no chip (any more) opens All',await pg.evaluate(()=>window.__api.cat)==='all');
   await pg.evaluate(()=>{ window.__api.show('post'); }); await pg.waitForTimeout(400);
   ok('show(cat) selects that category',await pg.evaluate(()=>window.__api.cat)==='post'&&JSON.stringify(await pg.evaluate(()=>window.__ids()))==='["p1","p2","p3"]');
@@ -304,9 +303,8 @@ for(const scheme of ['light','dark']){
   await ctx.route(/supabase\.co/,r=>r.abort());
   const pg=await BOOT(ctx,'nonote',{noTeamNote:true});
   const secs=await pg.$$eval('.tp-sec .tp-h span:first-child',h=>h.map(x=>x.textContent));
-  await pg.click('.tp-chip[data-id="team"]'); await pg.waitForTimeout(400);
-  const t=await pg.evaluate(()=>({note:!!document.querySelector('.tp-note'),empty:document.querySelector('.tp-empty')&&document.querySelector('.tp-empty').textContent.trim()}));
-  ok('no team note: no Team section in All, the Team chip shows the friendly empty note',JSON.stringify(secs)==='["Restock","Stories","Posts","Highlights"]'&&!t.note&&t.empty==='No templates here yet.',{secs,t});
+  const t=await pg.evaluate(()=>({note:!!document.querySelector('.tp-note'),team:!!document.querySelector('.tp-chip[data-id="team"]')}));
+  ok('no team note: no Team section in All and no Team chip',JSON.stringify(secs)==='["Restock","Stories","Posts","Highlights"]'&&!t.note&&!t.team,{secs,t});
   await ctx.close();
 }
 

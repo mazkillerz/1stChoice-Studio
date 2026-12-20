@@ -34,7 +34,8 @@ function make(o){
   const wr=v=>{ try{ o.store&&o.store(KEY,v); }catch(_){} };
   const reduce=()=>{ try{ return matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(_){ return false; } };
   const ac=new AbortController(), on=(t,ev,fn,opt)=>t.addEventListener(ev,fn,Object.assign({signal:ac.signal},opt));
-  const cats=[{id:'all',label:'All'}].concat((Array.isArray(o.folders)?o.folders:[]).filter(Boolean).map(f=>({id:String(f),label:String(f)})));
+  /* folders (names); an older page may still hand in cats [{id,label}] with entries {cat} */
+  const cats=[{id:'all',label:'All'}].concat(Array.isArray(o.folders)?o.folders.filter(Boolean).map(f=>({id:String(f),label:String(f)})):(Array.isArray(o.cats)?o.cats:[]).filter(c=>c&&c.id&&c.id!=='all').map(c=>({id:String(c.id),label:String(c.label==null?c.id:c.label)})));
   const split=v=>{ const p=String(v||'').split('\n'); return {c:p[0]||'all',t:p[1]||null}; };
   let data=null, loading=false, loadId=0, cat=split(rd()).c, tag=split(rd()).t, pastOpen=false, shown=[], noteAct=null, swapT=0, say=0, allY=0;   /* allY: where All was scrolled to when a folder or tag was opened */
   const useFav=!!o.favKey, favs=()=>ids(o.store,o.favKey), recents=()=>{ try{ return o.recent?o.recent():ids(o.store,o.recentKey); }catch(_){ return []; } };
@@ -60,7 +61,7 @@ function make(o){
   const q=s=>root.querySelector(s), ui={head:q('.tp-head'),bar:q('.tp-bar'),chips:q('.tp-chips'),tags:q('.tp-tags'),recent:q('.tp-recentbox'),body:q('.tp-body'),count:q('.tp-count'),sr:q('.tp-sr')};
 
   /* ---- data ---- */
-  const normal=l=>(Array.isArray(l)?l:[]).filter(e=>e&&typeof e==='object').map(e=>Object.assign({},e,{cat:String(e.folder==null?'':e.folder),tags:Array.isArray(e.tags)?e.tags.map(String):[],shape:SHAPES.includes(e.shape)?e.shape:'story'}));
+  const normal=l=>(Array.isArray(l)?l:[]).filter(e=>e&&typeof e==='object').map(e=>Object.assign({},e,{cat:String(e.folder!=null?e.folder:e.cat!=null?e.cat:''),tags:Array.isArray(e.tags)?e.tags.map(String):[],shape:SHAPES.includes(e.shape)?e.shape:'story'}));
   const known=()=>new Set(cats.map(c=>c.id));
   function addCats(){}   // folders are fixed (the brand's list); an entry in a folder that is not listed shows under More in All
   const countOf=id=>!data?0:id==='all'?data.length:data.filter(e=>e.cat===id).length;
