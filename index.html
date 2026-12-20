@@ -10,6 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
 <meta name="color-scheme" content="light dark">
+<script>/* bsr-settings: Settings → App → Look, before the first paint */try{var t=localStorage.getItem('studio:theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
 <meta name="theme-color" content="#f5f4f1" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121110" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-title" content="Studio">
@@ -55,8 +56,9 @@
 
 <section class="hub-sec" id="tools" aria-labelledby="toolsH">
   <div class="sec-head"><h2 id="toolsH">Your tools</h2></div>
-  <div class="grid" id="toolGrid"><div class="tool-skel hs-skel" aria-hidden="true"><i class="hs-thumb"></i><span><i class="hs-l"></i><i class="hs-l short"></i></span></div><div class="tool-skel hs-skel" aria-hidden="true"><i class="hs-thumb"></i><span><i class="hs-l"></i><i class="hs-l short"></i></span></div><div class="tool-skel hs-skel" aria-hidden="true"><i class="hs-thumb"></i><span><i class="hs-l"></i><i class="hs-l short"></i></span></div></div>
-  <button type="button" class="all-tools" id="allTools"><span class="at-ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span><span class="at-txt"><b>All tools</b><span id="allToolsSub">Tap a star to pin a tool here</span></span><span class="chev" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></span></button>
+  <!-- bsr-home (3.54.0): the tools are small tiles in one row you swipe sideways (regulars first, All tools last); press and hold a tile to start from a photo -->
+  <div class="tile-row scroller" id="toolTiles"><div class="tile-pins" id="toolGrid"><div class="tool-skel tile-skel hs-skel" aria-hidden="true"><i class="hs-thumb"></i><i class="hs-l short"></i></div><div class="tool-skel tile-skel hs-skel" aria-hidden="true"><i class="hs-thumb"></i><i class="hs-l short"></i></div><div class="tool-skel tile-skel hs-skel" aria-hidden="true"><i class="hs-thumb"></i><i class="hs-l short"></i></div><div class="tool-skel tile-skel hs-skel" aria-hidden="true"><i class="hs-thumb"></i><i class="hs-l short"></i></div></div><button type="button" class="all-tools tool-tile" id="allTools"><span class="tile-ic at-ic" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span><span class="tile-name">All tools</span><span class="sr-only" id="allToolsSub">Tap a star to pin a tool here</span></button></div>
+  <p class="tile-tip small" id="tileTip" hidden>Tip: press and hold a tool to start from a photo.</p>
 </section>
 
 <section class="hub-sec" id="savedRow" aria-labelledby="savedRowH">

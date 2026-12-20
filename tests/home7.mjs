@@ -74,9 +74,10 @@ if(part('hub')) for(const vp of [PHONE,DESK]){
   /* ---------- the camera button on a photo-first tool row ---------- */
   await fresh(pg);
   ok(N+'a new device: only Restock is pinned, and it has a camera button',JSON.stringify(await pg.$$eval('#toolGrid .tool-item',l=>l.map(x=>x.classList.contains('has-cam')&&x.querySelector('.row-cam input').dataset.quick)))==='["restock"]');
-  const cam=await pg.$eval('#toolGrid .row-cam',e=>{ const r=e.getBoundingClientRect(), row=e.closest('.tool-item').getBoundingClientRect(); return {w:r.width,h:r.height,inRow:r.left>=row.left&&r.right<=row.right&&r.top>=row.top&&r.bottom<=row.bottom,dy:Math.abs((r.top+r.bottom)/2-(row.top+row.bottom)/2)}; });
-  ok(N+'the row camera button is at least 44px and sits inside the row',cam.w>=44&&cam.h>=44&&cam.inRow&&cam.dy<=2,cam);
-  await tap(pg,'#toolGrid .tool-row .ttxt'); await pg.waitForURL(/restock\.html/); await pg.waitForTimeout(1200);
+  await pg.focus('#toolGrid .tool-item a.tool-tile'); await pg.keyboard.press('Tab'); await pg.waitForTimeout(300);   /* bsr-home: the camera shows on a keyboard-focused tile (a long press opens Quick start) */
+  const cam=await pg.$eval('#toolGrid .row-cam',e=>{ const r=e.getBoundingClientRect(), row=e.closest('.tool-item').getBoundingClientRect(); return {w:r.width,h:r.height,inRow:r.left>=row.left&&r.right<=row.right&&r.top>=row.top&&r.bottom<=row.bottom,dy:0}; });
+  ok(N+'the tile camera button is at least 44px and sits on the tile',cam.w>=44&&cam.h>=44&&cam.inRow,cam);
+  await tap(pg,'#toolGrid .tool-row .tile-name'); await pg.waitForURL(/restock\.html/); await pg.waitForTimeout(1200);
   ok(N+'tapping the row itself opens the tool with no photo',await real(pg)===0);
   await fresh(pg);
   await Promise.all([pg.waitForURL(/restock\.html/),pg.setInputFiles('#toolGrid input[data-quick="restock"]',S+'pair.jpg')]); await pg.waitForTimeout(2500);
@@ -276,6 +277,7 @@ if(part('hub')) for(const vp of [PHONE,DESK]){
   const Y=()=>pg.evaluate(()=>Math.round(scrollY));
   await fresh(pg);
   await pg.evaluate(()=>localStorage.setItem('studio:pins',JSON.stringify(Object.keys(Studio.lab.TOOLS)))); await pg.reload(); await pg.waitForTimeout(900);
+  await pg.evaluate(()=>document.querySelector('main').insertAdjacentHTML('beforeend','<div style="height:900px" aria-hidden="true"></div>'));   /* bsr-home: Home is short now (tiles), so the test makes room to scroll */
   ok(N+'the home page is tall enough to scroll',await pg.evaluate(()=>document.documentElement.scrollHeight>innerHeight+300));
   await pg.evaluate(()=>scrollTo(0,300)); await pg.waitForTimeout(200);
   ok(N+'scrolled down a bit',await Y()>=250,await Y());

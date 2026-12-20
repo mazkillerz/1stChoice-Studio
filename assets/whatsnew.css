@@ -182,3 +182,4 @@ html{scroll-padding-top:calc(var(--wnf,64px) + 8px)}
 .wn-more{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;margin-top:var(--sp-3);padding:var(--sp-2) var(--sp-4);border:1px solid var(--line);border-radius:var(--r-xl);background:var(--surface);color:var(--fg);font:500 var(--fs-m,15px) var(--sans);cursor:pointer}
 .wn-more[hidden]{display:none}
 @media (hover:hover){.wn-more:hover{border-color:var(--accent);color:var(--accent)}}
+.wn-prevdone{margin:var(--sp-2) 0 0;color:var(--muted)}   /* bsr-settings: an ended preview's note */

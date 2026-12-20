@@ -128,20 +128,29 @@ function store(k,v){try{ if(v===undefined) return JSON.parse(localStorage.getIte
    FLAGS lists them (engine words only); Settings → Previews switches them; ?flag-<id>=1|0 sets one from a link.
    Code asks Studio.flags.on(id). A feature the owner approves leaves FLAGS and stops asking. */
 const FLAGS=[
-  {id:'team',label:'Team workflow',sub:'Reviews, captions and the phrasebook'},
-  {id:'import',label:'Import a Claude Design board',sub:'In Create: Add → Import. A design made in Claude opens as pieces you can edit'},
-  {id:'motion',label:'Moving stories',sub:'In Create: ⋯ → Moving story. Your story comes alive as a short video'},   /* w3-mp4 */
-  {id:'cutout',label:'Remove background',sub:'Cut out a can or a person from a photo, on this device'}
+  /* empty: nothing waits for the owner's OK now. Settings shows Previews (and search its "Try preview" rows) only while this has one */
 ];   /* 2.5.2: 'look' (New look and motion) is the default now (owner) */   /* 2.5.0: 'stock' (Live stock in Restock) archived on the owner's word: _archive/live-stock (2026-11-12)/ */
 const CUT_ICON='<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><circle cx="12" cy="10" r="2.5"/><path d="M7.5 17.5c.8-2.4 2.5-3.5 4.5-3.5s3.7 1.1 4.5 3.5"/></svg>';   /* cutout (mega) */
+/* bsr-settings (3.51.0): the owner made Team workflow (reviews, captions, phrasebook) and Remove background part of Studio, so they are on
+   for everyone (an old check still asking gets true); Import a Claude Design board and Moving stories are archived:
+   _archive/create-import-and-motion (2026-12-19)/ */
+const FLAGS_ON=['team','cutout'];
 const flags={
   list:()=>FLAGS.map(f=>({...f,on:flags.on(f.id)})),
-  on(id){ try{ return localStorage.getItem('studio:flag:'+id)==='1'; }catch(_){ return false; } },
+  on(id){ if(FLAGS_ON.includes(id)) return true; try{ return localStorage.getItem('studio:flag:'+id)==='1'; }catch(_){ return false; } },
   set(id,on){ try{ if(on) localStorage.setItem('studio:flag:'+id,'1'); else localStorage.removeItem('studio:flag:'+id); }catch(_){} document.dispatchEvent(new CustomEvent('studio:flag',{detail:{id,on:!!on}})); }
 };
 try{ new URLSearchParams(location.search).forEach((v,k)=>{ const m=k.match(/^flag-([\w-]+)$/); if(m&&FLAGS.some(f=>f.id===m[1])) flags.set(m[1],v!=='0'); }); }catch(_){}
+try{ ['team','import','motion','cutout'].forEach(id=>localStorage.removeItem('studio:flag:'+id)); }catch(_){}   /* bsr-settings: the four previews are gone (two on for everyone, two archived) */
 try{ delete document.documentElement.dataset.next; localStorage.removeItem('studio:flag:next'); localStorage.removeItem('studio:flag:look'); localStorage.removeItem('studio:flag:stock'); localStorage.removeItem('studio:flag:home2'); Object.keys(localStorage).filter(k=>k.startsWith('studio:stock:')).forEach(k=>localStorage.removeItem(k)); }catch(_){}   /* 2.4.0: the New Studio look preview is archived (its best parts are in the main design) */
 
+/* bsr-settings (3.51.0): Settings → App → Look: Auto (follow the device), Light or Dark, per device. The CSS already has [data-theme] */
+const THEME_KEY='studio:theme';
+const themeGet=()=>{ try{ const v=localStorage.getItem(THEME_KEY); return v==='light'||v==='dark'?v:'auto'; }catch(_){ return 'auto'; } };
+function themeApply(){ const v=themeGet(), r=document.documentElement; if(v==='auto') delete r.dataset.theme; else r.dataset.theme=v;
+  document.querySelectorAll('meta[name="theme-color"]').forEach(m=>{ if(!m.dataset.c) m.dataset.c=m.content; m.content=v==='auto'?m.dataset.c:(v==='dark'?'#121110':'#f5f4f1'); }); }
+function themeSet(v){ try{ if(v==='light'||v==='dark') localStorage.setItem(THEME_KEY,v); else localStorage.removeItem(THEME_KEY); }catch(_){} themeApply(); }
+themeApply(); if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',themeApply,{once:true});
 /* a design's shape (2.4.0): the stored format wins (Create posts are 1080×1350), else what its tool makes. 'post'|'story'|'square'|'cover' */
 const fmtFromSize=(w,h)=>!w||!h?null:w===h?'square':h/w<1.5?'post':'story';
 const shapeOf=d=>!d?null:(d.format&&/^(post|story|square|cover)$/.test(d.format))?d.format:d.tool==='highlight'?'cover':d.tool==='carousel'?'post':'story';
@@ -178,7 +187,12 @@ function getPins(){ let p=store(PINS_KEY);
   return p.filter(id=>TOOLS[id]); }
 /* pins keep the order you set: a new pin goes last; in All tools the pinned tools sit on top and you drag them into order (since 1.5.0) */
 function setPin(id,on){ const p=getPins().filter(t=>t!==id); if(on) p.push(id); store(PINS_KEY,p); return !!on; }
-function movePin(id,to){ const p=getPins(), i=p.indexOf(id); if(i<0) return p; to=Math.max(0,Math.min(p.length-1,to)); if(to!==i){ p.splice(i,1); p.splice(to,0,id); store(PINS_KEY,p); } return p; }
+function movePin(id,to){ const p=getPins(), i=p.indexOf(id); if(i<0) return p; to=Math.max(0,Math.min(p.length-1,to)); if(to!==i){ p.splice(i,1); p.splice(to,0,id); store(PINS_KEY,p); store('studio:pinsManual',1); } return p; }
+/* bsr-home (3.54.0): Home's tiles put your regulars first: pinned tools by how often they are opened on this device (studio:toolUse),
+   until you drag them into your own order in All tools (studio:pinsManual), which then always wins */
+const toolUse=()=>store('studio:toolUse')||{};
+function useTool(id){ const u=toolUse(); u[id]=(u[id]||0)+1; store('studio:toolUse',u); }
+function homePins(){ const p=getPins(); if(store('studio:pinsManual')) return p; const u=toolUse(); return p.map((id,i)=>[id,i]).sort((a,b)=>(u[b[0]]||0)-(u[a[0]]||0)||a[1]-b[1]).map(x=>x[0]); }
 
 /* ---------- the look: motion, soft depth and one bold accent (the "fresh look", the default for everyone since 0.7.0) ---------- */
 const fresh=()=>true;
@@ -192,7 +206,11 @@ const fresh=()=>true;
 /* haptics: a short buzz on Android; on iPhone (iOS 18+) the system switch tick, which is the only haptic Safari allows */
 let hapEl=null;
 const isIOS=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+/* bsr-settings (3.51.0): Settings → App → Haptics, per device (on unless switched off) */
+const hapticsOn=()=>{ try{ return localStorage.getItem('studio:haptics')!=='0'; }catch(_){ return true; } };
+const hapticsSet=on=>{ try{ if(on) localStorage.removeItem('studio:haptics'); else localStorage.setItem('studio:haptics','0'); }catch(_){} };
 function haptic(kind){
+  if(!hapticsOn()) return;
   try{ if(navigator.vibrate){ navigator.vibrate(kind==='success'?[12,70,22]:kind==='warn'?[30,60,30]:8); return; } }catch(_){}
   if(!isIOS()) return;
   if(!hapEl){ hapEl=document.createElement('label'); hapEl.setAttribute('aria-hidden','true'); hapEl.style.cssText='position:fixed;left:-200px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none'; hapEl.innerHTML='<input type="checkbox" switch tabindex="-1">'; document.body.appendChild(hapEl); }
@@ -855,9 +873,9 @@ function phMerge(B,rows){
     const cur=B.phrases[k]||(B.phrases[k]=[]); if(!cur.includes(r.line)) cur.push(r.line); }); });
 }
 let phBusy=null;
-/* refresh the cache when signed in: only when the team preview is on or a cache already exists (so a plain visit makes no new request) */
+/* refresh the cache when signed in (bsr-settings: the phrasebook is part of Studio for everyone now) */
 function phRefresh(B){
-  if(phBusy||!(flags.on('team')||localStorage.getItem(PH_KEY(B.id))!==null)) return; if(navigator.onLine===false) return;
+  if(phBusy) return; if(navigator.onLine===false) return;
   phBusy=(async()=>{ try{ const C=await cloud(); if(!C||!C.phrases||!(await C.session())) return;
     const rows=await C.phrases(B.id); try{ localStorage.setItem(PH_KEY(B.id),JSON.stringify(rows)); }catch(_){} phMerge(B,rows); try{ document.dispatchEvent(new CustomEvent('studio:phrases')); }catch(_){} }catch(_){} phBusy=null; })();
 }
@@ -3335,17 +3353,37 @@ async function home(){
      then the tool opens with the photo in. The file input sits inside the label, so the picker opens straight away. */
   const quickInput=(id,t)=>`<input type="file" class="sr-only" accept="image/*,.heic,.heif" data-quick="${id}"${t.multi||t.queue?' multiple':''}>`;
   /* "2 waiting" (1.13.0): photos waiting in that tool's row (queue tools), counted by queueWaiting() below; calm, not a button */
-  const waitN={}, waitTag=id=>waitN[id]?`<em class="wait-tag" title="${waitN[id]===1?'1 photo':waitN[id]+' photos'} still waiting">${waitN[id]} waiting</em>`:'';
+  const waitN={}, waitTag=id=>waitN[id]?`<em class="wait-tag" title="${waitN[id]===1?'1 photo':waitN[id]+' photos'} still waiting">${waitN[id]}<span class="wt-w"> waiting</span></em>`:'';
   const rowHref=id=>toolPage(id)+(waitN[id]?'?queue=1':'');   // 1.22.0: a row with photos waiting continues them in one tap
-  function paintWaitTags(){ document.querySelectorAll('.tool-item[data-id],.lib-row[data-id]').forEach(row=>{ const b=row.querySelector('.ttxt b'); if(!b) return; const old=b.querySelector('.wait-tag'), h=waitTag(row.dataset.id);
+  function paintWaitTags(){ document.querySelectorAll('.tool-item[data-id],.lib-row[data-id]').forEach(row=>{ const b=row.querySelector('.ttxt b,.tile-ic'); if(!b) return; const old=b.querySelector('.wait-tag'), h=waitTag(row.dataset.id);
     if(old) old.remove(); if(h) b.insertAdjacentHTML('beforeend',h);
     const go=row.querySelector('a.tool-row,a.lib-open'); if(go) go.setAttribute('href',rowHref(row.dataset.id)); }); }
-  const toolRow=(id,t,i)=>`<div class="tool-item${t.quick?' has-cam':''}" data-id="${id}" style="--i:${i}"><a class="tool-row" href="${rowHref(id)}"><span class="tthumb">${thumbImg0(id)}</span><span class="ttxt"><b>${esc(t.title)}${t.tag?` <em class="tag">${esc(t.tag)}</em>`:''}${waitTag(id)}</b><span>${esc(t.blurb)}</span></span><span class="chev" aria-hidden="true">${ICON.next}</span></a>${t.quick?`<label class="row-cam" title="${esc(t.title)} from a photo"><span class="sr-only">${esc(t.title)} from a photo</span>${ICON.camera}${quickInput(id,t)}</label>`:''}</div>`;
+  /* bsr-home (3.54.0): a tool is a small tile (its picture as an icon, the name under it). A photo-first tool keeps its camera: press and hold
+     the tile (or its context menu / the camera that shows when the tile is focused with a keyboard) opens Quick start */
+  const toolRow=(id,t,i)=>`<div class="tool-item${t.quick?' has-cam':''}" data-id="${id}" style="--i:${i}"><a class="tool-row tool-tile" href="${rowHref(id)}"${t.quick?` aria-describedby="tileTipSr"`:''}><span class="tile-ic">${thumbImg0(id)}${waitTag(id)}</span><span class="tile-name">${esc(t.title)}</span></a>${t.quick?`<label class="row-cam tile-cam" title="${esc(t.title)} from a photo"><span class="sr-only">${esc(t.title)} from a photo</span>${ICON.camera}${quickInput(id,t)}</label>`:''}</div>`;
   function paintTools(){
-    const pins=getPins(), n=Object.keys(TOOLS).length;
-    $('toolGrid').innerHTML=pins.length?pins.map((id,i)=>toolRow(id,TOOLS[id],i)).join(''):'<p class="pin-empty">No tools pinned yet. Open <b>All tools</b> and tap the star on the ones you use most.</p>';
+    const pins=homePins(), n=Object.keys(TOOLS).length;
+    $('toolGrid').innerHTML=(pins.length?pins.map((id,i)=>toolRow(id,TOOLS[id],i)).join(''):'<p class="pin-empty">No tools pinned yet. Open <b>All tools</b> and tap the star on the ones you use most.</p>')+'<span class="sr-only" id="tileTipSr">Press and hold to start from a photo</span>';
     $('allToolsSub').textContent=pins.length>=n?'All '+n+' tools are pinned':n+' tools · tap a star to pin one here';
+    const tip=$('tileTip'); if(tip) tip.hidden=!!store('studio:tileTip')||!pins.some(id=>TOOLS[id].quick);
   }
+  /* the Quick start sheet a long press opens: take or pick a photo (the label holds the file input, so one tap opens the picker), or open the tool */
+  let qsAt=0;
+  function openQuick(id){ const t=TOOLS[id]; if(!t||!t.quick||Date.now()-qsAt<900) return; qsAt=Date.now(); haptic('tick');
+    if(!store('studio:tileTip')){ store('studio:tileTip',1); const tip=$('tileTip'); if(tip) tip.hidden=true; }
+    const d=dialog(`<div class="fab-menu qs-menu"><p class="fab-h" id="qsH">${esc(t.title)}</p><label class="fab-item" style="--i:2"><span class="fi-ic">${ICON.camera}</span><span class="fi-txt"><b>From ${t.multi||t.queue?'photos':'a photo'}</b><span>${esc(t.quick)}</span></span>${quickInput(id,t)}</label><a class="fab-item" href="${rowHref(id)}" style="--i:1"><span class="fi-ic">${ICON.next}</span><span class="fi-txt"><b>Open ${esc(t.title)}</b><span>${esc(t.blurb)}</span></span></a></div><button type="button" class="fab fab-x" aria-label="Close">${ICON.plus}</button>`,'fab-dlg qs-dlg');
+    d.setAttribute('aria-labelledby','qsH'); d.dataset.quick=id;
+    d.querySelector('.fab-x').onclick=()=>d.close(); d.addEventListener('click',e=>{ if(e.target===d) d.close(); });
+    d.querySelector('a.fab-item').addEventListener('click',()=>useTool(id)); }
+  { const grid=$('toolGrid'); let lp=null;
+    const end=()=>{ if(lp){ clearTimeout(lp.t); lp=null; } };
+    grid.addEventListener('pointerdown',e=>{ const a=e.target.closest('a.tool-tile'), it=a&&a.closest('.tool-item.has-cam'); if(!it||e.button>0) return; end();
+      lp={x:e.clientX,y:e.clientY,fired:false,t:setTimeout(()=>{ if(!lp) return; lp.fired=true; a.dataset.held='1'; openQuick(it.dataset.id); },480)}; });
+    grid.addEventListener('pointermove',e=>{ if(lp&&!lp.fired&&Math.hypot(e.clientX-lp.x,e.clientY-lp.y)>10) end(); });
+    ['pointerup','pointercancel','pointerleave'].forEach(k=>grid.addEventListener(k,()=>{ if(lp&&!lp.fired) end(); else lp=null; }));
+    grid.addEventListener('click',e=>{ const a=e.target.closest('a.tool-tile'); if(!a) return; if(a.dataset.held){ delete a.dataset.held; e.preventDefault(); return; } const it=a.closest('.tool-item'); if(it) useTool(it.dataset.id); });
+    /* Android's long press and the keyboard's context-menu key: the same Quick start, never the browser's link menu */
+    grid.addEventListener('contextmenu',e=>{ const it=e.target.closest('.tool-item.has-cam'); if(!it) return; e.preventDefault(); end(); openQuick(it.dataset.id); }); }
   paintTools();
   /* 2.21.0: the tools grid view is gone; Home's tools are always a list (an old stored choice is forgotten) */
   try{ localStorage.removeItem('studio:toolsView'); }catch(_){}
@@ -3382,7 +3420,7 @@ async function home(){
     const d=dialog(`<div class="dlg-body lib"><div class="lib-head"><h3>All tools</h3><button type="button" class="mini" id="libDone">Done</button></div><p class="small">Tap a star to pin a tool to your home on this ${devWord()}.</p><div class="lib-list">${libHtml()}</div></div>`,'lib-dlg');
     const list=d.querySelector('.lib-list');
     d.querySelector('#libDone').onclick=()=>d.close();
-    list.addEventListener('click',e=>{ const b=e.target.closest('[data-pin]'); if(b) togglePin(b.dataset.pin); });
+    list.addEventListener('click',e=>{ const b=e.target.closest('[data-pin]'); if(b) togglePin(b.dataset.pin); const o=e.target.closest('a.lib-open'); if(o) useTool(o.closest('.lib-row').dataset.id); });
     list.addEventListener('keydown',e=>{ const h=e.target.closest('[data-drag]'); if(!h||!/^Arrow(Up|Down)$/.test(e.key)) return; e.preventDefault();
       const id=h.dataset.drag, i=getPins().indexOf(id), to=i+(e.key==='ArrowUp'?-1:1); if(to<0||to>=getPins().length) return;
       movePin(id,to); pinsChanged(); paintLib(null,`[data-drag="${id}"]`); });
@@ -3759,17 +3797,17 @@ async function home(){
   /* ---------- review (mega): approvals and comments behind the "team" preview (assets/review.js + review.css, lazy). Hooks: svCard chip, paint(),
      the design menu rows, and the Save sheet's "Send for review". With the flag off none of it runs and nothing is added. ---------- */
   const RV_LABEL={in_review:'In review',approved:'Approved',changes:'Changes asked'};
-  const rvChip=d=>flags.on('team')&&d.review&&RV_LABEL[d.review]?`<em class="rv-chip st-${d.review}" title="${esc(RV_LABEL[d.review]+(d.review_by?' · '+d.review_by:''))}">${RV_LABEL[d.review]}</em>`:'';
+  const rvChip=d=>d.review&&RV_LABEL[d.review]?`<em class="rv-chip st-${d.review}" title="${esc(RV_LABEL[d.review]+(d.review_by?' · '+d.review_by:''))}">${RV_LABEL[d.review]}</em>`:'';
   const rvWho=()=>{ try{ const r=JSON.parse(localStorage.getItem('studio:who')); return {name:String((r&&r.name)||'').trim(),owner:!!(r&&r.owner)}; }catch(_){ return {name:'',owner:false}; } };
   const rvLib=()=>lazy('review',{css:1});
-  if(flags.on('team')) lazyCss('review');   // the chips and Home row need the styles before the script
+  lazyCss('review');   // the chips and Home row need the styles before the script
   const rvCtx=()=>({brand:B.id,cloud:getCloud,esc,haptic,dialog,toast:hubToast,ago,designs:()=>all,ask:whoLib,
     thumb:async p=>{ if(!p) return null; if(urls[p]) return urls[p]; const c=await getCloud(); const u=await c.fileUrl(p); if(u) urls[p]=u; return u; },
     refresh:()=>{ paint(); loadSaved(true); }});
-  const rvRows=(dsg,row)=>!flags.on('team')||dsg.kind==='template'?'':(dsg.review==='in_review'?'':row('rvsend',ICON.send||ICON.check,dsg.review==='changes'?'Send for review again':'Send for review'))+row('rvcom',ICON.more,'Comments');
+  const rvRows=(dsg,row)=>dsg.kind==='template'?'':(dsg.review==='in_review'?'':row('rvsend',ICON.send||ICON.check,dsg.review==='changes'?'Send for review again':'Send for review'))+row('rvcom',ICON.more,'Comments');
   async function rvAct(act,dsg){ try{ const R=await rvLib(); if(act==='rvcom') R.openDesign(rvCtx(),dsg); else{ await R.send(rvCtx(),dsg.id); hubToast('Sent “'+dsg.name+'” for review.'); } }catch(err){ hubToast('Could not do that: '+(err.message||err)); } }
   function rvHome(){
-    if(!flags.on('team')||!$('homeView')||!loaded||!member) return;
+    if(!$('homeView')||!loaded||!member) return;
     let row=$('rvRow'); const at=$('savedRow'); if(!at) return;
     const me=rvWho(), waiting=me.owner?all.filter(d=>d.review==='in_review').length:0;
     const notes=me.name?all.filter(d=>d.author===me.name&&(d.review==='approved'||d.review==='changes')&&d.review_by&&d.review_by!==me.name&&String(store('studio:rvSeen:'+d.id))!==d.review+'|'+d.review_at).slice(0,2):[];
@@ -3921,43 +3959,80 @@ async function home(){
   /* r3-assets: the team's asset library from the hub (Settings and search), in manage mode */
   async function taOpen(){ try{ (await lazy('teamassets',{css:1,global:'StudioTeamAssets'})).open({brand:B.id,mode:'manage'}); }catch(_){ hubToast('Team assets did not open. Check your connection.'); } }
   async function bkOpen(){ try{ (await lazy('brandkit',{css:1})).open({brand:B,dialog,esc,toast:hubToast,fontsReady,normText,season:p=>packSeason(p),openPack:cat=>{ tplWant=cat; openView('templates'); if(tplApi){ tplWant=null; tplApi.show(cat); } }});   /* 3.18.0: season + open a pack's chip */ }catch(_){ hubToast('The brand kit did not open. Check your connection.'); } }   /* brandpage 2.17 */
+  /* bsr-settings (3.51.0): Settings is four groups, one tap deep (Brand · Team · App · About) and the account line on top. Each group
+     opens its own sheet over Settings; "‹ Settings" (or the phone's Back) goes back to it. Previews shows only while FLAGS has one. */
+  const setRow=(act,ic,title,sub,end)=>`<button type="button" class="act-row set-row" data-set="${act}">${ic}<span class="set-txt"><b>${title}</b><small>${sub}</small></span>${end?`<span class="set-end">${end}</span>`:''}</button>`;
+  const setSwitch=(act,ic,title,sub,on)=>`<button type="button" class="act-row set-row" data-set="${act}" role="switch" aria-checked="${!!on}">${ic}<span class="set-txt"><b>${title}</b><small>${sub}</small></span><span class="set-switch" aria-hidden="true"></span></button>`;
+  const wnNew=()=>store('studio:seenVersion')!==VERSION?'<b class="set-new">New</b>':'';
+  const SET_GROUPS={
+    brand:{title:'Brand',ic:()=>ICON.paint,sub:'Brand kit, assets, brand check, phrasebook'},
+    team:{title:'Team',ic:()=>ICON.users,sub:'Who’s using Studio, team login, members'},
+    app:{title:'App',ic:()=>ICON.device,sub:'Look, reminders, haptics, saving check, storage'},
+    about:{title:'About',ic:()=>ICON.sparkle,sub:'What’s new, tour, feedback, version'}};
+  function setGroupHtml(g){ const who=whoRead();
+    if(g==='brand') return setRow('brandkit',ICON.paint,'Brand kit','Logo, colours, fonts and approved words')
+      +setRow('teamassets',ICON.photo,'Team assets','Logos and cut-outs everyone on the team can use')
+      +setSwitch('rules',ICON.check,'Brand check','Quiet warnings before you save',rulesOn())
+      +setRow('phrases',ICON.text||ICON.sparkle,'Phrasebook','Approved lines, suggest a new one');
+    if(g==='team') return (me?setRow('account',ICON.user,'Account',esc((C&&me.email===C.teamEmail?'Team login':me.email||'Signed in')+' · sign out')):setRow('account',ICON.user,'Sign in','See and save your team’s designs'))
+      +setRow('who',ICON.idcard,'Who’s using Studio',who.name?esc(who.name):'Not set yet · goes on saved designs','Change')
+      +setSwitch('owner',ICON.crown,'I’m the owner','Shows the owner-only buttons on this '+devWord(),who.owner)
+      +(member?'<div class="set-members" id="setMembers" aria-live="polite"></div>':'');
+    if(g==='app') return `<div class="act-row set-row set-theme" role="group" aria-labelledby="setThemeL">${ICON.look||ICON.paint}<span class="set-txt"><b id="setThemeL">Look</b><small>Light, dark, or follow this ${devWord()}</small></span></div>
+      <div class="seg-row set-seg" role="radiogroup" aria-labelledby="setThemeL">${[['auto','Auto'],['light','Light'],['dark','Dark']].map(([v,l])=>`<button type="button" class="seg" role="radio" data-theme-pick="${v}" aria-checked="${themeGet()===v}">${l}</button>`).join('')}</div>`
+      +setSwitch('remind',ICON.bell,'Remind me about planned posts',esc(remindSub()),remindOn())
+      +setSwitch('haptics',ICON.device,'Haptics','A small buzz when you tap and save',hapticsOn())
+      +setRow('savecheck',ICON.cloudok,'Check team saving','Test the sign-in and a tiny upload; see the save log; copy a report')
+      +(standalone()?'':setRow('install',ICON.install,'Install Studio','Open it from your home screen like an app'))
+      +`<div class="act-row set-row set-info" id="setStore">${ICON.folder||ICON.device}<span class="set-txt"><b>Storage on this ${devWord()}</b><small id="setStoreSub">Unfinished stories, pins and recent searches stay here</small></span></div>`;
+    if(g==='about') return setRow('new',ICON.sparkle,'What’s new','Every update, newest first',wnNew())
+      +setRow('welcome',ICON.play,'Welcome tour','The quick intro: tools, pins, search and saving')
+      +(PLAN_ON?setRow('feedback',IDEA_SVG,'Send feedback','A note for the team, in Ideas'):'')
+      +(FLAGS.length?setRow('previews',ICON.flag,'Previews','New features waiting for the owner’s OK',flags.list().filter(f=>f.on).length?flags.list().filter(f=>f.on).length+' on':'Off'):'')
+      +setRow('lab',ICON.lab,'Experimental','New things being tested (passcode)')
+      +`<p class="small set-foot">Studio ${esc(VERSION)}</p>`;
+    return ''; }
   function openSettings(){
-    const who=whoRead();
-    const row=(act,ic,title,sub,end)=>`<button type="button" class="act-row set-row" data-set="${act}">${ic}<span class="set-txt"><b>${title}</b><small>${sub}</small></span>${end?`<span class="set-end">${end}</span>`:''}</button>`;
-    const acc=me?row('account',ICON.user,'Account',esc((C&&me.email===C.teamEmail?'Team login':me.email||'Signed in')+' · sign out')):row('account',ICON.user,'Sign in','See and save your team’s designs');
+    const acc=me?setRow('account',ICON.user,'Account',esc((C&&me.email===C.teamEmail?'Team login':me.email||'Signed in')+' · sign out')):setRow('account',ICON.user,'Sign in','See and save your team’s designs');
     const d=dialog(`<div class="dlg-body set"><div class="lib-head"><h3 id="setH">Settings</h3><button type="button" class="mini" data-x>Done</button></div>
-      <div class="act-list set-list">${acc}
-      ${row('who',ICON.idcard,'Who’s using Studio',who.name?esc(who.name):'Not set yet · goes on saved designs','Change')}
-      <button type="button" class="act-row set-row" data-set="owner" role="switch" aria-checked="${!!who.owner}">${ICON.crown}<span class="set-txt"><b>I’m the owner</b><small>Shows the owner-only buttons on this ${devWord()}</small></span><span class="set-switch" aria-hidden="true"></span></button></div>
-      <h4 class="set-gl">Brand and team</h4><div class="act-list set-list">
-      <button type="button" class="act-row set-row" data-set="rules" role="switch" aria-checked="${rulesOn()}">${ICON.check}<span class="set-txt"><b>Brand check</b><small>Quiet warnings before you save</small></span><span class="set-switch" aria-hidden="true"></span></button>   <!-- rules (mega) -->
-      ${row('teamassets',ICON.photo,'Team assets','Logos and cut-outs everyone on the team can use')}   <!-- r3-assets -->
-      ${row('brandkit',ICON.paint,'Brand kit','Logo, colours, fonts and approved words')}   <!-- brandpage -->
-      ${flags.on('team')?row('phrases',ICON.text||ICON.sparkle,'Phrasebook','Approved lines, suggest a new one'):''}</div>
-      <h4 class="set-gl">On this ${devWord()}</h4><div class="act-list set-list">
-      <button type="button" class="act-row set-row" data-set="remind" role="switch" aria-checked="${remindOn()}">${ICON.bell}<span class="set-txt"><b>Remind me about planned posts</b><small>${esc(remindSub())}</small></span><span class="set-switch" aria-hidden="true"></span></button>
-      ${standalone()?'':row('install',ICON.install,'Install Studio','Open it from your home screen like an app')}</div>
-      <h4 class="set-gl">Help and more</h4><div class="act-list set-list">
-      ${row('welcome',ICON.play,'Welcome tour','The quick intro: tools, pins, search and saving')}
-      ${row('savecheck',ICON.cloudok,'Check team saving','Test the sign-in and a tiny upload; see the save log; copy a report')}   <!-- 2.67.0 -->
-      ${row('new',ICON.sparkle,'What’s new','Every update, newest first',store('studio:seenVersion')!==VERSION?'<b class="set-new">New</b>':'')}   <!-- 2.99.0: New until it is opened (like the hub dot) -->
-      ${row('previews',ICON.flag,'Previews','New features waiting for the owner’s OK',flags.list().filter(f=>f.on).length?flags.list().filter(f=>f.on).length+' on':'Off')}
-      ${row('lab',ICON.lab,'Experimental','New things being tested (passcode)')}</div>
+      <div class="act-list set-list">${acc}</div>
+      <div class="act-list set-list set-groups">${Object.entries(SET_GROUPS).map(([k,g])=>setRow('g:'+k,g.ic(),g.title,g.sub,k==='about'?wnNew():'')).join('')}</div>
       <p class="small set-foot">Studio ${esc(VERSION)} · Pins, recent searches and unfinished stories stay on this ${devWord()}.</p></div>`,'set-dlg');
     d.setAttribute('aria-labelledby','setH'); d.tabIndex=-1; d.focus();
     d.querySelector('[data-x]').onclick=()=>d.close();
     d.querySelector('.set').addEventListener('click',e=>{ const b=e.target.closest('[data-set]'); if(!b) return; const a=b.dataset.set; haptic('tick');
+      if(a.startsWith('g:')){ openSetGroup(a.slice(2),d); return; }
+      d.close(); if(a==='account') $('acct').click(); });
+    return d;
+  }
+  /* one group's sheet, on top of Settings (from = the Settings sheet, or nothing when opened from the search) */
+  function openSetGroup(g,from){ const G=SET_GROUPS[g]; if(!G) return;
+    const d=dialog(`<div class="dlg-body set"><div class="lib-head set-sub-head"><button type="button" class="mini set-back" data-back aria-label="Back to Settings">${ICON.back||'‹'}<span>Settings</span></button><h3 id="setGH">${G.title}</h3></div>
+      <div class="act-list set-list">${setGroupHtml(g)}</div></div>`,'set-dlg set-sub');
+    d.dataset.group=g; d.setAttribute('aria-labelledby','setGH'); d.tabIndex=-1; d.focus();
+    /* "‹ Settings": back to the Settings list (opened from the search there was none: it opens now) */
+    d.querySelector('[data-back]').onclick=()=>{ haptic('tick'); d.close(); if(!(from&&from.isConnected&&from.open)) NAV.idle(()=>openSettings()); };
+    const all=()=>{ d.close(); if(from&&from.isConnected&&from.open) from.close(); };   // an action that opens its own page or sheet: both sheets go
+    if(g==='app'&&navigator.storage&&navigator.storage.estimate) navigator.storage.estimate().then(s=>{ const el=d.querySelector('#setStoreSub'); if(!el||!s||!s.usage) return; const mb=s.usage/1048576; el.textContent=(mb<1?'Under 1 MB':Math.round(mb)+' MB')+' used · unfinished stories, pins and recent searches stay here'; },()=>{});
+    if(g==='team'&&member&&C&&C.members) C.members().then(m=>{ const box=d.querySelector('#setMembers'); if(!box||!m||!m.length) return;
+      box.innerHTML=`<h4 class="set-gl">On the team (${m.length})</h4><ul class="set-team">${m.map(x=>`<li><span dir="auto">${esc(x.name||x.email.split('@')[0])}</span><small>${x.role==='owner'?'Owner':'Member'}</small></li>`).join('')}</ul>${owner?'<p class="small">Add or remove people in Account.</p>':''}`; },()=>{});
+    d.querySelector('.set-list').addEventListener('click',e=>{
+      const tp=e.target.closest('[data-theme-pick]'); if(tp){ haptic('tick'); themeSet(tp.dataset.themePick); d.querySelectorAll('[data-theme-pick]').forEach(x=>x.setAttribute('aria-checked',String(x===tp))); return; }
+      const b=e.target.closest('[data-set]'); if(!b) return; const a=b.dataset.set; haptic('tick');
       if(a==='who'){ whoLib().then(W=>W.ask({user:true})).then(()=>{ const w=whoRead(), sm=b.querySelector('small'); if(sm&&d.isConnected) sm.textContent=w.name||'Not set yet · goes on saved designs'; }); return; }
       if(a==='owner'){ whoLib().then(W=>W.setOwner(b.getAttribute('aria-checked')!=='true')).then(()=>{ if(d.isConnected) b.setAttribute('aria-checked',String(!!whoRead().owner)); }); return; }
       if(a==='rules'){ const on=b.getAttribute('aria-checked')!=='true'; try{ if(on) localStorage.removeItem('studio:rulesOff'); else localStorage.setItem('studio:rulesOff','1'); }catch(_){} b.setAttribute('aria-checked',String(on)); return; }   /* rules (mega): per device */
       if(a==='remind'){ const on=b.getAttribute('aria-checked')!=='true'; b.setAttribute('aria-checked',String(on)); remindSet(on).then(()=>{ const sm=b.querySelector('small'); if(sm&&d.isConnected) sm.textContent=remindSub(); }); return; }   /* 2.11.0 */
+      if(a==='haptics'){ const on=b.getAttribute('aria-checked')!=='true'; hapticsSet(on); b.setAttribute('aria-checked',String(on)); if(on) haptic('tick'); return; }
       if(a==='previews'){ openPreviews(b); return; }
-      if(a==='new') d.addEventListener('close',()=>NAV.idle(()=>{ location.href=ROOT+'whats-new.html'; }),{once:true});   /* r6-nav: after the sheet's own history step, so Back lands on the hub */
-      d.close();
-      if(a==='account') $('acct').click(); else if(a==='welcome') openWelcome(); else if(a==='savecheck') openSaveCheck(); else if(a==='lab') openLab(); else if(a==='phrases') pbOpen(); else if(a==='teamassets') taOpen(); else if(a==='brandkit') bkOpen();   /* brandpage */
+      if(a==='new') d.addEventListener('close',()=>NAV.idle(()=>{ location.href=ROOT+'whats-new.html'; }),{once:true});   /* r6-nav: after the sheets' own history steps, so Back lands on the hub */
+      all();
+      if(a==='account') $('acct').click(); else if(a==='welcome') openWelcome(); else if(a==='savecheck') openSaveCheck(); else if(a==='lab') openLab(); else if(a==='phrases') pbOpen(); else if(a==='teamassets') taOpen(); else if(a==='brandkit') bkOpen();
+      else if(a==='feedback') NAV.idle(()=>newIdea('text','Feedback: '));
       else if(a==='install') searchActions().find(x=>x.id==='act:install').run(); });
+    return d;
   }
-  /* Settings → Previews (mega): one switch per preview flag */
+  /* Settings → About → Previews (mega): one switch per preview flag; the row is there only while FLAGS has one */
   function openPreviews(from){
     const d=dialog(`<div class="dlg-body set"><div class="lib-head"><h3 id="prvH">Previews</h3><button type="button" class="mini" data-x>Done</button></div>
       <p class="small">New features that wait for the owner’s OK. They are off until you switch them on, on this ${devWord()} only.</p>
@@ -4008,7 +4083,7 @@ async function home(){
     return a; }
   function searchActions(){ const a=[];
     flags.list().forEach(f=>a.push({kind:'action',id:'act:flag-'+f.id,title:(f.on?'Turn off preview: ':'Try preview: ')+f.label,sub:f.sub,keys:'preview try beta new feature '+f.label+' '+f.sub,icon:ICON.sparkle,run:()=>{ flags.set(f.id,!f.on); location.reload(); }}));
-    if(flags.on('team')) a.push({kind:'action',id:'act:phrasebook',title:'Phrasebook',sub:'Approved lines, suggest a new one',keys:'phrasebook phrases words lines suggest approve arabic wording',icon:ICON.text||ICON.sparkle,run:pbOpen});
+    a.push({kind:'action',id:'act:phrasebook',title:'Phrasebook',sub:'Approved lines, suggest a new one',keys:'phrasebook phrases words lines suggest approve arabic wording',icon:ICON.text||ICON.sparkle,run:pbOpen});
     a.push({kind:'action',id:'act:remind',title:remindOn()?'Turn off post reminders':'Turn on post reminders',sub:'A badge and a note before today’s planned posts',keys:'remind reminders reminder notification notify badge planned posts calendar alert',icon:ICON.bell,run:()=>{ remindSet(!remindOn()).then(()=>hubToast(remindOn()?'Post reminders are on':'Post reminders are off')); }});   /* 2.11.0 */
     a.push({kind:'action',id:'act:savecheck',title:'Check team saving',sub:'Test the sign-in and a tiny upload; copy a report',keys:'check test team saving save upload cloud not saving stuck loading problem report debug iphone save log no content provided',icon:ICON.cloudok,run:()=>openSaveCheck()});   /* 2.67.0 */
     a.push({kind:'action',id:'act:all-tools',title:'All tools',sub:'Pin or unpin tools on your home screen',keys:'pin unpin star favourite favorite library tools home',icon:ICON.grid,run:openLibrary});
@@ -4025,7 +4100,11 @@ async function home(){
       a.push({kind:'action',id:'act:ideas',title:'Ideas board',sub:'Every marketing idea, from inbox to posted',keys:'ideas board inbox kanban reel post story giveaway',icon:IDEA_SVG,run:()=>openView('ideas')});
       a.push({kind:'action',id:'act:goals',title:'Monthly goals',sub:'Targets for posts, stories, reels and your numbers',keys:'goals kpi kpis targets month monthly reach likes saves followers growth',icon:GOAL_SVG,run:()=>openView('goals')}); }
     if($('calendarView')) a.push({kind:'action',id:'act:calendar',title:'Calendar',sub:'Plan and see your team’s posts',keys:'calendar content plan schedule posting posted week month',icon:ICON.clock,run:()=>calOpen(true)});
-    a.push({kind:'action',id:'act:settings',title:'Settings',sub:'Account, your tools, welcome tour',keys:'settings preferences options account gear',icon:ICON.settings,run:openSettings});
+    a.push({kind:'action',id:'act:settings',title:'Settings',sub:'Brand, Team, App and About',keys:'settings preferences options account gear',icon:ICON.settings,run:openSettings});
+    /* bsr-settings: each Settings group straight from the search (its sheet's ‹ Settings opens the list) */
+    const SK={brand:'brand settings brand kit fonts colours colors logo logos brand check rules warnings phrasebook team assets',team:'team settings members people who name owner login sign in account teammates',app:'app settings look theme appearance dark mode light mode night haptics vibration vibrate buzz storage space reminders save log debug check saving install',about:'about version what\'s new whats new welcome tour feedback experimental lab help'};
+    Object.entries(SET_GROUPS).forEach(([k,g])=>a.push({kind:'action',id:'act:set-'+k,title:g.title+' settings',sub:g.sub,keys:SK[k],icon:g.ic(),run:()=>openSetGroup(k)}));
+    if(PLAN_ON) a.push({kind:'action',id:'act:feedback',title:'Send feedback',sub:'A note for the team, in Ideas',keys:'feedback suggestion bug problem report idea note',icon:IDEA_SVG,run:()=>newIdea('text','Feedback: ')});
     a.push({kind:'action',id:'act:welcome',title:'Welcome tour',sub:'The quick intro to Studio',keys:'welcome tour intro introduction help how onboarding tutorial guide start',icon:ICON.play,run:openWelcome});
     a.push({kind:'action',id:'act:lab',title:'Experimental',sub:'New things being tested (passcode)',keys:'experimental lab labs board beta passcode test',icon:ICON.lab,run:openLab});
     return a; }

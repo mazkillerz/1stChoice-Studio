@@ -21,10 +21,10 @@ async function run(tag,opts,dark){
   await pg.evaluate(async()=>{ const L=Studio.lab, C=await L.cloud(); await L.teamSend(C,{brand:L.brand().id,tool:'restock',name:'Log one',kind:'design',recipe:{v:2},photos:[],thumb:new Blob(['x'],{type:'image/jpeg'}),newId:L.newDesignId()}); });
   const log=await pg.evaluate(()=>JSON.parse(localStorage.getItem('studio:savelog')||'[]'));
   ok(N+'a team save writes a line in the save log',log.length===1&&log[0].res==='saved'&&log[0].tool==='restock'&&log[0].ms>=0,log);
-  await tap('#setBtn'); await pg.waitForSelector('dialog.set-dlg[open]');
-  const row=await pg.evaluate(()=>{ const r=document.querySelector('[data-set=savecheck]'); if(!r) return null; const g=r.closest('.set-list').previousElementSibling; const x=r.getBoundingClientRect();
-    return {h:Math.round(x.height),group:g&&g.textContent,title:r.querySelector('b').textContent}; });
-  ok(N+'Settings → Help and more has "Check team saving" (≥ 44px)',row&&row.group==='Help and more'&&row.title==='Check team saving'&&row.h>=44,row);
+  await tap('#setBtn'); await pg.waitForSelector('dialog.set-dlg[open]'); await tap('[data-set="g:app"]'); await pg.waitForSelector('dialog[open][data-group="app"]'); await pg.waitForTimeout(450);
+  const row=await pg.evaluate(()=>{ const r=document.querySelector('[data-set=savecheck]'); if(!r) return null; const g=r.closest('dialog').dataset.group; const x=r.getBoundingClientRect();
+    return {h:Math.round(x.height),group:g,title:r.querySelector('b').textContent}; });
+  ok(N+'Settings → App has "Check team saving" (≥ 44px) (bsr-settings: was Help and more)',row&&row.group==='app'&&row.title==='Check team saving'&&row.h>=44,row);
   await tap('[data-set=savecheck]');
   await pg.waitForSelector('dialog.sc-dlg[open]',{timeout:8000});
   await pg.waitForFunction(()=>!document.getElementById('scAgain').disabled,null,{timeout:15000});

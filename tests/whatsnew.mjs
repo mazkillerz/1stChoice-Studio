@@ -117,10 +117,10 @@ for(const vp of [{name:'phone',width:390,height:844,touch:true},{name:'desktop',
   await pg.goto(BASE+'index.html'); await pg.evaluate(()=>{ localStorage.clear(); localStorage.setItem('studio:pins','["restock","photo-story","collage"]'); }); await pg.reload(); await pg.waitForTimeout(800);
   /* 0.7.0: no Start-from-a-photo block; each pinned photo-first tool row has a camera button */
   ok(vp.name+': the photo-first rows have a camera button, Restock first',!(await pg.$('#quickSec'))&&(await pg.$$eval('#toolGrid .tool-item.has-cam .row-cam input[data-quick]',l=>l.map(x=>x.dataset.quick))).join(',')==='restock,photo-story,collage');
-  const tb=await pg.$$eval('#toolGrid .row-cam',l=>l.map(x=>x.getBoundingClientRect()).every(r=>r.height>=44&&r.width>=44&&r.right<=innerWidth+1));
+  const tb=await pg.$$eval('#toolGrid .row-cam',l=>l.every(x=>x.offsetHeight>=44&&x.offsetWidth>=44&&x.getBoundingClientRect().right<=innerWidth+1));   /* bsr-home: shown on keyboard focus, full size then */
   ok(vp.name+': the camera buttons are finger-sized and fit the screen',tb);
   ok(vp.name+': What\'s New dot shows for a new version',await pg.evaluate(()=>document.getElementById('wnBtn').classList.contains('has-new')));
-  const setNew=async()=>{ await pg.click('#setBtn'); await pg.waitForSelector('dialog[open] [data-set="new"]'); const r=await pg.$eval('dialog[open] [data-set="new"]',b=>{ const e=b.querySelector('.set-end'); return e?e.textContent.trim():''; }); await pg.click('dialog[open] [data-x]'); await pg.waitForTimeout(300); return r; };   // 2.99.0
+  const setNew=async()=>{ await pg.click('#setBtn'); await pg.waitForSelector('dialog[open] [data-set="g:about"]'); const r=await pg.$eval('dialog[open] [data-set="g:about"]',b=>{ const e=b.querySelector('.set-end'); return e?e.textContent.trim():''; }); await pg.click('dialog[open] [data-x]'); await pg.waitForTimeout(300); return r; };   // 2.99.0
   ok(vp.name+': Settings → What\'s new says New for a new version',await setNew()==='New');
   await Promise.all([pg.waitForURL(/restock\.html/),pg.setInputFiles('input[data-quick="restock"]',S+'pair.jpg')]); await pg.waitForTimeout(2500);
   ok(vp.name+': Restock opens with the photo in',await real()===1);

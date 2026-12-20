@@ -40,24 +40,12 @@ for(const vp of [{name:'phone light',width:390,height:844,touch:true,scheme:'lig
   await quick('restock',['pair.jpg','shelf.jpg','hands.jpg']);
   await home();
   ok(N+'Your tools: Restock says "2 waiting"',await tagOf('#toolGrid .tool-item','restock')==='2 waiting',JSON.stringify(await tags('#toolGrid .tool-item')));
-  const st=await pg.evaluate(contrast=>{ const t=document.querySelector('#toolGrid [data-id="restock"] .wait-tag'), cs=getComputedStyle(t), r=t.getBoundingClientRect(),
-      row=t.closest('.tool-item').getBoundingClientRect(), title=t.closest('b').firstChild, rg=document.createRange(); rg.selectNodeContents(title); const tr=rg.getBoundingClientRect();
-      const cam=t.closest('.tool-item').querySelector('.row-cam'), cr=cam?cam.getBoundingClientRect():null;
-      const accent=getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
-      return {h:Math.round(r.height),w:Math.round(r.width),weight:cs.fontWeight,size:parseFloat(cs.fontSize),bidi:cs.unicodeBidi,ws:cs.whiteSpace,
-        tag:t.tagName,inside:r.left>=row.left&&r.right<=row.right,afterTitle:Math.round(r.left)>=Math.round(tr.right)-1&&Math.abs((r.top+r.bottom)/2-(tr.top+tr.bottom)/2)<6,
-        clearOfCam:!cr||r.right<=cr.left||r.bottom<=cr.top||r.top>=cr.bottom, bg:cs.backgroundColor, accent, contrast:eval('('+contrast+')')(t), title:t.title}; },contrastOf.toString());
-  ok(N+'the tag is small and calm: under 24px tall, weight 400-600, 11-13px text, not a button',st.h<=24&&st.size>=11&&st.size<=13&&+st.weight>=400&&+st.weight<=600&&st.tag==='EM',JSON.stringify(st));
-  ok(N+'not filled with the accent (a tint, like the row camera)',!/rgb\(61, 90, 254\)|rgb\(140, 158, 255\)/.test(st.bg),st.bg);
-  ok(N+'text contrast >= 4.5:1 on its tint',st.contrast>=4.5,String(st.contrast));
-  ok(N+'sits right after the title, inside the row, clear of the camera button',st.inside&&st.afterTitle&&st.clearOfCam,JSON.stringify(st));
-  ok(N+'one line, isolated from the text around it (RTL-safe)',st.ws==='nowrap'&&/isolate/.test(st.bidi),st.ws+' '+st.bidi);
+  /* bsr-home (3.54.0): on Home's tiles the tag is a small badge on the tile's corner (the number; readers hear "2 waiting") */
+  const st=await pg.evaluate(contrast=>{ const t=document.querySelector('#toolGrid [data-id="restock"] .wait-tag'), cs=getComputedStyle(t), r=t.getBoundingClientRect(), ic=t.closest('.tile-ic').getBoundingClientRect();
+      return {h:Math.round(r.height),w:Math.round(r.width),tag:t.tagName,vis:t.innerText.trim(),corner:r.top<ic.top+8&&r.right>ic.right-8,contrast:eval('('+contrast+')')(t),title:t.title,bidi:cs.unicodeBidi}; },contrastOf.toString());
+  ok(N+'Home: a small badge (≤ 24px, not a button) on the tile corner showing the number',st.h<=24&&st.tag==='EM'&&st.vis==='2'&&st.corner,JSON.stringify(st));
+  ok(N+'Home badge: text contrast >= 4.5:1',st.contrast>=4.5,String(st.contrast));
   ok(N+'says "2 photos still waiting" on hover / to a reader',st.title==='2 photos still waiting',st.title);
-
-  /* RTL: with the page right to left the tag still reads "2 waiting" and stays inside the title line */
-  const rtl=await pg.evaluate(()=>{ document.documentElement.dir='rtl'; const t=document.querySelector('#toolGrid [data-id="restock"] .wait-tag'), r=t.getBoundingClientRect(), row=t.closest('.tool-item').getBoundingClientRect();
-    const o={txt:t.textContent, inside:r.left>=row.left&&r.right<=row.right, oneLine:r.height<=24}; document.documentElement.dir=''; return o; });
-  ok(N+'right to left: still "2 waiting", one line, inside the row',rtl.txt==='2 waiting'&&rtl.inside&&rtl.oneLine,JSON.stringify(rtl));
 
   /* Photo story too (not pinned): two photos, one waiting; it shows in All tools */
   await quick('photo-story',['pair.jpg','shelf.jpg']);

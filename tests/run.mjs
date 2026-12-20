@@ -26,6 +26,7 @@ const sh0=c=>execSync(c,{encoding:'utf8',stdio:['ignore','pipe','ignore']});
 const MAP=[
   /* Home start-up; r6: the New Home preview (home2) is archived */
   [/assets\/studio\.(js|css)|index\.html/,['faststart','r6-home','r6-nav','r6-align']],
+  [/assets\/studio\.(js|css)|index\.html|assets\/back\.js|tools\/create\.js/,['bsr-settings','bsr-home']],   // bsr-settings: Settings groups + Home tool tiles
   /* r6: one editor (Create panels = tool-page panels) */
   [/assets\/search\.js|assets\/templates\.js|^index\.html|tools\/create\.(js|html|css)|tools\/video\.html/,['a11y-pass']],
   [/\.css$|^(index|whats-new)\.html|lab\/board\.html/,['a11y-motion']],   // 3.16.0: reduce motion, 320 px reflow, 11 px text floor
@@ -56,8 +57,8 @@ const MAP=[
   [/assets\/review\./,['review']],[/assets\/rules\./,['rules','captions']],[/assets\/phrasebook\./,['phrasebook']],
   [/assets\/components\.js|tools\/create-lib\.js/,['components','goldens']],[/tools\/offer\./,['offer-outline']],
   [/brands\/[\w-]+\/packs\/|tests\/kit\.mjs/,['packs','nd-templates','got-talent','gta6','goldens','templates']],
-  [/tools\/create-import/,['create-import']],[/tools\/create-motion/,['create-motion']],[/tools\/create-resize/,['create-resize']],
-  [/tools\/create\.js|tools\/create-core\.js|tools\/create\.css/,['create-import','create-motion','create-resize','rules','create-colors','create-fonts','create-allpages','create-igframe','create-handles']],
+  [/tools\/create-resize/,['create-resize']],
+  [/tools\/create\.js|tools\/create-core\.js|tools\/create\.css/,['create-resize','rules','create-colors','create-fonts','create-allpages','create-igframe','create-handles']],
   [/assets\/cloud\.js|tests\/fakecloud\.js/,['calendar','review','captions','phrasebook']],
   [/^lab\/(board|lab)\.css$/,['fixes54']],
   [/^assets\/fonts\/|^assets\/studio\.css$|^brands\/[\w-]+\/fonts\/|^brands\/[\w-]+\/brand\.js$|^lab\/board\.html$/,['fonts-local']],
@@ -161,7 +162,7 @@ const SLOW={'video-timeline-light':115,'video-timeline-dark':120,'video-light':1
   goldens:110,resave:90,'collage-grids-compat':120,'collage-grids-grids':110,'video-polish':130,textstyles:95,'draw-edges':100,'font-ready':75,'drafts-queue':75,'select-swipe':25,'create-render':60,'continue-clear':66,'batch-saved':75,'polish71-saved':110,'home7-hub':85,batch:75,postpresets:80,'queue-keep':70,'restock-styles':65,contrast:77,welcome:63,quicksave:55,queue:60,v5:50,taste:51,
   'home7-save':37,smoke:35,select:35,'home7-saved':33,'alltools-cam':23,'polish71-bar':16,'polish71-search':15,
   /* 3.17.0: the slowest of the Dec 2026 runs (they had no entry, so they started last and ran alone at the end) */
-  'post-now-a':100,'post-now-b':100,rules:120,'save-ios':118,nav:100,'r6-nav':88,'nd-templates':82,'create-import':82,flip:80,'create-stickers':74,saveflow:68,plantabs:68};
+  'post-now-a':100,'post-now-b':100,rules:120,'save-ios':118,nav:100,'r6-nav':88,'nd-templates':82,flip:80,'create-stickers':74,saveflow:68,plantabs:68};
 /* 3.17.0: the last time each suite took on this machine (tests/.timings.json, not in git) wins over the table above */
 const TFILE=new URL('.timings.json',import.meta.url); let LAST={}; try{ LAST=JSON.parse(fs.readFileSync(TFILE,'utf8')); }catch(_){}
 const est=n=>LAST[n]||SLOW[n]||30;
