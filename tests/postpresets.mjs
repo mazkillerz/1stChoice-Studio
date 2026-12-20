@@ -34,8 +34,8 @@ for(const vp of VPS) for(const scheme of ['light','dark']){
   const tap=s=>vp.hasTouch?pg.tap(s):pg.click(s);
 
   /* ---- Templates → Posts ---- */
-  await pg.goto(BASE+'index.html#templates'); await pg.waitForSelector('.tp-chip[data-id="post"]',{timeout:15000});
-  await tap('.tp-chip[data-id="post"]'); await pg.waitForTimeout(900);
+  await pg.goto(BASE+'index.html#templates'); await pg.waitForSelector('.tp-chip[data-id="Posts"]',{timeout:15000});
+  await tap('.tp-chip[data-id="Posts"]'); await pg.waitForTimeout(900);
   const cards=await pg.$$eval('.tp-body .tp-card',cs=>cs.map(c=>{ const fr=c.querySelector('.tp-frame'), im=c.querySelector('.tp-img'), r=fr.getBoundingClientRect();
     return {t:c.querySelector('.tp-t').textContent,href:c.getAttribute('href'),img:!!(im&&im.complete&&im.naturalWidth),ar:+(r.width/r.height).toFixed(2),badge:(c.querySelector('.tp-badge')||{}).textContent||''}; }));
   const idx=POSTS.map(id=>cards.findIndex(c=>/[?&]tpl=([^&]+)/.test(c.href)&&c.href.endsWith('tpl='+id)));
