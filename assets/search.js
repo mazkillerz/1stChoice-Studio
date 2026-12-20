@@ -182,7 +182,8 @@ function make(cfg){
     const v=res?(res.total?'res':'none'):'idle';
     if(!res) html=idleHtml();
     else if(!res.total) html=emptyHtml(q);
-    else GROUPS.forEach(([k,label,lim])=>{
+    /* a group holding a row whose name is the query (or starts with it) comes first, so "brand kit" puts the Brand kit page above the assets inside it; the rest keep their order */
+    else GROUPS.map((g,j)=>{ const l=res.groups[g[0]]; return {g,j,b:l&&l.length&&l[0].sc>=500?l[0].sc:0}; }).sort((x,y)=>y.b-x.b||x.j-y.j).map(x=>x.g).forEach(([k,label,lim])=>{
       const g=res.groups[k]; if(!g||!g.length) return;
       const list=expanded.has(k)?g:g.slice(0,lim), more=g.length-list.length;
       html+=`<section class="us-sec" data-k="${k}"><h2 class="us-h">${label}</h2>${list.map(x=>{ shown.push(x.e); return item(x.e,shown.length-1,x.tMarks,false,false,x.why); }).join('')}${more>0?`<button type="button" class="mini us-more" data-more="${k}">Show all ${g.length}</button>`:''}</section>`;

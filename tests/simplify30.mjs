@@ -96,7 +96,7 @@ for(const [mode,opt] of [['phone',PHONE],['computer',DESK]]){
 { const {ctx,pg}=await newCtx(PHONE);
   await pg.goto(BASE+'index.html#saved'); await pg.waitForTimeout(1500);
   await pg.locator('#savedGrid .sv-card button').first().click(); await pg.waitForTimeout(600);
-  const m=await pg.evaluate(()=>[...document.querySelectorAll('dialog[open] .act-row')].map(e=>{ const s=e.querySelector('svg').getBoundingClientRect(); const t=[...e.childNodes].find(n=>n.nodeType===3&&n.textContent.trim()||n.tagName==='SPAN'); const r=document.createRange(); r.selectNodeContents(t); return {w:Math.round(s.width),h:Math.round(s.height),x:Math.round(r.getBoundingClientRect().left)}; }));
+  const m=await pg.evaluate(()=>[...document.querySelectorAll('dialog[open] .act-row')].filter(e=>e.offsetParent).map(e=>{ const s=e.querySelector('svg').getBoundingClientRect(); const t=[...e.childNodes].find(n=>n.nodeType===3&&n.textContent.trim()||n.tagName==='SPAN'); const r=document.createRange(); r.selectNodeContents(t); return {w:Math.round(s.width),h:Math.round(s.height),x:Math.round(r.getBoundingClientRect().left)}; }));
   const ws=m.map(r=>r.w), xs=m.map(r=>r.x);
   ok('design menu: every row icon is the same size',m.length>=5&&Math.max(...ws)-Math.min(...ws)<=1&&Math.max(...m.map(r=>r.h))-Math.min(...m.map(r=>r.h))<=1,ws);
   ok('design menu: every label starts at the same x',Math.max(...xs)-Math.min(...xs)<=1,xs);

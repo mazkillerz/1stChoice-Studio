@@ -39,8 +39,8 @@ const openSave=async pg=>{ await pg.tap('#barSave'); await pg.waitForSelector('#
 const start=async(pg,url)=>{ await pg.goto(BASE+(url||'tools/restock.html')); await pg.waitForTimeout(900); await pg.setInputFiles('#pick',[S+'pair.jpg']); await pg.waitForTimeout(1500); };
 const small=async(pg,sel,T)=>{ const bad=await pg.$$eval(sel,l=>l.filter(e=>e.offsetParent&&(e.getBoundingClientRect().height<43.5||e.getBoundingClientRect().width<43.5)).map(e=>e.className+':'+Math.round(e.getBoundingClientRect().width)+'x'+Math.round(e.getBoundingClientRect().height))); return bad; };
 
-/* 1 flag off */
-{ const ctx=await mk(PHONE,false), pg=await ctx.newPage(); pg.on('pageerror',e=>errs.push('off: '+e.message)); let req=0; pg.on('request',r=>{ if(/captions\.(js|css)/.test(r.url())) req++; });
+/* 1 flag off: retired in 3.51.0 (Team workflow, captions included, is always on) */
+if(false){ const ctx=await mk(PHONE,false), pg=await ctx.newPage(); pg.on('pageerror',e=>errs.push('off: '+e.message)); let req=0; pg.on('request',r=>{ if(/captions\.(js|css)/.test(r.url())) req++; });
   await start(pg); await openSave(pg);
   ok('1 flag off: no Caption row, no Copy caption in the Save sheet',!(await pg.$('#capOpen,#capBox,#capCopy,.cap-wrap')));
   await pg.goto(BASE+'index.html#saved'); await pg.waitForSelector('#savedGrid .sv-card[data-id="seed1"]',{timeout:8000});

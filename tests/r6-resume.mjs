@@ -29,7 +29,7 @@ const styleNow=pg=>pg.evaluate(()=>Studio.debug.S.style);
 tag='tool: ';
 const pg=await np();
 await tool(pg,'tools/restock.html'); await pg.$eval('#styles [data-style="cream"]',e=>e.click()); await pg.waitForTimeout(500);
-await pg.evaluate(()=>Studio.debug.teamSave({name:'R6 Restock',collections:['Restocks']}));
+await pg.evaluate(()=>Studio.debug.teamSave({name:'R6 Restock',folder:'Restock'}));
 const db0=await dbOf(pg), id=Object.keys(db0.designs).find(k=>db0.designs[k].name==='R6 Restock'); ok('the design is in the team',!!id);
 const ndes=()=>dbOf(pg).then(d=>Object.keys(d.designs).length);
 const n0=await ndes();
@@ -90,7 +90,7 @@ const settle=async(p,n=1)=>{ await p.waitForFunction(n=>Object.keys(localStorage
 const cid=async()=>{ const q=await np(); await q.goto(BASE+'index.html'); const d=await dbOf(q); await q.close(); return Object.keys(d.designs).find(k=>d.designs[k].name==='R6 Create'); };
 { /* a saved Create design */
   const p=await crOpen('tools/create.html?size=story'); await addText(p,'Hello R6'); await settle(p);
-  await p.evaluate(()=>CRUI.teamSave({name:'R6 Create',collections:['Tests']})); await p.waitForTimeout(600);
+  await p.evaluate(()=>CRUI.teamSave({name:'R6 Create',folder:'Posts'})); await p.waitForTimeout(600);
   ok('the Create design is in the team',!!(await dbOf(p)).designs && Object.values((await dbOf(p)).designs).some(d=>d.name==='R6 Create'));
   ok('saving it left no draft behind',(await crDrafts(p)).length===0,await crDrafts(p)); await p.close(); }
 const CID=await cid();

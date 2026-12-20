@@ -28,18 +28,18 @@ const v=await pg.locator('#view').boundingBox(), k=v.width/1080, k0=await keys()
 await pg.mouse.move(v.x+bx[0].x*k,v.y+bx[0].y*k); await pg.mouse.down(); await pg.waitForTimeout(500); await pg.mouse.move(v.x+bx[1].x*k,v.y+bx[1].y*k,{steps:10}); await pg.mouse.up(); await pg.waitForTimeout(400);
 const k1=await keys(); ok('hold + drag swaps photos',k1[0]===k0[1]&&k1[1]===k0[0]);
 // Saved: collections as chips (new collection typed in the Save sheet), the page filters by them
-for(const [t,n,col] of [['new-place','Shop A',''],['restock','Restock Oct','Ramadan']]){ await pg.goto(BASE+'tools/'+t+'.html'); await pg.waitForTimeout(900); await pg.setInputFiles('#pick',[S+'pair.jpg']); await pg.waitForTimeout(500);
+for(const [t,n,col] of [['new-place','Shop A','Stories'],['restock','Restock Oct','Restock']]){   /* 3.50.0: folders */ await pg.goto(BASE+'tools/'+t+'.html'); await pg.waitForTimeout(900); await pg.setInputFiles('#pick',[S+'pair.jpg']); await pg.waitForTimeout(500);
   await pg.tap('#barSave'); await pg.waitForSelector('#sh-save.open',{timeout:5000});   // opens the Save sheet (team switch is on when signed in)
-  await chooseTeam(pg,col||'General'); await pg.fill('#teamName',n);
+  await chooseTeam(pg,col); await pg.fill('#teamName',n);
   await pg.tap('#save'); await pg.waitForFunction(()=>/Saved to the team/.test(document.getElementById('teamStatus').textContent),null,{timeout:30000}); }
 await pg.goto(BASE+'index.html#saved'); await pg.waitForSelector('#savedGrid .sv-card[data-id]',{timeout:8000}); await pg.waitForTimeout(500);
 const chips=await pg.$$eval('#colChips .chip',cs=>cs.map(c=>c.textContent.replace(/\s+\d+$/,'').trim()));
-ok('chips are All + collections',JSON.stringify(chips)==='["All","General","Ramadan"]',chips.join(', '));
+ok('chips are All + folders (Stories, Restock among them)',chips[0]==='All'&&chips.includes('Stories')&&chips.includes('Restock'),chips.join(', '));
 const all2=await pg.$$eval('#savedGrid .sv-txt b',bs=>bs.map(b=>b.textContent).sort());
 ok('both designs are listed before filtering',JSON.stringify(all2)==='["Restock Oct","Shop A"]',all2.join(', '));
-await pg.tap('#colChips .chip[data-f="c:Ramadan"]'); await pg.waitForTimeout(300);
-const names=await pg.$$eval('#savedGrid .sv-txt b',bs=>bs.map(b=>b.textContent)); ok('collection chip filters',JSON.stringify(names)==='["Restock Oct"]',names.join(', '));
-await pg.tap('#colChips .chip[data-f="c:Ramadan"]'); await pg.waitForTimeout(300);
+await pg.tap('#colChips .chip[data-f="f:Restock"]'); await pg.waitForTimeout(300);
+const names=await pg.$$eval('#savedGrid .sv-txt b',bs=>bs.map(b=>b.textContent)); ok('folder chip filters',JSON.stringify(names)==='["Restock Oct"]',names.join(', '));
+await pg.tap('#colChips .chip[data-f="f:Restock"]'); await pg.waitForTimeout(300);
 ok('tapping the chip again shows everything',await pg.$$eval('#savedGrid .sv-card',c=>c.length)===2);
 // tapping outside: a pop-up closes, a busy one doesn't; an empty spot closes the open panel
 await pg.tap('#savedGrid .sv-more'); await pg.waitForSelector('dialog[open] .design-sheet'); await pg.waitForTimeout(400);

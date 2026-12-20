@@ -23,8 +23,8 @@ for(const scheme of ['light','dark']){
     let L=await lines(pg);
     ok(T+'no line under a name is cut off',L.every(x=>!x.cut),L.filter(x=>x.cut));
     if(phone) ok(T+'3 a row: just the time, no collection squeezed in',L.every(x=>!x.col),L.filter(x=>x.col));
-    else ok(T+'a wider card shows the collection too',L.find(x=>x.id==='seed0').col&&L.find(x=>x.id==='seed0').colT==='Restocks',L.find(x=>x.id==='seed0'));
-    if(!phone){ await pg.click('#colChips [data-f="c:Restocks"]'); await pg.waitForTimeout(500); L=await lines(pg);
+    else ok(T+'a wider card shows the folder too',L.find(x=>x.id==='seed0').col&&L.find(x=>x.id==='seed0').colT==='Restock',L.find(x=>x.id==='seed0'));
+    if(!phone){ await pg.click('#colChips [data-f="f:Restock"]'); await pg.waitForTimeout(500); L=await lines(pg);
       const a=L.find(x=>x.id==='seed0'), c=L.find(x=>x.id==='seed3');
       ok(T+'inside Restocks: a card names its other collection, not Restocks',!!a&&a.colT==='Offers'&&!!c&&c.colT==='',{a,c}); }
     await ctx.close();

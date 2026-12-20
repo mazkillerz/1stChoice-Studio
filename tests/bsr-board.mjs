@@ -61,7 +61,7 @@ ok('phone: no sideways scrolling',await pg.evaluate(()=>document.documentElement
 await tap(pg,'#dock [data-dk="studio"]'); await pg.waitForSelector('.bs-dlg [data-bsd]',{timeout:10000});
 ok('Add from Studio opens on Saved with the team designs',await pg.locator('.bs-dlg [data-bsd]').count()>=2);
 const tabs=await pg.$$eval('.bs-dlg [data-bst]',bs=>bs.map(b=>b.textContent.trim()));
-ok('tabs: Saved, Templates, Assets (no Series until Series exists)',JSON.stringify(tabs)==='["Saved","Templates","Assets"]',tabs);
+ok('tabs: Saved, Templates, Assets, Series (3.57.0)',JSON.stringify(tabs)==='["Saved","Templates","Assets","Series"]',tabs);
 await tap(pg,`.bs-dlg [data-bsd="${seeded.create}"]`); await pg.waitForFunction(()=>BD.main.find('Text').some(t=>t.text()==='من الآخر'),null,{timeout:20000}); await busyGone(pg); await pg.waitForTimeout(600);
 let st=await stats(pg);
 ok('the Create design took the empty first frame (one frame, not two)',st.frames===1,st);

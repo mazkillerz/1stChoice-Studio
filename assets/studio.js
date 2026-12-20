@@ -2223,7 +2223,7 @@ async function tool(cfg){
       $('teamPlace').innerHTML=fp.html(); fp.mount($('teamPlace')); placeReset(); } return fp; }
   function placeReset(){ const p=placeStart(B,{design,asNew:wantsNew(),tool:cfg.id,format:fmtNow()});
     if(SER&&wantsNew()){ if(SER.folder&&foldersOf(B).some(f=>f.name===SER.folder)) p.folder=SER.folder; p.tags=cleanTags([...p.tags,SER.name]);   /* bsr-series: its folder + its name as a tag */
-      if(CAP_ON&&!capHas()){ const c=serCaption(SER,($('teamName')&&$('teamName').value)||''); if(c){ capSt={caption:c.caption,tags:c.tags,dirty:true}; serCap=c.caption; if(capEd) capEd.set(capSt.caption,capSt.tags); capSum(); } } }
+      if(!capHas()){ const c=serCaption(SER,($('teamName')&&$('teamName').value)||''); if(c){ capSt={caption:c.caption,tags:c.tags,dirty:true}; serCap=c.caption; if(capEd) capEd.set(capSt.caption,capSt.tags); capSum(); } } }
     place().set(p.folder,p.tags,design?design.tags:[]); }
   const hasPhotosNow=()=>S.photos.some((p,i)=>photoUsed(i)&&p.img&&!p.sample);
   function defaultName(){ const d=new Date(); return cfg.title+' – '+d.getDate()+' '+d.toLocaleString('en',{month:'short'}); }

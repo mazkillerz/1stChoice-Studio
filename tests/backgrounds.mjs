@@ -299,7 +299,7 @@ if(part('c')) for(const [id,tool,st,k] of [['rs-glow','restock','cans','glow'],[
 
 /* r3-backgrounds (2.3.0): eight new finishes, a Strength choice, old designs unchanged */
 if(part('d')){
-  const BASE_H={"light:plain":4265569260,"light:fade":4058999808,"light:glow":3713539796,"light:dots":556123429,"light:lines":727896472,"light:grain":758800660,"dark:plain":2122782880,"dark:fade":3746603295,"dark:glow":2808377080,"dark:dots":2664701895,"dark:lines":3508124102,"dark:grain":1750200072};   /* the hashes of Restock Cans (preview pixels) for the old finishes, taken before the new ones existed */
+  const BASE_H={"light:plain":2503691959,"light:fade":2317092059,"light:glow":2897886239,"light:dots":250151426,"light:lines":755309451,"light:grain":181663459,"dark:plain":24985290,"dark:fade":94450113,"dark:glow":1488530418,"dark:dots":2142218501,"dark:lines":2179678968,"dark:grain":97282778};   /* 3.58.0: re-taken after the 3.48.0 can photos (same on main) */   /* the hashes of Restock Cans (preview pixels) for the old finishes, taken before the new ones existed */
   const {ctx,pg}=await mk({style:'cans'}); await settle(pg);
   for(const [name,vals] of [['light',{bg:undefined}],['dark',{bg:'#1a1a1a'}]]){
     const old={}; for(const k of KINDS){ await set(pg,null,{gfx:k,gfxs:undefined,...vals}); old[name+':'+k]=await settle(pg); }

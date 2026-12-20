@@ -24,7 +24,8 @@ for(const scheme of ['light','dark']){
   const ch=await R(pg,'#colChips'), so=await R(pg,'#sortBtn'), gr=await R(pg,'#savedGrid');
   ok(N+'Saved: chips and sort share one row',ch&&so&&so.t>=ch.t-6&&so.b<=ch.b+16&&Math.abs((so.t+so.h/2)-(ch.t+ch.h/2))<16,{ch,so});
   ok(N+'Saved: the sort button is 48px and stays in the page gutter',so&&so.w>=48&&so.r<=390-16+1,so&&so.w+' r'+so.r);
-  ok(N+'Saved: the grid starts within 24px under the chip row (no spare row)',gr&&ch&&gr.t-ch.b<=24,gr&&ch&&(gr.t-ch.b));
+  { const tg=await pg.$eval('#tagChips',e=>e.hidden?null:e.getBoundingClientRect().bottom).catch(()=>null), above=tg||(ch&&ch.b);   /* 3.50.0: the tag row sits between */
+    ok(N+'Saved: the grid starts within 24px under the chip (or tag) row (no spare row)',gr&&above&&gr.t-above<=24,gr&&above&&(gr.t-above)); }
   ok(N+'Saved: the sort button keeps its name',(await pg.getAttribute('#sortBtn','aria-label'))==='Sort: Recent');
   const sortTap=await pg.evaluate(()=>{ const b=document.getElementById('sortBtn'); b.click(); return !!document.querySelector('dialog[open] .sort-opts'); });
   ok(N+'Saved: the sort button still opens the sort sheet',sortTap); await pg.keyboard.press('Escape'); await pg.waitForTimeout(300);

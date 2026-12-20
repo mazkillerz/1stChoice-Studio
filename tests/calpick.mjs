@@ -24,10 +24,10 @@ for(const dark of [false,true]){ const N=dark?'dark: ':'light: ';
   const ctx=await mk(dark); const pg=await ctx.newPage(); pg.on('pageerror',e=>errs.push(N+e));
   await pg.goto(BASE+'index.html?x=1#saved'); await pg.waitForSelector('#savedGrid .sv-card');
   /* the Saved card names its collection */
-  ok(N+'Saved card shows its collection',await pg.$eval('#savedGrid .sv-card[data-id="seed0"] .sv-txt',e=>/Restocks/.test(e.textContent)));
+  ok(N+'Saved card shows its folder',await pg.$eval('#savedGrid .sv-card[data-id="seed0"] .sv-txt',e=>/Restock/.test(e.textContent)));
   await pg.tap('#savedGrid .sv-card[data-id="seed1"] .sv-more'); await pg.waitForSelector('.ds-bigs');
   const big=await pg.$$eval('.ds-bigs .ds-big',a=>a.map(x=>x.textContent.trim()));
-  ok(N+'design menu: Open, Save picture, Calendar, Collection',big.join()==='Open,Save picture,Calendar,Collection',big);
+  ok(N+'design menu: Open, Save picture, Calendar, Folder',big.join()==='Open,Save picture,Calendar,Folder',big);
   await pg.tap('.ds-big[data-act="plan"]'); await pg.waitForSelector('.cal-quick'); await pg.waitForFunction(()=>!document.getAnimations().some(a=>a.playState==='running'),null,{timeout:4000}).catch(()=>{}); await pg.waitForTimeout(150);
   const q=await pg.evaluate(()=>({days:document.querySelectorAll('.cq-day[data-day]').length,today:document.querySelector('.cq-day[aria-pressed="true"] small').textContent,fmt:document.querySelector('.cal-quick [data-fmt][aria-pressed="true"]').dataset.fmt,
     fmts:[...document.querySelectorAll('.cal-quick [data-fmt]')].map(x=>x.dataset.fmt).join(),btn:document.getElementById('cqSave').textContent,

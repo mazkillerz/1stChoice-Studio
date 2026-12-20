@@ -1,0 +1,35 @@
+/* Rules for classes nothing uses any more after the Big System Round (old collection menu, old tool list chevron, etc.). Moved out of assets/studio.css on 20 Dec 2026. */
+/* studio.css line 426 */
+.chev{color:var(--muted);flex:none;display:flex}
+/* studio.css line 427 */
+[dir=rtl] .chev{transform:scaleX(-1)}
+/* studio.css line 608 */
+.at-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+/* studio.css line 609 */
+.at-txt b{font:600 var(--fs-l) var(--sans)}
+/* studio.css line 610 */
+.at-txt span{color:var(--muted);font-size:var(--fs-s)}
+/* studio.css line 857 */
+.tool-item.has-cam .chev{display:none}
+/* studio.css line 994 */
+.sc-move{margin-top:12px}
+/* studio.css line 1122 */
+.col-sel{display:inline-flex;align-items:center;flex:none;border-radius:var(--r-pill);background:var(--accent);color:var(--on-accent);box-shadow:0 6px 14px -8px color-mix(in srgb,var(--accent) 80%,transparent);animation:chip-pop .4s var(--spring)}
+/* studio.css line 1123 */
+:root .col-sel .chip.col{background:none;border-color:transparent;box-shadow:none;color:inherit;padding-inline-end:6px;animation:none}
+/* studio.css line 1124 */
+.col-more{position:relative;flex:none;width:36px;height:36px;margin-inline-end:6px;padding:0;border:0;border-radius:50%;background:color-mix(in srgb,var(--on-accent) 16%,transparent);color:inherit;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:transform .3s var(--spring),background-color .15s}
+/* studio.css line 1125 */
+.col-more::after{content:"";position:absolute;inset:-6px}
+/* studio.css line 1126 */
+.col-more:active{transform:scale(.88);transition-duration:.09s}
+/* studio.css line 1127 */
+.col-more[aria-expanded="true"]{background:color-mix(in srgb,var(--on-accent) 30%,transparent)}
+/* studio.css line 1128 */
+.col-more:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+/* studio.css line 1467 */
+.tb-wait{display:inline-flex;align-items:center;gap:8px;min-height:40px}
+/* studio.css line 1468 */
+.tb-retry{flex-basis:100%;text-align:start}
+/* studio.css line 1491 */
+.lbl .lbl-req{font-size:var(--fs-xs);font-weight:600;color:var(--fg);background:var(--chip);border:1px solid var(--line);border-radius:var(--r-pill);padding:1px 8px;margin-inline-start:6px}

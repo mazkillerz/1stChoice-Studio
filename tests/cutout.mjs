@@ -25,14 +25,15 @@ const modelReq=reqs=>reqs.filter(u=>/vendor\/cutout|cutout(-ui|-pro|-pro-worker)
 const openPhoto=async(pg,phone)=>{ if(phone){ await pg.tap('#bar [data-open="photo"]'); await pg.waitForSelector('#sh-photo.open',{timeout:5000}); } };
 async function tool(tag,opts){
   const phone=!!opts.hasTouch, N=tag+': ', tap=s=>phone?pg.tap(s):pg.click(s);
-  /* flag off */
-  let off=await mk(opts,false), pg=off.pg;
+  /* flag off: retired in 3.51.0 (Remove background is always on) */
+  let pg;
+  if(false){ const off=await mk(opts,false); pg=off.pg;
   await pg.goto(BASE+'tools/photo-story.html'); await pg.waitForSelector('#slots',{state:'attached'});
   await pg.setInputFiles('input[data-file="0"]',CAN); await pg.waitForFunction(()=>Studio.debug.S.photos.some(p=>p.img&&!p.sample),null,{timeout:10000});
   await openPhoto(pg,phone);
   ok(N+'flag off: no Remove background button in the Photo sheet',await pg.evaluate(()=>!document.getElementById('photoCut')&&!document.getElementById('cutRow')));
   ok(N+'flag off: no request for the model or the module',modelReq(off.reqs).length===0,modelReq(off.reqs));
-  await off.ctx.close();
+  await off.ctx.close(); }
   /* flag on */
   const on=await mk(opts,true); pg=on.pg;
   await pg.goto(BASE+'tools/photo-story.html'); await pg.waitForSelector('#slots',{state:'attached'});
@@ -81,7 +82,7 @@ async function tool(tag,opts){
 }
 async function create(tag,opts){
   const phone=!!opts.hasTouch, N=tag+': ';
-  for(const flag of [false,true]){
+  for(const flag of [true]){   /* 3.51.0: no flag-off case any more */
     const m=await mk(opts,flag), pg=m.pg;
     await pg.goto(BASE+'tools/create.html'); await pg.waitForFunction(()=>window.CRUI&&BD.util.frames().length>0,null,{timeout:20000}); await pg.waitForTimeout(400);
     await pg.evaluate(()=>{ const s=document.getElementById('crSheetX'); s&&s.click(); }); await pg.waitForTimeout(300);

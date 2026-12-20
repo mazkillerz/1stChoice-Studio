@@ -59,7 +59,7 @@ for(const [view,vp,mob] of [['phone',{width:390,height:844},true],['desktop',{wi
   await openSave();
   ok('My phone (the default): the note names every slide',(await pg.textContent('#photosRow')).includes('All '+n+' slides'),await pg.textContent('#photosRow'));
   await chooseTeam(pg,'Suite');
-  ok('team on: the button names the collection',/Save to “Suite”/.test(await pg.textContent('#saveTxt')));
+  ok('team on: the button names the folder (picked for the tool; Suite is a tag)',/Save to “(Stories|Posts|Restock)”/.test(await pg.textContent('#saveTxt')));
   await chooseMe(pg); await pg.waitForTimeout(200);
   ok('team off: the button says "Save all '+n+' slides"',(await pg.textContent('#saveTxt')).trim()==='Save all '+n+' slides',await pg.textContent('#saveTxt'));
   ok('"Save this slide only" is there',await pg.isVisible('#saveThis'));

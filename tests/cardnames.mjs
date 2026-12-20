@@ -28,7 +28,7 @@ for(const scheme of ['light','dark']){
   ok(N+'its full name stays in the tooltip and the label',cards.a&&cards.a.title===list[0][2]&&cards.a.label.startsWith(list[0][2]));
   ok(N+'a name with another date (an offer\'s end date) stays whole',cards.b&&cards.b.name===list[1][2],JSON.stringify(cards.b));
   ok(N+'a typed name stays as typed',cards.c&&cards.c.name==='Al Khoud shop');
-  ok(N+'an older automatic name: "Collage", and the caption gives the day as "'+tag(old)+'"',cards.d&&cards.d.name==='Collage'&&cards.d.cap===tag(old),JSON.stringify(cards.d));
+  ok(N+'an older automatic name: "Collage", and the caption gives the day (then its folder) as "'+tag(old)+'"',cards.d&&cards.d.name==='Collage'&&(cards.d.cap===tag(old)||cards.d.cap.startsWith(tag(old)+' · ')),JSON.stringify(cards.d));
   ok(N+'no caption uses slashes (10/18/2026)',Object.values(cards).every(c=>!/\//.test(c.cap)));
   ok(N+'a name whose start is another tool stays whole',cards.e&&cards.e.name===list[4][2],JSON.stringify(cards.e));
   /* the menu still shows the full name */
