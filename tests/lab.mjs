@@ -12,8 +12,9 @@ const watch=(pg,tag)=>{ pg.on('pageerror',e=>errs.push(tag+' '+e.stack)); pg.on(
 /* 1. the gate */
 { const ctx=await b.newContext({viewport:{width:1280,height:800},serviceWorkers:'block'}); await ctx.route(/supabase\.co/,r=>r.abort());
   const pg=await ctx.newPage(); watch(pg,'gate');
-  await pg.goto(BASE+'lab/board.html'); await pg.waitForURL(/index\.html#lab/); ok('locked lab page sends you to the hub',true);
-  await pg.waitForSelector('#labCode'); ok('passcode box opens',await pg.isVisible('#labCode'));
+  /* bsr-board (3.53.0): Board left the lab: it opens without the passcode; the lab itself still asks for it */
+  await pg.goto(BASE+'lab/board.html?preset=story'); await pg.waitForFunction(()=>window.BD&&BD.util&&BD.util.frames().length===1); ok('Board opens without the lab passcode',/lab\/board\.html/.test(pg.url()));
+  await pg.goto(BASE+'index.html#lab'); await pg.waitForSelector('#labCode'); ok('passcode box opens',await pg.isVisible('#labCode'));
   await pg.fill('#labCode','0000'); await pg.click('#labGo'); ok('wrong passcode refused',/not right/.test(await pg.textContent('#labSt')));
   await pg.fill('#labCode','6790'); await pg.click('#labGo'); await pg.waitForURL(/lab\/index\.html/); ok('right passcode opens the lab',true);
   await pg.click('#lockB'); await pg.waitForURL(/index\.html$/); ok('lock the lab',await pg.evaluate(()=>localStorage.getItem('studio:lab')===null));
@@ -104,7 +105,7 @@ ok('board is kept after reload',await pg.evaluate(n=>BD.main.find('.obj').length
 await pg.click('#fileMenu'); [dl]=await Promise.all([pg.waitForEvent('download'),pg.click('#menu button:has-text("Download board file")')]); await dl.saveAs(OUT+'/b.board');
 await pg.setInputFiles('#pickBoard',OUT+'/b.board'); await pg.waitForURL(u=>!u.href.includes(pg.url().split('id=')[1]||'@'),{timeout:10000}).catch(()=>{}); await pg.waitForTimeout(2500);
 ok('board file opens as a new board with its photos',await pg.evaluate(()=>BD.main.find('Image').length>=2&&BD.main.find('Image').every(i=>!!i.image())));
-await pg.goto(BASE+'lab/index.html'); await pg.waitForTimeout(1200); ok('lab lists the boards',await pg.$$eval('.bcard',x=>x.length)>=2);
+await pg.goto(BASE+'tools/board.html'); await pg.waitForTimeout(1200); ok('the Board page lists the boards',await pg.$$eval('.bcard',x=>x.length)>=2);
 await ctx.close();
 
 /* 3. phone */

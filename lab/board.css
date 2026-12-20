@@ -453,3 +453,44 @@
   .bt{gap:0}
   .bt-space{display:none}
 }
+
+/* bsr-board: Board joins Studio (Save to Saved designs, Add from Studio) */
+.bt-export.bt-ghost{background:transparent;color:var(--fg);box-shadow:inset 0 0 0 1px var(--line)}
+.bt-export.bt-ghost:hover{filter:none;background:var(--chip)}
+.bt-exi{display:none}
+@media (pointer:coarse) and (max-width:420px){
+  #exportB{display:none}   /* a narrow phone: Export is in the Save sheet ("Save the picture…") and the board menu, so the name keeps room */
+  .bt-team{padding:0 14px;margin-inline-start:2px}
+}
+.bs-dlg .dlg-body{display:flex;flex-direction:column;gap:10px}
+.bs-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.bs-head h3{margin:0}
+.bs-tabs{display:flex;gap:4px;padding:3px;border-radius:12px;background:var(--chip)}
+.bs-tabs button{flex:1;min-height:44px;border:0;border-radius:9px;background:transparent;color:var(--fg);font:600 var(--fs-s) var(--sans);cursor:pointer}
+.bs-tabs button[aria-selected="true"]{background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.bs-q{display:flex}.bs-q input{flex:1;min-height:44px}
+.bs-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.bs-chips::-webkit-scrollbar{display:none}.bs-chips .chip{flex:none}
+.bs-list{min-height:200px;max-height:min(56vh,560px);overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:8px}
+.bs-list .lbl{margin-top:6px}
+.bs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}
+.bs-card{display:flex;flex-direction:column;gap:4px;padding:0;border:0;background:none;color:var(--fg);text-align:start;cursor:pointer;min-width:0;font:inherit}
+.bs-th{display:block;aspect-ratio:9/16;border-radius:10px;background:var(--chip);overflow:hidden;border:1px solid var(--line)}
+.bs-assets .bs-th{aspect-ratio:1}
+.bs-th img{width:100%;height:100%;object-fit:cover;display:block}
+.bs-assets .bs-th img{object-fit:contain;padding:8px}
+.bs-card:hover .bs-th,.bs-card:focus-visible .bs-th{border-color:var(--fg)}
+.bs-nm{font:600 var(--fs-s) var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bs-card small{color:var(--muted);font-size:var(--fs-xs);margin-top:-3px}
+.bs-wait{padding:24px;text-align:center;color:var(--muted)}
+.bs-more{align-self:center;min-height:44px}
+.bs-teamA{width:100%;min-height:48px}
+.bs-note{margin:0}
+.bs-save .chips{margin-top:4px}
+.bs-save .bs-sugg .chip{background:transparent;border-style:dashed}
+.bs-save .inline{display:flex;gap:6px;margin-top:8px}.bs-save .inline input{flex:1;min-height:44px}
+.bs-save .status.err{color:var(--danger,#c0392b)}
+.bs-save .link{align-self:flex-start;min-height:44px}
+/* phone: bigger handles, so a finger can grab a corner (the Transformer is drawn on the canvas, sized in board.js) */
+/* /bsr-board */
+/* bsr-board: three a row on a phone */
+@media (max-width:480px){ .bs-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px} .bs-grid.bs-assets{grid-template-columns:repeat(4,minmax(0,1fr))} }
+/* /bsr-board */

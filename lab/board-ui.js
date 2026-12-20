@@ -7,6 +7,7 @@ const $=id=>document.getElementById(id);
 const {kind,isFrame,isLocked,frames,items,fsize,wrect,unionRect,frameOf,nameOf,frameBg,clamp}=U;
 const svg=(d,w)=>`<svg width="${w||18}" height="${w||18}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const IC={
+  studio:svg('<rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><path d="M17.25 14v6.5M14 17.25h6.5"/>'),cloud:svg('<path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 9.5a4 4 0 0 1-.5 8"/><path d="M12 12v8M9 15l3-3 3 3"/>'),   /* bsr-board */
   select:svg('<path d="M5 3l14 8-6 2-2 6z"/>'),hand:svg('<path d="M18 11V6a2 2 0 0 0-4 0v5M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8l-1.5-1.5a2 2 0 0 0-3 2.6L6 20a6 6 0 0 0 5 2h2a7 7 0 0 0 7-7v-4a2 2 0 0 0-4 0"/>'),
   frame:svg('<path d="M7 3v18M17 3v18M3 7h18M3 17h18"/>'),rect:svg('<rect x="4" y="4" width="16" height="16" rx="1.5"/>'),ellipse:svg('<circle cx="12" cy="12" r="8.5"/>'),
   line:svg('<path d="M5 19 19 5"/>'),arrow:svg('<path d="M5 19 19 5M10 5h9v9"/>'),pen:svg('<path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.6 7.6"/><circle cx="11" cy="11" r="2"/>'),
@@ -163,7 +164,7 @@ function paintDock(){ const t=S.tool, sh=SHAPE_TOOLS.find(x=>x[0]===lastShape)||
   const btn=(id,ic,label,on,fly)=>`<div class="dk-g${fly?' has-fly':''}"><button type="button" class="dk" data-dk="${id}" aria-pressed="${!!on}" aria-label="${esc(label)}" title="${esc(label)}">${ic}</button>${fly?`<button type="button" class="dk-fly" data-fly="${id}" aria-label="More ${esc(label.split(' (')[0].toLowerCase())} options" title="More options" data-menu-owner>${IC.caret}</button>`:''}</div>`;
   $('dock').innerHTML=btn('select',t==='hand'?IC.hand:IC.select,t==='hand'?'Hand (H)':'Move (V)',t==='select'||t==='hand',1)+btn('frame',IC.frame,'Frame (F)',t==='frame',1)+
     btn('shape',IC[sh[0]],sh[1]+' ('+sh[2]+')',SHAPE_TOOLS.some(x=>x[0]===t),1)+btn('text',IC.text,'Text (T)',t==='text',1)+btn('draw',IC[drawIc],(drawIc==='eraser'?'Eraser (E)':drawIc==='marker'?'Highlighter (Shift+P)':'Pen (P)'),drawOn,1)+
-    '<span class="dk-sep" aria-hidden="true"></span>'+btn('upload',IC.upload,'Upload photos, SVG or PDF (I)',false)+btn('brand',IC.brand,'Brand kit',false)+btn('more',IC.more,'More tools',false); }
+    '<span class="dk-sep" aria-hidden="true"></span>'+btn('upload',IC.upload,'Upload photos, SVG or PDF (I)',false)+btn('studio',IC.studio,'Add from Studio: saved designs, templates, assets',false)+btn('more',IC.more,'More tools',false); }
 BD.on('tool',t=>{ BD.wrap.dataset.tool=t; paintDock(); paintQbar(); UI.paintProps&&UI.paintProps(); });
 $('dock').addEventListener('click',e=>{ const f=e.target.closest('[data-fly]'); if(f){ dockFly(f.dataset.fly,f); return; } const b=e.target.closest('[data-dk]'); if(!b) return; const id=b.dataset.dk;
   /* tapping the tool that's already on opens its options (that's how phones reach them) */
@@ -171,7 +172,7 @@ $('dock').addEventListener('click',e=>{ const f=e.target.closest('[data-fly]'); 
   if(id==='select') BD.setTool(S.tool==='hand'?'hand':'select');
   if(id==='frame') BD.setTool('frame'); if(id==='shape') BD.setTool(lastShape); if(id==='text') BD.setTool('text');
   if(id==='draw'){ if(lastDraw==='eraser') BD.setTool('eraser'); else { S.pen.mode=lastDraw==='marker'?'marker':'pen'; BD.setTool('pen'); } }
-  if(id==='upload') $('pickImg').click(); if(id==='brand') brandPop(b); if(id==='more') morePop(b); });
+  if(id==='upload') $('pickImg').click(); if(id==='brand') brandPop(b); if(id==='studio') BD.studio.open(); if(id==='more') morePop(b); });
 function dockFly(id,el){ const r=el.closest('.dk-g').getBoundingClientRect(), x=r.left, y=r.top;
   if(id==='select') openMenu(x,y,[{label:'Move',key:'V',icon:IC.select,run:()=>BD.setTool('select')},{label:'Hand',key:'H',icon:IC.hand,run:()=>BD.setTool('hand')}],{above:true});
   if(id==='frame') openMenu(x,y,[{label:'Draw a frame',key:'F',icon:IC.frame,run:()=>BD.setTool('frame')},{label:'Print size (mm, label, bleed)…',icon:IC.print,run:()=>UI.printFrameDialog()},'-',{head:'Social'},...BD.PRESETS.filter(p=>p.group==='Social').map(p=>({label:p.label+'  ·  '+p.w+'×'+p.h,run:()=>UI.addFrame(p)})),{head:'Print'},...BD.PRINT.map(p=>({label:p.label+'  ·  '+p.w+'×'+p.h+' mm',run:()=>UI.addPrintFrame(p.w,p.h,p.label)}))],{above:true});
@@ -262,6 +263,7 @@ function contextMenu(x,y,world){ const sel=S.sel, one=sel[0], k=one&&kind(one), 
   e.push({label:'Copy style',key:mod+'+Alt+C',run:BD.act.copyStyle},{label:'Paste style',key:mod+'+Alt+V',run:BD.act.pasteStyle},'-');
   e.push({label:'Bring to front',key:mod+'+Shift+]',run:()=>BD.act.order('front')},{label:'Bring forward',key:mod+'+]',run:()=>BD.act.order('up')},{label:'Send backward',key:mod+'+[',run:()=>BD.act.order('down')},{label:'Send to back',key:mod+'+Shift+[',run:()=>BD.act.order('back')},'-');
   if(objs.length>1) e.push({label:'Group',key:mod+'+G',run:BD.act.group}); if(sel.some(n=>kind(n)==='group')) e.push({label:'Ungroup',key:mod+'+Shift+G',run:BD.act.ungroup});
+  if(sel.length===1&&(k==='image'||k==='asset')) e.push({label:'Remove background',run:()=>UI.cutBg(one)});   /* bsr-board: the one remover (assets/cutout-ui.js) */
   if(BD.tools.canMask(sel)) e.push({label:'Mask (put inside the shape)',run:BD.tools.mask}); if(sel.some(n=>kind(n)==='mask')) e.push({label:'Release mask',run:BD.tools.unmask});
   if(BD.bool.can(sel)) e.push({label:'Combine shapes…',icon:IC.union,run:()=>boolMenu(x,y)}); if(sel.some(n=>kind(n)==='bool')) e.push({label:'Release combined shapes',run:BD.bool.release});
   compItems(sel).forEach(i=>e.push(i));
@@ -275,6 +277,7 @@ function contextMenu(x,y,world){ const sel=S.sel, one=sel[0], k=one&&kind(one), 
   e.push('-',{label:'Export selection as PNG',run:()=>UI.exportSel()});
   openMenu(x,y,e); }
 UI.contextMenu=contextMenu;
+UI.cutBg=async n=>{ try{ (await Studio.lazy('cutout-ui',{css:1,global:'StudioCutoutUI'})).cutLayer(BD,n,{toast}); }catch(_){ toast('Could not open Remove background. Check your connection and try again.'); } };   /* bsr-board */
 BD.on('context',({x,y,world})=>contextMenu(x,y,world));
 BD.on('rename',n=>UI.renameNode(n));
 BD.on('editspecial',n=>{ const k=kind(n); if(k==='barcode') UI.barcodeDialog(n); else if(k==='qr') UI.qrDialog(n); else if(k==='arc'){ panel('R',true); UI.focusField&&setTimeout(()=>{ const i=document.querySelector('#props input[data-k="arcText"]'); if(i){ i.focus(); i.select(); } },60); } });
