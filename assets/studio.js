@@ -4249,7 +4249,7 @@ async function home(){
   function designEntry(d){ const p=pl(d), cn=[p.folder,...p.tags], tpl=d.kind==='template', sn=serName(d.series_id);
     /* bsr-search: matched by name, folder, tags, series, caption, hashtags and the words on the design (each shown as the reason) */
     return {kind:tpl?'template':'design',id:'design:'+d.id,title:d.name,sub:(tpl?'Team template · ':'')+toolName(d.tool)+(cn.length?' · '+cn.join(', '):'')+' · '+ago(d.updated_at),
-      fields:[['folder',p.folder],['tag',p.tags],['series',sn],['caption',d.caption],['hashtags',d.hashtags],['words',d.words]],keys:toolName(d.tool)+(tpl?' team template':' saved design')+(d.author?' '+d.author:''),at:lastUse(d),
+      fields:[['folder',p.folder],['tag',p.tags],['series',sn],['caption',d.caption],['hashtags',d.hashtags],['words',d.words]],keys:toolName(d.tool)+(tpl?' team template':' saved design')+(d.author?' '+d.author:''),at:tpl?0:lastUse(d),
       thumb:urls[d.thumb_path]||null,thumbAsync:()=>thumbFor(d.thumb_path),icon:ICON.bookmark,run:()=>designSheet(d)}; }
   /* 2.79.0: the empty search shows the last designs the team opened or changed; a search with no result offers what to do next */
   const searchRecent=()=>all.filter(d=>d.kind!=='template').sort((a,b)=>lastUse(b)-lastUse(a)).slice(0,4).map(d=>Object.assign(designEntry(d),{id:'design:'+d.id,sub:toolName(d.tool)+' · '+ago(lastUse(d))}));

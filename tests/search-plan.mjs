@@ -20,7 +20,7 @@ async function mk(dark){
 const panel=pg=>pg.evaluate(()=>document.getElementById('usPanel').innerText.replace(/\s+/g,' '));
 for(const dark of [false,true]){ const T=dark?'dark: ':'light: '; const {ctx,pg}=await mk(dark);
   await pg.fill('#uq','shelf'); await pg.waitForTimeout(400); let t=await panel(pg);
-  ok(T+'an idea is found by its title, under "Ideas and planned posts"',/Ideas and planned posts/i.test(t)&&/Shelf day reel/.test(t)&&/Idea · Reel · Planned/.test(t),t.slice(0,160));
+  ok(T+'an idea is found by its title, under "Ideas & plan"',/Ideas & plan/i.test(t)&&/Shelf day reel/.test(t)&&/Idea · Reel · Planned/.test(t),t.slice(0,160));
   await pg.fill('#uq','واجد'); await pg.waitForTimeout(400); t=await panel(pg); ok(T+'found by an Arabic reply',/Shelf day reel/.test(t),t.slice(0,120));
   await pg.fill('#uq','archived'); await pg.waitForTimeout(400); t=await panel(pg); ok(T+'archived ideas are not listed',!/Old archived thing/.test(t));
   await pg.fill('#uq','weekend restock'); await pg.waitForTimeout(400); t=await panel(pg); ok(T+'a planned post is found, with its day and time',/Weekend restock post/.test(t)&&/Calendar · /.test(t)&&/6 pm/.test(t),t.slice(0,160));

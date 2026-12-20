@@ -53,7 +53,9 @@ function query(ix,q){
   const t0=performance.now(), nq=toks(clean(Studio.normText(q))).join(' '); if(!nq) return null;
   const qt=[...new Set(nq.split(' '))];
   /* per query word: every word in the index it matches, and how well (kept until the data changes) */
-  const tm=qt.map(t=>{ let m=ix.cache.get(t); if(m) return m; m=new Map(); for(const v of ix.vocab){ const h=wordHit(t,v); if(h) m.set(v,h); } ix.cache.set(t,m); return m; });
+  const tm=qt.map(t=>{ let m=ix.cache.get(t); if(m) return m; m=new Map(); for(const v of ix.vocab){ const h=wordHit(t,v); if(h>1) m.set(v,h); else if(h) (m.typo||(m.typo=[])).push(v); }
+    if(!m.size&&m.typo) m.typo.forEach(v=>m.set(v,1));   // a small typo only counts when the word is found nowhere as typed ("restok", not "dark" → "park")
+    ix.cache.set(t,m); return m; });
   const out=[];
   for(const it of ix.items){
     let sc=0, why=null, whyS=0, tMarks=[], fail=false;
