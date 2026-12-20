@@ -1,13 +1,8 @@
-/* Team assets library + add flow (assets/teamassets.js). Tokens only, so light and dark both follow the theme. */
-.dlg.ta-full{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border-radius:0;overflow:hidden;background:var(--bg)}
-.dlg.ta-full::backdrop{background:var(--bg)}
+/* Team assets library + add flow (assets/teamassets.js). Tokens only, so light and dark both follow the theme.
+   BSR Part 7: the full-screen chrome (.ta-full, .ta-bar, .ta-x), the add overlay and the remover sheet moved to cutout-ui.css (one look
+   for Remove background everywhere); teamassets.js asks for it as soon as it loads. */
 .ta-wrap{position:relative;height:100%;display:flex;flex-direction:column;max-width:1080px;margin:0 auto;width:100%}
 .ta-top{flex:none;display:flex;flex-direction:column;gap:var(--sp-3);padding:calc(var(--safe-t) + var(--sp-2)) var(--gutter-r) var(--sp-2) var(--gutter);background:var(--bg)}
-.ta-bar{display:flex;align-items:center;gap:var(--sp-2);min-height:48px}
-.ta-bar h3{flex:1;margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ta-x{width:44px;height:44px;flex:none;border:0;background:none;border-radius:50%;color:var(--fg);display:flex;align-items:center;justify-content:center;cursor:pointer;margin-inline-start:-10px}
-.ta-x svg{width:22px;height:22px}
-.ta-x:active{background:var(--chip)}
 .ta-addbtn{gap:6px;padding:0 var(--sp-4)}
 .ta-addbtn svg{width:18px;height:18px}
 .ta-search{display:flex;align-items:center;gap:10px;min-height:48px;padding:0 14px;border-radius:var(--r-pill);background:var(--surface);border:1px solid var(--line)}
@@ -25,7 +20,7 @@
 .ta-pic{display:block;border:2px solid transparent;padding:0;border-radius:var(--r-m);overflow:hidden;cursor:pointer;aspect-ratio:1;width:100%;background:var(--chip);position:relative}
 .ta-tile.sel .ta-pic{border-color:var(--accent)}
 .ta-pic img,.ta-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:8%;box-sizing:border-box;display:block}
-.ta-pic,.ta-stage,.ta-thumb{background:conic-gradient(var(--ta-c1) 25%,var(--ta-c2) 0 50%,var(--ta-c1) 0 75%,var(--ta-c2) 0) 0 0/16px 16px;--ta-c1:color-mix(in srgb,var(--fg) 9%,var(--surface));--ta-c2:color-mix(in srgb,var(--fg) 3%,var(--surface))}
+.ta-pic,.ta-thumb{background:conic-gradient(var(--ta-c1) 25%,var(--ta-c2) 0 50%,var(--ta-c1) 0 75%,var(--ta-c2) 0) 0 0/16px 16px;--ta-c1:color-mix(in srgb,var(--fg) 9%,var(--surface));--ta-c2:color-mix(in srgb,var(--fg) 3%,var(--surface))}
 .ta-more{position:absolute;top:4px;inset-inline-end:4px;width:32px;height:32px;border-radius:50%;border:0;background:color-mix(in srgb,var(--surface) 88%,transparent);color:var(--fg);display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.25)}
 .ta-more::after{content:"";position:absolute;inset:-8px}
 .ta-more svg{width:18px;height:18px}
@@ -41,40 +36,6 @@
 .ta-note .btn svg{width:18px;height:18px}
 .ta-note-ic{width:56px;height:56px;border-radius:50%;background:var(--chip);display:flex;align-items:center;justify-content:center;color:var(--muted)}
 .ta-note-ic svg{width:26px;height:26px}
-.ta-toast.has-btn{display:flex;align-items:center;gap:4px;padding-block:4px;padding-inline-end:4px}   /* 3.31.0 Undo */
-.ta-toast{position:absolute;left:50%;bottom:calc(var(--sp-5) + var(--safe-b));transform:translateX(-50%);max-width:calc(100% - 32px);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:var(--r-pill);font:500 var(--fs-m) var(--sans);box-shadow:var(--shadow);z-index:5;text-align:center}
-/* the add flow: one overlay over the library */
-.ta-add{position:absolute;inset:0;background:var(--bg);display:flex;flex-direction:column;z-index:4}
-.ta-add[hidden]{display:none}
-.ta-add-in{display:flex;flex-direction:column;height:100%;min-height:0}
-.ta-add-in>.ta-bar{padding:calc(var(--safe-t) + var(--sp-2)) var(--gutter-r) 0 var(--gutter);flex:none}
-.ta-add-body{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:var(--sp-3);padding:var(--sp-2) var(--gutter-r) var(--sp-4) var(--gutter)}
-.ta-add-foot{flex:none;display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);padding:var(--sp-3) var(--gutter-r) calc(var(--sp-3) + var(--safe-b)) var(--gutter);border-top:1px solid var(--line);background:var(--bg)}
-.ta-add-foot .btn{flex:1;max-width:260px;margin-inline-start:auto}
-.ta-stage{flex:none;position:relative;border-radius:var(--r-l);height:min(44vh,420px);display:flex;align-items:center;justify-content:center;overflow:hidden;border:1px solid var(--line)}
-.ta-stage canvas{max-width:92%;max-height:92%;object-fit:contain}
-.ta-stage[data-ground="white"]{background:#fff}
-.ta-stage[data-ground="black"]{background:#000}
-.ta-stage[data-ground="mid"]{background:#d9506a}
-.ta-grounds{display:flex;gap:var(--sp-3);justify-content:center}
-.ta-gr{width:44px;height:44px;border-radius:50%;border:0;background:none;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center}
-.ta-gr i{width:28px;height:28px;border-radius:50%;border:1px solid var(--line);box-shadow:0 0 0 2px transparent;display:block}
-.ta-gr[aria-pressed="true"] i{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--accent)}
-.ta-gr[data-ground="checker"] i{background:conic-gradient(#c9c6c0 25%,#f2f0ec 0 50%,#c9c6c0 0 75%,#f2f0ec 0) 0 0/10px 10px}
-.ta-gr[data-ground="white"] i{background:#fff}
-.ta-gr[data-ground="black"] i{background:#000}
-.ta-gr[data-ground="mid"] i{background:#d9506a}
-.ta-seg{display:flex;padding:3px;border-radius:var(--r-pill);background:var(--chip);border:1px solid var(--line)}
-.ta-seg button{flex:1;min-height:44px;border:0;border-radius:var(--r-pill);background:none;color:var(--fg);font:500 var(--fs-m) var(--sans);cursor:pointer}
-.ta-seg button[aria-pressed="true"]{background:var(--surface);box-shadow:var(--shadow-1,0 1px 3px rgba(0,0,0,.18));font-weight:600}
-.ta-seg button:disabled{opacity:.4;cursor:default}
-.ta-opts{display:flex;flex-direction:column;gap:var(--sp-2);min-height:20px}
-.ta-opts p{margin:0}
-.ta-row{display:flex;align-items:center;gap:var(--sp-3);min-height:48px}
-.ta-row input[type=range]{flex:1}
-.ta-sw{justify-content:space-between}
-.ta-sw span{display:flex;flex-direction:column}
-.ta-prog{min-height:20px;margin:0;text-align:center}
 .ta-edit-top{display:flex;gap:var(--sp-3);align-items:flex-end}
 .ta-edit-top .field{flex:1;min-width:0}
 .ta-thumb{position:relative;width:72px;height:72px;flex:none;border-radius:var(--r-m);overflow:hidden;border:1px solid var(--line);display:flex;align-items:center;justify-content:center}
@@ -96,38 +57,7 @@
 .ta-done{align-items:center;justify-content:center;text-align:center;flex:1}
 .ta-done b{font:600 var(--fs-l) var(--sans)}
 .ta-done p{margin:0}
-@media (min-width:700px){.ta-stage{height:min(52vh,480px)}.ta-add-body{max-width:640px;margin:0 auto;width:100%;box-sizing:border-box}}
-/* Background remover: pick the ground colour (2.12.0) */
-.ta-pickrow{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);min-height:48px}
-.ta-pick{display:inline-flex;align-items:center;gap:var(--sp-2);min-height:48px;padding:0 var(--sp-2)}
-.ta-pick[aria-pressed="true"]{color:var(--accent);font-weight:600}
-.ta-pickhint{min-height:0;margin:0}
-.ta-pickhint:empty{display:none}
-.ta-swrow{display:flex;flex-wrap:wrap;gap:var(--sp-2)}
-.ta-swrow:empty{display:none}
-.ta-swatch{display:inline-flex;align-items:center;gap:2px;min-height:48px;padding:0 0 0 var(--sp-2);border-radius:var(--r-pill);background:var(--chip);border:1px solid var(--line)}
-.ta-swatch i{width:28px;height:28px;border-radius:50%;border:1px solid var(--line);display:block}
-.ta-swatch button{width:44px;height:44px;border:0;background:none;color:var(--muted);display:flex;align-items:center;justify-content:center;cursor:pointer;border-radius:50%;padding:0}
-.ta-swatch button svg{width:16px;height:16px}
-.ta-stage[data-picking="1"]{cursor:crosshair;border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
-.ta-stage[data-picking="1"] canvas{touch-action:manipulation}
-.ta-opts>*{flex:none}
-/* 3.20.0 keep the inside: a hint line with Clear all / Keep all, tap feedback on the preview */
-.ta-inrow{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);min-height:48px}
-.ta-inrow[hidden]{display:none}
-.ta-inrow p{margin:0;flex:1;min-width:0}
-.ta-inrow .link{flex:none;min-height:48px;padding:0 var(--sp-2)}
-.ta-stage[data-tap="1"] canvas{cursor:pointer;touch-action:manipulation}
-.ta-tapdot{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:2px solid var(--accent);pointer-events:none;animation:taTap .6s ease-out forwards}
-.ta-touch-host{position:absolute;inset:0;z-index:6;background:var(--bg)}
-.ta-tools{justify-content:flex-start;flex-wrap:wrap;column-gap:var(--sp-1);margin-inline-start:calc(-1 * var(--sp-2))}   /* 3.25.0: Pick the background + Touch up in one row, icons on the text edge */
-.ta-touchst{display:inline-flex;align-items:center;gap:var(--sp-1);margin-inline-start:auto}
-.ta-touchst .link{min-height:48px;padding:0 var(--sp-2)}
-.ta-touchn{color:var(--muted)}
-.ta-swrow{align-items:center}
-.ta-swrow .link{min-height:44px;padding:0 var(--sp-2)}
-@keyframes taTap{from{transform:scale(.4);opacity:1}to{transform:scale(1.2);opacity:0}}
-@media (prefers-reduced-motion:reduce){.ta-tapdot{animation:none;opacity:0}}
+@media (min-width:700px){.ta-add-body{max-width:640px;margin:0 auto;width:100%;box-sizing:border-box}}
 
 /* r6-saved: the ⋯ sits beside the name under the picture, never over it; names take two lines */
 .ta-cap{display:flex;align-items:flex-start;gap:0;min-width:0}
@@ -177,7 +107,3 @@
 .ta-chips:not([hidden]):dir(rtl){-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to left,#000 calc(100% - 28px),transparent)}
 .ta-chips:not([hidden])~.ta-sort{width:48px;min-width:48px;padding:0;justify-content:center}
 .ta-chips:not([hidden])~.ta-sort #taSortL{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-/* 3.29.0 Crop in the add flow's top bar (the crop view itself is assets/cutout-crop.css) */
-.ta-cropbtn{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 var(--sp-2);margin-inline-end:calc(-1 * var(--sp-2))}
-.ta-cropbtn svg{width:20px;height:20px;flex:none}
-.ta-cropbtn:focus:not(:focus-visible){outline:none}

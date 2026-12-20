@@ -21,7 +21,7 @@ async function mk(opts,flag){
   pg.on('pageerror',e=>errs.push(e.message)); pg.on('console',m=>{ if(m.type()==='error'&&!/status of 404|fonts\.g|Failed to load resource/.test(m.text())) errs.push(m.text()); });
   return {ctx,pg,reqs};
 }
-const modelReq=reqs=>reqs.filter(u=>/vendor\/cutout|cutout(-worker)?\.js/.test(u));
+const modelReq=reqs=>reqs.filter(u=>/vendor\/cutout|cutout(-ui|-pro|-pro-worker)?\.js/.test(u));
 const openPhoto=async(pg,phone)=>{ if(phone){ await pg.tap('#bar [data-open="photo"]'); await pg.waitForSelector('#sh-photo.open',{timeout:5000}); } };
 async function tool(tag,opts){
   const phone=!!opts.hasTouch, N=tag+': ', tap=s=>phone?pg.tap(s):pg.click(s);
@@ -45,10 +45,12 @@ async function tool(tag,opts){
   ok(N+'flag on: nothing is fetched before the tap',modelReq(on.reqs).length===0,modelReq(on.reqs));
   await pg.evaluate(()=>{ window.__gaps=[]; let last=performance.now(); const f=t=>{ window.__gaps.push(t-last); last=t; requestAnimationFrame(f); }; requestAnimationFrame(f); });
   const t0=Date.now(); await tap('#photoCut');
+  /* BSR Part 7: the shared sheet opens and runs Auto at once; Done keeps it (one more tap than before, nothing else) */
+  await pg.waitForSelector('dialog.cu-dlg[open] #taNext:not([disabled])',{timeout:120000}); await tap('dialog.cu-dlg #taNext');
   await pg.waitForFunction(()=>Studio.debug.S.photos.some(p=>p.cutout),null,{timeout:120000});
   const ms=Date.now()-t0;
   const gaps=await pg.evaluate(()=>window.__gaps.slice()); const worst=Math.max(...gaps);
-  ok(N+'after the tap the model is fetched (module, worker, runtime, model)',['cutout.js','cutout-worker.js','ort.wasm.min.js','ort-wasm-simd.wasm','u2netp.onnx'].every(f=>on.reqs.some(u=>u.includes(f))),modelReq(on.reqs));
+  ok(N+'after the tap the model is fetched (module, worker, runtime, model)',['cutout-ui.js','cutout-pro-worker.js','ort.wasm.min.js','ort-wasm-simd.wasm','u2netp.onnx'].every(f=>on.reqs.some(u=>u.includes(f))),modelReq(on.reqs));
   ok(N+'the page keeps drawing while the worker runs (longest frame gap '+Math.round(worst)+' ms, '+gaps.length+' frames in '+ms+' ms)',gaps.length>10&&worst<400,{worst,frames:gaps.length});
   const q=await pg.evaluate(async iou=>{
     const p=Studio.debug.S.photos.find(p=>p.cutout), c=p.img, W=c.width, H=c.height;
@@ -61,7 +63,7 @@ async function tool(tag,opts){
   ok(N+'the result has a see-through ground and an opaque can, with a soft edge',q.corner===0&&q.centre===255&&q.semi>50,q);
   ok(N+'the photo slot shows the cut-out (PNG thumb)',q.thumb.includes('image/png'));
   /* a second cut-out is quick (the model is warm), and the note says it worked */
-  ok(N+'the note says the background is removed',/removed/i.test(await pg.textContent('#cutNote')));
+  ok(N+'the note says the background is removed and the button is Edit cut-out',/removed/i.test(await pg.textContent('#cutNote'))&&/Edit cut-out/.test(await pg.textContent('#photoCut')));
   /* save: 2x PNG */
   const dls=[]; pg.on('download',d=>dls.push(d));
   if(phone){ await tap('#barSave'); await pg.waitForTimeout(800); }
@@ -90,6 +92,7 @@ async function create(tag,opts){
     ok(N+'Create, flag on: a photo layer shows Cut out (at least 44px) and nothing is fetched yet',have&&btn&&btn.h>=44&&modelReq(m.reqs).length===0,{btn,reqs:modelReq(m.reqs)});
     const before=await pg.evaluate(()=>{ const n=BD.S.sel[0]; const par=n.getParent(); return {count:par.children.length,id:n._id,x:n.x(),y:n.y(),w:n.width(),h:n.height(),z:n.zIndex()}; });
     await (phone?pg.tap('#crCtx [data-x="cutout"]'):pg.click('#crCtx [data-x="cutout"]'));
+    await pg.waitForSelector('dialog.cu-dlg[open] #taNext:not([disabled])',{timeout:120000}); await (phone?pg.tap('dialog.cu-dlg #taNext'):pg.click('dialog.cu-dlg #taNext'));
     await pg.waitForFunction(()=>BD.S.sel[0]&&/cut-out/.test(BD.S.sel[0].getAttr('label')||''),null,{timeout:120000});
     const after=await pg.evaluate(id=>{ const m=BD.S.sel[0], par=m.getParent(), old=par.children.find(c=>c._id===id), im=BD.IMGS.get(m.getAttr('imgId'));
       const c=document.createElement('canvas'); c.width=im.w; c.height=im.h; const x=c.getContext('2d'); x.drawImage(im.el,0,0); const d=x.getImageData(0,0,im.w,im.h).data;

@@ -996,23 +996,11 @@ async function openMotion(){ if(!motionOn()) return; const f=BD.activeFrame(); i
 /* remove background (cutout mega 3.5): behind the `cutout` preview flag. A new image layer above the photo holds the cut-out
    (same place, size and turn); the photo is hidden, not deleted, so Undo or the eye in Layers brings it back. */
 function cutOn(){ try{ return Studio.flags.on('cutout'); }catch(_){ return false; } }
-let cutBusy=false;
+/* BSR Part 7: Cut out opens the shared Remove background sheet (assets/cutout-ui.js, the same as tool pages, the Board and Team assets).
+   Done puts the cut-out in a new layer above the photo; on a cut-out layer the same button reopens the sheet with its settings. */
 async function cutRun(n){
-  if(cutBusy||!n||!n.getStage()) return;
-  const im=BD.IMGS.get(n.getAttr('imgId')); if(!im){ toast('Could not open that photo.'); return; }
-  cutBusy=true;
-  try{
-    await Studio.lazy('cutout');
-    const why=StudioCutout.supported(); if(why){ toast(why); return; }
-    BD.busy('Removing the background…');
-    const c=await StudioCutout.run(im.el,{onProgress:t=>BD.busy(t)}); if(!c||!n.getStage()) return;
-    const blob=await L.canvasBlob(c,'image/png'); c.width=c.height=0;
-    const id=await BD.addPhotoFile(new File([blob],'cutout.png',{type:'image/png'})), nim=BD.IMGS.get(id);
-    const par=n.getParent(), m=BD.rebuild(BD.toObj(n),true); par.add(m); m.zIndex(Math.min(par.children.length-1,n.zIndex()+1));
-    m.setAttrs({imgId:id,label:(n.getAttr('label')||'Photo')+' cut-out'}); m.image(nim.el); BD.applyCrop(m);
-    n.visible(false); BD.select([m]); BD.main.batchDraw(); BD.changed();
-    toast('Background removed. The photo is hidden under it; Undo brings it back.',4200);
-  }catch(err){ toast('That did not work. Try another photo.'); }
-  finally{ cutBusy=false; BD.busy(null); }
+  if(!n||!n.getStage()) return;
+  try{ const U=await Studio.lazy('cutout-ui',{css:1,global:'StudioCutoutUI'}); await U.cutLayer(BD,n,{toast:(m)=>toast(m,4200)}); }
+  catch(_){ toast('Could not load it. Check the connection.'); }
 }
 })();
