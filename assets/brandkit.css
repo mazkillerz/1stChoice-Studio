@@ -71,3 +71,5 @@
 .bk-pw.on{color:var(--fg);font-weight:600}
 .bk-pw.on::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);margin-inline-end:6px;vertical-align:1px}
 .bk-pack .mini{flex:none;min-height:44px}
+/* bsr-search: the asset opened from the hub search is marked for a moment */
+.bk-a.bk-hit{outline:3px solid var(--focus);outline-offset:2px;transition:outline-color .6s}
