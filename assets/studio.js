@@ -240,6 +240,33 @@ function saveCols(B,folder,tags,legacy){ const tk=new Set(cleanTags(tags).map(no
   return {collections:[folder,...keep.map(c=>c.name)],tagCols:cleanTags(tags).filter(t=>!cov.has(normText(t)))}; }
 const FOLD={brand:()=>BRAND,designPlace,saveCols,foldersOf,folderFor,folderGuess,placeOf,placeStart,cleanTags,colTags,monthTag,isMonthTag,pastMonthTag,legacyCols,picker:folderPicker};
 /* ---------- /bsr-saved ---------- */
+/* ---------- bsr-tpl (3.55.0): shared by Saved, Templates and Create's template picker ---------- */
+const MONTH_KEY=t=>{ const m=/^([A-Za-z]+)\s+(\d{4})$/.exec(String(t||'')); return m?+m[2]*12+monthIdx(m[1]):0; };
+const TAG_ICON='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.6 2.6 21 11a2 2 0 0 1 0 2.8L13.8 21a2 2 0 0 1-2.8 0L2.6 12.6A2 2 0 0 1 2 11.2V4a2 2 0 0 1 2-2h7.2a2 2 0 0 1 1.4.6z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>';
+/* the tag row: the tags of a list (lists = one tag array per item), months first then most used; ended ones (isPast, default: ended
+   months) fold under one Past chip. Chips: [data-t] (aria-pressed), Past: [data-past] (aria-expanded). Returns {html,n,active,pastOpen} */
+function tagRow(lists,o){ o=o||{}; const isPast=o.isPast||(t=>pastMonthTag(t)), tm=new Map();
+  (lists||[]).forEach(l=>(l||[]).forEach(t=>{ const k=normText(t); if(!k) return; const e=tm.get(k)||{t,n:0}; e.n++; tm.set(k,e); }));
+  const ts=[...tm.values()], past=ts.filter(x=>isPast(x.t)).sort((a,b)=>MONTH_KEY(b.t)-MONTH_KEY(a.t)||a.t.localeCompare(b.t)), cur=ts.filter(x=>!isPast(x.t)).sort((a,b)=>(isMonthTag(b.t)-isMonthTag(a.t))||b.n-a.n||a.t.localeCompare(b.t));
+  const active=o.active&&tm.has(normText(o.active))?o.active:null, open=!!o.pastOpen||!!(active&&isPast(active));
+  const chip=x=>`<button type="button" class="chip tag" dir="auto" data-t="${esc(x.t)}" aria-pressed="${!!active&&normText(active)===normText(x.t)}">${TAG_ICON}<span>${esc(x.t)}</span> <i>${x.n}</i></button>`;
+  return {n:ts.length,active,pastOpen:open,html:cur.map(chip).join('')+(past.length?`<button type="button" class="chip tag past" data-past aria-expanded="${open}">${ICON.clock}<span>Past</span> <i>${past.length}</i></button>`+(open?past.map(chip).join(''):''):'')}; }
+/* where a brand template sits: its own `folder`, else its category's folder (kit templateCats[].folder, or a category named like a
+   folder: restock, story, post), else by tool / shape. A category that is not a folder (a season, a pack, Highlights) becomes a tag. */
+function tplPlace(B,o){ o=o||{}; const c=((B&&B.templateCats)||[]).find(x=>x&&x.id===o.cat);
+  const f=(o.folder&&folderFor(B,o.folder))||(c&&c.folder&&folderFor(B,c.folder))||(o.cat&&folderFor(B,o.cat))||null;
+  const lbl=o.catLabel||(c&&c.label)||'', tags=[...(o.tags||[])]; if(lbl&&!folderFor(B,lbl)) tags.push(lbl);
+  return {folder:f?f.name:folderGuess(B,o.tool,o.format),tags:cleanTags(tags)}; }
+/* Recent templates (per phone and brand): used + favourites, most used first, then the latest. Ids: 'p:' preset, 't:' Create
+   template, 'team:' team template, 'r:' reel. tplUse(id) counts one use (Templates page, search, Create's picker). */
+const TPL_K=(k,b)=>'studio:tpl'+k+':'+(b||(BRAND&&BRAND.id)||'');
+const idsAt=k=>{ const v=store(k); return Array.isArray(v)?v.filter(x=>typeof x==='string'&&x):[]; };
+function tplUse(id,b){ if(!id) return; id=String(id); store(TPL_K('Recent',b),[id,...idsAt(TPL_K('Recent',b)).filter(x=>x!==id)].slice(0,24));
+  const n=store(TPL_K('Uses',b)), m=n&&typeof n==='object'&&!Array.isArray(n)?n:{}; m[id]=(+m[id]||0)+1; store(TPL_K('Uses',b),m); }
+function tplRecent(max,b){ const r=idsAt(TPL_K('Recent',b)), f=idsAt(TPL_K('Fav',b)), n=store(TPL_K('Uses',b))||{}, at=id=>{ const i=r.indexOf(id); return i<0?r.length+f.indexOf(id):i; };
+  return [...new Set([...r,...f])].sort((x,y)=>(+n[y]||0)-(+n[x]||0)||at(x)-at(y)).slice(0,max||10); }
+Object.assign(FOLD,{tagRow,tplPlace,tplUse,tplRecent});
+/* ---------- /bsr-tpl ---------- */
 /* ---------- tools (for the hub and for opening saved designs) ---------- */
 /* the hub lists tools in this order, under their group's heading: the most used first */
 const TOOL_GROUPS={story:'Stories',post:'Posts and covers',free:'Make anything'};
@@ -3707,7 +3734,15 @@ async function home(){
   const catPack=id=>((B&&B.packList)||[]).find(p=>p.templateCat&&p.templateCat.id===id);
   const offSeason=c=>{ const p=catPack(c.id); return !!(p&&[].concat(p.dates||[]).length&&!packSeason(p)); };
   const PACK_CATS=((B&&B.templateCats)||[]).filter(c=>c&&c.id&&c.label);
-  const TPL_CATS=[{id:'all',label:'All'}].concat(PACK_CATS.filter(c=>!offSeason(c)),[{id:'restock',label:'Restock'},{id:'story',label:'Stories'},{id:'post',label:'Posts'},{id:'highlight',label:'Highlights'},{id:'reels',label:'Reels'}],PACK_CATS.filter(offSeason),[{id:'team',label:'Team'}]);
+  /* bsr-tpl (3.55.0): Templates uses Saved's fixed folders as its chips; categories that are not folders (packs, seasons, Highlights,
+     Reels, old style collections) are tags. A pack out of season is a Past tag. */
+  const TPL_LBL={highlight:'Highlights',reels:'Reels'};
+  const tplPastTags=()=>new Set(PACK_CATS.filter(offSeason).map(c=>normText(c.label)));
+  const tplIsPast=t=>pastMonthTag(t)||tplPastTags().has(normText(t));
+  const fmtOfShape=sh=>sh==='circle'?'cover':sh==='post'?'post':sh==='square'?'square':'story';
+  const tplAt=o=>tplPlace(B,Object.assign({catLabel:TPL_LBL[o.cat]},o));
+  /* a pack's category (the occasion banner, the brand kit) → the All page filtered by that pack's tag */
+  const tplCatWant=cat=>{ const c=PACK_CATS.find(x=>x.id===cat); return c?'all\n'+c.label:cat; };
   const tplThumb=id=>`${ROOT}assets/thumbs/${B.id}/tpl/${id}.jpg`;
   const toolShape=t=>t==='highlight'?'circle':t==='carousel'?'post':'story';
   const TPL_SIZE={story:'Story',post:'Post',square:'Square'};
@@ -3723,15 +3758,15 @@ async function home(){
   const reelDur=m=>{ const n=Math.round(+(m&&m.duration)); return n>0?n:0; };
   function reelEntries(){
     return reelIds().filter(id=>reelMeta[id]).map(id=>{ const m=reelMeta[id];
-      return {id:'r:'+id,cat:'reels',title:m.title,sub:String(m.sub||'').replace(/\s*·\s*\d+(?:\.\d+)?\s*s\s*$/,''),dur:reelDur(m),video:true,thumb:tplThumb('reel-'+id),shape:'story',href:toolPage('video')+'?reel='+encodeURIComponent(id),keys:'reel reels video template'}; });
+      return {id:'r:'+id,...tplAt({cat:'reels',folder:m.folder,tool:'video',format:'story'}),title:m.title,sub:String(m.sub||'').replace(/\s*·\s*\d+(?:\.\d+)?\s*s\s*$/,''),dur:reelDur(m),video:true,thumb:tplThumb('reel-'+id),shape:'story',href:toolPage('video')+'?reel='+encodeURIComponent(id),keys:'reel reels video template'}; });
   }
   function tplEntries(){
     const out=[];
-    (B.presets||[]).forEach(p=>{ if(!TOOLS[p.tool]) return; out.push({id:'p:'+p.id,cat:p.cat||'story',title:p.label,sub:p.sub||TOOLS[p.tool].title,thumb:tplThumb(p.id),shape:p.shape||toolShape(p.tool),href:toolPage(p.tool)+'?preset='+encodeURIComponent(p.id),badge:p.badge||'',keys:TOOLS[p.tool].title}); });
+    (B.presets||[]).forEach(p=>{ if(!TOOLS[p.tool]) return; const sh=p.shape||toolShape(p.tool); out.push({id:'p:'+p.id,...tplAt({cat:p.cat||'story',folder:p.folder,tags:p.tags,tool:p.tool,format:fmtOfShape(sh)}),title:p.label,sub:p.sub||TOOLS[p.tool].title,thumb:tplThumb(p.id),shape:p.shape||toolShape(p.tool),href:toolPage(p.tool)+'?preset='+encodeURIComponent(p.id),badge:p.badge||'',keys:TOOLS[p.tool].title}); });
     if(TOOLS.create) ((B.create&&B.create.templates)||[]).forEach(d=>{ const hl=d.layout==='highlight';
-      out.push({id:'t:'+d.id,cat:d.cat||(hl?'highlight':d.size==='post'?'post':'story'),title:d.label,sub:d.sub||(hl?'Cover':TPL_SIZE[d.size]||'Story')+(d.pages>1?' · '+d.pages+' pages':'')+' · Create',thumb:tplThumb(d.id),shape:hl?'circle':d.size==='post'?'post':d.size==='square'?'square':'story',href:toolPage('create')+'?tpl='+encodeURIComponent(d.id),badge:d.badge||''}); });
-    const team=()=>all.filter(d=>d.kind==='template').map(d=>{ const tc=cols.find(c=>d.collections.includes(c.id)&&tplOnlyCol(c.id));   // 2.32.0: its own chip
-      return {id:'team:'+d.id,cat:tc?'col:'+tc.id:'team',catLabel:tc?tc.name:'',title:d.name,sub:toolName(d.tool),thumb:urls[d.thumb_path]||null,shape:toolShape(d.tool),href:toolPage(d.tool)+'?design='+encodeURIComponent(d.id)}; });
+      out.push({id:'t:'+d.id,...tplAt({cat:d.cat||(hl?'highlight':d.size==='post'?'post':'story'),folder:d.folder,tags:d.tags,tool:'create',format:hl?'cover':d.size||'story'}),title:d.label,sub:d.sub||(hl?'Cover':TPL_SIZE[d.size]||'Story')+(d.pages>1?' · '+d.pages+' pages':'')+' · Create',thumb:tplThumb(d.id),shape:hl?'circle':d.size==='post'?'post':d.size==='square'?'square':'story',href:toolPage('create')+'?tpl='+encodeURIComponent(d.id),badge:d.badge||''}); });
+    const team=()=>all.filter(d=>d.kind==='template').map(d=>{ const p=pl(d);   // bsr-tpl: its folder + tags, like Saved
+      return {id:'team:'+d.id,team:true,folder:p.folder,tags:p.tags,title:d.name,sub:toolName(d.tool),thumb:urls[d.thumb_path]||null,shape:toolShape(d.tool),href:toolPage(d.tool)+'?design='+encodeURIComponent(d.id)}; });
     /* 2.32.3: team templates left Saved in 2.32.0, so nothing signed their covers any more; sign them here before the list is built */
     const need=[...new Set(all.filter(d=>d.kind==='template'&&d.thumb_path&&!urls[d.thumb_path]).map(d=>d.thumb_path))];
     const covers=need.length?getCloud().then(c=>c.fileUrls(need)).then(u=>{ Object.assign(urls,u||{}); Object.keys(u||{}).forEach(k=>{ urlAt[k]=Date.now(); }); }).catch(()=>{}):null;
@@ -3888,7 +3923,7 @@ async function home(){
     if(!$('templatesView')) return;
     if(!window.StudioTemplates){ lazy('templates',{css:1}).then(()=>{ if(curView()==='templates') showTemplates(); },()=>{}); return; }   /* 2.26.0 faststart: code + styles load the first time the tab opens */
     /* favourites + recently used, per device and brand; Create's template picker reads and writes the same two lists ('t:'+template id) */
-    if(!tplApi) tplApi=StudioTemplates.init({root:$('templatesView'),cats:TPL_CATS,entries:tplEntries,esc,haptic,store,icons:ICON,favKey:'studio:tplFav:'+B.id,recentKey:'studio:tplRecent:'+B.id,
+    if(!tplApi) tplApi=StudioTemplates.init({root:$('templatesView'),folders:foldersOf(B).map(f=>f.name),isPast:tplIsPast,tagRow,recent:()=>tplRecent(10,B.id),used:id=>tplUse(id,B.id),entries:tplEntries,esc,haptic,store,icons:ICON,favKey:'studio:tplFav:'+B.id,
       onBack:()=>{ if(NAV.has('tpl-cat')) NAV.back(); else goHome(); },nav:NAV,   /* r6-nav: from a category, Back is the full list first */
       teamNote:()=>member?{text:'No team templates yet. Save a design with “Keep the photos” off, and it shows here for everyone.'}
                         :{text:'Templates your team saves show here.',action:{label:'Sign in',run:()=>$('acct').click()}}});
@@ -3901,7 +3936,7 @@ async function home(){
     const el=document.createElement('section'); el.className='pack-banner'; el.id='packBanner'; el.setAttribute('aria-label',p.banner.title);
     el.innerHTML=`<div class="pb-txt"><b>${esc(p.banner.title)}</b>${p.banner.sub?`<span>${esc(p.banner.sub)}</span>`:''}</div><button type="button" class="mini pb-go">Open templates</button><button type="button" class="pb-x" aria-label="Dismiss ${esc(p.banner.title)}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
     hero.after(el);
-    el.querySelector('.pb-go').onclick=()=>{ haptic('tick'); tplWant=cat; openView('templates'); if(tplApi){ tplWant=null; tplApi.show(cat); } };
+    el.querySelector('.pb-go').onclick=()=>{ haptic('tick'); tplWant=tplCatWant(cat); openView('templates'); if(tplApi){ tplWant=null; tplApi.show(tplCatWant(cat)); } };
     el.querySelector('.pb-x').onclick=()=>{ haptic('tick'); store(key,1); el.remove(); };
   })();
   addEventListener('resize',()=>setTab(curView()));
@@ -4018,7 +4053,7 @@ async function home(){
   async function pbOpen(){ try{ (await lazy('phrasebook',{css:1})).open({brand:B,cloud:getCloud,dialog,esc,haptic,who:whoLib,onChange:rows=>{ try{ localStorage.setItem('studio:phrases:'+B.id,JSON.stringify(rows)); }catch(_){} phMerge(B,rows); }}); }catch(_){ const d=dialog('<div class="dlg-body"><h3>The phrasebook did not open</h3><p class="small">Check your connection and try again.</p><div class="dlg-actions"><button type="button" class="btn" data-x>OK</button></div></div>'); d.querySelector('[data-x]').onclick=()=>d.close(); } }
   /* r3-assets: the team's asset library from the hub (Settings and search), in manage mode */
   async function taOpen(){ try{ (await lazy('teamassets',{css:1,global:'StudioTeamAssets'})).open({brand:B.id,mode:'manage'}); }catch(_){ hubToast('Team assets did not open. Check your connection.'); } }
-  async function bkOpen(){ try{ (await lazy('brandkit',{css:1})).open({brand:B,dialog,esc,toast:hubToast,fontsReady,normText,season:p=>packSeason(p),openPack:cat=>{ tplWant=cat; openView('templates'); if(tplApi){ tplWant=null; tplApi.show(cat); } }});   /* 3.18.0: season + open a pack's chip */ }catch(_){ hubToast('The brand kit did not open. Check your connection.'); } }   /* brandpage 2.17 */
+  async function bkOpen(){ try{ (await lazy('brandkit',{css:1})).open({brand:B,dialog,esc,toast:hubToast,fontsReady,normText,season:p=>packSeason(p),openPack:cat=>{ tplWant=tplCatWant(cat); openView('templates'); if(tplApi){ tplWant=null; tplApi.show(tplCatWant(cat)); } }});   /* 3.18.0: season + open a pack's chip */ }catch(_){ hubToast('The brand kit did not open. Check your connection.'); } }   /* brandpage 2.17 */
   /* bsr-settings (3.51.0): Settings is four groups, one tap deep (Brand · Team · App · About) and the account line on top. Each group
      opens its own sheet over Settings; "‹ Settings" (or the phone's Back) goes back to it. Previews shows only while FLAGS has one. */
   const setRow=(act,ic,title,sub,end)=>`<button type="button" class="act-row set-row" data-set="${act}">${ic}<span class="set-txt"><b>${title}</b><small>${sub}</small></span>${end?`<span class="set-end">${end}</span>`:''}</button>`;
@@ -4108,7 +4143,7 @@ async function home(){
   const goSaved=()=>openSaved();
   const tplSize={story:'Story',post:'Post',square:'Square'};
   /* a template opened from search counts as Recently used, the same list as the Templates page and Create's picker */
-  const tplUsed=id=>{ lazy('templates').then(T=>{ if(T&&T.mark) T.mark(store,'studio:tplRecent:'+B.id,id,8); },()=>{}); };   /* 2.26.0 faststart: lazy */
+  const tplUsed=id=>tplUse(id,B.id);   /* bsr-tpl: one use counted (Recent row: most used first) */
   let tq=null;   // saved-design thumbnails are asked for in one batch
   const thumbFor=p=>{ if(!p||!C) return Promise.resolve(null); if(urls[p]) return Promise.resolve(urls[p]);
     if(!tq){ const q=tq={paths:new Set()}; q.p=new Promise(r=>setTimeout(async()=>{ tq=null; try{ Object.assign(urls,await C.fileUrls([...q.paths])); }catch(_){} r(); },30)); }
@@ -4291,13 +4326,11 @@ async function home(){
       keep(); clearTimeout(box._keep); box._keep=setTimeout(keep,450); }
     const inF=filter==='all'?all:all.filter(d=>'f:'+pl(d).folder===filter);
     /* the tags of the designs in view, most used first; ended months under Past (newest first) */
-    const tm=new Map(); inF.forEach(d=>pl(d).tags.forEach(t=>{ const k=normText(t), e=tm.get(k)||{t,n:0}; e.n++; tm.set(k,e); }));
-    const ts=[...tm.values()], past=ts.filter(x=>pastMonthTag(x.t)).sort((a,b)=>monthKey(b.t)-monthKey(a.t)), cur=ts.filter(x=>!pastMonthTag(x.t)).sort((a,b)=>(isMonthTag(b.t)-isMonthTag(a.t))||b.n-a.n||a.t.localeCompare(b.t));
-    if(tagF&&!tm.has(normText(tagF))){ tagF=null; if(filter==='all'){ svAllY=0; NAV.drop('sv-col'); } }
-    if(tagF&&pastMonthTag(tagF)) pastOpen=true;
-    const tchip=x=>`<button type="button" class="chip tag" dir="auto" data-t="${esc(x.t)}" aria-pressed="${!!tagF&&normText(tagF)===normText(x.t)}">${TAG_SVG}<span>${esc(x.t)}</span> <i>${x.n}</i></button>`;
-    $('tagChips').hidden=!has||!ts.length;
-    $('tagChips').innerHTML=cur.map(tchip).join('')+(past.length?`<button type="button" class="chip tag past" data-past aria-expanded="${pastOpen}">${ICON.clock}<span>Past</span> <i>${past.length}</i></button>`+(pastOpen?past.map(tchip).join(''):''):'');
+    const tr=tagRow(inF.map(d=>pl(d).tags),{active:tagF,pastOpen});   /* bsr-tpl: the shared tag row (Templates uses it too) */
+    if(tagF&&!tr.active){ tagF=null; if(filter==='all'){ svAllY=0; NAV.drop('sv-col'); } }
+    if(tr.pastOpen) pastOpen=true;
+    $('tagChips').hidden=!has||!tr.n;
+    $('tagChips').innerHTML=tr.html;
     const list=inF.filter(d=>(!tagF||hasTag(d,tagF))&&findHit(d));
     list.sort(sortBy==='name'?(a,b)=>a.name.localeCompare(b.name):sortBy==='oldest'?(a,b)=>lastUse(a)-lastUse(b):(a,b)=>lastUse(b)-lastUse(a));
     $('findBtn').hidden=!has||!!sel||!$('findRow').hidden;

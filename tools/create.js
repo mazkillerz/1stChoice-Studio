@@ -538,12 +538,29 @@ function tplThumb(def){ if(TH.has(def.id)) return Promise.resolve(TH.get(def.id)
 /* template search: label, id, layout, size and words; Arabic is normalised (marks, alef/yaa/taa forms) so spellings match */
 const TPL_SEARCH=`<div class="cr-tsearch"><input type="search" id="crTplQ" dir="auto" enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder="Search templates" aria-label="Search templates"><button type="button" class="cr-tclear" id="crTplClear" aria-label="Clear search" title="Clear" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`;
 const normQ=t=>Studio.normText(String(t||'').replace(/[-_]+/g,' '));   // the hub search's matching, plus - and _ as spaces
-function tplSearch(body,list){ const q=body.querySelector('#crTplQ'); if(!q) return; const clr=body.querySelector('#crTplClear'), none=body.querySelector('#crTplNone');
-  const hay=new Map(list.map(d=>[d.id,normQ([d.label,d.id,d.layout,d.size].concat(Object.values(d.words||{})).join(' '))]));
-  const run=()=>{ const toks=normQ(q.value).split(/\s+/).filter(Boolean); let n=0;
-    body.querySelectorAll('.cr-tw').forEach(w=>{ const b=w.querySelector('[data-tpl]'); if(!b) return; const h=hay.get(b.dataset.tpl)||'', show=toks.every(t=>h.includes(t)); w.hidden=!show; if(show) n++; });
-    none.hidden=n>0; clr.hidden=!q.value; const rec=body.querySelector('#crRecent'); if(rec) rec.hidden=!!toks.length||!rec.querySelector('.cr-rec'); };
-  q.addEventListener('input',run); clr.addEventListener('click',e=>{ e.stopPropagation(); q.value=''; run(); q.focus(); }); }
+/* bsr-tpl (3.55.0): Create's picker uses the same folders + tags as the Templates page (Studio.folders.tplPlace / tagRow). A folder chip,
+   a tag chip and the search words all narrow the list together. */
+const tplPlaceOf=d=>Studio.folders.tplPlace(B,{cat:d.cat||(d.layout==='highlight'?'highlight':d.size==='post'?'post':'story'),catLabel:d.layout==='highlight'||d.cat==='highlight'?'Highlights':'',folder:d.folder,tags:d.tags,tool:'create',format:d.layout==='highlight'?'cover':d.size||'story'});
+const tplPastTag=t=>{ const F=Studio.folders; if(F.pastMonthTag(t)) return true; const c=((B&&B.templateCats)||[]).find(x=>x&&x.label&&Studio.normText(x.label)===Studio.normText(t)), p=c&&(B.packList||[]).find(x=>x.templateCat&&x.templateCat.id===c.id);
+  return !!(p&&[].concat(p.dates||[]).length&&!Studio.packSeason(p)); };
+const tplFolderHtml=list=>{ const F=Studio.folders, n=new Map(); list.forEach(d=>{ const f=tplPlaceOf(d).folder; n.set(f,(n.get(f)||0)+1); });
+  const fs=F.foldersOf(B).filter(f=>n.get(f.name)); if(fs.length<2) return '';
+  return `<div class="chips sp-chips cr-folds" id="crFolds" role="group" aria-label="Folders"><button type="button" class="chip" data-fold="" aria-pressed="true">All <i>${list.length}</i></button>${fs.map(f=>`<button type="button" class="chip col" dir="auto" data-fold="${esc(f.name)}" aria-pressed="false"><span>${esc(f.name)}</span> <i>${n.get(f.name)}</i></button>`).join('')}</div><div class="chips sp-chips sp-tags cr-tags" id="crTags" role="group" aria-label="Tags" hidden></div>`; };
+function tplSearch(body,list){ const q=body.querySelector('#crTplQ'), clr=body.querySelector('#crTplClear'), none=body.querySelector('#crTplNone');
+  const pl=new Map(list.map(d=>[d.id,tplPlaceOf(d)]));
+  const hay=new Map(list.map(d=>[d.id,normQ([d.label,d.id,d.layout,d.size,pl.get(d.id).folder].concat(pl.get(d.id).tags,Object.values(d.words||{})).join(' '))]));
+  let fold='', tag=null, pastOpen=false; const fb=body.querySelector('#crFolds'), tb=body.querySelector('#crTags');
+  const tags=()=>{ if(!tb) return; const r=Studio.folders.tagRow(list.filter(d=>!fold||pl.get(d.id).folder===fold).map(d=>pl.get(d.id).tags),{active:tag,pastOpen,isPast:tplPastTag}); tag=r.active; pastOpen=r.pastOpen; tb.hidden=!r.n; tb.innerHTML=r.html; };
+  const run=()=>{ const toks=q?normQ(q.value).split(/\s+/).filter(Boolean):[]; let n=0, nt=Studio.normText(tag||'');
+    body.querySelectorAll('.cr-tw').forEach(w=>{ const b=w.querySelector('[data-tpl]'); if(!b) return; const id=b.dataset.tpl, p=pl.get(id)||{tags:[]}, h=hay.get(id)||'';
+      const show=toks.every(t=>h.includes(t))&&(!fold||p.folder===fold)&&(!tag||p.tags.some(x=>Studio.normText(x)===nt)); w.hidden=!show; if(show) n++; });
+    if(none) none.hidden=n>0; if(clr) clr.hidden=!(q&&q.value); const rec=body.querySelector('#crRecent'); if(rec) rec.hidden=!!toks.length||!!fold||!!tag||!rec.querySelector('.cr-rec'); };
+  if(fb) fb.addEventListener('click',e=>{ const c=e.target.closest('[data-fold]'); if(!c) return; e.stopPropagation(); fold=c.dataset.fold===fold?'':c.dataset.fold;
+    fb.querySelectorAll('[data-fold]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.fold===fold))); tags(); run(); });
+  if(tb) tb.addEventListener('click',e=>{ if(e.target.closest('[data-past]')){ e.stopPropagation(); pastOpen=!pastOpen; tags(); return; }
+    const c=e.target.closest('[data-t]'); if(!c) return; e.stopPropagation(); tag=tag&&Studio.normText(tag)===Studio.normText(c.dataset.t)?null:c.dataset.t; tags(); run(); });
+  tags();
+  if(q){ q.addEventListener('input',run); clr.addEventListener('click',e=>{ e.stopPropagation(); q.value=''; run(); q.focus(); }); } }
 /* favourites + recently used: the same per-device lists as the hub's Templates page (ids 't:'+template id; assets/templates.js) */
 const favKey=()=>'studio:tplFav:'+(B&&B.id), recKey=()=>'studio:tplRecent:'+(B&&B.id), RECENT_MAX=8;
 const idList=k=>{ const v=L.store(k); return Array.isArray(v)?v.filter(x=>typeof x==='string'&&x):[]; };
@@ -560,7 +577,7 @@ async function openTemplates(opt){ opt=opt||{}; reopen=null; const start=!!opt.s
   const body=openSheet('templates',start?'What are you making?':'Templates',
     `<span class="lbl">${start?'Start blank':'Add a blank page'}</span>${sizeRow()}
      ${recent.length?recentHtml(recent.map(d=>tplCard(d,{recent:true})).join('')):'<span id="crRecentAt" hidden></span>'}
-     <span class="lbl">Templates</span>${list.length>=6?TPL_SEARCH:''}${list.length?`<div class="cr-tpls">${list.map(d=>tplCard(d,{favs,focus:opt.focus})).join('')}</div><div class="cr-empty" id="crTplNone" hidden>No templates match</div>`:'<div class="cr-empty">This brand kit has no templates yet.</div>'}
+     <span class="lbl">Templates</span>${list.length>=6?TPL_SEARCH:''}${tplFolderHtml(list)}${list.length?`<div class="cr-tpls">${list.map(d=>tplCard(d,{favs,focus:opt.focus})).join('')}</div><div class="cr-empty" id="crTplNone" hidden>No templates match</div>`:'<div class="cr-empty">This brand kit has no templates yet.</div>'}
      <span class="lbl">Team templates</span><div id="crTeamT"><div class="cr-empty">Looking…</div></div>
      <p class="small">Templates are starting points: every word, picture and shape can be changed.</p>`);
   body.addEventListener('click',async e=>{
@@ -578,7 +595,7 @@ async function openTemplates(opt){ opt=opt||{}; reopen=null; const start=!!opt.s
 /* Recently used: the newest 3 of the shared list ('t:' brand template, 'team:' team template), skipping ones that are gone.
    team=null before the team list has loaded: only brand templates then (a team id can't be checked yet) */
 function recentRow(byId,team){ const out=[];
-  for(const x of idList(recKey())){ if(out.length>=3) break;
+  for(const x of Studio.folders.tplRecent(24,B&&B.id)){ if(out.length>=3) break;   // bsr-tpl: the Templates page's Recent order
     if(x.startsWith('t:')){ const d=byId.get(x.slice(2)); if(d) out.push({d}); }
     else if(team&&x.startsWith('team:')){ const t=team.get(x.slice(5)); if(t) out.push({t}); } }
   return out; }
@@ -611,10 +628,10 @@ function chooseMode(run){ if(isBlank()){ closeSheet(true); run('replace'); retur
     <div class="dlg-actions col"><button type="button" class="btn" id="tmAdd">Add as new pages</button><button type="button" class="btn ghost" id="tmRep">Replace everything</button><button type="button" class="link" id="tmNo">Cancel</button></div></div>`);
   d.querySelector('#tmNo').onclick=()=>d.close(); d.querySelector('#tmAdd').onclick=()=>{ d.close(); closeSheet(true); run('add'); }; d.querySelector('#tmRep').onclick=()=>{ d.close(); closeSheet(true); run('replace'); }; }
 function clearAll(){ BD.select([]); BD.main.destroyChildren(); BD.main.batchDraw(); }
-async function applyTemplate(id,mode){ idMark(recKey(),'t:'+id,true,RECENT_MAX); BD.busy('Building the template…'); await thumbChain;
+async function applyTemplate(id,mode){ Studio.folders.tplUse('t:'+id,B&&B.id); BD.busy('Building the template…'); await thumbChain;
   try{ if(mode==='replace') clearAll(); const made=await CR.buildTemplate(id,{at:{x:0,y:0}}); afterBuild(made); }
   catch(err){ console.error(err); toast('Could not build that template.'); } finally{ BD.busy(null); } }
-async function applyTeam(id,mode){ idMark(recKey(),'team:'+id,true,RECENT_MAX); BD.busy('Opening the team template…');
+async function applyTeam(id,mode){ Studio.folders.tplUse('team:'+id,B&&B.id); BD.busy('Opening the team template…');
   try{ const C=await L.cloud(); const d=await C.getDesign(id); const doc=(d.recipe||{}).doc; if(!doc) throw new Error('empty'); if(mode==='replace') clearAll(); const made=await addDocNodes(doc); afterBuild(made); }
   catch(err){ console.error(err); toast('Could not open that template.'); } finally{ BD.busy(null); } }
 async function addDocNodes(doc){ const ids=new Set(); (doc.nodes||[]).forEach(o=>BD.collectImgs(o,ids)); await Promise.all([...ids].map(BD.getImg));

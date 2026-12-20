@@ -249,3 +249,9 @@ body.kb-open .cr-sheet.tool{bottom:var(--kb,0px)}
 .cr-grp-c{width:10px;height:10px;border-inline-end:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin:-4px 4px 0;transition:transform .2s}
 .cr-grp[aria-expanded="true"] .cr-grp-c{transform:rotate(-135deg);margin-top:4px}
 .cr-more{display:block;width:100%;min-height:48px;margin:var(--sp-1) 0 var(--sp-2);border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--fg);font:600 14px var(--sans);cursor:pointer}
+
+/* bsr-tpl (3.55.0): folder + tag chips in the template picker (the same as the Templates page) */
+.cr-folds{margin:2px 0 4px}
+.cr-folds .chip{min-height:44px}
+.cr-tags{margin:0 0 8px}
+.cr-tags[hidden]{display:none}

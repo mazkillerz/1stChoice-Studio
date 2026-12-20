@@ -9,7 +9,7 @@ season, Templates gets a chip for it, and everything inside (pictures, text fill
    Paths in `pack.js` are relative to the brand folder, e.g. `packs/ramadan/assets/lantern.png`. (National Day 2026 predates this and keeps its
    files in `assets/nd26`, `assets/prev/nd26` and `templates/nd26`, because saved designs may store those paths: never move files that shipped.)
 3. Edit `pack.js`: `id`, `name`, `dates` (`{from:'MM-DD',to:'MM-DD'}` every year, or full ranges per year for occasions that move), `banner`,
-   `templateCat` (the chip), `assets`, `textFills`, `templates` (give each `cat` = the chip id), `palette`, `reels`.
+   `templateCat` (a tag on Templates; add `folder:'Occasions'` to put its templates in that folder, else they go by shape), `assets`, `textFills`, `templates` (give each `cat` = the chip id), `palette`, `reels`.
    Dates live here, not in code. Ids must be unique across the whole kit: prefix them with the pack (`rm27-lantern`).
 4. List it in `brand.js`: `packs:['nd26','<pack-id>']`.
 5. Make the Templates previews: `node tests/tplthumbs.mjs <template ids>` (server on :8080 first). Thumbnails land in `assets/thumbs/<brand>/tpl/<id>.jpg`.

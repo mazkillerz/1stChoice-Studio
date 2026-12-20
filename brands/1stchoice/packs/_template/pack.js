@@ -10,7 +10,7 @@ Studio.registerPack({
   dates:{from:'03-01',to:'03-31'},
   /* Home card under the search while in season, dismissible per season. "Open templates" goes to this pack's chip. Leave out for no banner. */
   banner:{title:'Example occasion',sub:'Ready-made stories and posts for the occasion.'},
-  templateCat:{id:'example',label:'Example'},      // the Templates chip; give every template below cat:'example'
+  templateCat:{id:'example',label:'Example'},      // a tag on Templates (add folder:'Occasions' to put its templates in that folder); give every template below cat:'example'
   palette:[],                                      // extra colours for every picker, e.g. {id:'moss',name:'Moss',hex:'#4A5D3A'}
   textFills:[],                                    // e.g. {id:'crayon-red',label:'Crayon red',asset:'example-crayon-red',color:'#DA291C'}
   assets:[                                         // same shape as brand.js assets; hidden:true = loads by id but never listed in Add asset

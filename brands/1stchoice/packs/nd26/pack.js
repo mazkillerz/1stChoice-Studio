@@ -6,7 +6,7 @@ Studio.registerPack({
   name:'National Day 2026',
   dates:{from:'11-01',to:'11-30'},
   banner:{title:'National Day 2026',sub:'29 ready-made stories and posts for 18 November.'},
-  templateCat:{id:'nationalday',label:'National Day'},
+  templateCat:{id:'nationalday',label:'National Day',folder:'Occasions'},   // bsr-tpl: its templates sit in the Occasions folder, tagged National Day
   palette:[],
   textFills:[{id:'crayon-red',label:'Crayon red',asset:'nd26-crayon-red',color:'#DA291C'},{id:'crayon-green',label:'Crayon green',asset:'nd26-crayon-green',color:'#007A33'}],
   assets:[

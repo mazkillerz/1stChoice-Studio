@@ -1,6 +1,10 @@
 /* Studio Templates library (brand-agnostic). A calm, Photos-style browser for templates: a header, category chips that stick to the top,
    and a grid of preview cards. The page hands in the data and helpers:
-   StudioTemplates.init({root,cats,entries,onOpen,onBack,teamNote,esc,haptic,store,icons,favKey?,recentKey?}) -> {show(cat?),refresh(),cat,favs,recent}.
+   StudioTemplates.init({root,folders,entries,onOpen,onBack,teamNote,esc,haptic,store,icons,favKey?,recent?,used?,tagRow?,isPast?}) -> {show(cat?),refresh(),cat,favs,recent}.
+   bsr-tpl (3.55.0): the chips are the brand's fixed folders (the same as Saved): All + each folder that holds templates. Entry = {id,folder,
+   tags[],team?,...}; a tag row under the chips (tagRow: the engine's shared row, ended months / packs out of season under Past). Top of All:
+   one Recent row (recent(): used + favourites, most used first), then the #tplSeries slot (filled by series.js), then a section per folder.
+   cat (show/restore/the getter) = 'Folder' or 'Folder\nTag' ('all\nTag': every folder, one tag).
    Entry = {id,cat,catLabel?,title,sub,thumb,shape:'story'|'post'|'square'|'circle',href,badge?,keys?,video?,dur?} (catLabel: a chip of its own when cat is not a known one) (video: a play glyph on the preview; dur: seconds, shown as "Video · 10 s"). Uses only the tokens from studio.css; classes are tp-*.
    Favourites + Recently used (since 1.16.0): with favKey/recentKey each card gets a star, All starts with a Favourites section and a
    Recently used row (only when they have something), and a category puts its favourites first. Both are lists of entry ids kept by `store`
@@ -8,7 +12,7 @@
 (function(){
 'use strict';
 const AR={story:1.7778,post:1.25,square:1,circle:1};   /* height / width of each preview shape */
-const KEY='studio:tplCat', SHAPES=['story','post','square','circle'], MORE={id:'more',label:'More'}, RECENT_MAX=8;
+const KEY='studio:tplCat2', SHAPES=['story','post','square','circle'], MORE={id:'more',label:'More'}, RECENT_MAX=10;
 /* a stored list of ids: always an array of strings, never throws */
 const ids=(store,key)=>{ if(!store||!key) return []; try{ const v=store(key); return Array.isArray(v)?v.filter(x=>typeof x==='string'&&x):[]; }catch(_){ return []; } };
 /* put an id first in a stored list (dedupe, cap); on=false takes it out */
@@ -30,10 +34,13 @@ function make(o){
   const wr=v=>{ try{ o.store&&o.store(KEY,v); }catch(_){} };
   const reduce=()=>{ try{ return matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(_){ return false; } };
   const ac=new AbortController(), on=(t,ev,fn,opt)=>t.addEventListener(ev,fn,Object.assign({signal:ac.signal},opt));
-  let cats=(Array.isArray(o.cats)?o.cats:[]).filter(c=>c&&c.id).map(c=>({id:String(c.id),label:String(c.label==null?c.id:c.label)}));
-  if(!cats.some(c=>c.id==='all')) cats.unshift({id:'all',label:'All'});
-  let data=null, loading=false, loadId=0, cat=rd()||'all', shown=[], noteAct=null, swapT=0, say=0, allY=0;   /* allY: where All was scrolled to when a category was opened */
-  const useFav=!!o.favKey, favs=()=>ids(o.store,o.favKey), recents=()=>ids(o.store,o.recentKey);
+  const cats=[{id:'all',label:'All'}].concat((Array.isArray(o.folders)?o.folders:[]).filter(Boolean).map(f=>({id:String(f),label:String(f)})));
+  const split=v=>{ const p=String(v||'').split('\n'); return {c:p[0]||'all',t:p[1]||null}; };
+  let data=null, loading=false, loadId=0, cat=split(rd()).c, tag=split(rd()).t, pastOpen=false, shown=[], noteAct=null, swapT=0, say=0, allY=0;   /* allY: where All was scrolled to when a folder or tag was opened */
+  const useFav=!!o.favKey, favs=()=>ids(o.store,o.favKey), recents=()=>{ try{ return o.recent?o.recent():ids(o.store,o.recentKey); }catch(_){ return []; } };
+  const isPast=t=>{ try{ return !!(o.isPast&&o.isPast(t)); }catch(_){ return false; } };
+  const norm=t=>String(t||'').trim().toLowerCase();
+  const hasTag=(e,t)=>(e.tags||[]).some(x=>norm(x)===norm(t));
   const isFav=id=>useFav&&favs().includes(id);
   /* the entries behind a list of ids, in that order (ids that no longer exist are skipped) */
   const pickIds=l=>{ if(!data) return []; const m=new Map(data.map(e=>[e.id,e])); return l.map(id=>m.get(id)).filter(Boolean); };
@@ -48,19 +55,21 @@ function make(o){
       <p class="tp-lead">Tap one to start. Every word and photo can be changed.</p>
     </div></div>
     <div class="tp-bar"><div class="tp-chips" role="group" aria-label="Template categories"></div></div>
-    <div class="tp-in"><div class="tp-body"></div></div>
+    <div class="tp-in"><div class="chips sp-chips sp-tags tp-tags" role="group" aria-label="Tags" hidden></div><div class="tp-recentbox"></div><div id="tplSeries" class="tp-series"></div><div class="tp-body"></div></div>
     <div class="tp-sr" role="status" aria-live="polite"></div>`;
-  const q=s=>root.querySelector(s), ui={head:q('.tp-head'),bar:q('.tp-bar'),chips:q('.tp-chips'),body:q('.tp-body'),count:q('.tp-count'),sr:q('.tp-sr')};
+  const q=s=>root.querySelector(s), ui={head:q('.tp-head'),bar:q('.tp-bar'),chips:q('.tp-chips'),tags:q('.tp-tags'),recent:q('.tp-recentbox'),body:q('.tp-body'),count:q('.tp-count'),sr:q('.tp-sr')};
 
   /* ---- data ---- */
-  const normal=l=>(Array.isArray(l)?l:[]).filter(e=>e&&typeof e==='object').map(e=>Object.assign({},e,{cat:String(e.cat==null?'':e.cat),shape:SHAPES.includes(e.shape)?e.shape:'story'}));
+  const normal=l=>(Array.isArray(l)?l:[]).filter(e=>e&&typeof e==='object').map(e=>Object.assign({},e,{cat:String(e.folder==null?'':e.folder),tags:Array.isArray(e.tags)?e.tags.map(String):[],shape:SHAPES.includes(e.shape)?e.shape:'story'}));
   const known=()=>new Set(cats.map(c=>c.id));
-  /* an entry may bring its own chip: {cat:'col:…',catLabel:'November'} (a team collection made of templates). It goes just before Team. */
-  function addCats(){ const kn=known(); (data||[]).forEach(e=>{ if(!e.catLabel||kn.has(e.cat)) return; kn.add(e.cat); const c={id:e.cat,label:String(e.catLabel)}, at=cats.findIndex(x=>x.id==='team'); if(at<0) cats.push(c); else cats.splice(at,0,c); }); }
+  function addCats(){}   // folders are fixed (the brand's list); an entry in a folder that is not listed shows under More in All
   const countOf=id=>!data?0:id==='all'?data.length:data.filter(e=>e.cat===id).length;
-  const chipsNow=()=>cats.filter(c=>c.id==='all'||c.id==='team'||countOf(c.id)>0);
+  const chipsNow=()=>cats.filter(c=>c.id==='all'||countOf(c.id)>0);
+  const inCat=c0=>!data?[]:c0==='all'?data:data.filter(e=>e.cat===c0);
+  const filtered=()=>curCat()!=='all'||!!tag;
   const valid=id=>chipsNow().some(c=>c.id===id);
   const curCat=()=>!data||valid(cat)?cat:'all';
+  const key=()=>curCat()+(tag?'\n'+tag:'');
   const plural=n=>n+(n===1?' template':' templates');
   const note=()=>{ try{ const n=o.teamNote&&o.teamNote(); return n&&n.text?n:null; }catch(_){ return null; } };
 
@@ -99,33 +108,38 @@ function make(o){
     ui.chips.innerHTML=chipsNow().map(c=>{ const n=countOf(c.id); return `<button type="button" class="tp-chip" data-id="${esc(c.id)}" aria-pressed="${c.id===c0}"><span class="tp-cl">${esc(c.label)}</span>${n?`<span class="tp-cn">${n}</span>`:''}</button>`; }).join('');
     ui.chips.scrollLeft=keep;
   }
+  function drawTags(){
+    if(loading||!data||!o.tagRow){ ui.tags.hidden=true; ui.tags.innerHTML=''; return; }
+    let r; try{ r=o.tagRow(inCat(curCat()).map(e=>e.tags),{active:tag,pastOpen,isPast}); }catch(err){ console.error(err); r={n:0,html:'',active:null}; }
+    if(tag&&!r.active) tag=null; if(r.pastOpen) pastOpen=true;
+    ui.tags.hidden=!r.n; ui.tags.innerHTML=r.html;
+  }
   function drawBody(anim){
-    shown=[]; noteAct=null; const c0=curCat(); let html='';
+    shown=[]; noteAct=null; const c0=curCat(); let html='', rec='';
+    drawTags();
     ui.body.removeAttribute('aria-busy');
+    if(filtered()) root.setAttribute('data-filtered',''); else root.removeAttribute('data-filtered');
     if(loading){ ui.body.setAttribute('aria-busy','true'); html=skeleton(); }
-    else if(c0==='all'){
-      const kn=known(), groups=cats.filter(c=>c.id!=='all').map(c=>({c,list:data.filter(e=>e.cat===c.id)}));
+    else if(!filtered()){
+      const kn=known(), groups=cats.filter(c=>c.id!=='all').map(c=>({c,list:favFirst(data.filter(e=>e.cat===c.id))}));
       const rest=data.filter(e=>!kn.has(e.cat)); if(rest.length) groups.push({c:MORE,list:rest});
-      if(useFav){   // Favourites, then Recently used, only when they hold something
-        const fl=pickIds(favs()), rl=pickIds(recents()).slice(0,RECENT_MAX);
-        if(fl.length) html+=sec({id:'fav',label:'Favourites'},fl,grid(fl));
-        if(rl.length) html+=sec({id:'recent',label:'Recently used'},rl,recentRow(rl),true);
-      }
+      /* one Recent row: used + favourites, most used first; nothing when empty */
+      const rl=pickIds(recents()).slice(0,RECENT_MAX); if(rl.length) rec=sec({id:'recent',label:'Recent'},rl,recentRow(rl),true);
       groups.forEach(({c,list})=>{
-        /* 2.83.0: All shows the first PEEK of each category; "See all" opens the category (Back returns here) */
+        /* 2.83.0: All shows the first PEEK of each folder; "See all" opens the folder (Back returns here) */
         if(list.length>PEEK+1&&valid(c.id)) html+=sec(c,list,grid(list.slice(0,PEEK))+`<button type="button" class="mini tp-see" data-see="${esc(c.id)}">See all ${list.length} <span class="tp-seec">${esc(c.label)}</span></button>`);
         else if(list.length) html+=sec(c,list,grid(list));
-        else if(c.id==='team'){ const n=note(); if(n) html+=sec(c,list,noteHtml(n)); }
       });
-      if(!data.length) html=emptyHtml()+html;   // nothing at all yet: say so, then the Team note if there is one
+      if(!data.some(e=>e.team)){ const n=note(); if(n) html+=sec({id:'team',label:'Team templates'},[],noteHtml(n)); }   // no team template yet: how to make one
+      if(!data.length) html=emptyHtml()+html;
     } else {
-      const c=cats.find(x=>x.id===c0)||{label:c0}, list=favFirst(data.filter(e=>e.cat===c0));
-      if(list.length) html=`<h2 class="tp-sr">${esc(c.label)}</h2>`+grid(list);
-      else { const n=c0==='team'?note():null; html=n?noteHtml(n):emptyHtml(); }
+      const c=cats.find(x=>x.id===c0)||{label:c0}, list=favFirst(inCat(c0).filter(e=>!tag||hasTag(e,tag)));
+      if(list.length) html=`<h2 class="tp-sr">${esc([c0==='all'?'':c.label,tag].filter(Boolean).join(' · '))}</h2>`+grid(list);
+      else html=emptyHtml();
     }
-    ui.body.innerHTML=html;
+    ui.recent.innerHTML=rec; ui.body.innerHTML=html;
     if(anim) ui.body.setAttribute('data-anim',''); else ui.body.removeAttribute('data-anim');
-    ui.body.querySelectorAll('.tp-img').forEach(settle);
+    root.querySelectorAll('.tp-recentbox .tp-img,.tp-body .tp-img').forEach(settle);
   }
   function paint(anim){
     ui.count.textContent=data&&!loading?plural(data.length):'';
@@ -170,19 +184,21 @@ function make(o){
     const b=ui.chips.querySelector('.tp-chip[aria-pressed="true"]'); if(b&&b.scrollIntoView) b.scrollIntoView({block:'nearest',inline:'center',behavior:reduce()?'auto':'smooth'});
   }
   function announce(){
-    const c0=curCat(), c=cats.find(x=>x.id===c0), n=countOf(c0); clearTimeout(say);
-    say=setTimeout(()=>{ ui.sr.textContent=(c?c.label:'')+', '+plural(n); },300);
+    const c0=curCat(), c=cats.find(x=>x.id===c0), n=tag?inCat(c0).filter(e=>hasTag(e,tag)).length:countOf(c0); clearTimeout(say);
+    say=setTimeout(()=>{ ui.sr.textContent=[c?c.label:'',tag].filter(Boolean).join(' · ')+', '+plural(n); },300);
   }
   /* a quick cross-fade: the old cards fade out, the new ones fade in (no fade under reduced motion) */
   /* a category opened from All is its own Back step (o.nav = Studio.nav): Back shows All again, at the same place */
   const place=()=>{ const sc=scroller(); return sc?sc.scrollTop:(window.pageYOffset||0); };
   const goPlace=y=>{ const sc=scroller(), f=()=>{ if(sc) sc.scrollTop=y; else window.scrollTo(0,y); }; f(); requestAnimationFrame(f); };
-  function backToAll(){ cat='all'; wr('all'); markCat(); announce(); drawBody(false); const y=allY; allY=0; goPlace(y); }
+  function backToAll(){ cat='all'; tag=null; wr('all'); markCat(); announce(); drawBody(false); const y=allY; allY=0; goPlace(y); }
+  /* leaving the plain All page is one Back step; coming back to it drops that step */
+  function navStep(wasAll){ if(!o.nav) return; if(wasAll&&filtered()&&!o.nav.has('tpl-cat')){ o.nav.push('tpl-cat',backToAll); } else if(!filtered()){ allY=0; o.nav.drop('tpl-cat'); } }
   function pick(id){
     if(!valid(id)) return;
-    if(id===curCat()){ toTop(); return; }
-    if(o.nav){ if(curCat()==='all'&&!o.nav.has('tpl-cat')){ allY=place(); o.nav.push('tpl-cat',backToAll); } else if(id==='all'){ allY=0; o.nav.drop('tpl-cat'); } }
-    cat=id; wr(id); markCat(); announce();
+    if(id===curCat()&&!(id==='all'&&tag)){ toTop(); return; }
+    const wasAll=!filtered(); if(wasAll) allY=place();
+    cat=id; if(id==='all') tag=null; navStep(wasAll); wr(key()); markCat(); announce();
     const b=ui.body, swap=()=>{ drawBody(false); toTop(); };
     b.getAnimations&&b.getAnimations().forEach(a=>a.cancel());
     if(reduce()||!b.animate){ swap(); return; }
@@ -191,9 +207,16 @@ function make(o){
     },()=>{});
   }
 
+  /* a tag filters the folder in view (tap again: every tag); Past opens the ended ones */
+  function pickTag(t){
+    const wasAll=!filtered(); if(wasAll) allY=place();
+    tag=tag&&norm(tag)===norm(t)?null:t; navStep(wasAll); wr(key()); announce(); drawBody(false); toTop();
+  }
   /* ---- events ---- */
   on(root,'click',e=>{
     const t=e.target; if(!t.closest) return;
+    if(t.closest('.tp-tags [data-past]')){ hap('tick'); pastOpen=!pastOpen; drawTags(); return; }
+    const tg=t.closest('.tp-tags [data-t]'); if(tg){ hap('tick'); pickTag(tg.dataset.t); return; }
     if(t.closest('.tp-back')){ hap('tick'); try{ o.onBack&&o.onBack(); }catch(err){ console.error(err); } return; }
     const chip=t.closest('.tp-chip'); if(chip){ hap('tick'); pick(chip.dataset.id); return; }
     const see=t.closest('.tp-see'); if(see){ hap('tick'); pick(see.dataset.see); return; }
@@ -201,7 +224,7 @@ function make(o){
     const st=t.closest('.tp-star'); if(st){ e.preventDefault(); toggleFav(st.dataset.fav,st); return; }
     const a=t.closest('.tp-card'); if(!a) return;
     const en=shown[+a.dataset.i]; if(!en) return;
-    if(o.recentKey&&en.id!=null) mark(o.store,o.recentKey,String(en.id),RECENT_MAX);   // opened, also in a new tab
+    if(en.id!=null){ if(o.used){ try{ o.used(String(en.id)); }catch(_){} } else if(o.recentKey) mark(o.store,o.recentKey,String(en.id),RECENT_MAX); }   // opened, also in a new tab
     if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey) return;   // let "open in a new tab" work
     hap('tick');
     let r; try{ r=o.onOpen&&o.onOpen(en,e); }catch(err){ console.error(err); }
@@ -212,7 +235,7 @@ function make(o){
      In a category nothing moves now; favourites go first the next time it is drawn. */
   function toggleFav(id,btn){
     if(!useFav||!id) return; const on=!isFav(id); mark(o.store,o.favKey,id,0,on); hap('tick');
-    const pin=()=>{ const l=[...ui.body.querySelectorAll('.tp-star')].filter(b=>b.dataset.fav===id); return l.find(b=>!b.closest('[data-cat="fav"]'))||l[0]; };
+    const pin=()=>[...ui.body.querySelectorAll('.tp-star')].find(b=>b.dataset.fav===id);
     if(curCat()==='all'){
       const a=pin(), y0=a?a.getBoundingClientRect().top:null;
       drawBody(false);
@@ -226,14 +249,15 @@ function make(o){
     get favs(){ return favs(); },
     get recent(){ return recents(); },
     show(c){
-      if(typeof c==='string'&&c&&(!data||valid(c))){ cat=c; wr(c); }
+      if(typeof c==='string'&&c){ const v=split(c); if(!data||valid(v.c)){ cat=v.c; tag=v.t; wr(key()); } }
       if(!data&&!loading) load(true); else if(data){ paint(true); announce(); }
     },
     refresh(){ load(false); },
     get allY(){ return allY; },
     /* the page was reloaded or came back with a category open: put it back (layer: its history entry is the one we are on) */
-    restore(c,y,layer){ if(typeof c==='string'&&c){ cat=c; wr(c); } allY=+y||0; if(o.nav&&layer&&cat!=='all') o.nav.adopt('tpl-cat',backToAll); },
-    get cat(){ return curCat(); },
+    restore(c,y,layer){ if(typeof c==='string'&&c){ const v=split(c); cat=v.c; tag=v.t; wr(key()); } allY=+y||0; if(o.nav&&layer&&(cat!=='all'||tag)) o.nav.adopt('tpl-cat',backToAll); },
+    get cat(){ return key(); },
+    get tag(){ return tag; },
     destroy(){ ac.abort(); clearTimeout(say); loadId++; root.classList.remove('tp'); root.innerHTML=''; }
   };
 }
