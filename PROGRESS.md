@@ -66,7 +66,11 @@ Briefs: `studio-notes/pending/bsr-briefs/`.
 - Seed: «بين الرفوف» and «من الآخر» with their existing templates (owner's own names).
 
 ## Decisions made for the owner
-(filled in as the round goes)
+- Six fixed folders (Stories, Posts, Restock, Occasions, Collabs, Games) from `brand.folders`; old collections became tags, retired ones are archived in the database (`archived_at`), none deleted. Backups: `private.backup_*_20261219`.
+- Each tool pre-picks its usual folder, so a team save is one tap; tags are optional.
+- Team workflow and Remove background are always on; Import a Claude Design board and Moving stories archived (`_archive/create-import-and-motion (2026-12-19)/`), old one-tap cutout archived (`_archive/cutout one-tap (2026-12-19)/`). No preview toggles left.
+- Instagram token lives in `private.ig_tokens`, reached only by the edge function through service-role RPCs.
+- Search: a group with an exact or start-of-name hit is shown first (typing a page's name opens that page on Enter).
 
 ## Log
 - 19 Dec: audit done (above), plan written, wave 1 started (5 Opus builders at once).
@@ -80,3 +84,5 @@ Briefs: `studio-notes/pending/bsr-briefs/`.
 - 20 Dec ~10:30 UTC: series, fixup, search stopped at the usage limit again (3 Opus builders ≈ 1.5 h). 10:56 resumed series + fixup only; search waits.
 - 20 Dec ~11:30 UTC: series merged + migration applied. Search resumed (merging series in). Fixup finishing (more suites: full, idea-draft, cal-make, bsr-board).
 - 20 Dec ~11:50 UTC: fixup merged (reviewed: removed checks were for the archived collection menu / team flag only). Waiting for search, then full --changed run + release.
+- 20 Dec ~12:00 UTC: search merged (all 9 parts in). Full `--changed` run (224 suites): 21 red. Fixed: two merge slips (Series Save-sheet prefill used a removed flag; a comment swallowed `markSaved()` in Create's openDesign, so edits to a saved design made no draft), search ranking (exact name first), unused CSS archived; tests moved to folders / always-on tools; goldens + background hashes re-taken for the 3.48.0 cans (red on main too); `selmove` archived (replaced by bsr-saved).
+- 20 Dec ~13:30 UTC: released 3.50.0–3.58.0 (What's New), skill updated (BSR pieces + test map). Second `--changed` run before merging to main.
