@@ -40,11 +40,13 @@ function wordHit(t,v){ if(v===t) return 4; if(v.startsWith(t)) return 3; const L
   const k=typoK(L); if(!k) return 0; if(Math.abs(v.length-L)<=k&&dl(t,v,k)<=k) return 1;
   if(L>=5&&v.length>L+k&&dl(t,v.slice(0,L),k)<=k) return 1; return 0; }
 const QF=[0,.35,.6,.85,1];
+const NC=new Map();   // folded text by raw text, kept across rebuilds (a refresh only folds what is new)
 function buildIndex(list){
   const t0=performance.now(), items=[], vocab=new Set();
   (list||[]).forEach((e,i)=>{ if(!e||!e.title) return; const F=[];
     const add=(k,raw)=>{ if(raw==null) return; raw=Array.isArray(raw)?raw.filter(Boolean).join(' '):String(raw); if(!raw.trim()) return;
-      const n=Studio.normText(raw), c=clean(n), tk=toks(c); if(!tk.length) return; tk.forEach(x=>vocab.add(x)); const fd=FIELD[k]||FIELD.keys; F.push({k,w:fd[0],l:fd[1],raw,c:tk.join(' '),tk}); };
+      let z=NC.get(raw); if(!z){ const tk=toks(clean(Studio.normText(raw))); z={c:tk.join(' '),tk}; if(NC.size>30000) NC.clear(); NC.set(raw,z); }
+      if(!z.tk.length) return; z.tk.forEach(x=>vocab.add(x)); const fd=FIELD[k]||FIELD.keys; F.push({k,w:fd[0],l:fd[1],raw,c:z.c,tk:z.tk}); };
     add('title',e.title); (e.fields||[]).forEach(f=>f&&add(f[0],f[1])); add('sub',e.sub); add('keys',e.keys);
     items.push({e,i,F,tn:F.length&&F[0].k==='title'?F[0].c:''}); });
   return {items,vocab:[...vocab],cache:new Map(),ms:performance.now()-t0};
@@ -208,6 +210,7 @@ function make(cfg){
     if(!was) dirty=true;
     if(q!=null){ input.value=q; syncX(); }
     if(!was||q!=null) render();
+    if(!was&&!(q&&q.trim())) (window.requestIdleCallback||(f=>setTimeout(f,60)))(()=>{ if(isOpen&&!input.value.trim()) index(); });   // the index is ready before the first letter
     if(document.activeElement!==input) input.focus({preventScroll:true});
   }
   /* hide everything now; the panel's contents stay so a picked photo's file input is still attached while the page reads it */
