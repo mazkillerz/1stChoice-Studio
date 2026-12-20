@@ -67,73 +67,26 @@ for(const scheme of ['light','dark']) for(const vp of [PHONE,DESK]){
     ok(N+'an English name keeps a left-to-right caption (name at the left, time "'+agoH(20)+'")',cap.en.ltr&&cap.en.nameDir==='ltr'&&cap.en.nameAtStart&&cap.en.time===agoH(20)&&/^Offer/.test(cap.en.name),cap.en);
     ok(N+'a long title takes two lines, cut with an ellipsis after that (r6-saved)',cap.long.lines>=1.8&&cap.long.lines<=2.3&&String(cap.long.clamp)==='2'&&cap.long.nameAtStart,cap.long);
     ok(N+'cards are framed (a hairline border and rounded corners)',/^1px/.test(cap.frame)&&/1[0-9]px|2[0-9]px/.test(cap.frame),cap.frame);
-    await tap(pg,'#colChips .chip[data-f="c:Restocks"]'); await pg.waitForTimeout(600);
-    /* readable chosen chip: .col-sel paints the accent, the chip inside takes --on-accent */
-    const cc=await pg.evaluate(()=>{ const sel=document.querySelector('.col-sel'), chip=sel&&sel.querySelector('.chip.col'), more=document.getElementById('colMore'), row=document.getElementById('colChips');
-      const cs=x=>getComputedStyle(x); return {ok:!!(sel&&chip&&more),selBg:sel&&cs(sel).backgroundColor,chipFg:chip&&cs(chip).color,chipBg:chip&&cs(chip).backgroundColor,chipPressed:chip&&chip.getAttribute('aria-pressed'),page:cs(document.body).backgroundColor,
-        padB:parseFloat(cs(row).paddingBottom),accent:cs(document.documentElement).getPropertyValue('--accent').trim(),on:cs(document.documentElement).getPropertyValue('--on-accent').trim(),
-        wraps:!!sel&&sel.contains(more)&&sel.contains(chip)&&chip.getAttribute('aria-pressed')==='true'}; });
-    ok(N+'the chosen chip and its ⋯ are wrapped together in span.col-sel',cc.ok&&cc.wraps,cc);
-    const bg=parseCol(cc.selBg), fg=parseCol(cc.chipFg), pgc=parseCol(cc.page)||{r:255,g:255,b:255,a:1};
+    /* 3.50.0: folders are fixed, so the chosen chip has no ⋯ rename/delete menu; the pressed chip is readable and tapping it again clears */
+    await tap(pg,'#colChips .chip[data-f="f:Restock"]'); await pg.waitForTimeout(600);
+    const cc=await pg.evaluate(()=>{ const chip=document.querySelector('#colChips .chip[data-f="f:Restock"]'), cs=x=>getComputedStyle(x), row=document.getElementById('colChips');
+      return {pressed:chip&&chip.getAttribute('aria-pressed'),fg:chip&&cs(chip).color,bg:chip&&cs(chip).backgroundColor,page:cs(document.body).backgroundColor,more:!!document.getElementById('colMore'),menu:!!document.querySelector('.pop-menu'),n:+(chip&&chip.querySelector('i')||{}).textContent||0}; });
+    const bg=parseCol(cc.bg), fg=parseCol(cc.fg), pgc=parseCol(cc.page)||{r:255,g:255,b:255,a:1};
     const r=bg&&fg?ratio(fg,bg,pgc):0;
-    ok(N+'chosen collection chip: text on its background is at least 4.5:1',r>=4.5&&bg.a>0,r.toFixed(2)+' '+cc.chipFg+' on '+cc.selBg);
-    ok(N+'the chosen chip is not the plain page colour (accent fill, not invisible)',!!bg&&bg.a>0&&JSON.stringify([bg.r,bg.g,bg.b])!==JSON.stringify([pgc.r,pgc.g,pgc.b]),cc.selBg+' vs page '+cc.page);
-    ok(N+'the chip row keeps 12px+ of room below (the chosen chip\'s shadow is not cut)',cc.padB>=12,cc.padB);
-    /* the menu */
-    const mb=await pg.$eval('#colMore',e=>{ const r=e.getBoundingClientRect(), cx=(r.left+r.right)/2, cy=(r.top+r.bottom)/2, hit=(dx,dy)=>{ const t=document.elementFromPoint(cx+dx,cy+dy); return !!t&&(t===e||e.contains(t)); };
-      return {w:Math.round(r.width),h:Math.round(r.height),hit:hit(-22,0)&&hit(22,0)&&hit(0,-22)&&hit(0,22),pop:e.getAttribute('aria-haspopup'),exp:e.getAttribute('aria-expanded'),label:e.getAttribute('aria-label')}; });
-    ok(N+'⋯ is a menu button (aria-haspopup=menu, aria-expanded=false, labelled), 36px+ with a 44px+ touch area',mb.pop==='menu'&&mb.exp==='false'&&/collection/i.test(mb.label)&&Math.min(mb.w,mb.h)>=36&&mb.hit,mb);
-    ok(N+'no menu until ⋯ is tapped; old #colTools links are gone',!(await pg.$('.pop-menu'))&&!(await pg.$('#colTools'))&&!(await pg.$('#colRename'))&&!(await pg.$('#colDelete')));
-    await tap(pg,'#colMore'); await pg.waitForSelector('.pop-menu[role="menu"]',{state:'visible'});
-    const pm=await pg.evaluate(()=>{ const m=document.querySelector('.pop-menu'), r=m.getBoundingClientRect(), it=[...m.querySelectorAll('button')];
-      return {exp:document.getElementById('colMore').getAttribute('aria-expanded'),items:it.map(x=>x.id+':'+x.textContent.trim()+(x.classList.contains('danger')?':danger':'')).join('|'),roles:it.map(x=>x.getAttribute('role')).join(),on:r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight,minH:Math.min(...it.map(x=>x.getBoundingClientRect().height)),focus:document.activeElement&&document.activeElement.id,
-        top:r.top,btnBottom:document.getElementById('colMore').getBoundingClientRect().bottom,delColor:getComputedStyle(it[1]).color,txtColor:getComputedStyle(it[0]).color,menuBg:getComputedStyle(m).backgroundColor}; });
-    ok(N+'⋯ opens the menu: Rename collection + Delete collection (danger), on screen, 44px+ rows',pm.exp==='true'&&pm.items==='colRename:Rename collection|colDelete:Delete collection:danger'&&pm.roles==='menuitem,menuitem'&&pm.on&&pm.minH>=44,pm);
-    ok(N+'the menu opens right under ⋯ and focus goes to its first item',pm.top>=pm.btnBottom-1&&pm.focus==='colRename',pm.focus);
-    const dc=parseCol(pm.delColor), tc=parseCol(pm.txtColor), mbg=parseCol(pm.menuBg)||pgc;
-    ok(N+'menu text (and the red Delete) are readable on the menu: 4.5:1',dc&&tc&&ratio(dc,mbg,pgc)>=4.5&&ratio(tc,mbg,pgc)>=4.5,(dc&&tc?ratio(dc,mbg,pgc).toFixed(2)+' / '+ratio(tc,mbg,pgc).toFixed(2):'unparsed'));
-    await pg.keyboard.press('ArrowDown'); ok(N+'ArrowDown moves focus to Delete collection',await pg.evaluate(()=>document.activeElement.id)==='colDelete');
-    await pg.keyboard.press('ArrowDown'); ok(N+'ArrowDown again wraps to Rename collection',await pg.evaluate(()=>document.activeElement.id)==='colRename');
-    await pg.keyboard.press('ArrowUp'); ok(N+'ArrowUp goes back to Delete collection',await pg.evaluate(()=>document.activeElement.id)==='colDelete');
-    await pg.keyboard.press('Escape'); await pg.waitForTimeout(300);
-    ok(N+'Escape closes the menu, aria-expanded goes back to false, focus returns to ⋯',!(await pg.$('.pop-menu'))&&await pg.getAttribute('#colMore','aria-expanded')==='false'&&await pg.evaluate(()=>document.activeElement.id)==='colMore');
-    await tap(pg,'#colMore'); await pg.waitForSelector('.pop-menu',{state:'visible'}); await tap(pg,'#colMore'); await pg.waitForTimeout(300);
-    ok(N+'tapping ⋯ again closes the menu',!(await pg.$('.pop-menu'))&&await pg.getAttribute('#colMore','aria-expanded')==='false');
-    await tap(pg,'#colMore'); await pg.waitForSelector('.pop-menu',{state:'visible'}); await tap(pg,'#savedH'); await pg.waitForTimeout(300);
-    ok(N+'a tap outside closes the menu',!(await pg.$('.pop-menu'))&&await pg.getAttribute('#colMore','aria-expanded')==='false');
-    /* rename + delete through the menu (delete still asks) */
-    await tap(pg,'#colMore'); await pg.waitForSelector('.pop-menu',{state:'visible'}); await tap(pg,'#colRename'); await pg.waitForSelector('#crName',{state:'visible'});
-    ok(N+'Rename collection (from the menu) opens the rename dialog with the name; the menu is closed',await pg.inputValue('#crName')==='Restocks'&&!(await pg.$('.pop-menu'))&&await pg.isVisible('dialog[open]'));
-    await pg.fill('#crName','Specials'); await pg.keyboard.press('Enter'); await pg.waitForTimeout(900);
-    ok(N+'Rename collection: the chip shows the new name',JSON.stringify(await colNames(pg))==='["Offers","Specials"]'&&!(await pg.locator('dialog[open]').count()),await colNames(pg));
-    await tap(pg,'#colChips .chip[data-f="c:Specials"]'); await pg.waitForTimeout(500);
-    ok(N+'the renamed collection can be chosen and has its ⋯ again',await pg.isVisible('#colMore')&&await cards(pg)===2);
-    await tap(pg,'#colMore'); await pg.waitForSelector('.pop-menu',{state:'visible'}); await tap(pg,'#colDelete'); await pg.waitForSelector('#cdGo',{state:'visible'});
-    ok(N+'Delete collection (from the menu) asks first: #cdGo and Cancel show, nothing is deleted yet',await pg.isVisible('#cdGo')&&await pg.isVisible('#cdX')&&JSON.stringify(await colNames(pg))==='["Offers","Specials"]'&&!(await pg.$('.pop-menu')));
-    await tap(pg,'#cdX'); await pg.waitForTimeout(400);
-    ok(N+'Cancel keeps the collection',!(await pg.locator('dialog[open]').count())&&JSON.stringify(await colNames(pg))==='["Offers","Specials"]');
-    await tap(pg,'#colMore'); await pg.waitForSelector('.pop-menu',{state:'visible'}); await tap(pg,'#colDelete'); await pg.waitForSelector('#cdGo',{state:'visible'}); await tap(pg,'#cdGo'); await pg.waitForTimeout(900);
-    ok(N+'Delete collection: the chip and ⋯ go, the designs stay (8)',JSON.stringify(await colNames(pg))==='["Offers"]'&&await cards(pg)===8&&!(await pg.$('#colMore')));
-    /* tapping the chosen chip again clears the filter and the ⋯ */
-    await tap(pg,'#colChips .chip[data-f="c:Offers"]'); await pg.waitForTimeout(400); const oneCol=await cards(pg);
-    await tap(pg,'#colChips .chip[data-f="c:Offers"]'); await pg.waitForTimeout(400);
-    ok(N+'tapping the chosen chip again clears the filter, and ⋯ is gone',oneCol===1&&await cards(pg)===8&&!(await pg.$('#colMore'))&&!(await pg.$('.col-sel')),oneCol);
+    ok(N+'chosen folder chip is pressed, with no ⋯ menu',cc.pressed==='true'&&!cc.more&&!cc.menu,cc);
+    ok(N+'chosen folder chip: text on its background is at least 4.5:1',r>=4.5,r.toFixed(2)+' '+cc.fg+' on '+cc.bg);
+    ok(N+'the Restock folder shows its own designs',await cards(pg)===cc.n&&cc.n>0&&cc.n<8,cc.n);
+    await tap(pg,'#colChips .chip[data-f="f:Restock"]'); await pg.waitForTimeout(400);
+    ok(N+'tapping the chosen chip again clears the filter',await cards(pg)===8&&await pg.getAttribute('#colChips [data-f="all"]','aria-pressed')==='true');
     await ctx.close(); }
 
   /* =========== Saved page, a few designs: New design tile + tip; no-match note; sparse list =========== */
   if(part('saved')) { const db=eight(); db.cols.Empty={id:'Empty',name:'Empty',brand:'1stchoice'}; const {ctx,pg}=await mk(vp,scheme,db); await savedPage(pg);
-    await tap(pg,'#colChips .chip[data-f="c:Restocks"]'); await pg.waitForTimeout(500);
-    const t2=await pg.evaluate(()=>{ const g=document.getElementById('savedGrid'), tip=document.getElementById('savedTip');
-      return {cards:g.querySelectorAll('.sv-card').length,tile:!!document.querySelector('.sv-new'),tipVisible:!!tip&&!tip.hidden&&tip.getClientRects().length>0,tipTxt:tip&&tip.textContent.trim()}; });
-    ok(N+'2 designs (Restocks): no New design tile anywhere',t2.cards===2&&!t2.tile,t2);
-    ok(N+'2 designs: the tip is visible',t2.tipVisible&&t2.tipTxt.length>10,t2.tipTxt);
-    /* no match: the note keeps Show all, and neither tile nor tip shows */
-    await tap(pg,'#colChips .chip[data-f="c:Empty"]'); await pg.waitForTimeout(400);
-    const nm=await pg.evaluate(()=>{ const n=document.querySelector('#savedEmpty .sv-note'); return {note:!!n,ic:!!(n&&n.querySelector('.sn-ic svg')),title:n&&n.querySelector('.sn-txt b')&&n.querySelector('.sn-txt b').textContent.trim(),p:n&&n.querySelector('.sn-txt p')&&n.querySelector('.sn-txt p').textContent.trim(),
-      showall:!!(n&&n.querySelector('[data-showall]')),tile:!!document.querySelector('#savedGrid .sv-new'),tip:!document.getElementById('savedTip').hidden,vis:!document.getElementById('savedEmpty').hidden}; });
-    ok(N+'no match: a friendly .sv-note (icon, title, line) with Show all; no tile, no tip',nm.vis&&nm.note&&nm.ic&&!!nm.title&&!!nm.p&&nm.showall&&!nm.tile&&!nm.tip,nm);
-    await tap(pg,'#savedEmpty [data-showall]'); await pg.waitForTimeout(400);
-    ok(N+'Show all brings the 8 designs back, without the tile and the tip',await cards(pg)===8&&!(await pg.$('#savedGrid .sv-new'))&&!(await pg.isVisible('#savedTip')));
+    await tap(pg,'#colChips .chip[data-f="f:Restock"]'); await pg.waitForTimeout(500);
+    const t2=await pg.evaluate(()=>{ const g=document.getElementById('savedGrid');
+      return {cards:g.querySelectorAll('.sv-card').length,tile:!!document.querySelector('.sv-new')}; });
+    ok(N+'a folder with a few designs (Restock): no New design tile anywhere',t2.cards>0&&t2.cards<8&&!t2.tile,t2);
+    /* 3.50.0: empty folders are not shown as chips, so the old "Empty collection" no-match note can't be reached from a chip any more */
     /* the exact boundary: 5 designs show tile + tip, 6 do not */
     await ctx.close(); }
   if(part('saved')) for(const [n,want] of [[1,true],[5,true],[6,false]]){
