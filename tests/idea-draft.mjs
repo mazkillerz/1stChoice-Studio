@@ -8,6 +8,7 @@
    Run: server on :8080 (or BASE=...), then node tests/idea-draft.mjs. */
 import { chromium } from 'playwright';
 import fs from 'fs';
+import { chooseTeam } from './_saveflow-helpers.mjs';
 import { seedDesigns } from './seed.js';
 const BASE=process.env.BASE||'http://127.0.0.1:8080/';
 const fake=fs.readFileSync(new URL('fakecloud.js',import.meta.url),'utf8');
@@ -55,7 +56,7 @@ for(const dark of [false,true]){
 
   if(!dark){
     await pg.tap('#barSave'); await pg.waitForTimeout(700); await pg.waitForFunction(()=>document.getElementById('teamOn'),null,{polling:100}); await pg.waitForTimeout(1200);
-    await pg.tap('#saveWhere [data-where="team"]'); await pg.waitForSelector('#teamCols [data-newcol]',{timeout:15000}); await pg.waitForTimeout(300); if(await pg.isHidden('#teamNewRow')) await pg.tap('#teamCols [data-newcol]'); await pg.fill('#teamNewCol','Ideas');
+    await chooseTeam(pg,'Ideas');   // 3.50.0: folder picked, the word is a tag
     await pg.tap('#save');
     await pg.waitForFunction(()=>{ const x=JSON.parse(localStorage.getItem('fakecloud')).ideas.find(i=>i.id==='s1'); return !!x.design_id; },null,{timeout:30000,polling:200}).catch(()=>{});
     const s1=await idea(pg,'s1');

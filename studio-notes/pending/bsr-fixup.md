@@ -11,7 +11,7 @@
 ## Notes for the lead
 - Port 8081 was taken by another builder's server mid-run; I moved to 8097. All results below are from 8097.
 - Old Board CSS for `.bs-tags`/`.bs-sugg` is now unused (left in place).
-- Not done: idea-draft, cal-make, full-phone-b, full-desktop (not run).
+- Also fixed: idea-draft, cal-make (chooseTeam), review part 1 "flag off" retired (Team workflow always on).
 
 ## Lessons
 - Check your http-server is really yours (`readlink /proc/<pid>/cwd`) before trusting results.
