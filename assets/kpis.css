@@ -73,6 +73,7 @@
 .kp-ig p{flex:1;min-width:0;margin:0;font:400 var(--fs-s)/1.4 var(--sans);color:var(--muted)}
 .kp-ig p b{color:var(--fg);font-weight:600}
 .kp-ig p>span{display:block}
+.kp-ig bdi{white-space:nowrap}
 .kp-ig .btn{flex:none;min-height:44px}
 .kp-igic{flex:none;display:inline-flex;color:var(--muted)}
 .kp-igic svg{width:20px;height:20px}
