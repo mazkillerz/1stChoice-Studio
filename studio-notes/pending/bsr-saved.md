@@ -23,8 +23,8 @@
 ## Tests
 - New suite `tests/bsr-saved.mjs` (folders, tags, Past, picker, saveCols, pre-migration fallback with `fakecloud-notags=1`).
 - `tests/run.mjs` MAP row added: studio/cloud/calendar/review.js, create/video.js, index.html, brand.js → `bsr-saved`.
-- Updated for folders: `_saveflow-helpers.mjs` (chooseTeam: a folder name taps it, other words become a tag), `saveflow`, `collections-save`, `resave`, `smoke`, `save-ios`, `select`, `saved-find`.
-- Still expecting the old collection UI (not updated, update or retire): `team-retry` (/Pick a collection first/ → "Pick a folder first."), `review` (Approved collection → tag), `calendar` (`.cp-chips [data-col="Restocks"]` → "Restock"), `create` (`#crCol`), `video*` (`#vsCol`), `home7`/`home7-saved` collection steps, possibly `saved-versions`, `cal-make`, `idea-*`, `batch`, `full`, `simplify*`.
+- Updated for folders: `_saveflow-helpers.mjs` (chooseTeam: a folder name taps it, other words become a tag), `saveflow`, `collections-save`, `resave`, `smoke`, `save-ios`, `select`, `saved-find`, `home7` (saved + save parts), `taste` (tag chip instead of the old folder ⋯ menu).
+- Still expecting the old collection UI (not updated, update or retire): `team-retry` (/Pick a collection first/ → "Pick a folder first."), `review` (Approved collection → tag), `calendar` (`.cp-chips [data-col="Restocks"]` → "Restock"), `create` (`#crCol`), `video*` (`#vsCol`), `hub-offline`, `hub-fixes`, `polish71`, `contrast`, `look8` (old `#colMore` folder menu), possibly `saved-versions`, `cal-make`, `idea-*`, `batch`, `full`, `simplify*`.
 
 ## What's New draft (feature → middle number)
 **Saved is tidier: folders + tags.** Every design now sits in one folder: Stories, Posts, Restock, Occasions, Collabs or Games. The month and the style are tags, and Studio adds this month for you. Ended months fold into Past. When you save, the folder is already picked; tap Save.
