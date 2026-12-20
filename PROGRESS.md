@@ -68,4 +68,6 @@ Briefs: `studio-notes/pending/bsr-briefs/`.
 (filled in as the round goes)
 
 ## Log
-- 19 Dec: audit done (above), plan written, wave 1 started.
+- 19 Dec: audit done (above), plan written, wave 1 started (5 Opus builders at once).
+- 19 Dec ~20:00 UTC: all 5 builders stopped at the 5-hour usage limit (work committed / in their trees). Lesson: 5 Opus builders at once burn the limit in ~1 h; run 3.
+- 20 Dec 07:15 UTC: resumed saved, settings, insta (3 at once); cutout + board wait for a free slot (their trees hold commits: cutout 3, board 2).
