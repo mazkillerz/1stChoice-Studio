@@ -304,12 +304,12 @@ async function hub(c){
   if(await c.press('a[data-tab="templates"]')){ await pg.waitForSelector('#templatesView .tp-card',{timeout:6000}).catch(()=>miss.push(c.tag+': templates cards')); await c.wait(900);
     await c.scan('templates',{page:true,last:true,align:'templates'});
     if(await c.press('.tp-chip[data-id="restock"]')){ await c.wait(800); await c.scan('templates (Restock chip on)',{page:true}); } }
-  /* Saved, chips, design sheet, collection menu */
+  /* Saved, folder + tag chips, design sheet */
   await c.go('index.html#saved'); await pg.waitForSelector('#savedGrid .sv-card',{timeout:8000}).catch(()=>miss.push(c.tag+': saved cards')); await c.wait(900);
   await c.scan('saved',{page:true,last:true,align:'saved'});
   await modal(c,'sort sheet','#sortBtn');
   if(await c.press('#colChips .chip.col')){ await c.wait(600); await c.scan('saved (collection chip on)',{page:true});
-    if(await c.press('#colMore')){ await c.wait(500); await c.scan('collection menu'); await pg.keyboard.press('Escape'); await c.wait(300); } }
+    if(await c.press('#tagChips .chip[data-t]')){ await c.wait(500); await c.scan('saved (folder + tag chip on)',{page:true}); } }   /* 3.50.0: folders are fixed (no ⋯ menu); a tag chip instead */
   await modal(c,'design sheet','#savedGrid [data-dmore]');
   await c.go('whats-new.html'); await c.wait(1000); await c.scan("What's New",{page:true,last:false});
 }

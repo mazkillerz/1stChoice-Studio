@@ -1818,7 +1818,7 @@ body.on-plan{padding-bottom:0;overflow:hidden;overscroll-behavior:none}
 .fp-tagbox .tb-hint{margin-top:2px}
 .sp-tags{margin-top:6px}
 .sp-tags[hidden]{display:none}
-.sp-tags .chip.tag{min-height:40px;gap:5px;padding-inline:10px 12px;background:none;border:1px solid var(--line);color:var(--fg);font-size:var(--fs-sm,14px);box-shadow:none}
+.sp-tags .chip.tag{min-height:44px;gap:5px;padding-inline:10px 12px;background:none;border:1px solid var(--line);color:var(--fg);font-size:var(--fs-sm,14px);box-shadow:none}
 .sp-tags .chip.tag svg{width:15px;height:15px;flex:none;color:var(--muted)}
 .sp-tags .chip.tag[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 16%,var(--surface));border-color:var(--accent)}
 .sp-tags .chip.tag[aria-pressed="true"] svg{color:var(--accent)}

@@ -57,9 +57,9 @@ for(const scheme of ['light','dark']){
   await pg.tap('#bar [data-open="words"]').catch(()=>{}); await pg.waitForTimeout(400);
   await pg.tap('#barSave'); await pg.waitForSelector('#sh-save.open',{timeout:5000}).catch(()=>{});
   const sheet=await pg.evaluate(()=>document.getElementById('sh-save').classList.contains('open'));
-  /* the sheet starts on My phone; choose Phone + Team, name a new collection, Save: the picture and the design */
+  /* the sheet starts on My phone; choose Phone + Team, a folder is pre-picked, add a tag, Save: the picture and the design */
   if(sheet){ const first=await pg.getAttribute('#saveWhere [data-where="me"]','aria-checked'); await pg.tap('#saveWhere [data-where="team"]'); await pg.waitForSelector('#teamBox:not([hidden])');
-    await pg.waitForSelector('#teamCols [data-newcol]'); if(await pg.isHidden('#teamNewRow')) await pg.tap('#teamCols [data-newcol]'); await pg.fill('#teamNewCol','Smoke'); await pg.tap('#save');
+    await pg.waitForSelector('#teamCols [data-col]'); await pg.tap('#teamTags .fp-addtag'); await pg.fill('#teamTagIn','Smoke'); await pg.tap('#save');
     ok(N+'the Save sheet starts on My phone',first==='true'); }
   const d2=await waitDl(2); const s2=d2?await pngSize(d2):'';
   await pg.waitForFunction(()=>/design=/.test(location.search),null,{timeout:15000}).catch(()=>{});

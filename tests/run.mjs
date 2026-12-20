@@ -67,6 +67,7 @@ const MAP=[
   [/^tools\/(?!video)|assets\/studio\.js/,['resave','goldens','simplify40','simplify35','full','v5','polish','queue','queue-keep','queue-auto','copystyle','stickers','emoji-stickers','flip','simplify15','textstyles','brandkit','simplify30','quicksave','font-ready','team-retry','toolfix43','drafts-queue','lastlayout','pagedlayout']],
   [/^assets\/stickers\.js$|^tools\/highlight-emoji\.js$/,['stickers','copystyle','emoji-stickers','highlight-emoji','flip','create-stickers','board-stickers']],[/assets\/render\.js/,['draft-pictures','batch-saved','continue-clear','create-render','font-ready']],
   [/assets\/cloud\.js/,['hub-offline','smoke','quicksave','home7-save','collections-save']],
+  [/assets\/(studio|cloud|calendar|review)\.js|tools\/(create|video)\.js|index\.html|brands\/[^/]+\/brand\.js/,['bsr-saved']],   // 3.50.0 folders + tags
   [/assets\/cloud\.js|tests\/_supa\.mjs|tools\/create\.js|tools\/video\.js/,['save-ios']],   // 2.59.0 save round: the real cloud.js against a fake Supabase
   [/assets\/savecheck\.(js|css)|assets\/cloud\.js|assets\/studio\.js|tests\/fakecloud\.js/,['savecheck']],   // 2.67.0 Settings → Check team saving
   [/assets\/studio\.(js|css)|index\.html/,['hub-offline','r6-saved','hub-fixes','home7-hub','home7-saved','pins','pinorder','fresh','peek','select','selmove','extra','cardnames','alltools-cam','simplify','quickpages','simplify15','brandkit','reels-hub','saved-find','saved-sections','saved-meta','saved-find2','simplify30','continue-clear','create-render','select-swipe','collections-save']],

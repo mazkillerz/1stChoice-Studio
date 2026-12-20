@@ -47,17 +47,13 @@ ok('and no design is written to the team',(await designs()).length===0,(await de
 ok('after the picture the sheet offers "Also save to the team…"',await pg.isVisible('#alsoTeam'));
 await shot('2-after-picture');
 
-/* 3. Also save to the team needs a collection */
+/* 3. Also save to the team: the folder is already picked (3.50.0 folders + tags) */
 await pg.tap('#alsoTeam'); await pg.waitForSelector('#teamBox:not([hidden])');
 await pg.waitForSelector('#teamCols [data-col]');
-ok('Also save to the team shows the collection panel, button "Pick a collection"',await txt('#saveTxt')==='Pick a collection'&&(await pg.getAttribute('#save','aria-disabled'))==='true',await txt('#saveTxt'));
-await pg.tap('#save',{force:true}); await pg.waitForTimeout(400);
-ok('tapping it does not save and says what to do',(await designs()).length===0&&/Pick a collection first, then save/.test(await txt('#teamColsHint')));
-await pg.tap('#teamCols [data-col="Restocks"]');
-ok('picking one: the button reads Add to “Restocks”',await txt('#saveTxt')==='Add to “Restocks”',await txt('#saveTxt'));
+ok('Also save to the team shows the folder (Restock picked for Restock), button Add to “Restock”',await txt('#saveTxt')==='Add to “Restock”'&&(await pg.getAttribute('#save','aria-disabled'))==='false',await txt('#saveTxt'));
 await pg.tap('#save'); await teamDone();
 let d=(await designs())[0];
-ok('it is saved in that collection',d&&(d.cols||[]).includes('Restocks'),d&&d.cols);
+ok('it is saved in that folder',d&&JSON.stringify(d.cols)==='["Restock"]',d&&d.cols);
 ok('the design row, thumb and photos exist',!!(d&&d.thumb_path&&(d.recipe.photoPaths||[]).filter(Boolean).length&&(await fdb()).files[d.thumb_path]),d&&d.recipe&&d.recipe.photoPaths);
 ok('"See it in Saved" shows after a team save',await pg.isVisible('#seeSaved')&&/#saved$/.test(await pg.getAttribute('#seeSaved','href')));
 
@@ -65,38 +61,29 @@ ok('"See it in Saved" shows after a team save',await pg.isVisible('#seeSaved')&&
 await pg.evaluate(()=>{ localStorage.removeItem('fakecloud'); }); await seed(['Restocks','Collabs']);
 await sheet();
 await where('team'); await pg.waitForSelector('#teamBox:not([hidden])'); await pg.waitForSelector('#teamCols [data-col]');
-ok('Phone + Team: the panel opens with Name and a required Collection',await pg.isVisible('#teamName')&&/required/.test(await txt('#teamColsLbl')));
-ok('nothing is picked for a new design',(await pg.$$('#teamCols [aria-pressed="true"]')).length===0);
-ok('the main button says Pick a collection and is aria-disabled',await txt('#saveTxt')==='Pick a collection'&&(await pg.getAttribute('#save','aria-disabled'))==='true');
-const need=await pg.evaluate(()=>{ const s=document.getElementById('save'), r=s.getBoundingClientRect(); return {h:r.height,bottom:r.bottom,vh:innerHeight,disabled:s.disabled}; });
-ok('it is still tappable (not disabled) and Save is in view',!need.disabled&&need.h>=44&&need.bottom<=need.vh,need);
+ok('Phone + Team: the panel opens with Name and a Folder',await pg.isVisible('#teamName')&&/Folder/.test(await txt('#teamColsLbl')));
+ok('one folder is picked for a new design (by its tool)',(await pg.$$eval('#teamCols [aria-checked="true"]',l=>l.map(x=>x.dataset.col))).join()==='Restock');
+ok('the main button says Save to “Restock”',await txt('#saveTxt')==='Save to “Restock”'&&(await pg.getAttribute('#save','aria-disabled'))==='false',await txt('#saveTxt'));
+await pg.waitForTimeout(700); const need=await pg.evaluate(()=>{ const s=document.getElementById('save'), r=s.getBoundingClientRect(); return {h:r.height,bottom:r.bottom,vh:innerHeight,disabled:s.disabled}; });
+ok('Save is in view',!need.disabled&&need.h>=44&&need.bottom<=need.vh,need);
 await shot('4-team-pick-light');
-await pg.tap('#save',{force:true}); await pg.waitForTimeout(500);
-ok('a tap saves nothing and shows the hint',(await designs()).length===0&&/Pick a collection first, then save/.test(await txt('#teamColsHint'))&&(await pg.$eval('#teamCols',e=>e.classList.contains('nudge'))));
 ok('the hint is a status line',(await pg.getAttribute('#teamColsHint','role'))==='status');
-await pg.tap('#teamCols [data-col="Restocks"]');
-ok('one picked: Save to “Restocks”',await txt('#saveTxt')==='Save to “Restocks”'&&(await pg.getAttribute('#save','aria-disabled'))==='false',await txt('#saveTxt'));
 await pg.tap('#teamCols [data-col="Collabs"]');
-ok('two picked: Save to 2 collections',await txt('#saveTxt')==='Save to 2 collections',await txt('#saveTxt'));
-await shot('4b-team-picked-light');
-await pg.tap('#teamCols [data-col="Collabs"]'); await pg.fill('#teamName','Flow one'); await pg.tap('#save'); await teamDone();
+ok('another folder: still one, Save to “Collabs”',await txt('#saveTxt')==='Save to “Collabs”'&&(await pg.$$('#teamCols [aria-checked="true"]')).length===1,await txt('#saveTxt'));
+await pg.tap('#teamCols [data-col="Restock"]'); await pg.fill('#teamName','Flow one'); await pg.tap('#save'); await teamDone();
 d=await byName('Flow one');
-ok('the design is in the picked collection in fakecloud',d&&(d.cols||[]).join()==='Restocks',d&&d.cols);
+ok('the design is in the picked folder in fakecloud',d&&(d.cols||[]).join()==='Restock',d&&d.cols);
 ok('its photos and cover exist',!!(d&&d.thumb_path&&(await fdb()).files[d.thumb_path]&&(d.recipe.photoPaths||[]).filter(Boolean).length>0));
-ok('the success line names the collection',/in “Restocks”/.test(await txt('#teamStatus')),await txt('#teamStatus'));
+ok('the success line names the folder',/in “Restock”/.test(await txt('#teamStatus')),await txt('#teamStatus'));
 
-/* 5. nothing is remembered: next save is My phone again; the last-used collection comes first, not picked */
+/* 5. the next save is My phone again; a typed tag counts */
 await sheet();
 ok('a new save starts on My phone again',(await pg.getAttribute('#saveWhere [data-where="me"]','aria-checked'))==='true');
 await where('team'); await pg.waitForSelector('#teamCols [data-col]');
-const first=await pg.$eval('#teamCols .col-pick',e=>e.dataset.col);
-ok('the last-used collection comes first, but is not picked',first==='Restocks'&&(await pg.$$('#teamCols [aria-pressed="true"]')).length===0,first);
-/* a new collection typed counts */
-await pg.tap('#teamCols [data-newcol]'); await pg.fill('#teamNewCol','Brand new');
-ok('a typed new collection counts as picked (button names it)',await txt('#saveTxt')==='Save to “Brand new”',await txt('#saveTxt'));
+await pg.tap('#teamTags .fp-addtag'); await pg.fill('#teamTagIn','Brand new');
 await pg.fill('#teamName','Flow typed'); await pg.tap('#save'); await teamDone();
 d=await byName('Flow typed');
-ok('saved into the typed collection',d&&(d.cols||[]).includes('Brand new'),d&&d.cols);
+ok('saved with the typed tag',d&&(d.tags||[]).includes('Brand new'),d&&d.tags);
 
 /* 6. Quick start: one tap saves the picture only */
 await pg.goto(BASE+'index.html'); await pg.waitForTimeout(500);
@@ -113,11 +100,11 @@ await open('tools/restock.html?design='+did); await pg.waitForFunction(()=>/desi
 await pg.waitForTimeout(1500);
 await pg.tap('#barSave'); await pg.waitForSelector('#sh-save.open'); await pg.waitForTimeout(400);
 ok('an opened design starts on Phone + Team',(await pg.getAttribute('#saveWhere [data-where="team"]','aria-checked'))==='true'&&await pg.isVisible('#teamBox'));
-ok('its own collection is picked and the button says Update “name”',(await pg.$$('#teamCols [aria-pressed="true"]')).length===1&&/^Update “Flow one”/.test(await txt('#saveTxt')),await txt('#saveTxt'));
+ok('its own folder is picked and the button says Update “name”',(await pg.$$('#teamCols [aria-checked="true"]')).length===1&&/^Update “Flow one”/.test(await txt('#saveTxt')),await txt('#saveTxt'));
 await shot('7-update-light');
 const n0=(await designs()).length; await pg.tap('#save'); await teamDone();
 ok('Update keeps the same design id (no copy)',(await designs()).length===n0&&!!(await byName('Flow one'))&&(await byName('Flow one')).id===did);
-ok('and it is still in its collection with its photos',((await byName('Flow one')).cols||[]).includes('Restocks')&&(await byName('Flow one')).recipe.photoPaths.filter(Boolean).length>0);
+ok('and it is still in its folder with its photos',((await byName('Flow one')).cols||[]).includes('Restock')&&(await byName('Flow one')).recipe.photoPaths.filter(Boolean).length>0);
 
 /* 8. Create: same rules (its own sheet) */
 await pg.evaluate(()=>{ localStorage.removeItem('fakecloud'); }); await seed(['Restocks','Collabs']);
@@ -126,17 +113,14 @@ await pg.tap('#crBar [data-cr="save"]'); await pg.waitForSelector('#crGo'); awai
 ok('Create: starts on My phone and the button says Save image',(await pg.getAttribute('#crWhere [data-where="me"]','aria-checked'))==='true'&&/^Save image/.test(await txt('#crGo'))&&!(await pg.isVisible('#crTeamBox')),await txt('#crGo'));
 await shot('c1-create-me');
 await pg.tap('#crWhere [data-where="team"]'); await pg.waitForSelector('#crTeamBox:not([hidden])'); await pg.waitForSelector('#crCols [data-col]');
-ok('Create: Phone + Team, nothing picked: "Pick a collection", aria-disabled',await txt('#crGo')==='Pick a collection'&&(await pg.getAttribute('#crGo','aria-disabled'))==='true');
-await pg.tap('#crGo',{force:true}); await pg.waitForTimeout(400);
-ok('Create: a tap saves nothing and says so',(await designs()).length===0&&/Pick a collection first, then save/.test(await txt('#crHint')));
-await shot('c2-create-need');
+ok('Create: Phone + Team, a folder by the page shape is picked',['Stories','Posts'].includes(await pg.$eval('#crCols [aria-checked="true"]',e=>e.dataset.col)));
 await pg.tap('#crCols [data-col="Collabs"]');
-ok('Create: the button names the collection',await txt('#crGo')==='Save to “Collabs”',await txt('#crGo'));
+ok('Create: the button names the folder',await txt('#crGo')==='Save to “Collabs”',await txt('#crGo'));
 await pg.fill('#crTName','Create flow'); await pg.tap('#crTeamOnly'); await pg.waitForFunction(()=>/Saved (to the team|as a team)/.test(document.getElementById('crSt').textContent),null,{timeout:20000});
 d=await byName('Create flow');
-ok('Create: the design is in the collection with its cover',d&&(d.cols||[]).includes('Collabs')&&!!(await fdb()).files[d.thumb_path],d&&d.cols);
+ok('Create: the design is in the folder with its cover',d&&JSON.stringify(d.cols)==='["Collabs"]'&&!!(await fdb()).files[d.thumb_path],d&&d.cols);
 /* 2.5.0: the saved design (no photos of its own) stays a design, so the next save UPDATES it (it used to become a template and save a copy) */
-ok('Create: a typed new collection counts, and the saved design is updated (not copied)',await (async()=>{ await pg.fill('#crCol','Typed in create'); return await txt('#crGo')==='Update “Create flow”' && /Typed in create/.test(await txt('#crHint')); })(),await txt('#crGo'));
+ok('Create: the saved design is updated next (not copied)',await txt('#crGo')==='Update “Create flow”',await txt('#crGo'));
 
 /* 9. Video: same rules */
 await pg.evaluate(()=>{ localStorage.removeItem('fakecloud'); }); await seed(['Restocks']);
@@ -145,16 +129,13 @@ await pg.tap('#vdSave'); await pg.waitForSelector('dialog[open] #vsGo'); await p
 ok('Video: starts on My phone, the button names where the file goes',(await pg.getAttribute('#vsWhere [data-where="me"]','aria-checked'))==='true'&&/Save video to my phone/.test(await txt('#vsGoTxt')),await txt('#vsGoTxt'));
 await shot('v1-video-me');
 await pg.tap('#vsWhere [data-where="team"]'); await pg.waitForSelector('#vsTeamBox:not([hidden])'); await pg.waitForSelector('#vsCols [data-col]');
-ok('Video: Phone + Team, nothing picked: Pick a collection, aria-disabled',await txt('#vsGoTxt')==='Pick a collection'&&(await pg.getAttribute('#vsGo','aria-disabled'))==='true');
-await pg.tap('#vsTeam'); await pg.waitForTimeout(400);
-ok('Video: "Only save the edits" without a collection saves nothing',(await designs()).length===0&&/Pick a collection first, then save/.test(await txt('#vsHint')));
-await shot('v2-video-need');
-await pg.tap('#vsCols [data-col="Restocks"]'); await pg.tap('#vsTeam'); await pg.waitForFunction(()=>/Saved to the team/.test(document.getElementById('vsSt').textContent),null,{timeout:20000});
+ok('Video: Phone + Team, Stories picked',await txt('#vsGoTxt')==='Save video + “Stories”'&&(await pg.getAttribute('#vsGo','aria-disabled'))==='false',await txt('#vsGoTxt'));
+await pg.tap('#vsCols [data-col="Restock"]'); await pg.tap('#vsTeam'); await pg.waitForFunction(()=>/Saved to the team/.test(document.getElementById('vsSt').textContent),null,{timeout:20000});
 d=(await designs())[0];
-ok('Video: the edits are saved in the collection with a cover',d&&d.tool==='video'&&(d.cols||[]).includes('Restocks')&&!!(await fdb()).files[d.thumb_path],d&&d.cols);
+ok('Video: the edits are saved in the folder with a cover',d&&d.tool==='video'&&JSON.stringify(d.cols)==='["Restock"]'&&!!(await fdb()).files[d.thumb_path],d&&d.cols);
 
 /* 9. dark mode screenshots */
-if(SHOTS){ await pg.emulateMedia({colorScheme:'dark'}); await sheet(); await shot('9-myphone-dark'); await where('team'); await pg.waitForSelector('#teamCols [data-col]'); await pg.waitForTimeout(300); await shot('9-team-pick-dark'); await pg.tap('#save',{force:true}); await pg.waitForTimeout(300); await shot('9-team-nudge-dark'); }
+if(SHOTS){ await pg.emulateMedia({colorScheme:'dark'}); await sheet(); await shot('9-myphone-dark'); await where('team'); await pg.waitForSelector('#teamCols [data-col]'); await pg.waitForTimeout(300); await shot('9-team-pick-dark'); await pg.waitForTimeout(300); await shot('9-team-nudge-dark'); }
 
 console.log(res.join('\n')); if(errs.length) console.log('PAGE ERRORS:\n'+errs.join('\n'));
 const fails=res.filter(r=>r.startsWith('FAIL')).length; console.log(fails?fails+' FAILED':'all passed ('+res.length+')'); await b.close(); process.exit(fails?1:0);

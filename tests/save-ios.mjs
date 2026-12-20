@@ -232,7 +232,7 @@ for(const scheme of ['light','dark']){ const N='13. '+scheme+': ';
 
 /* ---- 14.–15. (2.65.0) Create and the Video editor use the same outbox ---- */
 { const ctx=await b.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
-  const api=await supa(ctx); await realCloudPage(ctx,{config:CFG}); api.db.collections.push({id:'c-collabs',brand:'1stchoice',name:'Collabs'},{id:'c-restocks',brand:'1stchoice',name:'Restocks'});
+  const api=await supa(ctx); await realCloudPage(ctx,{config:CFG}); api.db.collections.push({id:'c-collabs',brand:'1stchoice',name:'Collabs'},{id:'c-restocks',brand:'1stchoice',name:'Restock'});
   await ctx.addInitScript(()=>{ navigator.canShare=()=>true; navigator.share=async()=>{}; });
   const pg=await ctx.newPage(); pg.on('pageerror',e=>errs.push('14: '+e.message));
   const box=()=>pg.evaluate(()=>JSON.parse(localStorage.getItem('studio:outbox:1stchoice')||'[]'));
@@ -251,7 +251,7 @@ for(const scheme of ['light','dark']){ const N='13. '+scheme+': ';
   /* 15. Video */
   await pg.goto(BASE+'tools/video.html'); await pg.waitForFunction(()=>window.__video&&window.__video().ready,null,{timeout:60000}); await pg.waitForTimeout(400);
   await pg.tap('#vdSave'); await pg.waitForSelector('dialog[open] #vsGo'); await pg.waitForTimeout(300);
-  await pg.tap('#vsWhere [data-where="team"]'); await pg.waitForSelector('#vsCols [data-col]',{timeout:15000}); await pg.tap('#vsCols [data-col="Restocks"]');
+  await pg.tap('#vsWhere [data-where="team"]'); await pg.waitForSelector('#vsCols [data-col]',{timeout:15000}); await pg.tap('#vsCols [data-col="Restock"]');
   api.mode.offline=true; const n0=api.db.designs.length; await pg.tap('#vsTeam');
   await pg.waitForFunction(()=>/on this phone|Could not|Couldn’t|No connection/i.test(document.getElementById('vsSt').textContent),null,{timeout:30000,polling:100}).catch(()=>{});
   const v=await pg.evaluate(()=>document.getElementById('vsSt').textContent);
