@@ -32,7 +32,7 @@ Briefs: `studio-notes/pending/bsr-briefs/`.
 | 1 | 7 One Remove background (one sheet everywhere, better edges, touch-up brush) | 3.56.0 | bsr-cutout · 8085 | high | **merged** (848b041). sw.js: add cutout-ui.js/.css, drop cutout.js/cutout-worker.js |
 | 2 | 6 Templates: folders + tags, Recent row, straight into the editor | 3.55.0 | bsr-tpl · 8082 | medium | **merged** (340b3ad, fast-forward) |
 | 2 | 8 Content Series (plan below) | 3.57.0 | bsr-series · 8083 | high | **merged** (ab05c01) + Templates row wired + sw.js; migration applied 20 Dec (من الآخر؟: 5 designs, 1 calendar post; بين الرفوف empty). Not done: Home next-episode line, Plan series filter |
-| 2 | Fix-up: suites still on the old collection picker, Board save → shared picker, leftover flag checks | – | bsr-fixup · 8081 | medium | building |
+| 2 | Fix-up: suites still on the old collection picker, Board save → shared picker, leftover flag checks | – | bsr-fixup · 8081 | medium | **merged** (tests moved to folders; Board save on the shared picker; dead flag checks gone) |
 | 3 | 9 Search rebuild (everything, typo-tolerant, grouped) | 3.58.0 | bsr-search · 8084 | high | building (started before series merged; indexes series via `studio:series:<brand>` cache / StudioSeries) |
 | end | What's New, skill upgrade, summary, merge to main | | lead | | |
 
@@ -79,3 +79,4 @@ Briefs: `studio-notes/pending/bsr-briefs/`.
 - 20 Dec ~09:10 UTC: tpl merged. Search started early (series still building).
 - 20 Dec ~10:30 UTC: series, fixup, search stopped at the usage limit again (3 Opus builders ≈ 1.5 h). 10:56 resumed series + fixup only; search waits.
 - 20 Dec ~11:30 UTC: series merged + migration applied. Search resumed (merging series in). Fixup finishing (more suites: full, idea-draft, cal-make, bsr-board).
+- 20 Dec ~11:50 UTC: fixup merged (reviewed: removed checks were for the archived collection menu / team flag only). Waiting for search, then full --changed run + release.
