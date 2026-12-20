@@ -33,7 +33,7 @@ await blk('kit',async()=>{
   ok('29 National Day / label-reveal templates identical',oldT.length===29&&JSON.stringify(oldT)===JSON.stringify(newT));
   ok('all other templates unchanged',JSON.stringify(old.create.templates.filter(d=>d.layout!=='doc'))===JSON.stringify(now.create.templates.filter(d=>d.layout!=='doc')));
   ok('template count the same',old.create.templates.length===now.create.templates.filter(d=>d.cat!=='gottalent'&&d.cat!=='gta6').length);
-  ok('National Day chip identical',JSON.stringify(old.templateCats)===JSON.stringify(now.templateCats.filter(c=>c.id!=='gottalent'&&c.id!=='gta6')));
+  ok('National Day chip identical (bsr-tpl: + its folder)',JSON.stringify(old.templateCats)===JSON.stringify(now.templateCats.filter(c=>c.id!=='gottalent'&&c.id!=='gta6').map(({folder,...c})=>c)));
   ok('palette unchanged',JSON.stringify(old.palette)===JSON.stringify(now.palette));
   const src=fs.readFileSync(ROOT+'brands/1stchoice/brand.js','utf8');
   ok('brand.js lists the pack and carries no nd26 block',/packs:\['nd26'(,'gt')?(,'nov26')?(,'gta6')?(,'dec26')?\]/.test(src)&&!/nd26|nationalday|National Day/.test(src.replace(/packs:\['nd26'(,'gt')?(,'nov26')?(,'gta6')?(,'dec26')?\][^\n]*/,'')));
@@ -108,8 +108,8 @@ await blk('banner season',async()=>{
   await home(p2); ok('next season: the banner is back',await banner(p2).isVisible()); await nx.close(); });
 await blk('banner open',async()=>{ const {ctx,pg}=await atHome(NOON('2026-11-07'));
   await banner(pg).locator('.pb-go').click(); await pg.waitForFunction(()=>!document.getElementById('templatesView').hidden);
-  await pg.waitForSelector('.tp-chip[data-id="nationalday"][aria-pressed="true"]',{timeout:15000});
-  ok('Open templates: Templates with the National Day chip on',true);
+  await pg.waitForSelector('.tp-tags [data-t="National Day"][aria-pressed="true"]',{timeout:15000});
+  ok('Open templates: Templates with the National Day tag on (bsr-tpl)',true);
   const c=await pg.evaluate(()=>[...document.querySelectorAll('#templatesView a.tp-card')].length);
   ok('Templates lists the National Day cards',c>=29,c);
   await ctx.close(); });
@@ -118,10 +118,12 @@ await blk('banner open',async()=>{ const {ctx,pg}=await atHome(NOON('2026-11-07'
 async function tplChip(vp,o,tag){ const ctx=await mk(vp,Object.assign({at:NOON('2026-12-20')},o)); const pg=await newPage(ctx,tag);
   await home(pg); ok(tag+': no banner out of season, Home unchanged',(await pg.locator('#packBanner').count())===0);
   await pg.goto(BASE+'index.html#templates'); await pg.waitForSelector('.tp-chip',{timeout:15000});
-  ok(tag+': National Day chip from the pack',(await pg.locator('.tp-chip[data-id="nationalday"]').count())===1);
-  await pg.locator('.tp-chip[data-id="nationalday"]').click(); await pg.waitForTimeout(600);
+  /* bsr-tpl (3.55.0): the pack is a tag (under Past out of season) */
+  await pg.locator('.tp-tags [data-past]').click(); await pg.waitForTimeout(300);
+  ok(tag+': National Day tag from the pack, under Past out of season',(await pg.locator('.tp-tags [data-t="National Day"]').count())===1);
+  await pg.locator('.tp-tags [data-t="National Day"]').click(); await pg.waitForTimeout(600);
   const ids=await pg.evaluate(()=>[...document.querySelectorAll('#templatesView .tp-body a.tp-card')].map(a=>a.getAttribute('href')||''));
-  ok(tag+': chip filters to the National Day templates',ids.length>=29&&ids.every(h=>/tpl=(nd-|lr-)/.test(h)),ids.slice(0,3));
+  ok(tag+': the tag filters to the National Day templates',ids.length>=29&&ids.every(h=>/tpl=(nd-|lr-)/.test(h)),ids.slice(0,3));
   await ctx.close(); }
 await blk('chip desktop',()=>tplChip({width:1280,height:800},{touch:false},'desktop'));
 await blk('chip phone light',()=>tplChip({width:390,height:844},{},'phone light'));

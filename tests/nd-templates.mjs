@@ -61,12 +61,14 @@ for(const [tag,o] of Object.entries(ctxOpts)){
   ok(tag+': Create start sheet lists every new template',await pg.evaluate(ids=>ids.every(i=>document.querySelector('[data-tpl="'+i+'"]')),defs.map(d=>d.id)));
   /* hub: Templates → National Day chip with all 29 */
   await pg.goto(BASE+'index.html#templates'); await pg.waitForSelector('#templatesView .tp-chip',{timeout:15000}); await pg.waitForTimeout(500);
-  const chip=await pg.evaluate(()=>{ const c=[...document.querySelectorAll('#templatesView .tp-chip')], i=c.findIndex(x=>/National Day/.test(x.textContent)); const r=c.findIndex(x=>/^Reels/.test(x.textContent.trim())); return {i,r,first:c[0]&&c[0].textContent,second:c[1]&&c[1].textContent,n:i>=0?+(c[i].querySelector('.tp-cn')||{}).textContent:0}; });
-  /* 3.33.0: in season the pack's chip comes right after All; out of season, after the everyday groups (after Reels) */
-  const inSeason=await pg.evaluate(()=>{ const now=new Date(), m=now.getMonth()+1, d=now.getDate(); return m===11&&d>=1&&d<=30; });
-  ok(tag+': hub has a National Day chip (right after All in season, after Reels out of season), count 29',(inSeason?chip.i===1:chip.i>chip.r&&chip.r>0)&&chip.n===29,chip);
-  await pg.click('#templatesView .tp-chip >> nth='+chip.i); await pg.waitForTimeout(500);
-  ok(tag+': the National Day filter lists 29 entries',await pg.evaluate(()=>document.querySelectorAll('#templatesView .tp-card').length)===29);
+  /* bsr-tpl (3.55.0): National Day templates sit in the Occasions folder, tagged National Day (under Past out of season) */
+  const occ=await pg.evaluate(()=>{ const c=document.querySelector('#templatesView .tp-chip[data-id="Occasions"]'); return c?+(c.querySelector('.tp-cn')||{}).textContent:0; });
+  await pg.evaluate(()=>{ const p=document.querySelector('.tp-tags [data-past]'); if(p&&p.getAttribute('aria-expanded')!=='true') p.click(); }); await pg.waitForTimeout(250);
+  await pg.evaluate(()=>document.querySelector('.tp-tags [data-t="National Day"]').click()); await pg.waitForTimeout(500);
+  const ndN=await pg.$$eval('#templatesView .tp-body a.tp-card',l=>l.length);
+  ok(tag+': hub: Occasions folder holds the 29, the National Day tag lists them',occ===29&&ndN===29,{occ,ndN});
+  await pg.click('#templatesView .tp-chip[data-id="Occasions"]'); await pg.waitForTimeout(500);
+  ok(tag+': the Occasions folder lists 29 entries',await pg.evaluate(()=>document.querySelectorAll('#templatesView .tp-card').length)===29);
   await ctx.close(); }
 ok('no console errors',!errs.length,errs.slice(0,3));
 await b.close(); console.log(fails?'\n'+fails+' FAILED':'\nAll passed'); process.exit(fails?1:0);
