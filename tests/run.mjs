@@ -79,8 +79,9 @@ const MAP=[
   [/changelog\.md|whatsnew/,['whatsnew','r6-whatsnew']],
   [/sw\.js|manifest/,['share','share-assets','offline-tools']],
   [/assets\/studio\.css/,['contrast','polish71-saved','polish71-bar','waiting-tag','simplify45','toolfix43']],[/\.css$/,['simplify45']],
-  [/^lab\//,['lab','lab-pro','board-penpot','board-flex','board-stickers','board-touch','board-assets','board-flexwrap','board-laysearch','bsr-board']],,
+  [/^lab\//,['lab','lab-pro','board-penpot','board-flex','board-stickers','board-touch','board-assets','board-flexwrap','board-laysearch','bsr-board']],
   [/^tools\/board\.html$/,['bsr-board','lab']],   /* bsr-board */
+  [/assets\/series\.|assets\/(studio|cloud|calendar|ideas)\.js|tools\/create\.js|tests\/fakecloud\.js|lab\/board\.html|supabase\/migrations\/.*series/,['bsr-series']],   /* bsr-series 3.57.0 */
   [/assets\/templates\.|brands\//,['templates','postpresets','tplfav','reels-hub','feedlayouts','tpl-peek','tpl-season']],
   [/tools\/create-templates|assets\/search\./,['postpresets','feedlayouts','create-fit']],
   [/assets\/welcome\./,['welcome']],
