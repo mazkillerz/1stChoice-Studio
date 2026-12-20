@@ -186,7 +186,12 @@ function getPins(){ let p=store(PINS_KEY);
   return p.filter(id=>TOOLS[id]); }
 /* pins keep the order you set: a new pin goes last; in All tools the pinned tools sit on top and you drag them into order (since 1.5.0) */
 function setPin(id,on){ const p=getPins().filter(t=>t!==id); if(on) p.push(id); store(PINS_KEY,p); return !!on; }
-function movePin(id,to){ const p=getPins(), i=p.indexOf(id); if(i<0) return p; to=Math.max(0,Math.min(p.length-1,to)); if(to!==i){ p.splice(i,1); p.splice(to,0,id); store(PINS_KEY,p); } return p; }
+function movePin(id,to){ const p=getPins(), i=p.indexOf(id); if(i<0) return p; to=Math.max(0,Math.min(p.length-1,to)); if(to!==i){ p.splice(i,1); p.splice(to,0,id); store(PINS_KEY,p); store('studio:pinsManual',1); } return p; }
+/* bsr-home (3.54.0): Home's tiles put your regulars first: pinned tools by how often they are opened on this device (studio:toolUse),
+   until you drag them into your own order in All tools (studio:pinsManual), which then always wins */
+const toolUse=()=>store('studio:toolUse')||{};
+function useTool(id){ const u=toolUse(); u[id]=(u[id]||0)+1; store('studio:toolUse',u); }
+function homePins(){ const p=getPins(); if(store('studio:pinsManual')) return p; const u=toolUse(); return p.map((id,i)=>[id,i]).sort((a,b)=>(u[b[0]]||0)-(u[a[0]]||0)||a[1]-b[1]).map(x=>x[0]); }
 
 /* ---------- the look: motion, soft depth and one bold accent (the "fresh look", the default for everyone since 0.7.0) ---------- */
 const fresh=()=>true;
@@ -3315,17 +3320,37 @@ async function home(){
      then the tool opens with the photo in. The file input sits inside the label, so the picker opens straight away. */
   const quickInput=(id,t)=>`<input type="file" class="sr-only" accept="image/*,.heic,.heif" data-quick="${id}"${t.multi||t.queue?' multiple':''}>`;
   /* "2 waiting" (1.13.0): photos waiting in that tool's row (queue tools), counted by queueWaiting() below; calm, not a button */
-  const waitN={}, waitTag=id=>waitN[id]?`<em class="wait-tag" title="${waitN[id]===1?'1 photo':waitN[id]+' photos'} still waiting">${waitN[id]} waiting</em>`:'';
+  const waitN={}, waitTag=id=>waitN[id]?`<em class="wait-tag" title="${waitN[id]===1?'1 photo':waitN[id]+' photos'} still waiting">${waitN[id]}<span class="wt-w"> waiting</span></em>`:'';
   const rowHref=id=>toolPage(id)+(waitN[id]?'?queue=1':'');   // 1.22.0: a row with photos waiting continues them in one tap
-  function paintWaitTags(){ document.querySelectorAll('.tool-item[data-id],.lib-row[data-id]').forEach(row=>{ const b=row.querySelector('.ttxt b'); if(!b) return; const old=b.querySelector('.wait-tag'), h=waitTag(row.dataset.id);
+  function paintWaitTags(){ document.querySelectorAll('.tool-item[data-id],.lib-row[data-id]').forEach(row=>{ const b=row.querySelector('.ttxt b,.tile-ic'); if(!b) return; const old=b.querySelector('.wait-tag'), h=waitTag(row.dataset.id);
     if(old) old.remove(); if(h) b.insertAdjacentHTML('beforeend',h);
     const go=row.querySelector('a.tool-row,a.lib-open'); if(go) go.setAttribute('href',rowHref(row.dataset.id)); }); }
-  const toolRow=(id,t,i)=>`<div class="tool-item${t.quick?' has-cam':''}" data-id="${id}" style="--i:${i}"><a class="tool-row" href="${rowHref(id)}"><span class="tthumb">${thumbImg0(id)}</span><span class="ttxt"><b>${esc(t.title)}${t.tag?` <em class="tag">${esc(t.tag)}</em>`:''}${waitTag(id)}</b><span>${esc(t.blurb)}</span></span><span class="chev" aria-hidden="true">${ICON.next}</span></a>${t.quick?`<label class="row-cam" title="${esc(t.title)} from a photo"><span class="sr-only">${esc(t.title)} from a photo</span>${ICON.camera}${quickInput(id,t)}</label>`:''}</div>`;
+  /* bsr-home (3.54.0): a tool is a small tile (its picture as an icon, the name under it). A photo-first tool keeps its camera: press and hold
+     the tile (or its context menu / the camera that shows when the tile is focused with a keyboard) opens Quick start */
+  const toolRow=(id,t,i)=>`<div class="tool-item${t.quick?' has-cam':''}" data-id="${id}" style="--i:${i}"><a class="tool-row tool-tile" href="${rowHref(id)}"${t.quick?` aria-describedby="tileTipSr"`:''}><span class="tile-ic">${thumbImg0(id)}${waitTag(id)}</span><span class="tile-name">${esc(t.title)}</span></a>${t.quick?`<label class="row-cam tile-cam" title="${esc(t.title)} from a photo"><span class="sr-only">${esc(t.title)} from a photo</span>${ICON.camera}${quickInput(id,t)}</label>`:''}</div>`;
   function paintTools(){
-    const pins=getPins(), n=Object.keys(TOOLS).length;
-    $('toolGrid').innerHTML=pins.length?pins.map((id,i)=>toolRow(id,TOOLS[id],i)).join(''):'<p class="pin-empty">No tools pinned yet. Open <b>All tools</b> and tap the star on the ones you use most.</p>';
+    const pins=homePins(), n=Object.keys(TOOLS).length;
+    $('toolGrid').innerHTML=(pins.length?pins.map((id,i)=>toolRow(id,TOOLS[id],i)).join(''):'<p class="pin-empty">No tools pinned yet. Open <b>All tools</b> and tap the star on the ones you use most.</p>')+'<span class="sr-only" id="tileTipSr">Press and hold to start from a photo</span>';
     $('allToolsSub').textContent=pins.length>=n?'All '+n+' tools are pinned':n+' tools · tap a star to pin one here';
+    const tip=$('tileTip'); if(tip) tip.hidden=!!store('studio:tileTip')||!pins.some(id=>TOOLS[id].quick);
   }
+  /* the Quick start sheet a long press opens: take or pick a photo (the label holds the file input, so one tap opens the picker), or open the tool */
+  let qsAt=0;
+  function openQuick(id){ const t=TOOLS[id]; if(!t||!t.quick||Date.now()-qsAt<900) return; qsAt=Date.now(); haptic('tick');
+    if(!store('studio:tileTip')){ store('studio:tileTip',1); const tip=$('tileTip'); if(tip) tip.hidden=true; }
+    const d=dialog(`<div class="fab-menu qs-menu"><p class="fab-h" id="qsH">${esc(t.title)}</p><label class="fab-item" style="--i:2"><span class="fi-ic">${ICON.camera}</span><span class="fi-txt"><b>From ${t.multi||t.queue?'photos':'a photo'}</b><span>${esc(t.quick)}</span></span>${quickInput(id,t)}</label><a class="fab-item" href="${rowHref(id)}" style="--i:1"><span class="fi-ic">${ICON.next}</span><span class="fi-txt"><b>Open ${esc(t.title)}</b><span>${esc(t.blurb)}</span></span></a></div><button type="button" class="fab fab-x" aria-label="Close">${ICON.plus}</button>`,'fab-dlg qs-dlg');
+    d.setAttribute('aria-labelledby','qsH'); d.dataset.quick=id;
+    d.querySelector('.fab-x').onclick=()=>d.close(); d.addEventListener('click',e=>{ if(e.target===d) d.close(); });
+    d.querySelector('a.fab-item').addEventListener('click',()=>useTool(id)); }
+  { const grid=$('toolGrid'); let lp=null;
+    const end=()=>{ if(lp){ clearTimeout(lp.t); lp=null; } };
+    grid.addEventListener('pointerdown',e=>{ const a=e.target.closest('a.tool-tile'), it=a&&a.closest('.tool-item.has-cam'); if(!it||e.button>0) return; end();
+      lp={x:e.clientX,y:e.clientY,fired:false,t:setTimeout(()=>{ if(!lp) return; lp.fired=true; a.dataset.held='1'; openQuick(it.dataset.id); },480)}; });
+    grid.addEventListener('pointermove',e=>{ if(lp&&!lp.fired&&Math.hypot(e.clientX-lp.x,e.clientY-lp.y)>10) end(); });
+    ['pointerup','pointercancel','pointerleave'].forEach(k=>grid.addEventListener(k,()=>{ if(lp&&!lp.fired) end(); else lp=null; }));
+    grid.addEventListener('click',e=>{ const a=e.target.closest('a.tool-tile'); if(!a) return; if(a.dataset.held){ delete a.dataset.held; e.preventDefault(); return; } const it=a.closest('.tool-item'); if(it) useTool(it.dataset.id); });
+    /* Android's long press and the keyboard's context-menu key: the same Quick start, never the browser's link menu */
+    grid.addEventListener('contextmenu',e=>{ const it=e.target.closest('.tool-item.has-cam'); if(!it) return; e.preventDefault(); end(); openQuick(it.dataset.id); }); }
   paintTools();
   /* 2.21.0: the tools grid view is gone; Home's tools are always a list (an old stored choice is forgotten) */
   try{ localStorage.removeItem('studio:toolsView'); }catch(_){}
@@ -3362,7 +3387,7 @@ async function home(){
     const d=dialog(`<div class="dlg-body lib"><div class="lib-head"><h3>All tools</h3><button type="button" class="mini" id="libDone">Done</button></div><p class="small">Tap a star to pin a tool to your home on this ${devWord()}.</p><div class="lib-list">${libHtml()}</div></div>`,'lib-dlg');
     const list=d.querySelector('.lib-list');
     d.querySelector('#libDone').onclick=()=>d.close();
-    list.addEventListener('click',e=>{ const b=e.target.closest('[data-pin]'); if(b) togglePin(b.dataset.pin); });
+    list.addEventListener('click',e=>{ const b=e.target.closest('[data-pin]'); if(b) togglePin(b.dataset.pin); const o=e.target.closest('a.lib-open'); if(o) useTool(o.closest('.lib-row').dataset.id); });
     list.addEventListener('keydown',e=>{ const h=e.target.closest('[data-drag]'); if(!h||!/^Arrow(Up|Down)$/.test(e.key)) return; e.preventDefault();
       const id=h.dataset.drag, i=getPins().indexOf(id), to=i+(e.key==='ArrowUp'?-1:1); if(to<0||to>=getPins().length) return;
       movePin(id,to); pinsChanged(); paintLib(null,`[data-drag="${id}"]`); });

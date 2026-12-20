@@ -24,7 +24,7 @@ ok('no data-look needed',await look()==='');
 ok('the + button uses the accent',await pg.$eval('#fab',e=>getComputedStyle(e).backgroundColor)==='rgb(61, 90, 254)');
 const bar=await pg.$eval('.hubbar',e=>{ const r=e.getBoundingClientRect(); return {gap:innerHeight-r.bottom,left:r.left,radius:parseFloat(getComputedStyle(e).borderTopLeftRadius)}; });
 ok('the tab bar floats above the page',bar.gap>=8&&bar.left>=8&&bar.radius>=16,JSON.stringify(bar));
-ok('cards have soft shadows',await pg.$eval('.tool-row',e=>getComputedStyle(e).boxShadow!=='none'));
+ok('cards have soft shadows (bsr-home: the tool tile icon)',await pg.$eval('.tool-row .tile-ic',e=>getComputedStyle(e).boxShadow!=='none'));
 ok('smooth page changes are switched on in the HTML',await pg.evaluate(()=>[...document.querySelectorAll('head style')].some(s=>/@view-transition/.test(s.textContent))));
 await pg.goto(BASE+'tools/restock.html'); await pg.waitForTimeout(900);
 ok('tool page, nothing stored: the bold accent',await accent()==='#3d5afe',await accent());
