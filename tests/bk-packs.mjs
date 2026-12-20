@@ -32,8 +32,8 @@ for(const scheme of ['light','dark']){ const T=scheme+': ';
   ok(T+'a pack with templates has a Templates button >= 44px',nd&&nd.btn&&nd.btn.h>=44&&nd.btn.cat==='nationalday',nd);
   await pg.evaluate(()=>document.querySelector('#bk-packs [data-pack="nationalday"]').scrollIntoView({block:'center'})); await pg.waitForTimeout(200);
   await pg.tap('#bk-packs [data-pack="nationalday"]');
-  const went=await pg.waitForFunction(()=>{ const v=document.getElementById('templatesView'); const c=document.querySelector('.tp-chip[aria-pressed="true"]'); return v&&!v.hidden&&c&&c.dataset.id==='nationalday'&&!document.querySelector('dialog.bk-dlg[open]'); },null,{timeout:8000}).then(()=>true,()=>false);
-  ok(T+'Templates opens the Templates page on that pack\'s chip',went,await pg.evaluate(()=>({tv:!document.getElementById('templatesView')?.hidden,chip:document.querySelector('.tp-chip[aria-pressed="true"]')?.dataset.id,dlg:!!document.querySelector('dialog.bk-dlg[open]')})));
+  const went=await pg.waitForFunction(()=>{ const v=document.getElementById('templatesView'); const c=document.querySelector('.tp-tags [aria-pressed="true"]'); return v&&!v.hidden&&c&&c.dataset.t==='National Day'&&!document.querySelector('dialog.bk-dlg[open]'); },null,{timeout:8000}).then(()=>true,()=>false);
+  ok(T+'Templates opens the Templates page on that pack\'s chip',went,await pg.evaluate(()=>({tv:!document.getElementById('templatesView')?.hidden,tag:document.querySelector('.tp-tags [aria-pressed="true"]')?.dataset.t,dlg:!!document.querySelector('dialog.bk-dlg[open]')})));
   await ctx.close(); }
 ok('no page errors',!errs.length,errs.slice(0,3));
 await b.close();

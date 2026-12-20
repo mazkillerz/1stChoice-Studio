@@ -27,9 +27,9 @@ for(const scheme of ['light','dark']){
   tag=scheme+': ';
   /* ---- 1 + 2 + 3 ---- */
   { const ctx=await mk(scheme), pg=await newPage(ctx); await hub(pg,'#templates'); await pg.waitForSelector('.tp-li');
-    ok('Reels chip exists',await pg.locator('.tp-chip[data-id="reels"]').count()===1);
-    ok('chip row has no empty Reels section before choosing: card in All',await pg.locator('section[data-cat="reels"] .tp-card[href*="video.html?reel=winter-cat"]').count()===1);
-    await pg.tap('.tp-chip[data-id="reels"]'); await pg.waitForTimeout(700);
+    ok('Reels tag exists (bsr-tpl: reels sit in Stories, tagged Reels)',await pg.locator('.tp-tags [data-t="Reels"]').count()===1);
+    ok('no Reels chip (folders only)',await pg.locator('.tp-chip[data-id="reels"]').count()===0);
+    await pg.tap('.tp-tags [data-t="Reels"]'); await pg.waitForTimeout(700);
     const card=pg.locator('.tp-body .tp-card[href*="reel=winter-cat"]');
     ok('Winter cat card in Reels',await card.count()===1);
     const info=await card.evaluate(c=>{ const im=c.querySelector('.tp-img'), s=c.querySelector('.tp-s'), v=c.querySelector('.tp-vid'), bd=s&&s.querySelector('bdi'); const r=c.getBoundingClientRect();
@@ -44,14 +44,14 @@ for(const scheme of ['light','dark']){
     const star=pg.locator('.tp-body .tp-star[data-fav="r:winter-cat"]'); await star.tap(); await pg.waitForTimeout(400);
     ok('star saved r:winter-cat',JSON.stringify(await store(pg,FAV))===JSON.stringify(['r:winter-cat']),await store(pg,FAV));
     await pg.reload(); await pg.waitForSelector('.tp-li'); await pg.waitForTimeout(700);
-    ok('the Reels category is remembered',await pg.locator('.tp-chip[data-id="reels"][aria-pressed="true"]').count()===1);
+    ok('the Reels tag is remembered',await pg.locator('.tp-tags [data-t="Reels"][aria-pressed="true"]').count()===1);
     await pg.tap('.tp-chip[data-id="all"]'); await pg.waitForTimeout(700);
-    ok('favourite persists after reload (Favourites section in All)',await pg.locator('[data-cat="fav"] .tp-card[href*="reel=winter-cat"]').count()===1);
-    ok('(the Reels chip survives a reload)',await pg.locator('.tp-chip[data-id="reels"]').count()===1);
+    ok('favourite persists after reload (in the Recent row of All)',await pg.locator('[data-cat="recent"] .tp-card[href*="reel=winter-cat"]').count()===1);
+    ok('(the Reels tag survives a reload)',await pg.locator('.tp-tags [data-t="Reels"]').count()===1);
     /* open it */
-    const href=await pg.locator('section[data-cat="reels"] .tp-card[href*="reel=winter-cat"]').getAttribute('href');
+    const href=await pg.locator('[data-cat="recent"] .tp-card[href*="reel=winter-cat"]').getAttribute('href');
     ok('href is tools/video.html?reel=winter-cat',/tools\/video\.html\?reel=winter-cat$/.test(href),href);
-    await pg.locator('section[data-cat="reels"] .tp-card[href*="reel=winter-cat"]').tap(); await pg.waitForURL(/video\.html\?reel=winter-cat/,{timeout:15000}).catch(()=>{});
+    await pg.locator('[data-cat="recent"] .tp-card[href*="reel=winter-cat"]').tap(); await pg.waitForURL(/video\.html\?reel=winter-cat/,{timeout:15000}).catch(()=>{});
     ok('tap opens the Video editor with ?reel=winter-cat',/video\.html\?reel=winter-cat/.test(pg.url()),pg.url());
     ok('recently used holds r:winter-cat',(await store(pg,REC)||[])[0]==='r:winter-cat',await store(pg,REC));
     await hub(pg,'#templates'); await pg.waitForSelector('.tp-li');

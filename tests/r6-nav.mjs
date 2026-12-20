@@ -31,15 +31,15 @@ for(const how of ['button','gesture']){
   const {ctx,pg}=await mk(), T='templates '+how+': ';
   await pg.goto(BASE+'index.html'); await wait(pg,800);
   await pg.tap('.hubbar a[data-tab="templates"]'); await pg.waitForSelector('.tp-card'); await wait(pg,600);
-  await pg.tap('.tp-chip[data-id="story"]'); await wait(pg,700);
+  await pg.tap('.tp-chip[data-id="Stories"]'); await wait(pg,700);
   await scrollTo(pg,900);
-  ok(T+'a category is chosen and the page is scrolled',(await y(pg))>600&&await pg.getAttribute('.tp-chip[data-id="story"]','aria-pressed')==='true');
+  ok(T+'a category is chosen and the page is scrolled',(await y(pg))>600&&await pg.getAttribute('.tp-chip[data-id="Stories"]','aria-pressed')==='true');
   await pg.locator('.tp-card >> nth=12').scrollIntoViewIfNeeded(); await wait(pg,400); const y0=await y(pg);
   await pg.tap('.tp-card >> nth=12'); await pg.waitForURL(/tools\//,{timeout:8000}); await wait(pg,1200);
   ok(T+'the tool says Back',(await pg.textContent('a.back, .cr-back')).trim()==='Back'&&await pg.getAttribute('a.back, .cr-back','aria-label')==='Back');
   if(how==='button') await topBack(pg); else await gback(pg);
   ok(T+'back on Templates, not Home',/#templates$/.test(pg.url())&&await pg.isVisible('#templatesView'),pg.url());
-  ok(T+'the same category is open',await pg.getAttribute('.tp-chip[data-id="story"]','aria-pressed')==='true');
+  ok(T+'the same category is open',await pg.getAttribute('.tp-chip[data-id="Stories"]','aria-pressed')==='true');
   const y1=await y(pg); ok(T+'the same scroll place',near(y1,y0,40),[y0,y1]);
   /* Back from the category shows the full list at its place; Back again is Home */
   await gback(pg);
@@ -52,8 +52,8 @@ for(const how of ['button','gesture']){
 { const {ctx,pg}=await mk(), T='templates steps: ';
   await pg.goto(BASE+'index.html#templates'); await pg.waitForSelector('.tp-card'); await wait(pg,800);
   await scrollTo(pg,700); const ya=await y(pg);
-  await pg.tap('.tp-chip[data-id="post"]'); await wait(pg,700);
-  ok(T+'a category opens',await pg.getAttribute('.tp-chip[data-id="post"]','aria-pressed')==='true');
+  await pg.tap('.tp-chip[data-id="Posts"]'); await wait(pg,700);
+  ok(T+'a category opens',await pg.getAttribute('.tp-chip[data-id="Posts"]','aria-pressed')==='true');
   await pg.tap('.tp-back'); await wait(pg,800);
   ok(T+'the top-left Back shows All again',await pg.getAttribute('.tp-chip[data-id="all"]','aria-pressed')==='true'&&/#templates$/.test(pg.url()));
   ok(T+'at the same place',near(await y(pg),ya,40),[ya,await y(pg)]);

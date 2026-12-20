@@ -37,8 +37,8 @@ for(const [tag,o] of Object.entries({phone:{viewport:{width:390,height:844},devi
   const [dl]=await Promise.all([pg.waitForEvent('download',{timeout:60000}),tag==='phone'?pg.tap('#crGo'):pg.click('#crGo')]); const f=OUT+'/'+tag+'-'+dl.suggestedFilename(); await dl.saveAs(f);
   ok(tag+' gta6-customer-mission: Save image is 2160×2700 PNG',JSON.stringify(pngSize(f))==='[2160,2700]',pngSize(f));
   await pg.goto(BASE+'index.html#templates'); await pg.waitForSelector('.tp-chip',{timeout:15000});
-  ok(tag+': Templates has a GTA VI chip',(await pg.locator('.tp-chip[data-id="gta6"]').count())===1);
-  await pg.locator('.tp-chip[data-id="gta6"]').click(); await pg.waitForTimeout(600);
+  ok(tag+': Templates has a GTA VI tag (bsr-tpl: packs are tags)',(await pg.locator('.tp-tags [data-t="GTA VI"]').count())===1);
+  await pg.locator('.tp-tags [data-t="GTA VI"]').click(); await pg.waitForTimeout(600);
   const ids=await pg.evaluate(()=>[...document.querySelectorAll('#templatesView .tp-body a.tp-card')].map(a=>a.getAttribute('href')||''));
   ok(tag+': the chip lists the 4 GTA VI templates',ids.length===4&&ids.every(h=>/tpl=gta6-/.test(h)),ids.length);
   await ctx.close(); }
