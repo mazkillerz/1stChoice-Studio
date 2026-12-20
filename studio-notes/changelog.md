@@ -13,6 +13,105 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 3.58.0 · 20 Dec 2026
+Search finds everything in Studio.
+
+### Search finds everything
+type: improve
+Search now looks through designs, templates, series, ideas, voice notes, calendar posts, assets, every setting, tools and actions. It reads names, folders, tags, series, captions and the words written on designs: «من الآخر» finds every design with those words on it.
+
+### Forgiving and grouped
+type: improve
+Small typos still find it ("restok" finds Restock). Results come in groups (Designs, Templates, Series, Ideas and plan, Assets, Settings, Tools), a few each with Show all, and a row found by something other than its name says why. Saved's own search uses the same matching.
+
+## 3.57.0 · 20 Dec 2026
+Content series have their own page.
+
+### Series
+type: feature
+Each series (like «من الآخر؟» and «بين الرفوف») has its own page: its templates, its own asset kit, every past episode in order with date and caption (so a topic never repeats), what is coming on the calendar and in ideas, and an optional caption style. Find Series at the top of Templates.
+
+### Make the next episode
+type: feature
+Make an episode opens the series template with only the series' assets (Show all assets pulls from anywhere, + adds one to the series). The Save sheet already has the folder, the series tag and the caption. A new series takes four short steps: name, cover, asset sections, template.
+
+## 3.56.0 · 20 Dec 2026
+One Remove background, everywhere.
+
+### One Remove background
+type: improve
+Photos in every tool, Create, the Board and Team assets now use the same Remove background screen. Auto picks the best mode, hold Before to compare, and Touch up fixes any edge by hand (restore or erase). Tap Edit cut-out to change it later.
+
+### Cleaner hair and busy backgrounds
+type: improve
+Hair and soft edges on busy backgrounds come out cleaner, on your phone, for free.
+
+## 3.55.0 · 20 Dec 2026
+Templates match Saved.
+
+### Templates in the same folders
+type: improve
+Templates now use the same folders as Saved, with tags under them (Highlights, Reels, Got Talent…); past seasons fold into Past. No more double chips.
+
+### One Recent row
+type: feature
+Your most used templates and your favourites wait in one Recent row at the top. Tapping a template opens it straight in the editor.
+
+## 3.54.0 · 20 Dec 2026
+Tools are small tiles, so Home is shorter.
+
+### Tools as tiles
+type: improve
+Your tools are now small tiles in one row: swipe sideways, the ones you use most come first, All tools is last. Press and hold a tile to start from a photo. Home is much shorter, so today's plan stays on top.
+
+## 3.53.0 · 20 Dec 2026
+The Board leaves the lab.
+
+### Board is ready
+type: feature
+The Board, the free canvas, is out of Experimental: find it in All tools (no passcode). Add from Studio puts any saved design, template or asset on the board, and every piece stays editable: text stays text, photos stay photos. Save puts the board in Saved with a folder and tags, and it opens back in the Board.
+
+### Smoother on phones
+type: improve
+Bigger corner handles, press and hold to add to a selection, double tap to edit text or crop a photo, and Remove background on any picture.
+
+## 3.52.0 · 20 Dec 2026
+Goals is ready for real Instagram numbers.
+
+### Goals reads Instagram
+type: feature
+Once Instagram is connected, Goals fills in posts, stories, reels, reach, likes, saves, comments and followers by itself every day (stories several times a day, before their numbers expire). Each number shows this month against last month and a small six-month trend. Until it is connected, you type numbers as before.
+
+### Connect Instagram (owner)
+type: feature
+The owner sees a Connect Instagram card in Goals: paste the token once and Studio keeps it safe and renews it by itself. The steps for the Meta app are in SETUP_INSTAGRAM.md.
+
+## 3.51.0 · 20 Dec 2026
+Settings in four simple groups.
+
+### Settings: Brand, Team, App, About
+type: improve
+Settings is now four rows, one tap each: Brand (brand kit, team assets, brand check, phrasebook), Team (account, who's using Studio, owner, check team saving), App (look, buzz, reminders, install, storage) and About (What's new, welcome tour, send feedback, version).
+
+### Previews are done
+type: improve
+Team workflow (reviews, captions, phrasebook) and Remove background are now part of Studio for everyone. Import a Claude Design board and Moving stories were never used and are put away. The Previews row hides until there is something new to try.
+
+### Light or dark, and the buzz
+type: feature
+Settings → App → Look picks Auto, Light or Dark on this phone, and you can switch the little buzz on taps off.
+
+## 3.50.0 · 20 Dec 2026
+Saved is tidier: six folders, and tags for the rest.
+
+### Saved in six folders
+type: improve
+Every design now sits in one folder: Stories, Posts, Restock, Occasions, Collabs or Games. The month, the cat style and anything else are tags under the folders (tap one to filter). Months that have ended fold into Past. The old groups are all still there as tags; nothing was lost.
+
+### Save: one folder, tags if you like
+type: improve
+When you save to the team, the folder is already picked for you (Restock for Restock, Posts for posts, Stories for stories), so one tap saves. Tags are optional; Studio suggests this month and the tags you used last. The same picker is in every tool, Create, Video and the Board.
+
 ## 3.49.0 · 18 Dec 2026
 A new Games section in Templates.
 
