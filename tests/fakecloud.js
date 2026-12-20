@@ -178,3 +178,36 @@ async function invoke(name,o){
 const base=C.client;
 C.client=async()=>{ const c=await base(); return Object.assign(c||{},{functions:{invoke},from:query}); };
 })();
+/* bsr-series (3.57.0): series + series_id on designs / calendar / ideas. localStorage fakecloud-noseries=1: the migration is not applied
+   (reads give []/null, writes refuse in plain words, series_id is not stored). Seed db.series [{id,brand,name,...}] to start with some. */
+(function(){
+const C=window.StudioCloud, K='fakecloud';
+const db=()=>JSON.parse(localStorage.getItem(K)||'{"designs":{},"files":{},"cols":{}}'), put=d=>localStorage.setItem(K,JSON.stringify(d));
+const off=()=>localStorage.getItem('fakecloud-noseries')==='1', t=(d,n)=>(d[n]=d[n]||[]), now=()=>new Date().toISOString(), uid=()=>'s'+Math.random().toString(36).slice(2,10);
+const SW=()=>Object.assign(new Error('Series switch on once the owner updates the database.'),{plain:true,missing:true});
+const toData=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b);});
+C.seriesList=async(brand,o)=>off()?[]:t(db(),'series').filter(s=>s.brand===brand&&(o&&o.all||!s.archived_at)).sort((a,b)=>(a.sort||0)-(b.sort||0)||String(a.created_at).localeCompare(String(b.created_at)));
+C.getSeries=async id=>off()?null:(t(db(),'series').find(s=>s.id===id)||null);
+C.saveSeries=async o=>{ if(off()) throw SW(); const d=db(), L=t(d,'series'), id=o.id||uid(), i=L.findIndex(s=>s.id===id);
+  const row={sections:[],asset_refs:[],caption:{},sort:0,cover_path:null,cover_design:null,folder:null,archived_at:null,created_at:now(),...(i>=0?L[i]:{}),...o,id,updated_at:now()};
+  ['sections','asset_refs'].forEach(k=>{ row[k]=[...new Set((row[k]||[]).map(String).filter(Boolean))]; });
+  if(i>=0) L[i]=row; else L.push(row); put(d); return {...row}; };
+C.archiveSeries=async(id,on)=>{ if(off()) throw SW(); return C.saveSeries({id,archived_at:on===false?null:now()}); };
+C.seriesAddAsset=async(id,ref)=>{ const s=await C.getSeries(id); if(!s) throw SW(); return C.saveSeries({id,asset_refs:[...(s.asset_refs||[]),String(ref)]}); };
+C.setSeries=async(what,id,sid)=>{ if(off()) throw SW(); const d=db(); const r=what==='design'?d.designs[id]:t(d,what==='calendar'?'calendar':'ideas').find(x=>x.id===id); if(r){ r.series_id=sid||null; put(d); } };
+C.seriesItems=async(brand,sid)=>{ if(off()) return {designs:[],calendar:[],ideas:[]}; const d=db();
+  return {designs:Object.values(d.designs).filter(x=>x.brand===brand&&x.series_id===sid).map(x=>({...x,tags:x.tags||[]})).sort((a,b)=>String(b.created_at||b.updated_at).localeCompare(String(a.created_at||a.updated_at))),
+    calendar:t(d,'calendar').filter(x=>x.brand===brand&&x.series_id===sid).sort((a,b)=>String(a.day).localeCompare(String(b.day))),
+    ideas:t(d,'ideas').filter(x=>x.brand===brand&&x.series_id===sid&&!x.deleted_at)}; };
+C.seriesCover=async(brand,sid,blob)=>{ const d=db(), p=brand+'/series/'+sid+'/cover-'+uid()+'.jpg'; d.files[p]=await toData(blob); put(d); return p; };
+C.seriesTemplateFrom=async(designId,sid,name)=>{ if(off()) throw SW(); const nid=await C.duplicateDesign(designId,name); const d=db(); Object.assign(d.designs[nid],{kind:'template',series_id:sid}); put(d); return nid; };
+/* saveDesign keeps series_id (o.series_id, else the design's own); created_at for history order */
+const save=C.saveDesign;
+C.saveDesign=async o=>{ const before=o.id&&db().designs[o.id]; const id=await save(o); const d=db(), x=d.designs[id];
+  if(x){ x.created_at=before&&before.created_at||x.created_at||now(); const sid=off()?null:(o.series_id||before&&before.series_id||null); if(sid) x.series_id=sid; put(d); }
+  if(localStorage.getItem('fakecloud-savecalls')!==null){ const l=JSON.parse(localStorage.getItem('fakecloud-savecalls')||'[]'); l.push({id,name:o.name,tags:o.tags,collections:o.collections,series_id:o.series_id||null,kind:o.kind}); localStorage.setItem('fakecloud-savecalls',JSON.stringify(l)); }
+  return id; };
+/* calendar items + ideas keep series_id (a database without the column drops it, like the real one) */
+const sci=C.saveCalendarItem; C.saveCalendarItem=async item=>{ if(off()&&item&&'series_id' in item){ item={...item}; delete item.series_id; } return sci(item); };
+const sid0=C.saveIdea; C.saveIdea=async o=>{ if(off()&&o&&'series_id' in o){ o={...o}; delete o.series_id; } return sid0(o); };
+})();

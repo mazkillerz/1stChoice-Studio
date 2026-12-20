@@ -250,10 +250,13 @@ function make(o){
     return notes.filter(n=>n.idea_id===it.id&&!n._pending&&String(n.author||'')!==me&&String(n.created_at)>String(base)).length; };
   const emitUnread=()=>{ if(state!=='ok') return; const n=items.filter(x=>isNew(x)||unreadOf(x)>0).length; if(n!==lastUnread){ lastUnread=n; try{ o.onUnread&&o.onUnread(n); }catch(_){} } };
   const byLine=it=>{ const n=nReplies(it); return `<span class="id-by">${it.author?`<b class="id-av" aria-hidden="true">${esc(initial(it.author))}</b><span class="sr-only">${esc(it.author)}, </span>`:''}<bdi>${pending(it)?'Saving…':esc(ago(it.created_at))}</bdi>${n?`<span class="id-rc" title="Replies">${IC.chat}<bdi>${n}</bdi><span class="sr-only"> ${n===1?'reply':'replies'}</span></span>`:''}</span>`; };
+  /* bsr-series (3.57.0): the brand's series (kept on this device by Series): a chip on the card, one optional row in the edit form */
+  const serList=()=>{ try{ const v=JSON.parse(localStorage.getItem('studio:series:'+o.brand)||'[]'); return Array.isArray(v)?v.filter(x=>x&&x.id&&!x.archived_at):[]; }catch(_){ return []; } };
+  const serChip=it=>{ const x=it.series_id&&serList().find(q=>q.id===it.series_id); return x?`<span class="ser-chip" dir="auto">${esc(x.name)}</span>`:''; };
   function card(it,showStage){
     const t=titleOf(it), snip=it.note?firstLine(it.note).slice(0,140):'', idx=STAGES.findIndex(s=>s[0]===it.stage), nxt=STAGES[idx+1];
     const img=it.image_path?`<img class="id-thumb" alt="" decoding="async" data-path="${esc(it.image_path)}"${urls[it.image_path]?` src="${urls[it.image_path]}"`:''}>`:'';
-    const meta=[it.audio_path?playerHtml(it.audio_path,it.audio_secs,it):'',linkChip(it),designMini(it),calChip(it)].filter(Boolean).join('');
+    const meta=[serChip(it),it.audio_path?playerHtml(it.audio_path,it.audio_secs,it):'',linkChip(it),designMini(it),calChip(it)].filter(Boolean).join('');
     return `<article class="id-card${pending(it)?' pend':''}${isNew(it)?' is-new':''}" data-id="${esc(it.id)}"${!pending(it)?' draggable="true"':''}>
       <button type="button" class="id-main" data-open="${esc(it.id)}"${pending(it)?' disabled':''}>
         <span class="id-top2">${isNew(it)?'<i class="id-new-dot" role="img" aria-label="New"></i>':''}${pill(it.type)}${showStage?`<span class="id-stgtag">${esc(SLABEL[it.stage]||'')}</span>`:''}${byLine(it)}${unreadOf(it)?`<span class="id-unread"><bdi>${unreadOf(it)}</bdi> new<span class="sr-only"> ${unreadOf(it)===1?'reply':'replies'}</span></span>`:''}</span>
@@ -394,6 +397,7 @@ function make(o){
       <div class="field"><span class="lbl" id="idTL">Type</span><div class="id-segw" role="group" aria-labelledby="idTL">${TYPES_ALL.map(([k,l])=>`<button type="button" class="id-sg" data-t="${k}" aria-pressed="${it.type===k}">${l}</button>`).join('')}</div></div>
       <div class="field"><span class="lbl" id="idSL">Stage</span><div class="id-segw" role="group" aria-labelledby="idSL">${STAGES.map(([k,l])=>`<button type="button" class="id-sg" data-s="${k}" aria-pressed="${it.stage===k}">${l}</button>`).join('')}</div></div>
       <div class="field"><label class="lbl" for="idLink">Link</label><input class="id-in" id="idLink" type="url" dir="ltr" inputmode="url" autocomplete="off" placeholder="Paste a link" value="${esc(it.link||'')}"></div>
+      ${serList().length?`<div class="field"><span class="lbl" id="idSrL">Series <span class="muted">(optional)</span></span><div class="chips id-ser" role="group" aria-labelledby="idSrL">${serList().map(x=>`<button type="button" class="chip" data-ser="${esc(x.id)}" aria-pressed="${it.series_id===x.id}" dir="auto">${esc(x.name)}</button>`).join('')}</div></div>`:''}<!-- bsr-series -->
       <div class="field"><span class="lbl">Picture</span><div id="idPic"></div></div>
       <div class="field"><span class="lbl">Design</span><div id="idDes"></div></div>
       <div class="field"><span class="lbl">Calendar</span><div id="idCal"></div></div>
@@ -483,6 +487,7 @@ function make(o){
       if(t.closest('[data-dchg]')){ o.pickDesign().then(g=>{ if(g){ it.design_id=g.id; if(!designs.find(x=>x.id===g.id)) designs.push(g); if(g.thumb_path&&!urls[g.thumb_path]) o.thumbs([g.thumb_path]).then(m=>{ Object.assign(urls,m); paintDes(); }); if(!$('#idTitle').value.trim()) $('#idTitle').value=g.name||''; paintDes(); } }).catch(()=>{}); return; }
       if(t.closest('[data-drm]')){ it.design_id=null; paintDes(); return; }
       if(t.closest('[data-plan]')){ plan(); return; }
+      if((b=t.closest('[data-ser]'))&&t.closest('.id-form')){ it.series_id=it.series_id===b.dataset.ser?null:b.dataset.ser; d.querySelectorAll('[data-ser]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.ser===it.series_id))); return; }   // bsr-series
       if((b=t.closest('[data-t]'))&&t.closest('.id-form')){ it.type=b.dataset.t; d.querySelectorAll('[data-t]').forEach(x=>x.setAttribute('aria-pressed',String(x===b))); return; }
       if((b=t.closest('[data-s]'))){ it.stage=b.dataset.s; d.querySelectorAll('[data-s]').forEach(x=>x.setAttribute('aria-pressed',String(x===b))); return; } });
     async function plan(){
@@ -494,7 +499,7 @@ function make(o){
     d.addEventListener('close',()=>{ if(rec&&rec.active()) rec.cancel(); if(img.url) URL.revokeObjectURL(img.url); stopAudio(); openSheet=null; markSeen(it.id); drawBody(); });
     d.querySelector('form').addEventListener('submit',async e=>{ e.preventDefault(); if(busy) return; if(rec&&rec.active()) return st('Stop the recording first.');
       busy=true; const sv=$('#idSave'); sv.disabled=true; st('Saving…');
-      const link=$('#idLink').value.trim(), row={id:it.id,brand:o.brand,title:$('#idTitle').value.trim(),note:$('#idNote').value,type:it.type,stage:it.stage,link:link||null,design_id:it.design_id||null,calendar_id:it.calendar_id||null,sort:it.sort||0,author:it.author||authorName()||null};
+      const link=$('#idLink').value.trim(), row={id:it.id,brand:o.brand,title:$('#idTitle').value.trim(),note:$('#idNote').value,type:it.type,stage:it.stage,link:link||null,design_id:it.design_id||null,calendar_id:it.calendar_id||null,sort:it.sort||0,author:it.author||authorName()||null,...(it.series_id!==undefined?{series_id:it.series_id||null}:{})};   // bsr-series
       if(img.blob){ row.image=img.blob; row.image_path_old=it.image_path||undefined; } else if(img.removed&&it.image_path){ row.image_path=null; row.image_path_old=it.image_path; }
       try{ await ensure(); const r=await C.saveIdea(row); const i=items.findIndex(x=>x.id===it.id); if(i>=0){ items[i]={...items[i],...r}; src=items[i]; } Object.assign(it,src); if(img.url){ URL.revokeObjectURL(img.url); } img={blob:null,url:null,removed:false};
         busy=false; sv.disabled=false; st(''); o.toast('Saved'); hap('tick'); drawTop(); drawBody(); paintRead(); paintPic(); paintDes(); paintCal(); fillForm(); setMode('read'); thumbsFor([src]).then(()=>{ paintRead(); paintPic(); }); }

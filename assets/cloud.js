@@ -221,12 +221,13 @@ async function designs(brand){
   const c=await client();
   const q=s=>c.from('designs').select(s).eq('brand',brand).order('updated_at',{ascending:false}), TAIL=',author,review,review_by,review_at,caption,hashtags,campaign_id,format,design_collections(collection_id)';
   /* 3.50.0: tags (a database from before the folders migration has no tags column: the same list without them) */
-  let r=await q(DESIGN_COLS+',words:recipe->>words,tags'+TAIL);
+  let r=await q(DESIGN_COLS+',words:recipe->>words,tags,series_id'+TAIL);   /* bsr-series: series_id (no column yet: the list without it) */
+  if(r.error&&missing(r.error)) r=await q(DESIGN_COLS+',words:recipe->>words,tags'+TAIL);
   if(r.error&&missing(r.error)) r=await q(DESIGN_COLS+',words:recipe->>words'+TAIL);
   if(r.error) r=await q(DESIGN_COLS+TAIL);
   if(r.error&&missing(r.error)) r=await q(DESIGN_COLS+',design_collections(collection_id)');
   fail(r.error,'Saved designs');
-  return r.data.map(d=>({review:null,caption:null,hashtags:null,author:null,campaign_id:null,format:null,...d,tags:Array.isArray(d.tags)?d.tags:[],words:typeof d.words==='string'?d.words:'',collections:(d.design_collections||[]).map(x=>x.collection_id)}));
+  return r.data.map(d=>({review:null,caption:null,hashtags:null,author:null,campaign_id:null,format:null,series_id:null,...d,tags:Array.isArray(d.tags)?d.tags:[],words:typeof d.words==='string'?d.words:'',collections:(d.design_collections||[]).map(x=>x.collection_id)}));
 }
 /* sig (3.45.1): the content as opened, taken before a shipped layout is read into the recipe (the save's conflict check compares it) */
 async function getDesign(id){ const c=await client(); const {data,error}=await c.from('designs').select('*,design_collections(collection_id,collections(name,created_at))').eq('id',id).single(); fail(error,'Open design'); data.sig=recipeSig(data.recipe); await siteDoc(data.recipe); data.collectionNames=(data.design_collections||[]).map(x=>x.collections&&x.collections.name).filter(Boolean);
@@ -471,10 +472,12 @@ async function saveDesign1(o){
       if(prev) verId=await keepAsVersion(prev,o.author); }
     const extra={}; if(o.author) extra.author=o.author; if(o.format) extra.format=o.format;   // format: a design's shape (2.4.0)
     if(Array.isArray(o.tags)) extra.tags=[...new Set(o.tags.map(x=>String(x||'').replace(/\s+/g,' ').trim()).filter(Boolean))];   // 3.50.0: tags
+    if(o.series_id) extra.series_id=o.series_id;   /* bsr-series: an episode or a series template (kept when the column is missing: dropped below) */
     /* the row: tried up to 3 times when the connection drops or the server is busy (an upsert by id: safe to repeat, never a copy) */
     rowSent=true; let error=null, renewed=false, tagsOff=false;
     for(let a=0;a<3;a++){ if(a){ tell({step:'design',retry:a+1}); await sleep(a===1?1000:3000); }
       let r=await c.from('designs').upsert({...row,...extra});
+      if(r.error&&extra.series_id&&missing(r.error)){ delete extra.series_id; r=await c.from('designs').upsert({...row,...extra}); }   /* bsr-series: no series_id column yet */
       if(r.error&&extra.tags&&missing(r.error)){ delete extra.tags; tagsOff=true; r=await c.from('designs').upsert({...row,...extra}); }   // 3.50.0: no tags column yet: the rest as before
       if(r.error&&Object.keys(extra).length&&missing(r.error)){ if(extra.tags) tagsOff=true; r=await c.from('designs').upsert(row); }   // a migration is not applied yet: save as before
       error=pgErr(r);
@@ -563,6 +566,7 @@ async function calendar(brand,range){
 async function saveCalendarItem(item){
   const c=await client(); const row={...item,updated_at:new Date().toISOString()}; if(!row.id) row.id=uid();
   let r=await c.from('calendar_items').upsert(row).select().single();
+  if(r.error&&'series_id' in row&&missing(r.error)){ delete row.series_id; r=await c.from('calendar_items').upsert(row).select().single(); }   /* bsr-series: no series_id column yet */
   if(r.error&&'format' in row&&missing(r.error)){ const {format,...rest}=row; r=await c.from('calendar_items').upsert(rest).select().single(); }   // the format column is not there yet: save without it
   fail(r.error,'Save to calendar'); return r.data;
 }
@@ -652,7 +656,9 @@ async function saveIdea(o){
     if(o.image){ const ext=o.image.type==='image/png'?'.png':o.image.type==='image/webp'?'.webp':'.jpg'; const p=await upload(base+'pic-'+uid().slice(0,8)+ext,o.image); fresh.push(p); if(o.image_path_old) old.push(o.image_path_old); row.image_path=p; }
     if(o.audio){ const a=audioBlob(o.audio); const p=await upload(base+'voice-'+uid().slice(0,8)+a.ext,a.blob); fresh.push(p); if(o.audio_path_old) old.push(o.audio_path_old); row.audio_path=p; }
     delete row.image_path_old; delete row.audio_path_old;
-    const {data,error}=await c.from('ideas').upsert(row).select().single(); if(error){ if(missing(error)) throw new Error(IDEA_SWITCH); throw saveErr(error); }
+    let {data,error}=await c.from('ideas').upsert(row).select().single();
+    if(error&&'series_id' in row&&missing(error)){ delete row.series_id; ({data,error}=await c.from('ideas').upsert(row).select().single()); }   /* bsr-series: no series_id column yet */
+    if(error){ if(missing(error)) throw new Error(IDEA_SWITCH); throw saveErr(error); }
     if(old.length){ try{ await removeFiles(old); }catch(_){} }
     return data;
   }catch(err){ try{ await removeFiles(fresh); }catch(_){} throw err&&err.message===IDEA_SWITCH?err:saveErr(err); }
@@ -700,8 +706,43 @@ async function saveKpiMonth(o){ const c=await client(); const row={...o,updated_
 /* a design's shape (post / story / square / cover), stored since 2.4.0 so lists can tell posts from stories without the recipe */
 async function setFormat(id,format){ const c=await client(); const {error}=await c.from('designs').update({format}).eq('id',id); if(missing(error)) return; fail(error,'Format'); }
 
+/* ---------- bsr-series (3.57.0): content series (table series; series_id on designs, calendar_items, ideas).
+   Every read gives []/null while the migration is not applied; every write says so in plain words. Archive, never delete. ---------- */
+const SERIES_SWITCH='Series switch on once the owner updates the database.';
+const seriesOff=e=>{ if(missing(e)) throw Object.assign(new Error(SERIES_SWITCH),{plain:true,missing:true}); };
+async function seriesList(brand,o){ const c=await client(); let q=c.from('series').select('*').eq('brand',brand);
+  if(!(o&&o.all)) q=q.is('archived_at',null);
+  return rows(q.order('sort').order('created_at'),'Series'); }
+async function getSeries(id){ const c=await client(); const {data,error}=await c.from('series').select('*').eq('id',id).maybeSingle(); if(missing(error)) return null; fail(error,'Series'); return data||null; }
+async function saveSeries(o){ const c=await client(); const row={...o,updated_at:new Date().toISOString()}; if(!row.id) row.id=uid();
+  ['sections','asset_refs'].forEach(k=>{ if(k in row) row[k]=[...new Set((row[k]||[]).map(String).filter(Boolean))]; });
+  const {data,error}=await c.from('series').upsert(row).select().single(); seriesOff(error); fail(error,'Save series'); return data; }
+async function archiveSeries(id,on){ const c=await client(); const {data,error}=await c.from('series').update({archived_at:on===false?null:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('id',id).select().single(); seriesOff(error); fail(error,'Archive'); return data; }
+/* one asset more in a series' kit (a brand asset id or 'team:<id>'); read first so two phones adding at once both keep theirs */
+async function seriesAddAsset(id,ref){ const s=await getSeries(id); if(!s) throw Object.assign(new Error(SERIES_SWITCH),{plain:true}); const l=[...new Set([...(s.asset_refs||[]),String(ref)])];
+  return saveSeries({id,asset_refs:l}); }
+/* link a design, a calendar item or an idea to a series (null takes it out) */
+const SERIES_TABLES={design:'designs',calendar:'calendar_items',idea:'ideas'};
+async function setSeries(what,id,seriesId){ const t=SERIES_TABLES[what]; if(!t) throw new Error('Series: unknown '+what); const c=await client();
+  const patch={series_id:seriesId||null}; if(t!=='designs') patch.updated_at=new Date().toISOString();
+  const {error}=await c.from(t).update(patch).eq('id',id); seriesOff(error); fail(error,'Series'); }
+/* everything of one series: designs (episodes + templates, newest first), calendar items (by day) and ideas */
+async function seriesItems(brand,sid){ const c=await client();
+  let dr=await c.from('designs').select(DESIGN_COLS+',caption,hashtags,format,tags,series_id').eq('brand',brand).eq('series_id',sid).order('created_at',{ascending:false});
+  if(dr.error&&missing(dr.error)) dr={data:[],error:null}; fail(dr.error,'Series');
+  const cal=await rows(c.from('calendar_items').select('*').eq('brand',brand).eq('series_id',sid).order('day'),'Series');
+  let ir=await c.from('ideas').select('*').eq('brand',brand).eq('series_id',sid).is('deleted_at',null).order('created_at',{ascending:false});
+  if(ir.error&&missing(ir.error)) ir=await c.from('ideas').select('*').eq('brand',brand).eq('series_id',sid);
+  return {designs:dr.data||[],calendar:cal,ideas:missing(ir.error)?[]:(fail(ir.error,'Series'),ir.data||[])}; }
+/* a photo as a series' cover (bucket <brand>/series/<id>/cover-*.jpg); returns its path */
+async function seriesCover(brand,sid,blob){ return upload(brand+'/series/'+sid+'/cover-'+uid().slice(0,8)+(blob&&blob.type==='image/png'?'.png':'.jpg'),blob,{what:'cover'}); }
+/* a series template from an episode: a copy of the design as a team template of the series (the episode stays as it is) */
+async function seriesTemplateFrom(designId,sid,name){ const nid=await duplicateDesign(designId,name); const c=await client();
+  const {error}=await c.from('designs').update({kind:'template',series_id:sid}).eq('id',nid); if(error){ seriesOff(error); fail(error,'Series template'); } return nid; }
+/* ---------- /bsr-series ---------- */
 window.StudioCloud={_lockSkips:()=>lockSkips,_rawOnly:()=>rawOnly,checkUpload,prepareFile:prepare,prepareDesign,putFile,plainError:saveErr,errWords:words,recipeSig,sniff,client,designsNamed,session,sessionState,signedInHere,netErr,user,isMember,checkMember,sendCode,verifyCode,signInTeam,signOut,onAuth,get teamEmail(){ return CFG.teamEmail; },members,addMember,removeMember,
   collections,ensureCollections,renameCollection,deleteCollection,setDesignCollections,setDesignTags,
   designs,getDesign,saveDesign,renameDesign,touchUsed,deleteDesign,duplicateDesign,fileUrl,fileUrls,download,
-  designWords,versions,restoreVersion,setThumb,setReview,setCaption,calendar,saveCalendarItem,deleteCalendarItem,comments,addComment,resolveComment,phrases,suggestPhrase,setPhraseStatus,campaigns,saveCampaign,deleteCampaign,setCampaign,teamAssetsReady,teamAssets,saveTeamAsset,updateTeamAsset,updateTeamAssetPicture,removeTeamAsset,restoreTeamAsset,ideas,saveIdea,updateIdea,linkIdea,linkPost,deleteIdea,ideaNotes,addIdeaNote,archiveIdeaNote,restoreIdeaNote,archivedIdeas,archiveIdea,restoreIdea,markIdeaSeen,archiveIdeaVoice,kpiMonths,saveKpiMonth,setFormat};
+  designWords,versions,restoreVersion,setThumb,setReview,setCaption,calendar,saveCalendarItem,deleteCalendarItem,comments,addComment,resolveComment,phrases,suggestPhrase,setPhraseStatus,campaigns,saveCampaign,deleteCampaign,setCampaign,teamAssetsReady,teamAssets,saveTeamAsset,updateTeamAsset,updateTeamAssetPicture,removeTeamAsset,restoreTeamAsset,ideas,saveIdea,updateIdea,linkIdea,linkPost,deleteIdea,ideaNotes,addIdeaNote,archiveIdeaNote,restoreIdeaNote,archivedIdeas,archiveIdea,restoreIdea,markIdeaSeen,archiveIdeaVoice,kpiMonths,saveKpiMonth,setFormat,
+  seriesList,getSeries,saveSeries,archiveSeries,seriesAddAsset,setSeries,seriesItems,seriesCover,seriesTemplateFrom/* bsr-series */};
 })();
