@@ -437,22 +437,27 @@ BD.on('crop',n=>{ if(!n){ $('crCrop').hidden=true; Studio.nav.drop('crCrop'); } 
 /* Add sheet Recent (2.90.0): localStorage studio:crAddRecent:<brand> = [{k,id}], newest first, up to 8; k is the tile's data attribute */
 function addRecent(r){ const key='studio:crAddRecent:'+B.id; let l=[]; try{ l=JSON.parse(localStorage.getItem(key))||[]; }catch(_){}
   if(r){ l=[r].concat(l.filter(x=>!(x.k===r.k&&x.id===r.id))).slice(0,8); try{ localStorage.setItem(key,JSON.stringify(l)); }catch(_){} } return l; }
+/* bsr-series (3.57.0): the series this design is made for (?series, or the opened design's own): its asset kit shows first in Add
+   (Show all assets for the rest, "+ Add to this series" on each), and the Save sheet starts in its folder with its name as a tag */
+let SER=null, serAll=false;
+async function serLoad(){ const SS=Studio.series; if(!SS) return null; const id=SS.pending()||(st.design&&st.design.series_id)||null; if(!id||(SER&&SER.id===id)) return SER;
+  const s=await SS.get(id); if(s){ SER=s; if(st.fp&&st.placeReset) st.placeReset(); } return SER; }
 /* Add sheet: elements, brand pictures, shapes, lines, icons, emoji */
-function openAdd(){ reopen=null; const as=L.listedAssets();
+function openAdd(){ reopen=null; const SS=Studio.series, kit=!!(SER&&!serAll), as=L.listedAssets(), asShown=kit?as.filter(a=>SS.inKit(SER,a)):as;
   const els=CR.ELEMENTS.filter(e=>!e.when||e.when()).concat(CR.phraseEls());
   const shapeSvg=(d,stroke)=>`<svg viewBox="${stroke?'-6 -6 112 112':'0 0 100 100'}" aria-hidden="true"><path d="${d}" ${stroke?'fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"':'fill="currentColor"'}/></svg>`;
   const native={rect:'M8 8H92V92H8Z',rounded:'M30 8H70A22 22 0 0 1 92 30V70A22 22 0 0 1 70 92H30A22 22 0 0 1 8 70V30A22 22 0 0 1 30 8Z',ellipse:'M92 50A42 42 0 1 1 8 50A42 42 0 1 1 92 50Z',triangle:'M50 8L94 88H6Z',pentagon:'M50 6L94 38L77 90H23L6 38Z',hexagon:'M28 10H72L94 50L72 90H28L6 50Z',star:'M50 4L61 37H96L68 58L79 92L50 71L21 92L32 58L4 37H39Z',star8:'M50 2L60 26L84 16L74 40L98 50L74 60L84 84L60 74L50 98L40 74L16 84L26 60L2 50L26 40L16 16L40 26Z',ring:'M50 6A44 44 0 1 1 49.9 6ZM50 26A24 24 0 1 0 50.1 26Z',line:'M8 50H92',arrow:'M8 50H86M66 30L88 50L66 70'};
   /* r6-editor: the same panels as the tool pages, one scroll: Elements, then Assets (Team, the brand's groups, Shapes), then Lines and Icons, then Stickers (Drawn) and Emoji;
      the same tile classes (comp-tile, asset-tile, sticker-tile) and the same sheet geometry (it sits on the bar, the design stays above it) */
-  const groups={}; as.forEach(a=>{ (groups[a.group||'Brand']=groups[a.group||'Brand']||[]).push(a); });
+  const groups={}; asShown.forEach(a=>{ (groups[a.group||'Brand']=groups[a.group||'Brand']||[]).push(a); });
   const tile=(attr,img,label)=>`<button type="button" class="asset-tile" ${attr} title="${esc(label)}">${img}<span dir="auto">${esc(label)}</span></button>`;
   const body=openSheet('add','Add',`<div class="cr-jump">${[['els','Elements'],['assets','Assets'],['shapes','Shapes'],['lines','Lines'],['icons','Icons'],['stickers','Stickers'],['emoji','Emoji']].map(([i,l])=>`<button type="button" data-j="${i}">${l}</button>`).join('')}</div>
     <div class="cr-rec" id="crRec" hidden><span class="lbl">Recent</span><div class="cr-rec-row" id="crRecRow"></div></div>
     <span class="lbl" id="j-els">Elements</span><div class="comp-grid cr-els" data-fold="4" data-noun="elements">${els.map(e=>`<button type="button" class="comp-tile cr-el" data-el="${e.id}"><span class="im" data-prev="${e.id}"></span><span dir="auto">${esc(e.label)}</span></button>`).join('')}</div>
     <p class="small">Each element is ordinary layers: move, size, recolour, change the words (double-tap), or ungroup it.</p>
-    <span class="lbl" id="j-assets">Team</span><div class="asset-grid"><button type="button" class="asset-tile" data-team="1">${I.plus}<span>Add or browse</span></button></div>
+    ${SER?SS.kitBar(SER,serAll):''}<span class="lbl" id="j-assets">Team</span><div class="asset-grid"><button type="button" class="asset-tile" data-team="1">${I.plus}<span>Add or browse</span></button></div>
     ${Object.entries(groups).map(([g,list],gi)=>{ const open=gi<2;   /* 2.90.0: the first two groups open, the rest fold to one row each (tap to open) */
-      return `<button type="button" class="cr-grp" data-grp aria-expanded="${open}"><span class="cr-grp-t" dir="auto">${esc(g)}</span><span class="cr-grp-p" aria-hidden="true">${list.slice(0,3).map(a=>`<img alt="" loading="lazy" src="${L.assetPrevUrl(a)}"${a.tint?' data-logo':''}>`).join('')}</span><span class="cr-grp-n"><bdi>${list.length}</bdi></span><span class="cr-grp-c" aria-hidden="true"></span></button><div class="asset-grid"${open?'':' hidden'}>${list.map(a=>tile(`data-asset="${a.id}"`,`<img alt="" loading="lazy" src="${L.assetPrevUrl(a)}"${a.tint?' data-logo':''}>`,a.label)).join('')}</div>`; }).join('')}
+      return `<button type="button" class="cr-grp" data-grp aria-expanded="${open}"><span class="cr-grp-t" dir="auto">${esc(g)}</span><span class="cr-grp-p" aria-hidden="true">${list.slice(0,3).map(a=>`<img alt="" loading="lazy" src="${L.assetPrevUrl(a)}"${a.tint?' data-logo':''}>`).join('')}</span><span class="cr-grp-n"><bdi>${list.length}</bdi></span><span class="cr-grp-c" aria-hidden="true"></span></button><div class="asset-grid"${open?'':' hidden'}>${list.map(a=>{ const t=tile(`data-asset="${a.id}"`,`<img alt="" loading="lazy" src="${L.assetPrevUrl(a)}"${a.tint?' data-logo':''}>`,a.label); return SER&&serAll&&!SS.inKit(SER,a)?SS.wrap(t,a.id,a.label):t; }).join('')}</div>`; }).join('')}${kit&&!asShown.length?'<p class="small">This series has no assets yet. Tap Show all assets and add the ones it needs.</p>':''}
     <span class="lbl" id="j-shapes">Shapes</span><div class="asset-grid" data-fold="6" data-noun="shapes">${BD.SHAPES.map(s=>tile(`data-shape="${s.id}"`,shapeSvg(s.path||native[s.id]||native.rect),s.label)).join('')}</div>
     <span class="lbl" id="j-lines">Lines</span><div class="asset-grid">${BD.STROKES.map(s=>tile(`data-stroke="${s.id}"`,shapeSvg(s.path||native[s.id],true),s.label)).join('')}</div>
     <span class="lbl" id="j-icons">Icons</span><div class="cr-icons" data-fold="12" data-noun="icons">${CR.allIcons().map(i=>`<button type="button" data-icon="${i.id}" aria-label="${esc(i.id.replace(/-/g,' '))}" title="${esc(i.id.replace(/-/g,' '))}">${svg(`<path d="${i.d}"/>`,24)}</button>`).join('')}</div>
@@ -472,6 +477,8 @@ function openAdd(){ reopen=null; const as=L.listedAssets();
   body.querySelectorAll('[data-prev]').forEach(sp=>{ const e=CR.element(sp.dataset.prev); if(e&&e.asset){ const a=as.find(x=>x.id===e.asset); if(a) sp.innerHTML=`<img alt="" src="${L.assetPrevUrl(a)}">`; return; } const u=CR.preview(sp.dataset.prev); if(u) sp.innerHTML=`<img alt="" src="${u}">`; });
   body.addEventListener('click',async e=>{ const b=e.target.closest('button'); if(!b) return; const d=b.dataset, f=BD.activeFrame(), w=f?fsize(f).w:1080, c=CR.colors();
     if(d.more!==undefined){ const g=b.previousElementSibling; g.dataset.open='1'; [...g.children].forEach(k=>{ k.hidden=false; }); b.remove(); return; }
+    if(d.serAll!==undefined){ serAll=!serAll; openAdd(); requestAnimationFrame(()=>{ const t=document.querySelector('.ser-kitbar'); if(t) t.scrollIntoView({block:'nearest'}); }); return; }   // bsr-series
+    if(d.serAdd&&SER){ b.disabled=true; if(await Studio.series.add(SER,d.serAdd,toast)){ b.remove(); } else b.disabled=false; return; }
     if(d.grp!==undefined){ const on=b.getAttribute('aria-expanded')!=='true'; b.setAttribute('aria-expanded',String(on)); b.nextElementSibling.hidden=!on; return; }
     if(d.j){ const t=body.querySelector('#j-'+d.j); if(t) body.scrollTo({top:t.offsetTop-56,behavior:'smooth'}); return; }
     if(d.photo){ closeSheet(); photoTapped(); return; }
@@ -635,8 +642,8 @@ function touch(){ if(!st.ready||RENDER) return; st.dirty=true; st.imgSaved=false
 BD.onSaved=d=>{ if(!S.id||!st.dirty) return; const key=DKEY(); st.draftKey=key;
   if(st.design&&!designDirty()){ L.removeDraft(key); st.draftKey=null; S.id=null; st.dirty=false; return; }   // r6-resume: edited back to the saved version: nothing to keep
   const link=st.design?{id:st.design.id,name:st.design.name,kind:st.design.kind,collections:st.design.collections||[],at:st.designAt}:st.linkMeta;
-  const idea=st.design?null:Studio.ideaPending(), post=st.design?null:Studio.postPending();   // 2.48.0 / 2.56.0: the idea or planned post it was made for
-  if(L.store(key,{board:S.id,at:Date.now(),imgs:d.imgs||[],name:S.name,pages:frames().length,...(link?{link}:{}),...(idea?{idea}:{}),...(post?{post}:{})})===null){ toast('This phone is out of room for drafts. Remove old ones in Continue editing.',6000); return; }
+  const idea=st.design?null:Studio.ideaPending(), post=st.design?null:Studio.postPending(), series=st.design||!Studio.series?null:Studio.series.pending();   // 2.48.0 / 2.56.0 / bsr-series: what it was made for
+  if(L.store(key,{board:S.id,at:Date.now(),imgs:d.imgs||[],name:S.name,pages:frames().length,...(link?{link}:{}),...(idea?{idea}:{}),...(post?{post}:{}),...(series?{series}:{})})===null){ toast('This phone is out of room for drafts. Remove old ones in Continue editing.',6000); return; }
   clearTimeout(st.thumbT); st.thumbT=setTimeout(draftThumb,1200); };
 function draftThumb(){ const f=frames()[0]; if(!f||!st.draftKey) return; try{ const s=fsize(f), c=BD.renderFrame(f,Math.min(1,400/s.h)); L.idb.put(st.draftKey+':thumb',c.toDataURL('image/jpeg',.72)); c.width=c.height=0; }catch(_){} }
 function syncUndo(){ $('crUndo').disabled=!BD.canUndo(); $('crRedo').disabled=!BD.canRedo(); }
@@ -699,7 +706,7 @@ async function teamSave1(o){ o=o||{};
   /* 2.65.0: a new design keeps the id of a try that did not finish (never a copy); a save with no signal waits in the outbox */
   if(!target&&!crRetry) crRetry=L.newDesignId?L.newDesignId():null;
   /* 3.45.1: baseSig = the design's content when it was opened here: the save stops if someone else saved it since (asked below) */
-  const args={id:target,newId:target?undefined:crRetry||undefined,brand:B.id,tool:TOOL,name,kind:kindOut,recipe:Studio.campaignStamp(TOOL,{v:1,kind:'board',doc,imgs}),photos,thumb:await thumbBlob(),thumbRemake:()=>thumbBlob(240),collections:cols,tags,tagCols:sc.tagCols,author:whoNow(),format:docFormat(doc),baseSig:sameRow&&st.designSig||undefined,force:!!o.force,onProgress:o.onProgress};
+  const args={series_id:SER?SER.id:undefined,id:target,newId:target?undefined:crRetry||undefined,brand:B.id,tool:TOOL,name,kind:kindOut,recipe:Studio.campaignStamp(TOOL,{v:1,kind:'board',doc,imgs}),photos,thumb:await thumbBlob(),thumbRemake:()=>thumbBlob(240),collections:cols,tags,tagCols:sc.tagCols,author:whoNow(),format:docFormat(doc),baseSig:sameRow&&st.designSig||undefined,force:!!o.force,onProgress:o.onProgress};
   let id; try{ id=await L.teamSend(C,args); }   // 2.66.0: write-ahead (a save cut off by leaving is finished next time)
   catch(err){ if(err&&err.queued){ crQueued=args.id||args.newId; st.designSig=null; }
     if(err&&err.code==='conflict'&&L.conflictAsk){ const pick=await L.conflictAsk({name:st.design&&st.design.name||name,who:err.who,at:err.at});
@@ -714,6 +721,8 @@ async function teamSave1(o){ o=o||{};
   { const dk=st.draftKey||(S.id?DKEY():null); if(dk) L.removeDraft(dk); st.draftKey=null; } S.id=null; st.dirty=false;   // the draft is gone even if it was never written yet (no copy left in Continue editing)
   st.design={id,name,kind:kindOut,collections:cols,folder,tags,legacy:fresh.collectionList?fresh.collectionList.filter(c=>!F.folderFor(B,c.name)):[]}; st.designAt=fresh.updated_at||null; st.designSig=fresh.sig||null; altMode=null; markSaved(); history.replaceState(null,'',location.pathname+'?design='+id); syncSaved();
   if(kindOut!=='template') Studio.ideaBack(id,C,toast);   // 2.43.0: made from an idea
+  /* bsr-series: a new episode starts with the series' caption style ({topic} = the name after “·”) */
+  if(SER&&asNew&&kindOut!=='template'&&C.setCaption&&!fresh.caption){ const cp=Studio.series.caption(SER,name); if(cp) try{ await C.setCaption(id,cp.caption||null,cp.tags.length?cp.tags:null); }catch(_){} }
   return {id,name,kind:kindOut,folder,tags}; }
 const curJson=()=>{ const d=JSON.parse(BD.docJson()); delete d.name; return JSON.stringify(d); };
 function markSaved(){ st.base=curJson(); }
@@ -766,7 +775,7 @@ async function openDesign(id,ready){
     if(d.kind!=='template') await Promise.all(imgs.map(async(img,i)=>{ const p=paths[i]; if(!p) return; try{ const blob=await C.download(p); const el=await L.loadFile(blob); BD.IMGS.set(img,{el,w:el.width,h:el.height}); st.blobs.set(img,blob); st.paths.set(img,p); }catch(_){} }));
     clearAll(); await addDocNodes(r.doc||{nodes:[]}); S.id=null; S.name=d.name; S.imgs=new Set(imgs);
     BD.showPage(frames()[0]); BD.resetHistory();
-    st.design={id:d.id,name:d.name,kind:d.kind,collections:d.collectionNames||[],...Studio.folders.designPlace(B,d)}; st.designAt=d.updated_at||null; st.designSig=d.sig||null; markSaved();
+    st.design={id:d.id,name:d.name,kind:d.kind,collections:d.collectionNames||[],series_id:d.series_id||null,...Studio.folders.designPlace(B,d)}; serLoad();   // bsr-series st.designAt=d.updated_at||null; st.designSig=d.sig||null; markSaved();
     if(d.kind!=='template'&&!RENDER) setTimeout(()=>L.healCover&&L.healCover(C,d,thumbBlob),600);   // a blank cover is redrawn quietly (saved-versions, mega)
     if(ready&&d.kind!=='template'){ C.touchUsed&&C.touchUsed(id); st.openSaveAfter=true; }
     return true; }
@@ -830,7 +839,9 @@ function openSave(){ reopen=null; const fs=frames(); if(!fs.length){ toast('Add 
   /* bsr-saved (3.50.0): the shared folder + tags picker; an opened design starts with its own, a new one by its shape (story / post) */
   const FO=Studio.folders, fmtNow=()=>docFormat(JSON.parse(BD.docJson()))||'story';
   const fp=FO.picker({B,ids:{cols:'crCols',hint:'crHint',tags:'crTags',tagIn:'crTagIn'},tool:TOOL,onChange:()=>{ if($('crGo')) syncT(); }});
-  const placeReset=()=>{ const p=FO.placeStart(B,{design:st.design,asNew:wantsNew(),tool:TOOL,format:fmtNow()}); fp.set(p.folder,p.tags,st.design?st.design.tags:[]); };
+  const placeReset=()=>{ const p=FO.placeStart(B,{design:st.design,asNew:wantsNew(),tool:TOOL,format:fmtNow()});
+    if(SER&&wantsNew()){ if(SER.folder&&FO.foldersOf(B).some(f=>f.name===SER.folder)) p.folder=SER.folder; p.tags=FO.cleanTags([...p.tags,SER.name]); }   // bsr-series
+    fp.set(p.folder,p.tags,st.design?st.design.tags:[]); }; st.placeReset=placeReset;
   $('crPlace').innerHTML=fp.html(); st.fp=fp;
   const checked=()=>many?[...body.querySelectorAll('#crPP input:checked')].map(i=>BD.main.findOne('#'+i.dataset.f)).filter(Boolean):fs;
   const short=n=>{ n=String(n||''); return n.length>22?n.slice(0,21)+'…':n; };
@@ -941,9 +952,10 @@ async function startRender(draft,design){ let ok=false;
   const q=new URLSearchParams(location.search), draft=q.get('draft'), design=q.get('design'), tpl=q.get('tpl'), team=q.get('team'), size=q.get('size');
   let startWith=null;
   if(RENDER){ await startRender(draft,design); return; }
+  if(Studio.series&&(Studio.series.pending()||q.get('series'))) serLoad();   // bsr-series
   /* r6-resume: a draft that belongs to a saved design opens through the design, so it stays linked and Save says Update */
   const dx=draft&&L.listDrafts(B.id,TOOL).find(d=>d.id===draft), dsg=design||(dx&&dx.d.link&&dx.d.link.id)||null;
-  if(draft&&!(dsg&&!design)){ if(dx&&dx.d.board&&await BD.openStored(dx.d.board)){ st.dirty=true; st.draftKey=dx.key; if(dx.d.idea) Studio.ideaKeep(dx.d.idea); if(dx.d.post) Studio.postKeep(dx.d.post); } else toast('That unfinished design is no longer on this '+L.devWord()+'.'); }
+  if(draft&&!(dsg&&!design)){ if(dx&&dx.d.board&&await BD.openStored(dx.d.board)){ st.dirty=true; st.draftKey=dx.key; if(dx.d.idea) Studio.ideaKeep(dx.d.idea); if(dx.d.post) Studio.postKeep(dx.d.post); if(dx.d.series&&Studio.series) Studio.series.keep(dx.d.series); } else toast('That unfinished design is no longer on this '+L.devWord()+'.'); }
   if(!S.id&&dsg){ const r=await openDesign(dsg,q.get('go')==='1'&&!!design); if(r==='away') return;
     if(q.get('saved')==='1') history.replaceState(null,'',location.pathname+'?design='+encodeURIComponent(dsg));
     else if(r===true&&!(q.get('go')==='1')) await resumeDesign(dsg);

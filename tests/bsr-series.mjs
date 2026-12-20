@@ -155,6 +155,28 @@ for(const scheme of ['light','dark']){ const T=scheme+': ';
   ok('idea cards of a series carry its chip',(await txt(pg,'#ideasView .ser-chip')).includes(SER),await txt(pg,'#ideasView .ser-chip'));
   await ctx.close(); }
 
+/* 3b. Create with ?series: the Add sheet shows the kit, Show all, + add; the Save sheet pre-picks; the save links the series + caption */
+{ const {ctx,pg}=await page('dark',{width:390,height:844},"localStorage.setItem('fakecloud-savecalls','[]');");
+  await pg.goto(BASE+'tools/create.html?tpl=ice-cold&series=s1'); await pg.waitForFunction(()=>window.CRUI&&BD.util.frames().length>0,null,{timeout:20000}); await pg.waitForTimeout(800);
+  await tap(pg,'#crBar [data-cr="add"]'); await pg.waitForSelector('.ser-kitbar',{timeout:6000}).catch(()=>{});
+  const g=await txt(pg,'.cr-grp-t');
+  ok('Create Add: the series kit bar and only its sections',await pg.isVisible('.ser-kitbar')&&g.join('|')==='Logo',g);
+  await tap(pg,'.ser-kitbar [data-ser-all]'); await pg.waitForTimeout(300);
+  ok('Create Add: Show all assets brings every section back',(await txt(pg,'.cr-grp-t')).length>3);
+  const ab=await pg.$('.ser-tw [data-ser-add]'); const ref=ab?await ab.getAttribute('data-ser-add'):null;
+  ok('Create Add: “+ Add to this series” on assets outside the kit',!!ab);
+  if(ab){ await pg.evaluate(r=>document.querySelector(`[data-ser-add="${r}"]`).click(),ref); await pg.waitForTimeout(400); }
+  ok('Create Add: + adds the asset to the kit',((await fdb(pg)).series[0].asset_refs||[]).includes(ref));
+  await pg.keyboard.press('Escape'); await pg.waitForTimeout(300);
+  await tap(pg,'#crBar [data-cr="save"]'); await pg.waitForSelector('#crWhere',{timeout:8000});
+  await tap(pg,'#crWhere [data-where="team"]'); await pg.waitForSelector('#crCols [data-col]');
+  const f=await pg.$$eval('#crCols [aria-checked="true"]',l=>l.map(x=>x.dataset.col).join()), tg=await pg.$$eval('#crTags .fp-tag.on',l=>l.map(x=>x.dataset.tag));
+  ok('Create Save: the series folder + the series tag',f==='Posts'&&tg.includes(SER),[f,tg]);
+  await pg.fill('#crTName',SER+' · create topic'); await tap(pg,'#crTeamOnly'); await pg.waitForFunction(()=>/Saved to the team/.test(document.getElementById('crSt').textContent),null,{timeout:30000}).catch(()=>{});
+  const d=Object.values((await fdb(pg)).designs).find(x=>x.name===SER+' · create topic');
+  ok('Create Save: linked to the series, caption from the style',!!d&&d.series_id==='s1'&&/create topic · من الآخر/.test(d.caption||'')&&(d.hashtags||[]).join()==='#tag1',d&&{s:d.series_id,c:d.caption,h:d.hashtags});
+  await ctx.close(); }
+
 /* 5. Templates row, Board items, before the migration */
 { const {ctx,pg}=await page('dark',{width:1280,height:800});
   await pg.goto(BASE+'index.html?o='+Math.random()+'#series/s1'); await pg.waitForSelector('#serSecs .ser-sec');
