@@ -1,5 +1,5 @@
 /* Approvals and comments (preview "team"): send a saved design for review, the owner's queue, comments pinned to a spot on the picture,
-   the Approved collection. Lazy: studio.js loads this file the first time a review feature is used.
+   the Approved tag. Lazy: studio.js loads this file the first time a review feature is used.
    Brand-agnostic. Talks to the cloud only through the C.* calls (setReview, comments, addComment, resolveComment, setDesignCollections).
    ctx = {brand, cloud:()=>Promise<C>, esc, haptic, dialog, toast, ago, designs:()=>[...], thumb:path=>Promise<url|null>, refresh:()=>void, ask:()=>Promise<StudioWho>} */
 (function(){
@@ -22,9 +22,11 @@ async function setStatus(ctx,d,status){
   const C=await ctx.cloud(), by=await nameOf(ctx);
   await C.setReview(d.id,status,by);
   d.review=status; d.review_by=by; d.review_at=new Date().toISOString();
-  if(status==='approved'){   /* Approved collection: keep the design's other collections */
-    const full=await C.getDesign(d.id); const names=[...new Set([...(full&&full.collectionNames||[]),APPROVED])];
-    await C.setDesignCollections(ctx.brand,d.id,names); d.collections=[...new Set([...(d.collections||[]),APPROVED])];
+  if(status==='approved'){   /* 3.50.0: an "Approved" tag (folders are fixed now); a database from before the folders migration: the Approved collection, as before */
+    const full=await C.getDesign(d.id), tags=[...new Set([...((full&&full.tags)||[]),APPROVED])];
+    try{ if(!C.setDesignTags) throw {plain:true}; await C.setDesignTags(d.id,tags); d.tags=tags; }
+    catch(e){ if(!(e&&e.plain)) throw e; const names=[...new Set([...(full&&full.collectionNames||[]),APPROVED])];
+      await C.setDesignCollections(ctx.brand,d.id,names); d.collections=[...new Set([...(d.collections||[]),APPROVED])]; }
   }
   await calendarFollow(C,ctx.brand,d.id,status);
   return by;
@@ -86,7 +88,7 @@ async function openDesign(ctx,d,o){
       await setStatus(ctx,d,a==='send'?'in_review':a);
       ctx.refresh&&ctx.refresh(); meta(); acts(); $('#rvSt').textContent='';
       const next=o.back&&a!=='send'?waitingNow()[0]:null;
-      const did=a==='approved'?'Approved “'+d.name+'”. It is in the Approved collection.':a==='changes'?'Asked for changes on “'+d.name+'”.':'Sent “'+d.name+'” for review.';
+      const did=a==='approved'?'Approved “'+d.name+'”. It has the Approved tag.':a==='changes'?'Asked for changes on “'+d.name+'”.':'Sent “'+d.name+'” for review.';
       ctx.toast(next?did+' Next: “'+next.name+'”.':did);
       if(o.back&&a!=='send'){ o.next=next||null; dlg.close(); } }   /* 3.9.0: straight on to the next one waiting; the queue only when none is left */
     catch(err){ $('#rvSt').textContent=err.message||'Could not do that.'; b.disabled=false; } busy=false; });

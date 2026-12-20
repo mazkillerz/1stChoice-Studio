@@ -48,11 +48,13 @@ Studio.registerBrand({
   ],
   packs:['nd26','gt','nov26','gta6','dec26'],               // occasion packs (brands/PACKS.md): assets, templates, text fills and chips come from packs/<id>/pack.js
   /* Big System Round (3.50.0): the fixed main folders of Saved and Templates. A design sits in exactly one; month, style and the rest are tags.
-     match: old collection names that map into the folder (case-insensitive). Order = the order of the chips. */
+     match: old collection names that map into the folder (case-insensitive). Order = the order of the chips; it is also the order
+     that wins when an old design sat in several (the first folder without `formats` wins, then Stories / Posts).
+     formats: the shapes a new design is filed by (story → Stories, post → Posts). tools: a tool whose new designs start here. */
   folders:[
-    {id:'stories',name:'Stories',match:['stories','story']},
-    {id:'posts',name:'Posts',match:['posts','post']},
-    {id:'restock',name:'Restock',match:['restock','restock photos']},
+    {id:'stories',name:'Stories',match:['stories','story'],formats:['story','cover']},
+    {id:'posts',name:'Posts',match:['posts','post'],formats:['post','square']},
+    {id:'restock',name:'Restock',match:['restock','restock photos'],tools:['restock']},
     {id:'occasions',name:'Occasions',match:['occasions','occasion stories']},
     {id:'collabs',name:'Collabs',match:['collabs','collab']},
     {id:'games',name:'Games',match:['games','game']}

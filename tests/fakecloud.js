@@ -21,21 +21,24 @@ window.StudioCloud={
   teamEmail:'team@1stchoice.cloud',
   client:async()=>({}), session:async()=>({user:me}), user:async()=>me, isMember:async()=>true, signInTeam:async()=>{}, signOut:async()=>{}, onAuth(){},
   members:async()=>[{email:me.email,role:'member'}],
-  collections:async brand=>Object.values(db().cols).filter(c=>c.brand===brand).map(c=>({id:c.id,name:c.name,count:Object.values(db().designs).filter(d=>(d.cols||[]).includes(c.name)).length,designs:[]})),
+  collections:async brand=>Object.values(db().cols).filter(c=>c.brand===brand&&!c.archived_at).map(c=>({id:c.id,name:c.name,created_at:c.created_at||null,count:Object.values(db().designs).filter(d=>(d.cols||[]).includes(c.name)).length,designs:[]})),   /* 3.50.0: archived ones left out */
   async saveDesign(o){ const d=db(); const id=o.id||o.newId||uid(); const paths=[]; const prev=o.id&&d.designs[o.id]||null;
     for(let i=0;i<(o.photos||[]).length;i++){ const p=o.photos[i]; if(!p){paths.push(null);continue;} if(p.path&&!p.blob){paths.push(p.path);continue;} const path=o.brand+'/'+id+'/photo-'+i+'-'+uid()+'.jpg'; d.files[path]=await toData(p.blob); paths.push(path); }
     if(prev) keepVersion(d,prev,o.author);   /* an update keeps the row it replaces as a version (newest 20) */
     const thumb=o.brand+'/'+id+'/'+(prev?'thumb-'+uid()+'.jpg':'thumb.jpg'); d.files[thumb]=await toData(o.thumb);
     const extra={}; if(prev) ['review','review_by','review_at','caption','hashtags','campaign_id','author'].forEach(k=>{ if(prev[k]!==undefined) extra[k]=prev[k]; }); if(o.author) extra.author=o.author; if(o.format) extra.format=o.format;
-    d.designs[id]={...extra,id,brand:o.brand,tool:o.tool,name:o.name,kind:o.kind,recipe:{...o.recipe,photoPaths:paths,words:recipeWords(o.recipe)},thumb_path:thumb,cols:o.collections||[],updated_at:new Date().toISOString()};
+    const notags=localStorage.getItem('fakecloud-notags')==='1';   /* 3.50.0: fakecloud-notags=1 = a database from before the folders migration (no tags column) */
+    if(Array.isArray(o.tags)&&!notags) extra.tags=[...new Set(o.tags.map(x=>String(x||'').trim()).filter(Boolean))]; else if(prev) extra.tags=prev.tags||[];
+    const linkCols=notags&&o.tagCols&&o.tagCols.length?[...new Set([...(o.collections||[]),...o.tagCols])]:(o.collections||[]);
+    d.designs[id]={tags:[],...extra,id,brand:o.brand,tool:o.tool,name:o.name,kind:o.kind,recipe:{...o.recipe,photoPaths:paths,words:recipeWords(o.recipe)},thumb_path:thumb,cols:linkCols,updated_at:new Date().toISOString()};
     if(prev) tidy(d,id);
-    (o.collections||[]).forEach(n=>{ d.cols[n]={id:n,name:n,brand:o.brand}; }); put(d); return id; },
+    linkCols.forEach(n=>{ d.cols[n]=d.cols[n]||{id:n,name:n,brand:o.brand,created_at:new Date().toISOString()}; }); put(d); return id; },
   async designsNamed(brand,tool,name){ const n=String(name||'').trim(); return Object.values(db().designs).filter(d=>d.brand===brand&&d.tool===tool&&d.kind!=='template'&&String(d.name).trim()===n).sort((a,b)=>String(b.updated_at).localeCompare(String(a.updated_at))).map(d=>({id:d.id,name:d.name,kind:d.kind,updated_at:d.updated_at})); },
-  async getDesign(id){ const x=db().designs[id]; if(!x) throw new Error('not found'); return {...x,collectionNames:x.cols}; },
+  async getDesign(id){ const x=db().designs[id]; if(!x) throw new Error('not found'); return {tags:[],...x,collectionNames:x.cols,collectionList:(x.cols||[]).map(n=>({name:n,created_at:(db().cols[n]||{}).created_at||null}))}; },
   async designWords(ids){ const all=db().designs, o={}; const walk=(n,out,d)=>{ if(!n||typeof n!=='object'||d>14) return; if(Array.isArray(n)){ n.forEach(x=>walk(x,out,d+1)); return; } if(n.on===false) return; for(const k in n){ const v=n[k]; if({photoPaths:1,imgs:1,media:1,docSite:1}[k]) continue; if((k==='text'||k==='value')&&typeof v==='string'){ const t=v.replace(/\s+/g,' ').trim(); if(t) out.add(t); } else walk(v,out,d+1); } };
     if(localStorage.getItem('fakecloud-wordcalls')!==null) localStorage.setItem('fakecloud-wordcalls',String(+localStorage.getItem('fakecloud-wordcalls')+1));
     (ids||[]).slice(0,20).forEach(id=>{ const d=all[id]; if(!d) return; const out=new Set(); walk(d.recipe,out,0); o[id]=(d.recipe&&d.recipe.words)||[...out].join(' ').slice(0,400).trim(); }); return o; },
-  async designs(brand){ return Object.values(db().designs).filter(d=>d.brand===brand).map(d=>({...d,words:(d.recipe&&d.recipe.words)||'',collections:[...(d.cols||[])]})); },
+  async designs(brand){ return Object.values(db().designs).filter(d=>d.brand===brand).map(d=>({...d,tags:d.tags||[],words:(d.recipe&&d.recipe.words)||'',collections:[...(d.cols||[])]})); },
   async download(path){ return toBlob(db().files[path]); },
   async fileUrl(p){ return db().files[p]||null; }, async fileUrls(ps){ const f=db().files, o={}; ps.forEach(p=>{ if(f[p]) o[p]=f[p]; }); return o; },
   touchUsed:async()=>{},
@@ -43,8 +46,9 @@ window.StudioCloud={
   async renameDesign(id,name){ const d=db(); if(d.designs[id]){ d.designs[id].name=name.trim(); d.designs[id].updated_at=new Date().toISOString(); put(d); } },
   async deleteDesign(id){ const d=db(), x=d.designs[id]; if(!x) return 0; Object.keys(d.files).forEach(p=>{ if(p.startsWith(x.brand+'/'+id+'/')) delete d.files[p]; }); delete d.designs[id]; d.versions=(d.versions||[]).filter(v=>v.design_id!==id); d.comments=(d.comments||[]).filter(c=>c.design_id!==id); put(d); return 1; },
   async duplicateDesign(id,newName){ const d=db(), x=d.designs[id]; if(!x) throw new Error('not found'); const nid=uid(), thumb=x.brand+'/'+nid+'/thumb.jpg'; d.files[thumb]=d.files[x.thumb_path];
-    d.designs[nid]={...x,id:nid,name:newName||(x.name+' (copy)'),thumb_path:thumb,cols:[...(x.cols||[])],updated_at:new Date().toISOString()}; put(d); return nid; },
-  async setDesignCollections(brand,id,names){ const d=db(); if(!d.designs[id]) return; d.designs[id].cols=[...names]; names.forEach(n=>{ if(!d.cols[n]) d.cols[n]={id:n,name:n,brand}; }); put(d); },
+    d.designs[nid]={...x,id:nid,name:newName||(x.name+' (copy)'),thumb_path:thumb,cols:[...(x.cols||[])],tags:[...(x.tags||[])],updated_at:new Date().toISOString()}; put(d); return nid; },
+  async setDesignTags(id,tags){ if(localStorage.getItem('fakecloud-notags')==='1') throw Object.assign(new Error('Tags switch on once the owner updates the database.'),{plain:true}); const d=db(); if(!d.designs[id]) return []; const t=[...new Set((tags||[]).map(x=>String(x||'').trim()).filter(Boolean))]; d.designs[id].tags=t; put(d); return t; },   /* 3.50.0 */
+  async setDesignCollections(brand,id,names){ const d=db(); if(!d.designs[id]) return; d.designs[id].cols=[...names]; names.forEach(n=>{ if(!d.cols[n]) d.cols[n]={id:n,name:n,brand,created_at:new Date().toISOString()}; }); put(d); },
   async renameCollection(id,name){ const d=db(), c=d.cols[id]; if(!c) return; const n=name.trim(); delete d.cols[id]; d.cols[n]={...c,id:n,name:n}; Object.values(d.designs).forEach(x=>{ x.cols=(x.cols||[]).map(v=>v===id?n:v); }); put(d); },
   async deleteCollection(id){ const d=db(); delete d.cols[id]; Object.values(d.designs).forEach(x=>{ x.cols=(x.cols||[]).filter(v=>v!==id); }); put(d); },
   /* ---- versions (newest first), restore, cover ---- */

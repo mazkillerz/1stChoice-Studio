@@ -154,6 +154,92 @@ themeApply(); if(document.readyState==='loading') document.addEventListener('DOM
 /* a design's shape (2.4.0): the stored format wins (Create posts are 1080×1350), else what its tool makes. 'post'|'story'|'square'|'cover' */
 const fmtFromSize=(w,h)=>!w||!h?null:w===h?'square':h/w<1.5?'post':'story';
 const shapeOf=d=>!d?null:(d.format&&/^(post|story|square|cover)$/.test(d.format))?d.format:d.tool==='highlight'?'cover':d.tool==='carousel'?'post':'story';
+/* ---------- bsr-saved (3.50.0): fixed main folders + free tags ----------
+   A design sits in exactly ONE folder (the brand kit's `folders`, fixed: no making, renaming or deleting them in Studio) and may carry
+   tags (a month, a style, a partner). Storage: a folder is a collection with the folder's name, tags are designs.tags. Designs from
+   before the migration still show right: an old collection that matches a folder (`match`) is that folder, every other one becomes
+   tags ("November · Omani cat" → "November 2026", "Omani cat"). One picker for every Save sheet (tool pages, Create, Video). */
+const FOLDERS_DEFAULT=[{id:'stories',name:'Stories',formats:['story','cover']},{id:'posts',name:'Posts',formats:['post','square']}];
+const MONTHS_EN=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const foldersOf=B=>Array.isArray(B&&B.folders)&&B.folders.length?B.folders:FOLDERS_DEFAULT;
+const fmtFolder=f=>!!(f&&f.formats&&f.formats.length);   // a folder chosen by a design's shape (Stories, Posts)
+const oneOf=s=>normText(s).replace(/s$/,'');   // "Restocks" = "Restock", "Stories" = "Storie" both ways
+function folderFor(B,name){ const n=oneOf(name); if(!n) return null; return foldersOf(B).find(f=>oneOf(f.name)===n||(f.match||[]).some(m=>oneOf(m)===n))||null; }
+function cleanTags(l){ const seen=new Set(), out=[]; (l||[]).forEach(t=>{ t=String(t==null?'':t).replace(/\s+/g,' ').trim().slice(0,40); const k=normText(t); if(t&&k&&!seen.has(k)){ seen.add(k); out.push(t); } }); return out; }
+const monthIdx=p=>{ const n=String(p||'').trim().toLowerCase(); return n.length<3?-1:MONTHS_EN.findIndex(m=>m.toLowerCase()===n||m.slice(0,3).toLowerCase()===n); };
+const monthTag=dt=>{ const d=dt?new Date(dt):new Date(); return MONTHS_EN[d.getMonth()]+' '+d.getFullYear(); };
+const isMonthTag=t=>{ const m=/^([A-Za-z]+)\s+(\d{4})$/.exec(String(t||'').trim()); return !!m&&monthIdx(m[1])>=0; };
+/* a month tag ("November 2026") whose month has ended: it folds into "Past" */
+function pastMonthTag(t,now){ const m=/^([A-Za-z]+)\s+(\d{4})$/.exec(String(t||'').trim()); if(!m) return false; const i=monthIdx(m[1]); if(i<0) return false;
+  const n=now||new Date(); return +m[2]<n.getFullYear()||(+m[2]===n.getFullYear()&&i<n.getMonth()); }
+/* an old collection's name as tags; a month gets the year the collection was made */
+const colTags=(name,year)=>cleanTags(String(name||'').split(/\s*[·•|]\s*/).map(p=>{ const i=monthIdx(p); return i>=0?MONTHS_EN[i]+' '+(year||new Date().getFullYear()):p; }));
+/* the folder a NEW design starts in: its tool's folder (Restock), else its shape's (story → Stories, post → Posts), else the first */
+function folderGuess(B,tool,format){ const F=foldersOf(B); return (F.find(f=>(f.tools||[]).includes(tool))||F.find(f=>(f.formats||[]).includes(format))||F.find(fmtFolder)||F[0]).name; }
+/* where a design sits: {folder, tags}. cols = its collections [{name,created_at}]. Several folders (before the migration): the brand's
+   first specific folder (Restock, Occasions…) wins, then Stories / Posts; the specific folders that lost become tags (nothing is lost). */
+function placeOf(B,d,cols){ const F=foldersOf(B), hits=new Set(), tags=[...((d&&d.tags)||[])];
+  (cols||[]).forEach(c=>{ if(!c||!c.name) return; const f=folderFor(B,c.name); if(f) hits.add(f); else tags.push(...colTags(c.name,c.created_at?new Date(c.created_at).getFullYear():d&&d.created_at?new Date(d.created_at).getFullYear():null)); });
+  const own=F.find(f=>!fmtFolder(f)&&hits.has(f))||F.find(f=>fmtFolder(f)&&hits.has(f));
+  hits.forEach(f=>{ if(f!==own&&!fmtFolder(f)) tags.push(f.name); });
+  return {folder:own?own.name:folderGuess(B,d&&d.tool,shapeOf(d)),tags:cleanTags(tags)}; }
+/* the old collections of a design that are not folders (before the migration they hold its tags: a save keeps them linked) */
+const legacyCols=(B,names)=>(names||[]).filter(n=>n&&!folderFor(B,n));
+const TAGS_KEY=(b,t)=>'studio:lastTags:'+b+':'+t;
+/* the folder + tags picker of every Save sheet. o: {B, ids:{cols,hint,tags,tagIn}, folder, tags, own (the opened design's tags),
+   tool, onChange}. Returns {html, mount(root), folder(), tags(), set(folder,tags), remember()} */
+function folderPicker(o){
+  const B=o.B, F=foldersOf(B), I=o.ids; let folder=o.folder||F[0].name, picked=cleanTags(o.tags), root=null, typing=false;
+  const own=cleanTags(o.own||[]), recent=()=>{ const r=store(TAGS_KEY(B.id,o.tool)); return Array.isArray(r)?r:[]; };
+  const typed=()=>{ const i=root&&root.querySelector('#'+I.tagIn); return i?i.value.trim():''; };
+  const tagsNow=()=>cleanTags([...picked,typed()]);
+  const sugg=()=>cleanTags([monthTag(),...own,...recent()]).filter(t=>!picked.some(p=>normText(p)===normText(t))&&!(pastMonthTag(t)&&!own.includes(t))).slice(0,5);
+  const html=()=>`<div class="tb-field"><span class="lbl" id="${I.cols}Lbl">Folder</span><div class="chips tb-cols fp-folders" id="${I.cols}" role="radiogroup" aria-labelledby="${I.cols}Lbl"></div></div>
+    <div class="tb-field fp-tagbox"><span class="lbl" id="${I.tags}Lbl">Tags <span class="lbl-opt">optional</span></span><div class="chips fp-tags" id="${I.tags}" role="group" aria-labelledby="${I.tags}Lbl"></div>
+      <div class="inline fp-newrow" hidden><input type="text" id="${I.tagIn}" dir="auto" maxlength="40" placeholder="Type a tag, e.g. a partner" aria-label="New tag" enterkeyhint="done" autocomplete="off"><button type="button" class="mini fp-tagadd">Add</button></div>
+      <small class="tb-hint" id="${I.hint}" dir="auto" role="status" aria-live="polite"></small></div>`;
+  function paint(){ if(!root) return; const fb=root.querySelector('#'+I.cols), tb=root.querySelector('#'+I.tags); if(!fb||!tb) return;
+    fb.innerHTML=F.map(f=>{ const on=f.name===folder; return `<button type="button" class="chip col-pick" role="radio" dir="auto" data-col="${esc(f.name)}" aria-checked="${on}" aria-pressed="${on}" tabindex="${on?0:-1}">${on?ICON.check:''}<span>${esc(f.name)}</span></button>`; }).join('');
+    tb.innerHTML=picked.map(t=>`<button type="button" class="chip fp-tag on" dir="auto" data-tag="${esc(t)}" aria-pressed="true" aria-label="Tag ${esc(t)}, tap to take it off">${ICON.check}<span>${esc(t)}</span></button>`).join('')
+      +sugg().map(t=>`<button type="button" class="chip fp-tag" dir="auto" data-tag="${esc(t)}" aria-pressed="false" aria-label="Add the tag ${esc(t)}">${ICON.plus}<span>${esc(t)}</span></button>`).join('')
+      +`<button type="button" class="chip add fp-addtag" aria-expanded="${typing}">${ICON.plus}<span>Tag</span></button>`;
+    const row=root.querySelector('.fp-newrow'); if(row) row.hidden=!typing;
+    const t=tagsNow(), h=root.querySelector('#'+I.hint);
+    if(h) h.textContent='It goes in “'+folder+'”'+(t.length?' · tagged '+t.map(x=>'“'+x+'”').join(', '):'')+'.';
+    if(o.onChange) o.onChange(); }
+  function mount(r){ root=r; if(r._fpOff) r._fpOff(); const ac=new AbortController(), on={signal:ac.signal}; r._fpOff=()=>ac.abort();   // a picker made again on the same box takes over its taps
+    r.addEventListener('click',e=>{ const fc=e.target.closest('[data-col]'); if(fc&&r.contains(fc)&&fc.closest('#'+I.cols)){ folder=fc.dataset.col; haptic('tick'); paint(); return; }
+      const tc=e.target.closest('[data-tag]'); if(tc&&tc.closest('#'+I.tags)){ const t=tc.dataset.tag, k=normText(t); picked=picked.some(p=>normText(p)===k)?picked.filter(p=>normText(p)!==k):[...picked,t]; haptic('tick'); paint(); return; }
+      if(e.target.closest('.fp-addtag')){ typing=!typing; paint(); if(typing){ const i=r.querySelector('#'+I.tagIn); if(i) i.focus(); } return; }
+      if(e.target.closest('.fp-tagadd')) addTyped(); },on);
+    r.addEventListener('keydown',e=>{ if(e.target.id===I.tagIn&&e.key==='Enter'){ e.preventDefault(); addTyped(); }
+      const fc=e.target.closest&&e.target.closest('#'+I.cols+' [data-col]'); if(fc&&/^Arrow/.test(e.key)){ e.preventDefault(); const l=F.map(f=>f.name), i=l.indexOf(folder), rtl=getComputedStyle(fc).direction==='rtl', fw=e.key==='ArrowDown'||e.key===(rtl?'ArrowLeft':'ArrowRight');
+        folder=l[(i+(fw?1:l.length-1))%l.length]; paint(); const b=r.querySelector('#'+I.cols+' [aria-checked="true"]'); if(b) b.focus(); } },on);
+    r.addEventListener('input',e=>{ if(e.target.id===I.tagIn){ const h=r.querySelector('#'+I.hint), t=tagsNow(); if(h) h.textContent='It goes in “'+folder+'”'+(t.length?' · tagged '+t.map(x=>'“'+x+'”').join(', '):'')+'.'; } },on);
+    paint(); return api; }
+  function addTyped(){ const v=typed(); if(v){ picked=cleanTags([...picked,v]); const i=root.querySelector('#'+I.tagIn); if(i) i.value=''; } typing=false; paint(); }
+  const api={html,mount,paint,folder:()=>folder,tags:tagsNow,
+    set(f,t,ownT){ if(f&&F.some(x=>x.name===f)) folder=f; if(t) picked=cleanTags(t); if(ownT) own.splice(0,own.length,...cleanTags(ownT)); paint(); },
+    /* after a save: the typed tag is now a picked one, and the tags are remembered for this tool (suggested next time) */
+    remember(){ const t=tagsNow(); picked=t; const i=root&&root.querySelector('#'+I.tagIn); if(i) i.value=''; typing=false;
+      store(TAGS_KEY(B.id,o.tool),cleanTags([...t.filter(x=>!isMonthTag(x)),...recent()]).slice(0,6)); paint(); }};
+  return api; }
+/* the start of a save's place: an opened design keeps its own folder + tags; a template opened as a new design keeps its folder and its
+   tags that are not a month, plus this month; a new design: the folder by its tool / shape, tagged with this month */
+function placeStart(B,{design,asNew,tool,format}){
+  if(design&&!asNew) return {folder:design.folder||folderGuess(B,tool,format),tags:design.tags||[]};
+  if(design) return {folder:design.folder||folderGuess(B,tool,format),tags:cleanTags([...(design.tags||[]).filter(t=>!isMonthTag(t)),monthTag()])};
+  return {folder:folderGuess(B,tool,format),tags:[monthTag()]}; }
+/* a design as the editors keep it: its folder, tags and the old collections that hold tags (list = [{name,created_at}]) */
+function designPlace(B,d){ const list=d.collectionList||(d.collectionNames||[]).map(n=>({name:n})), p=placeOf(B,d,list);
+  return {folder:p.folder,tags:p.tags,legacy:list.filter(c=>!folderFor(B,c.name))}; }
+/* what a save links: the folder, plus (only before the migration, when old collections still hold tags) each old collection whose tags
+   are all still on the design; tagCols = the tags no old collection holds (kept as collections while the database has no tags column) */
+function saveCols(B,folder,tags,legacy){ const tk=new Set(cleanTags(tags).map(normText)), cov=new Set();
+  const keep=(legacy||[]).filter(c=>{ const t=colTags(c.name,c.created_at?new Date(c.created_at).getFullYear():null); if(!t.every(x=>tk.has(normText(x)))) return false; t.forEach(x=>cov.add(normText(x))); return true; });
+  return {collections:[folder,...keep.map(c=>c.name)],tagCols:cleanTags(tags).filter(t=>!cov.has(normText(t)))}; }
+const FOLD={brand:()=>BRAND,designPlace,saveCols,foldersOf,folderFor,folderGuess,placeOf,placeStart,cleanTags,colTags,monthTag,isMonthTag,pastMonthTag,legacyCols,picker:folderPicker};
+/* ---------- /bsr-saved ---------- */
 /* ---------- tools (for the hub and for opening saved designs) ---------- */
 /* the hub lists tools in this order, under their group's heading: the most used first */
 const TOOL_GROUPS={story:'Stories',post:'Posts and covers',free:'Make anything'};
@@ -1534,9 +1620,7 @@ async function tool(cfg){
         <input type="checkbox" id="teamOn" hidden></div>
       <div class="team-box" id="teamBox" hidden>
         <div class="tb-field"><label class="lbl" for="teamName">Name</label><input type="text" id="teamName" dir="auto" maxlength="80" placeholder="Name, e.g. Restock – Al Khoud" enterkeyhint="done"></div>
-        <div class="tb-field"><span class="lbl" id="teamColsLbl">Collection <span class="lbl-req">required</span></span><div class="chips tb-cols" id="teamCols" role="group" aria-labelledby="teamColsLbl"></div>
-          <div class="inline" id="teamNewRow" hidden><input type="text" id="teamNewCol" dir="auto" placeholder="Name the new collection" maxlength="40" aria-label="New collection" enterkeyhint="done"><button type="button" class="mini" id="teamAddCol">Add</button></div>
-          <small class="tb-hint" id="teamColsHint" dir="auto" role="status" aria-live="polite"></small></div>
+        <div class="fp-host" id="teamPlace"></div><!-- bsr-saved: one folder + optional tags (folderPicker) -->
         <button type="button" class="link team-more" id="teamMore" aria-expanded="false" aria-controls="teamMoreBox">More options</button>
         <div class="team-more-box" id="teamMoreBox" hidden>
           <label class="check"><input type="checkbox" id="teamKeep"><span class="check-txt">Keep the photos<span class="small">Off: a template, layout and words only</span></span></label>
@@ -2075,7 +2159,12 @@ async function tool(cfg){
     ctx.fillStyle='#000'; ctx.fillRect(0,0,c.width,c.height); try{ withPage(0,()=>draw(ctx,true,k,true)); } finally { S.sel=sel; } return canvasBlob(c,'image/jpeg',.85);
   }
   /* ---- saving to the team: one function used by the Save sheet, "Only save to the team" and the leave prompt ---- */
-  let teamCols=null; const teamPicked=new Set(), typedCols=new Set();   // typedCols: new collections typed on this page
+  /* bsr-saved (3.50.0): the folder + tags picker (one folder, required and always picked; tags optional, suggested) */
+  const fmtNow=()=>cfg.id==='highlight'?'cover':fmtFromSize(W,H);
+  let fp=null;
+  function place(){ if(!fp){ fp=folderPicker({B,ids:{cols:'teamCols',hint:'teamColsHint',tags:'teamTags',tagIn:'teamTagIn'},tool:cfg.id,onChange:()=>{ if(fp) $('saveTxt').textContent=mainLabel(); }});
+      $('teamPlace').innerHTML=fp.html(); fp.mount($('teamPlace')); placeReset(); } return fp; }
+  function placeReset(){ const p=placeStart(B,{design,asNew:wantsNew(),tool:cfg.id,format:fmtNow()}); place().set(p.folder,p.tags,design?design.tags:[]); }
   const hasPhotosNow=()=>S.photos.some((p,i)=>photoUsed(i)&&p.img&&!p.sample);
   function defaultName(){ const d=new Date(); return cfg.title+' – '+d.getDate()+' '+d.toLocaleString('en',{month:'short'}); }
   /* who (mega): the name for the design's author; the first save on a device asks once (never in automated browsers) */
@@ -2093,7 +2182,8 @@ async function tool(cfg){
   async function teamSave1(o){
     o=o||{}; await designOpen;
     /* r3-save: the team needs a collection: a new design, or an update of one that has none, is refused here too (the leave prompt may keep a legacy design as it is) */
-    if(!o.keepCols&&!(o.collections||(design?design.collections:[])||[]).some(n=>String(n).trim())) throw new Error('Pick a collection first.');
+    const folder=o.folder||(design&&!o.asNew?design.folder:null)||(o.keepCols&&design?design.folder:null);
+    if(!folder) throw new Error('Pick a folder first.');
     const C=await cloud();
     /* 2.62.0: no signal on a device that is signed in to the team: go on, the save is kept in the outbox and sent (after a fresh team check) later */
     let mem; try{ mem=await ensureMember('Saved designs go to the team, so anyone on the team can find and reuse them.'); }catch(e){ if(e&&e.offline&&C.signedInHere&&C.signedInHere()) mem=true; else throw e; }
@@ -2109,12 +2199,12 @@ async function tool(cfg){
     const photosNow=hasPhotosNow(), keep=(o.keep!=null?o.keep:(design?design.kind!=='template'||asNew:true))&&photosNow, r=recipe();
     const kindOut=(photosNow&&o.keep===false)||(!asNew&&isTpl())?'template':'design';
     const photos=keep?await Promise.all(S.photos.map(async(p,i)=>{ if(!photoUsed(i)||!p.img||p.sample) return null; if(p.path&&!p.changed&&sameRow) return {path:p.path}; return {blob:await photoBlob(p),remake:()=>imgBlob(p)}; })):[];   // remake: 3.47.0
-    const cols=o.collections||(design?design.collections:[])||[];
+    const tags=cleanTags(o.tags||(design?design.tags:[])), sc=saveCols(B,folder,tags,design&&!asNew?design.legacy:[]), cols=sc.collections;
     const thumb=await thumbBlob();
     /* 2.61.0: a new design keeps the id of a try that did not finish, so tapping Save again updates that row instead of making a copy */
     if(!target&&!retryNew) retryNew=newDesignId();
     /* 3.47.0: baseSig = the design's content when it was opened here: the save stops if someone else saved it since (asked below) */
-    const args={id:target,newId:target?undefined:retryNew,brand:B.id,tool:cfg.id,name,kind:kindOut,recipe:campaignStamp(cfg.id,r),photos,thumb,thumbRemake:()=>thumbBlob(240),collections:cols,author:whoNow(),format:cfg.id==='highlight'?'cover':fmtFromSize(W,H),baseSig:sameRow&&designSig||undefined,force:!!o.force,onProgress:x=>{ if(o.onProgress) o.onProgress(x); }};
+    const args={id:target,newId:target?undefined:retryNew,brand:B.id,tool:cfg.id,name,kind:kindOut,recipe:campaignStamp(cfg.id,r),photos,thumb,thumbRemake:()=>thumbBlob(240),collections:cols,tags,tagCols:sc.tagCols,author:whoNow(),format:fmtNow(),baseSig:sameRow&&designSig||undefined,force:!!o.force,onProgress:x=>{ if(o.onProgress) o.onProgress(x); }};
     let id; try{ id=await teamSend(C,args); }   // 2.62.0 outbox, 2.66.0 write-ahead
     catch(err){ if(err&&err.queued){ markSaved(); queuedId=args.id||args.newId; designSig=null; }   // kept: its content is not known here until it is sent
       if(err&&err.code==='conflict'){ const pick=await conflictAsk({name:design&&design.name||name,who:err.who,at:err.at});
@@ -2128,13 +2218,13 @@ async function tool(cfg){
     const lacks=()=>{ const have=new Set((fresh.collectionNames||[]).map(n=>String(n).trim())); return cols.map(n=>String(n).trim()).filter(n=>n&&!have.has(n)); };
     let colMiss=lacks();
     if(colMiss.length){ try{ await C.setDesignCollections(B.id,id,cols); fresh=await C.getDesign(id); colMiss=lacks(); }catch(_){} }
-    design={id,name,kind:kindOut,collections:colMiss.length?(fresh.collectionNames||[]):cols}; altMode=null; designLost=false; store(LAST_COLS,cols); teamCols=null;   // r3-save: the list is asked again (a new collection is now real)
+    design={id,name,kind:kindOut,collections:colMiss.length?(fresh.collectionNames||[]):cols,folder,tags,legacy:fresh.collectionList?fresh.collectionList.filter(c=>!folderFor(B,c.name)):(design&&design.legacy||[])}; altMode=null; designLost=false;
     designAt=fresh.updated_at||null; designSig=fresh.sig||null; showDesignBar(); clearDraft(); markSaved();
     await capSave(C,id,asNew);   // captions (mega)
     ideaBack(id,C);   // 2.43.0: made from an idea
     history.replaceState(null,'',location.pathname+'?design='+id);
     if(colMiss.length){ const e=new Error('Saved to the team, but not added to '+colMiss.map(n=>'“'+n+'”').join(', ')+'. Check the connection and tap Save again.'); e.partial=true; throw e; }
-    return {name,cols:cols.map(n=>String(n).trim()).filter(Boolean)};
+    return {name,folder,tags};
   }
   /* the Save sheet: one small sheet, ready to go. The name is filled in, the collection is the one you used last, and
      "Save to the team" is on when this phone is signed in to the team (for a new design: a design opened from Saved is only
@@ -2147,7 +2237,6 @@ async function tool(cfg){
   const QUEUE=!PG&&!!(TOOLS[cfg.id]&&TOOLS[cfg.id].queue); let queue=[], qPos=0, qTotal=0, qSaved=false, qCarry=0;   // qCarry: photos from an earlier row added after the new ones (1.48.0)
   const QA_KEY='studio:qAuto', qAutoOn=()=>{ try{ return localStorage.getItem(QA_KEY)!=='0'; }catch(_){ return true; } }; let savedNow=false;   // 2.96.0: save then the next photo
   let teamMember=null;   // is this phone signed in to the team? null = not checked yet (checked quietly after the page loads)
-  const LAST_COLS='studio:lastCols:'+B.id;
   /* true / false, or null when it could not be checked (no connection): never cache a failed check as "not on the team" (1.46.0) */
   async function checkTeam(){ if(teamMember!==null) return teamMember;
     try{ const C=await cloud(); if(!(await C.session())) return teamMember=false; teamMember=!!(await (C.checkMember||C.isMember)()); }catch(_){ return null; } return teamMember; }
@@ -2155,18 +2244,15 @@ async function tool(cfg){
      opened from Templates starts as a NEW design, with "Update the template" as the other choice. altMode is the person's choice (null = the default). */
   const isTpl=()=>!!design&&design.kind==='template', wantsNew=()=>!design||(altMode?altMode==='new':isTpl());
   const short=n=>{ n=String(n||''); return n.length>22?n.slice(0,21)+'…':n; };
-  /* r3-save: the collections this save would use: the picked ones plus a new one typed but not yet added */
-  const typedCol=()=>$('teamNewCol').value.trim();
-  const pickedNow=()=>{ const l=[...teamPicked], t=typedCol(); if(t&&!l.includes(t)) l.push(t); return l; };
-  const needCol=()=>$('teamOn').checked&&!pickedNow().length;
-  let needHint=false;   // "Pick a collection first, then save." after a tap on the quiet button
+  /* bsr-saved: a folder is always picked (the design's own, or one by its tool / shape), so the team never waits on a choice */
+  const needCol=()=>$('teamOn').checked&&!place().folder();
   const where=()=>$('teamOn').checked?'team':'me';
   function mainLabel(){
-    const on=$('teamOn').checked, upd=!!design&&!wantsNew(), nm=short(design&&design.name), c=pickedNow();
+    const on=$('teamOn').checked, upd=!!design&&!wantsNew(), nm=short(design&&design.name), f=fp?fp.folder():'';
     if(!on) return imgDone?'Save again':saveAllLabel();
-    if(!c.length) return 'Pick a collection';
-    if(imgDone) return upd?'Update “'+nm+'”':'Add to '+(c.length>1?c.length+' collections':'“'+short(c[0])+'”');
-    return upd?'Update “'+nm+'”':c.length>1?'Save to '+c.length+' collections':'Save to “'+short(c[0])+'”'; }
+    if(!f) return 'Pick a folder';
+    if(imgDone) return upd?'Update “'+nm+'”':'Add to “'+short(f)+'”';
+    return upd?'Update “'+nm+'”':'Save to “'+short(f)+'”'; }
   function syncSaveOpts(){
     const on=$('teamOn').checked;
     $('teamBox').hidden=!on;
@@ -2177,18 +2263,17 @@ async function tool(cfg){
     const alt=$('saveAlt'); alt.hidden=!design||imgDone; alt.textContent=!design?'':wantsNew()?(isTpl()?'Update the template':'Update “'+nm+'”'):'Save as a copy';
     if(document.activeElement!==$('teamName')&&!$('teamName').dataset.touched) $('teamName').value=design?design.name:defaultName();
     $('teamKeep').checked=$('teamKeep').dataset.touched?$('teamKeep').checked:(design?design.kind!=='template'||wantsNew():true); $('teamKeep').disabled=!hasPhotosNow();
-    const need=needCol(); if(!need) needHint=false;
+    if(on) place(); const need=needCol();
     $('saveTxt').textContent=mainLabel();
     $('save').setAttribute('aria-disabled',String(need)); $('save').classList.toggle('is-need',need);
     const teamDone=$('teamOnly').dataset.off==='1';
     $('photosRow').hidden=imgDone; $('teamOnly').hidden=imgDone||teamDone||!on;   // only offered once Phone + Team is chosen
     $('alsoTeam').hidden=!imgDone||on||teamDone; $('seeSaved').hidden=!teamDone||$('teamStatus').classList.contains('wait');   // 2.62.0: a save still waiting to go is not in Saved yet
     $('savePlan').hidden=!(imgDone||teamDone);   // 2.4.0: once something is saved, one tap puts it on the calendar
-    if(on) paintTeamCols(); syncSaveAll();
+    syncSaveAll();
   }
-  /* the collections picked for this save: the design's own, or the ones used last time */
-  function pickDefaultCols(){ teamPicked.clear(); if(!design||(isTpl()&&altMode!=='upd')) return;   // r3-save: a new design has nothing picked (the last-used one only comes first in the row); an opened design keeps its own
-    (Array.isArray(design.collections)?design.collections:[]).forEach(n=>{ if(n) teamPicked.add(n); }); }
+  /* the place picked for this save: an opened design's own folder + tags; a new one (or a template used as a start) by placeStart */
+  function pickDefaultCols(){ if(fp) placeReset(); }
   store('studio:teamSave',null);   // forget the old remembered setting
   $('teamOn').checked=false;
   let whereP=Promise.resolve();
@@ -2198,7 +2283,7 @@ async function tool(cfg){
     if(m===null){ try{ const C=await cloud(); if(C.signedInHere&&C.signedInHere()){ syncSaveOpts(); return; } }catch(_){} }   // offline but signed in here: keep it on; the team save says if it fails
     if(!m){ sw.checked=false; syncSaveOpts();   // signed out: sign in first; cancel = back to My phone
       const ok=await ensureMember('Saved designs go to the team, so anyone on the team can find and reuse them.'); teamMember=ok;
-      if(ok){ teamCols=null; sw.checked=true; } }
+      if(ok){ sw.checked=true; } }
     syncSaveOpts(); }
   $('teamOn').addEventListener('change',()=>{ whereP=teamChanged(); });
   /* r3-save: the Save to control. Resolves to true when the team is chosen (signed in) */
@@ -2207,41 +2292,15 @@ async function tool(cfg){
     return sw.checked; }
   $('saveWhere').addEventListener('click',e=>{ const b=e.target.closest('[data-where]'); if(!b||b.dataset.where===where()) return; haptic('tick'); setWhere(b.dataset.where); });
   $('saveWhere').addEventListener('keydown',e=>{ if(!/^Arrow/.test(e.key)) return; e.preventDefault(); const w=where()==='me'?'team':'me'; setWhere(w).then(()=>{ const b=$('saveWhere').querySelector('[data-where="'+where()+'"]'); if(b) b.focus(); }); });
-  function nudgeCols(){ needHint=true; const c=$('teamCols'); c.classList.remove('nudge'); void c.offsetWidth; c.classList.add('nudge'); setTimeout(()=>c.classList.remove('nudge'),1200);
-    haptic('warn'); paintTeamCols(); try{ c.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}); }catch(_){} }
+  function nudgeCols(){ const c=$('teamCols'); if(!c) return; c.classList.remove('nudge'); void c.offsetWidth; c.classList.add('nudge'); setTimeout(()=>c.classList.remove('nudge'),1200);
+    haptic('warn'); try{ c.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}); }catch(_){} }
   $('teamName').addEventListener('input',e=>{ e.target.dataset.touched='1'; });
   $('teamName').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); e.target.blur(); } });
   $('teamKeep').addEventListener('change',e=>{ e.target.dataset.touched='1'; });
   $('teamAsNew').addEventListener('change',e=>{ altMode=e.target.checked?'new':'upd'; syncSaveOpts(); });
-  $('saveAlt').addEventListener('click',async()=>{ altMode=wantsNew()?'upd':'new'; if(isTpl()&&altMode==='upd'&&!teamPicked.size) pickDefaultCols(); if(!(await setWhere('team'))){ syncSaveOpts(); return; } syncSaveOpts(); doSave(); });   // r3-save: "Update the template" keeps the template's own collections
-  let colsLoading=null, colsFailed=false, colsAutoOpened=false;
-  async function paintTeamCols(){
-    if(!teamCols){ if(!colsLoading){ $('teamCols').innerHTML='<span class="small tb-wait"><span class="spin" aria-hidden="true"></span> Loading collections…</span>'; $('teamColsHint').textContent='';
-        colsLoading=(async()=>{ colsFailed=false; try{ teamCols=await checkTeam()?await (await cloud()).collections(B.id):[]; }catch(_){ teamCols=[]; colsFailed=true; }
-        if(!design&&teamCols.length) [...teamPicked].forEach(n=>{ if(!typedCols.has(n)&&!teamCols.some(c=>c.name===n)) teamPicked.delete(n); }); })(); }
-      await colsLoading; colsLoading=null; }
-    if(!teamCols) return;
-    const last=store(LAST_COLS), lastL=Array.isArray(last)?last:[];   // the last-used collections come first (not picked)
-    const names=[...new Set([...teamCols.map(c=>c.name),...teamPicked])], all=[...lastL.filter(n=>names.includes(n)),...names.filter(n=>!lastL.includes(n)).sort((a,b)=>a.localeCompare(b))];
-    if(!all.length&&!colsAutoOpened){ colsAutoOpened=true; $('teamNewRow').hidden=false; }
-    $('teamCols').innerHTML=all.map(n=>`<button type="button" class="chip col-pick" dir="auto" data-col="${esc(n)}" aria-pressed="${teamPicked.has(n)}">${teamPicked.has(n)?ICON.check:''}<span>${esc(n)}</span></button>`).join('')
-      +`<button type="button" class="chip add" data-newcol aria-expanded="${!$('teamNewRow').hidden}">${ICON.plus}<span>New collection</span></button>`
-      +(colsFailed?'<button type="button" class="link tb-retry" data-colretry>Couldn’t load collections · Try again</button>':'');
-    const on=pickedNow(), h=$('teamColsHint');
-    h.textContent=on.length?'It goes in '+on.map(n=>'“'+n+'”').join(' and ')+'.':needHint?'Pick a collection first, then save.':all.length?'Choose where it goes in Saved.':'Name your first collection.';
-    h.classList.toggle('need',!on.length&&needHint);
-    $('saveTxt').textContent=mainLabel(); $('save').setAttribute('aria-disabled',String(!on.length)); $('save').classList.toggle('is-need',!on.length);
-  }
+  $('saveAlt').addEventListener('click',async()=>{ altMode=wantsNew()?'upd':'new'; pickDefaultCols(); if(!(await setWhere('team'))){ syncSaveOpts(); return; } syncSaveOpts(); doSave(); });   // r3-save: "Update the template" keeps the template's own folder + tags
   $('teamMore').addEventListener('click',()=>{ const open=$('teamMoreBox').hidden; $('teamMoreBox').hidden=!open; $('teamMore').setAttribute('aria-expanded',String(open)); $('teamMore').textContent=open?'Fewer options':'More options'; });
-  $('teamCols').addEventListener('click',e=>{ if(e.target.closest('[data-colretry]')){ teamCols=null; paintTeamCols(); return; }
-    if(e.target.closest('[data-newcol]')){ const r=$('teamNewRow'); r.hidden=!r.hidden; paintTeamCols(); if(!r.hidden) $('teamNewCol').focus(); return; }
-    const b=e.target.closest('[data-col]'); if(!b) return; const n=b.dataset.col; teamPicked.has(n)?teamPicked.delete(n):teamPicked.add(n); needHint=false; haptic('tick'); paintTeamCols(); });
-  const addTeamCol=()=>{ const n=$('teamNewCol').value.trim(); if(n){ teamPicked.add(n); typedCols.add(n); $('teamNewCol').value=''; $('teamNewRow').hidden=true; paintTeamCols(); } };
-  $('teamAddCol').onclick=addTeamCol; $('teamNewCol').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); addTeamCol(); } });
-  $('teamNewCol').addEventListener('input',e=>{ const v=e.target.value.trim(); needHint=false; paintTeamCols(); if(v) $('teamColsHint').textContent='“'+v+'” will be made when you save (or tap Add).'; });
-  function teamOpts(){ const typed=$('teamNewCol').value.trim();   // a new name typed without tapping Add still counts
-    if(typed){ teamPicked.add(typed); typedCols.add(typed); }
-    return {name:$('teamName').value,keep:$('teamKeep').checked,asNew:!!design&&wantsNew(),collections:[...teamPicked]}; }
+  function teamOpts(){ const p=place(); return {name:$('teamName').value,keep:$('teamKeep').checked,asNew:!!design&&wantsNew(),folder:p.folder(),tags:p.tags()}; }
   function teamLine(t,ok){ const el=$('teamStatus'); el.hidden=!t; el.classList.toggle('ok',ok===true); el.classList.toggle('wait',ok==='wait'); el.innerHTML=t?(ok==='wait'?ICON.clock:ok?ICON.check:'<span class="spin" aria-hidden="true"></span>')+'<span>'+esc(t)+'</span>':''; capDoneSync(); }   // captions (mega)
   /* a team save that failed: our own messages as they are; a dropped connection in words, never the browser's "Failed to fetch".
      3.47.0: every other reason in plain words too (saveText), never the technical text (that is in the save log) */
@@ -2255,8 +2314,8 @@ async function tool(cfg){
   async function runTeamSave(afterPicture){
     if(needCol()){ nudgeCols(); return false; }
     teamLine('Saving to the team…'); status(''); teamRetry(false);   // an earlier failure's message goes
-    try{ const r=await teamSave({...teamOpts(),onProgress:x=>teamLine(saveWord(x))}); $('teamNewCol').value=''; $('teamNewRow').hidden=true;
-      teamLine('Saved to the team as “'+r.name+'”'+(r.cols.length?' in '+r.cols.map(n=>'“'+n+'”').join(', '):''),true); if(!afterPicture) celebrate(); rvSaved(); return true; }
+    try{ const r=await teamSave({...teamOpts(),onProgress:x=>teamLine(saveWord(x))}); if(fp) fp.remember();
+      teamLine('Saved to the team as “'+r.name+'” in “'+r.folder+'”',true); if(!afterPicture) celebrate(); rvSaved(); return true; }
     catch(err){ if(err&&err.queued){ teamLine(err.message,'wait'); return true; }   // 2.62.0: kept on the phone, sent by itself later
       teamLine(''); status(teamErr(err)); if(err&&err.partial) syncSaveOpts(); else if(!/^Not saved\.$/.test(String(err&&err.message))) teamRetry(true); return false; }
   }
@@ -2367,7 +2426,7 @@ async function tool(cfg){
     const slots=[];
     if(d.kind!=='template') await Promise.all((r.photoPaths||[]).map(async(p,i)=>{ if(!p) return; try{ const ph=await photoFromBlob(await C.download(p)); ph.path=p; ph.changed=false; slots[i]=ph; }catch(_){ } }));
     await fontsOf(r); applyRecipe(r,slots);
-    design={id:d.id,name:d.name,kind:d.kind,collections:d.collectionNames}; designAt=d.updated_at||null; designSig=d.sig||null; if(!isTpl()) $('teamOn').checked=true; pickDefaultCols(); showDesignBar();   /* r3-save: an opened design starts on Phone + Team */ status(''); markSaved(); capLoad(d);   // captions (mega)
+    design={id:d.id,name:d.name,kind:d.kind,collections:d.collectionNames,...designPlace(B,d)}; designAt=d.updated_at||null; designSig=d.sig||null; if(!isTpl()) $('teamOn').checked=true; pickDefaultCols(); showDesignBar();   /* r3-save: an opened design starts on Phone + Team */ status(''); markSaved(); capLoad(d);   // captions (mega)
     if(!ready&&!RENDER_FRAME&&new URLSearchParams(location.search).get('saved')!=='1') await resumeDesign(d);   // r6-resume: unsaved edits from this device come back
     if(d.kind!=='template'&&!RENDER_FRAME) healCover(C,d,thumbBlob);   // a blank cover is redrawn quietly (saved-versions, mega)
     if(ready&&d.kind!=='template'){
@@ -3018,9 +3077,9 @@ async function tool(cfg){
   function rulesRun(){ if(!window.StudioRules&&!rulesLoading) (rulesLoading=lazy('rules').catch(()=>{})).then(()=>rulesRun()); else if(window.StudioRules&&$('rulesHost')){ if(!rulesM) rulesM=StudioRules.mount($('rulesHost'),{collect:async()=>rulesDesign(await rulesBook()),scope:rulesScope}); rulesM.run(); } }
   let rulesLoading=null;
   const rulesLater=ms=>{ clearTimeout(rulesT); rulesT=setTimeout(()=>{ if(!window.StudioRules||StudioRules.enabled()) rulesRun(); },ms); };
-  function resetSaveSheet(){ rulesRun(); imgDone=false; { const sp=$('savePlan'); if(sp) sp.querySelector('span').textContent='Add to calendar'; } if($('rvSend')) $('rvSend').hidden=true; delete $('teamOn').dataset.touched; altMode=null; needHint=false;
+  function resetSaveSheet(){ rulesRun(); imgDone=false; { const sp=$('savePlan'); if(sp) sp.querySelector('span').textContent='Add to calendar'; } if($('rvSend')) $('rvSend').hidden=true; delete $('teamOn').dataset.touched; altMode=null;
     $('teamOn').checked=!!design&&!isTpl();   // r3-save: a new design always starts on My phone; one opened from Saved starts on Phone + Team (so an edit is never only a picture)
-    pickDefaultCols(); $('teamNewRow').hidden=true; $('saveOpts').hidden=false; $('teamOnly').dataset.off=''; if(PG) $('saveThis').hidden=false; $('save').hidden=false; $('result').hidden=true; done(null); progress(null); teamLine(''); teamRetry(false); syncSaveOpts(); syncQueue(); }
+    pickDefaultCols(); $('saveOpts').hidden=false; $('teamOnly').dataset.off=''; if(PG) $('saveThis').hidden=false; $('save').hidden=false; $('result').hidden=true; done(null); progress(null); teamLine(''); teamRetry(false); syncSaveOpts(); syncQueue(); }
   async function doSave(only){
     hideReady();
     const miss=only!=null?(missingPhotos().includes(only+1)?[only+1]:[]):missingPhotos();
@@ -3331,7 +3390,7 @@ async function home(){
     $('obxGo').addEventListener('click',obxSend); $('obxInfo').addEventListener('click',obxDetails); }
   const NX=null;   /* 2.4.0: the New Studio look preview was archived (_archive/next-preview); kept as null so old hooks read as off */
   /* saved designs + account: declared first because the search can read them before the team list has loaded */
-  let all=[], cols=[], filter='all', findQ='', me=null, member=false, owner=false, loading=null, loadedFor=undefined, C=null, cloudNote='', loadRun=0, slowT=0;   // cloudNote: the offline / slow note on show (1.46.0)
+  let all=[], cols=[], filter='all', tagF=null, pastOpen=false, findQ='', me=null, member=false, owner=false, loading=null, loadedFor=undefined, C=null, cloudNote='', loadRun=0, slowT=0;   // cloudNote: the offline / slow note on show (1.46.0)
   const SORTS={recent:'Recent',oldest:'Oldest',name:'Name A to Z'};
   let sortBy=SORTS[store('studio:savedSort')]?store('studio:savedSort'):'recent', loaded=false;
   let sel=null, shown=[];   // sel: the designs ticked in select mode (null = not selecting); shown: the Saved page's list right now
@@ -3576,7 +3635,7 @@ async function home(){
   const HUBKEEP=['sv-col','tpl-cat'];
   let svAllY=0, restoring=false, snapT=0;
   const hubSnap=()=>{ const v=curView(), s={v,y:Math.round(scrollY)}; if(v!=='home') s.hy=Math.round(homeY);
-    if(filter!=='all') s.f=filter; if(svAllY) s.fy=Math.round(svAllY);
+    if(filter!=='all') s.f=filter; if(tagF) s.t=tagF; if(svAllY) s.fy=Math.round(svAllY);
     if(typeof tplApi!=='undefined'&&tplApi){ s.tp=tplApi.cat; s.ty=Math.round(tplApi.allY||0); }
     if(PLAN_VIEWS.includes(v)){ const p=$(v+'View'); s.py=p?Math.round(p.scrollTop):0; } return s; };
   const snapKey=()=>'studio:hub:'+(location.hash||'#');
@@ -3598,12 +3657,13 @@ async function home(){
       requestAnimationFrame(step); };
     requestAnimationFrame(step); }
   /* a collection chosen on Saved: its own history entry. Back (phone or the top-left button) shows the full list again at the same place. */
-  function svColBack(){ filter='all'; paintPage(); const y=svAllY; svAllY=0; scrollTo(0,y); requestAnimationFrame(()=>scrollTo(0,y)); }
-  function setFilter(f){ if(f===filter) return; const was=filter; filter=f;
-    if(was==='all'){ svAllY=scrollY; NAV.push('sv-col',svColBack); } else if(f==='all'){ svAllY=0; NAV.drop('sv-col'); }
+  function svColBack(){ filter='all'; tagF=null; pastOpen=false; paintPage(); const y=svAllY; svAllY=0; scrollTo(0,y); requestAnimationFrame(()=>scrollTo(0,y)); }
+  /* bsr-saved: f = the folder ('all' or 'f:<name>'), t = a tag (null = every tag); a folder or a tag chosen is one Back step */
+  function setFilter(f,t){ if(t===undefined) t=tagF; t=t||null; if(f===filter&&t===tagF) return; const was=filter==='all'&&!tagF; filter=f; tagF=t; const now=filter==='all'&&!tagF;
+    if(was&&!now){ svAllY=scrollY; NAV.push('sv-col',svColBack); } else if(!was&&now){ svAllY=0; NAV.drop('sv-col'); }
     paintPage(); }
   /* leaving the page for another tab: the entries of an open collection go quietly, so the tab's own Back entry is the one on top */
-  function dropViewLayers(){ if(NAV.has('sv-col')){ filter='all'; svAllY=0; NAV.drop('sv-col'); } if(NAV.has('tpl-cat')) NAV.drop('tpl-cat'); }
+  function dropViewLayers(){ if(NAV.has('sv-col')){ filter='all'; tagF=null; svAllY=0; NAV.drop('sv-col'); } if(NAV.has('tpl-cat')) NAV.drop('tpl-cat'); }
   /* a link tapped while a menu or sheet is open: close them first (in step), then go; so Back from the page lands on the hub itself */
   document.addEventListener('click',e=>{ if(e.defaultPrevented||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey) return;
     const a=e.target.closest&&e.target.closest('a[href]'); if(!a||a.target||a.hasAttribute('download')||a.origin!==location.origin||(a.pathname===location.pathname&&a.hash)) return;
@@ -3853,7 +3913,7 @@ async function home(){
     return r&&typeof r==='object'&&r.v===hashView()?r:null; })();
   if(snap0){ const layer=!!(history.state&&history.state.nav>=1);   // the entry of an open collection is the one we are on
     if(snap0.hy) homeY=snap0.hy;
-    if(snap0.f&&layer&&snap0.v==='saved'){ filter=snap0.f; svAllY=snap0.fy||0; NAV.adopt('sv-col',svColBack); }
+    if((snap0.f||snap0.t)&&layer&&snap0.v==='saved'){ filter=snap0.f||'all'; tagF=snap0.t||null; svAllY=snap0.fy||0; NAV.adopt('sv-col',svColBack); }
     if(snap0.tp&&snap0.v==='templates') tplWant={cat:snap0.tp,y:snap0.ty||0,layer}; }
   if(hashView()!=='home') showView(hashView()); else requestAnimationFrame(()=>setTab('home'));
   if(snap0) restoreScroll(snap0);
@@ -4069,10 +4129,13 @@ async function home(){
       const pc=store('studio:plan:cal:'+B.id), today=dayKey(new Date());
       ((pc&&pc.items)||[]).filter(x=>x&&x.id&&x.day).sort((a,b)=>Math.abs(new Date(a.day)-new Date(today))-Math.abs(new Date(b.day)-new Date(today))).slice(0,150).forEach(x=>{ const d=new Date(x.day+'T12:00:00');
         out.push({kind:'plan',id:'post:'+x.id,title:x.title||'Untitled post',sub:'Calendar · '+d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})+(x.at?' · '+nxTime(x.at):'')+(x.status==='posted'?' · Posted':''),keys:['calendar planned post',x.format,x.caption,(x.hashtags||[]).join(' '),x.status].filter(Boolean).join(' '),icon:ICON.clock,run:()=>openCalDay(x.day)}); }); }catch(_){}
-    cols.forEach(c=>out.push({kind:'design',id:'col:'+c.id,title:c.name,sub:'Collection · '+c.count+' design'+(c.count===1?'':'s'),keys:'collection folder',icon:ICON.bookmark,badge:'Collection',run:()=>{ goSaved(); setFilter('c:'+c.id); }}));
+    /* bsr-saved: the folders and the tags of Saved (a tap opens Saved filtered by it) */
+    { const sv=savedOnly(), fc=new Map(), tc=new Map(); sv.forEach(d=>{ const p=pl(d); fc.set(p.folder,(fc.get(p.folder)||0)+1); p.tags.forEach(t=>{ const k=normText(t), e=tc.get(k)||{t,n:0}; e.n++; tc.set(k,e); }); });
+      foldersOf(B).forEach(f=>{ const n=fc.get(f.name); if(n) out.push({kind:'design',id:'fold:'+f.id,title:f.name,sub:'Folder · '+n+' design'+(n===1?'':'s'),keys:'folder collection '+(f.match||[]).join(' '),icon:ICON.folder,badge:'Folder',run:()=>{ goSaved(); setFilter('f:'+f.name,null); }}); });
+      tc.forEach(e=>out.push({kind:'design',id:'tag:'+normText(e.t),title:e.t,sub:'Tag · '+e.n+' design'+(e.n===1?'':'s'),keys:'tag',icon:TAG_SVG,badge:'Tag',run:()=>{ goSaved(); setFilter('all',e.t); }})); }
     return out.concat(searchActions());
   }
-  function designEntry(d){ const cn=d.collections.map(colName).filter(Boolean), tpl=d.kind==='template';
+  function designEntry(d){ const p=pl(d), cn=[p.folder,...p.tags], tpl=d.kind==='template';
     return {kind:tpl?'template':'design',id:'design:'+d.id,title:d.name,sub:(tpl?'Team template · ':'')+toolName(d.tool)+(cn.length?' · '+cn.join(', '):'')+' · '+ago(d.updated_at),keys:cn.join(' ')+' '+toolName(d.tool)+(tpl?' team template':' saved design')+' '+(d.words||''),thumb:urls[d.thumb_path]||null,thumbAsync:()=>thumbFor(d.thumb_path),icon:ICON.bookmark,run:()=>designSheet(d)}; }
   /* 2.79.0: the empty search shows the last designs the team opened or changed; a search with no result offers what to do next */
   const searchRecent=()=>all.filter(d=>d.kind!=='template').sort((a,b)=>lastUse(b)-lastUse(a)).slice(0,4).map(d=>Object.assign(designEntry(d),{id:'design:'+d.id,sub:toolName(d.tool)+' · '+ago(lastUse(d))}));
@@ -4190,11 +4253,17 @@ async function home(){
      someone opens it, changes it and saves it as a design. A collection that holds only templates is a Templates chip (tplCols),
      never a Saved chip; a collection with designs in it shows in Saved with its designs counted. Search still finds templates. */
   const savedOnly=()=>all.filter(d=>d.kind!=='template');
+  /* bsr-saved (3.50.0): every design's folder and tags (worked out once per list; old collections map into folders + tags) */
+  const plMemo=new WeakMap(), colOf=id=>cols.find(c=>c.id===id);
+  function pl(d){ const k=(d.collections||[]).join('\n')+'\t'+(d.tags||[]).join('\n')+'\t'+(d.format||'')+'\t'+d.tool; const m=plMemo.get(d);
+    if(m&&m.k===k&&m.c===cols) return m.p; const p=placeOf(B,d,(d.collections||[]).map(colOf).filter(Boolean)); plMemo.set(d,{k,c:cols,p}); return p; }
+  const hasTag=(d,t)=>{ const k=normText(t); return pl(d).tags.some(x=>normText(x)===k); };
+  const TAG_SVG=svg('<path d="M12.6 2.6 21 11a2 2 0 0 1 0 2.8L13.8 21a2 2 0 0 1-2.8 0L2.6 12.6A2 2 0 0 1 2 11.2V4a2 2 0 0 1 2-2h7.2a2 2 0 0 1 1.4.6z"/><circle cx="7.5" cy="7.5" r="1.5"/>',16);
+  const monthKey=t=>{ const m=/^([A-Za-z]+)\s+(\d{4})$/.exec(t); return m?+m[2]*12+MONTHS_EN.findIndex(x=>x.toLowerCase()===m[1].toLowerCase()||x.slice(0,3).toLowerCase()===m[1].toLowerCase()):0; };
   const tplOnlyCol=id=>{ let t=0; for(const d of all){ if(!d.collections.includes(id)) continue; if(d.kind!=='template') return false; t++; } return t>0; };
-  const savedCols=()=>{ const sv=savedOnly(); return cols.filter(c=>!tplOnlyCol(c.id)).map(c=>Object.assign({},c,{count:sv.filter(d=>d.collections.includes(c.id)).length})); };
   const svCard=(d,i,page)=>svCardOld(d,i,page);   /* page: the Saved page's cards also name their first collection (2.4.0) */
   const svCardOld=(d,i,page)=>{ const tpl=d.kind==='template';
-    return `<div class="sv-card${sel&&sel.has(d.id)?' picked':''}" data-id="${esc(d.id)}" style="--i:${Math.min(i,12)}"><a class="sv-open" href="${toolPage(d.tool)}?design=${encodeURIComponent(d.id)}" draggable="false" aria-label="${esc(d.name)}, ${esc(toolName(d.tool))}${tpl?', template':''}. Press and hold for more."><span class="sv-thumb">${thumbImg(d)}${tpl?'<em class="sv-badge">Template</em>':''}${rvChip(d)}<span class="sv-check" aria-hidden="true">${ICON.check}</span></span><span class="sv-txt" dir="auto"><b class="nm2" title="${esc(d.name)}">${esc(cardName(d))}</b>${page?findSnip(d):''}<span><bdi>${esc(ago(lastUse(d)))}</bdi>${(()=>{ const c=page&&d.collections.find(x=>colName(x)&&'c:'+x!==filter); return c?`<span class="sv-colw"> · <bdi class="sv-col">${esc(colName(c))}</bdi></span>`:''; })()}</span></span></a><button type="button" class="sv-more" data-dmore="${esc(d.id)}" aria-label="More for ${esc(d.name)}">${ICON.more}</button></div>`; };
+    return `<div class="sv-card${sel&&sel.has(d.id)?' picked':''}" data-id="${esc(d.id)}" style="--i:${Math.min(i,12)}"><a class="sv-open" href="${toolPage(d.tool)}?design=${encodeURIComponent(d.id)}" draggable="false" aria-label="${esc(d.name)}, ${esc(toolName(d.tool))}${tpl?', template':''}. Press and hold for more."><span class="sv-thumb">${thumbImg(d)}${tpl?'<em class="sv-badge">Template</em>':''}${rvChip(d)}<span class="sv-check" aria-hidden="true">${ICON.check}</span></span><span class="sv-txt" dir="auto"><b class="nm2" title="${esc(d.name)}">${esc(cardName(d))}</b>${page?findSnip(d):''}<span><bdi>${esc(ago(lastUse(d)))}</bdi>${(()=>{ if(!page) return ''; const p=pl(d), c=filter==='all'?p.folder:p.tags.find(t=>!isMonthTag(t)&&(!tagF||normText(t)!==normText(tagF))); return c?`<span class="sv-colw"> · <bdi class="sv-col">${esc(c)}</bdi></span>`:''; })()}</span></span></a><button type="button" class="sv-more" data-dmore="${esc(d.id)}" aria-label="More for ${esc(d.name)}">${ICON.more}</button></div>`; };
   const emptyNote=note(ICON.bookmark,'Nothing saved yet','Tap Save in any tool and your design lands here, for the whole team.','<button type="button" class="btn slim" data-new>Make a design</button>');
   function paint(){ if(window.StudioSearch) StudioSearch.refresh(); paintRow(); paintPage(); paintJump(); rvHome();   /* review (mega) hook */ if(tplApi&&curView()==='templates') tplApi.refresh(); }
   /* home: the latest designs in one row, and See all */
@@ -4205,21 +4274,31 @@ async function home(){
     $('savedRowList').innerHTML=recent.length?recent.map(svCard).join('')+(pool.length>recent.length?`<a class="sv-all" href="#saved" data-see-all><span>${ICON.next}</span>See all ${pool.length}</a>`:''):emptyNote;
     fillThumbs(recent);
   }
-  /* the Saved page: one row of collection chips (All first), the sort button, a grid of pictures */
+  /* the Saved page: one row of folder chips (All first, then the brand's fixed folders that hold designs), a slim tag row under it
+     (bsr-saved 3.50.0; month tags of months that have ended fold into one "Past" chip), the sort button, a grid of pictures */
   function paintPage(){
     if(!loaded){ if(!cloudNote&&(member||!me)) $('savedGrid').innerHTML=skel(6); return; }   // a note (offline, slow) stays
     if(!member) return;
-    const all=savedOnly(), cols=savedCols();   // 2.32.0: templates stay in Templates (see savedOnly)
-    const has=!!all.length;
-    if(filter!=='all'&&!cols.some(c=>'c:'+c.id===filter)){ filter='all'; svAllY=0; NAV.drop('sv-col'); }   /* r6-nav */
+    const all=savedOnly();   // 2.32.0: templates stay in Templates (see savedOnly)
+    const has=!!all.length, fc=new Map(); all.forEach(d=>{ const f=pl(d).folder; fc.set(f,(fc.get(f)||0)+1); });
+    const F=foldersOf(B).filter(f=>fc.get(f.name));
+    if(filter!=='all'&&!F.some(f=>'f:'+f.name===filter)){ filter='all'; if(!tagF){ svAllY=0; NAV.drop('sv-col'); } }   /* r6-nav */
     $('sortLbl').textContent=sortBy==='name'?'A to Z':SORTS[sortBy]; $('sortBtn').setAttribute('aria-label','Sort: '+SORTS[sortBy]); $('sortBtn').hidden=!has||!!sel;
-    $('colChips').hidden=!has||!cols.length;
-    $('colChips').innerHTML=`<button type="button" class="chip" data-f="all" aria-pressed="${filter==='all'}">All <i>${all.length}</i></button>`+cols.map(c=>{ const on=filter==='c:'+c.id, chip=`<button type="button" class="chip col" dir="auto" data-f="c:${esc(c.id)}" aria-pressed="${on}">${ICON.folder}<span>${esc(c.name)}</span> <i>${c.count}</i></button>`;
-      return on?`<span class="col-sel">${chip}<button type="button" class="col-more" id="colMore" aria-haspopup="menu" aria-expanded="false" aria-label="Options for the ${esc(c.name)} collection">${ICON.more}</button></span>`:chip; }).join('');
-    { const box=$('colChips'), keep=()=>{ const on=box.querySelector('.col-sel'); if(!on||box.hidden) return; const br=box.getBoundingClientRect(), r=on.getBoundingClientRect();   // the chosen collection (and its ⋯) stays in view
+    $('colChips').hidden=!has||!F.length;
+    $('colChips').innerHTML=`<button type="button" class="chip" data-f="all" aria-pressed="${filter==='all'}">All <i>${all.length}</i></button>`+F.map(f=>`<button type="button" class="chip col" dir="auto" data-f="f:${esc(f.name)}" aria-pressed="${filter==='f:'+f.name}">${ICON.folder}<span>${esc(f.name)}</span> <i>${fc.get(f.name)}</i></button>`).join('');
+    { const box=$('colChips'), keep=()=>{ const on=box.querySelector('[aria-pressed="true"]'); if(!on||box.hidden) return; const br=box.getBoundingClientRect(), r=on.getBoundingClientRect();   // the chosen folder stays in view
       if(r.right>br.right-36) box.scrollLeft+=r.right-br.right+36; else if(r.left<br.left+8) box.scrollLeft-=br.left+8-r.left; };
-      keep(); clearTimeout(box._keep); box._keep=setTimeout(keep,450); }   // 1.46.0: again once the chip has grown (its ⋯ slid under the end fade)
-    const list=all.filter(d=>(filter==='all'||d.collections.includes(filter.slice(2)))&&findHit(d));
+      keep(); clearTimeout(box._keep); box._keep=setTimeout(keep,450); }
+    const inF=filter==='all'?all:all.filter(d=>'f:'+pl(d).folder===filter);
+    /* the tags of the designs in view, most used first; ended months under Past (newest first) */
+    const tm=new Map(); inF.forEach(d=>pl(d).tags.forEach(t=>{ const k=normText(t), e=tm.get(k)||{t,n:0}; e.n++; tm.set(k,e); }));
+    const ts=[...tm.values()], past=ts.filter(x=>pastMonthTag(x.t)).sort((a,b)=>monthKey(b.t)-monthKey(a.t)), cur=ts.filter(x=>!pastMonthTag(x.t)).sort((a,b)=>(isMonthTag(b.t)-isMonthTag(a.t))||b.n-a.n||a.t.localeCompare(b.t));
+    if(tagF&&!tm.has(normText(tagF))){ tagF=null; if(filter==='all'){ svAllY=0; NAV.drop('sv-col'); } }
+    if(tagF&&pastMonthTag(tagF)) pastOpen=true;
+    const tchip=x=>`<button type="button" class="chip tag" dir="auto" data-t="${esc(x.t)}" aria-pressed="${!!tagF&&normText(tagF)===normText(x.t)}">${TAG_SVG}<span>${esc(x.t)}</span> <i>${x.n}</i></button>`;
+    $('tagChips').hidden=!has||!ts.length;
+    $('tagChips').innerHTML=cur.map(tchip).join('')+(past.length?`<button type="button" class="chip tag past" data-past aria-expanded="${pastOpen}">${ICON.clock}<span>Past</span> <i>${past.length}</i></button>`+(pastOpen?past.map(tchip).join(''):''):'');
+    const list=inF.filter(d=>(!tagF||hasTag(d,tagF))&&findHit(d));
     list.sort(sortBy==='name'?(a,b)=>a.name.localeCompare(b.name):sortBy==='oldest'?(a,b)=>lastUse(a)-lastUse(b):(a,b)=>lastUse(b)-lastUse(a));
     $('findBtn').hidden=!has||!!sel||!$('findRow').hidden;
     $('spCount').textContent=has?(list.length===all.length?all.length+' design'+(all.length===1?'':'s'):list.length+' of '+all.length):'';
@@ -4227,12 +4306,9 @@ async function home(){
     shown=list; $('selBtn').hidden=!has;
     if(sel){ const ids=new Set(list.map(d=>d.id)); [...sel].forEach(id=>{ if(!ids.has(id)) sel.delete(id); }); }   // only what you can see stays ticked
     if(!has){ endSelect(true); $('savedGrid').innerHTML=''; $('savedEmpty').hidden=false; $('savedEmpty').innerHTML=emptyNote; return; }
-    const colOn=filter.startsWith('c:')&&cols.find(c=>'c:'+c.id===filter);
     $('savedEmpty').hidden=!!list.length; if(!list.length) $('savedEmpty').innerHTML=findQ
-      ?note(ICON.search,'No saved design matches “'+esc(findQ.trim())+'”','Try part of the name, words on the design, a tool such as Restock, a collection, or a time: today, this week, last month, October.','<button type="button" class="btn slim ghost" data-clearfind>Clear search</button>')
-      :colOn&&!colOn.count
-      ?note(ICON.folder,'“'+esc(colOn.name)+'” is empty','Tap ⋯ on a design, then Collections, to add it here.','<button type="button" class="btn slim ghost" data-showall>Show all designs</button>')
-      :note(ICON.search,'No saved design matches that','Try another collection.','<button type="button" class="btn slim ghost" data-showall>Show all</button>');
+      ?note(ICON.search,'No saved design matches “'+esc(findQ.trim())+'”','Try part of the name, words on the design, a tool such as Restock, a folder, a tag, or a time: today, this week, last month, October.','<button type="button" class="btn slim ghost" data-clearfind>Clear search</button>')
+      :note(ICON.search,'No saved design matches that','Try another folder or tag.','<button type="button" class="btn slim ghost" data-showall>Show all</button>');
     /* 2.78.0: sections by time (This week, Earlier this month, then each month) when sorted by time and there are
        6+ designs in 2+ sections; a small heading across the grid, the cards keep their order and their index */
     const secs=sortBy!=='name'&&list.length>=6?list.map(d=>svSec(lastUse(d))):null, many=secs&&new Set(secs).size>1;
@@ -4244,12 +4320,12 @@ async function home(){
      picture paths, times; picture links only while fresh), so Home and Saved paint at once and then refresh quietly */
   const KEPT='studio:saved:kept:'+B.id, KEPT_FRESH=40*60e3;
   function keepSaved(){ if(!loaded||!member) return; clearTimeout(keepSaved.t); keepSaved.t=setTimeout(()=>{ try{
-    const keys=['id','name','tool','kind','format','thumb_path','updated_at','used_at','collections','author','review','review_by','review_at','campaign_id','caption','hashtags'], u={}, now=Date.now();
+    const keys=['id','name','tool','kind','format','thumb_path','updated_at','used_at','created_at','collections','tags','author','review','review_by','review_at','campaign_id','caption','hashtags'], u={}, now=Date.now();
     all.slice(0,80).forEach(d=>{ if(d.thumb_path&&urls[d.thumb_path]&&now-(urlAt[d.thumb_path]||0)<KEPT_FRESH) u[d.thumb_path]=[urls[d.thumb_path],urlAt[d.thumb_path]]; });
-    localStorage.setItem(KEPT,JSON.stringify({at:now,all:all.map(d=>{ const o={}; keys.forEach(k=>{ if(d[k]!==undefined) o[k]=d[k]; }); return o; }),cols:cols.map(c=>({id:c.id,name:c.name,count:c.count,cover_design:c.cover_design})),u})); }catch(_){} },500); }
+    localStorage.setItem(KEPT,JSON.stringify({at:now,all:all.map(d=>{ const o={}; keys.forEach(k=>{ if(d[k]!==undefined) o[k]=d[k]; }); return o; }),cols:cols.map(c=>({id:c.id,name:c.name,count:c.count,cover_design:c.cover_design,created_at:c.created_at||null})),u})); }catch(_){} },500); }
   function keptLoad(){ try{ const r=JSON.parse(localStorage.getItem(KEPT)||'null'); if(!r||!Array.isArray(r.all)||!r.all.length) return null; const now=Date.now();
     Object.entries(r.u||{}).forEach(([k,v])=>{ if(Array.isArray(v)&&now-v[1]<KEPT_FRESH){ urls[k]=v[0]; urlAt[k]=v[1]; } });
-    return {all:r.all.map(d=>({review:null,caption:null,hashtags:null,author:null,campaign_id:null,format:null,collections:[],...d})),cols:r.cols||[]}; }catch(_){ return null; } }
+    return {all:r.all.map(d=>({review:null,caption:null,hashtags:null,author:null,campaign_id:null,format:null,collections:[],tags:[],...d})),cols:r.cols||[]}; }catch(_){ return null; } }
   function keptClear(){ try{ localStorage.removeItem(KEPT); localStorage.removeItem('studio:next:saved:'+B.id); }catch(_){} }
   $('sortBtn').addEventListener('click',()=>{ const btn=$('sortBtn'); haptic('tick');
     const d=dialog(`<div class="dlg-body sort-sheet"><h3 id="sortH">Sort by</h3><div class="sort-opts" role="radiogroup" aria-labelledby="sortH">${Object.entries(SORTS).map(([k,l])=>`<button type="button" class="sort-opt" role="radio" data-sort="${k}" aria-checked="${k===sortBy}"><span>${l}</span>${ICON.check}</button>`).join('')}</div></div>`,'sort-dlg');
@@ -4260,7 +4336,10 @@ async function home(){
     d.querySelector('.sort-opts').addEventListener('keydown',e=>{ if(!/^Arrow(Up|Down)$/.test(e.key)) return; e.preventDefault(); const o=[...d.querySelectorAll('.sort-opt')], i=o.indexOf(document.activeElement); o[(i+(e.key==='ArrowDown'?1:o.length-1))%o.length].focus(); });
     d.addEventListener('close',()=>{ btn.setAttribute('aria-expanded','false'); }); });
   $('colChips').addEventListener('click',e=>{ const b=e.target.closest('[data-f]'); if(b){ setFilter(b.dataset.f==='all'||filter===b.dataset.f?'all':b.dataset.f); haptic('tick'); } });   // tap again: All
-  $('savedEmpty').addEventListener('click',e=>{ if(e.target.closest('[data-showall]')){ setFilter('all'); } else if(e.target.closest('[data-clearfind]')) setFind('',true); });
+  /* bsr-saved: a tag filters (tap again: every tag); Past opens the ended months' tags */
+  $('tagChips').addEventListener('click',e=>{ const p=e.target.closest('[data-past]'); if(p){ pastOpen=!pastOpen; haptic('tick'); paintPage(); return; }
+    const b=e.target.closest('[data-t]'); if(b){ setFilter(filter,tagF&&normText(tagF)===normText(b.dataset.t)?null:b.dataset.t); haptic('tick'); } });
+  $('savedEmpty').addEventListener('click',e=>{ if(e.target.closest('[data-showall]')){ setFilter('all',null); } else if(e.target.closest('[data-clearfind]')) setFind('',true); });
   /* Search on the Saved page (1.27.0): the magnifier opens a box under the title; every word typed must match the design's name,
      its tool or one of its collections (Arabic folded like the hub search), or a day word (1.32.0, below). It works inside the chosen collection and sort;
      Cancel, Escape or leaving the page clears it. */
@@ -4282,7 +4361,7 @@ async function home(){
   /* 3.11.0: a design found by the words inside it (not its name, tool or collection) shows those words under its name, so you see why */
   function findSnip(d){ if(!findQ.trim()||!d.words) return '';
     let q=' '+normText(findQ)+' '; for(const [,w] of getDayWords()) q=q.split(' '+w+' ').join(' ');
-    const own=normText([d.name,toolName(d.tool),...d.collections.map(colName),...(d.author?[d.author]:[])].join(' ')), ws=q.split(' ').filter(w=>w&&!own.includes(w));
+    const own=normText([d.name,toolName(d.tool),pl(d).folder,...pl(d).tags,...(d.author?[d.author]:[])].join(' ')), ws=q.split(' ').filter(w=>w&&!own.includes(w));
     if(!ws.length) return ''; const M=normMap(d.words), i=M.n.indexOf(ws[0]); if(i<0) return '';
     const raw=String(d.words), a=M.m[i], z=M.m[Math.min(M.m.length-1,i+ws[0].length-1)]+1, from=Math.max(0,raw.lastIndexOf(' ',a)+1), to=Math.min(raw.length,(raw.indexOf(' ',z+24)+1||raw.length+1)-1);   /* start at the word itself: a narrow card always shows the match */
     return `<span class="sv-hit" dir="auto">${from>0?'…':''}${esc(raw.slice(from,a))}<mark>${esc(raw.slice(a,z))}</mark>${esc(raw.slice(z,to))}${to<raw.length?'…':''}</span>`; }
@@ -4298,7 +4377,7 @@ async function home(){
     const ids=new Set(all.map(d=>d.id)); Object.keys(cache).forEach(k=>{ if(!ids.has(k)) delete cache[k]; }); store(WK,cache);
     if(hit){ keepSaved(); if(window.StudioSearch) StudioSearch.refresh(); if(findQ.trim()) paintPage(); } }
   function findHit(d){ if(!findQ.trim()) return true;
-    const hay=normText([d.name,toolName(d.tool),...d.collections.map(colName),...(d.author?[d.author]:[]),d.words||''].join(' '));
+    const hay=normText([d.name,toolName(d.tool),pl(d).folder,...pl(d).tags,...(d.author?[d.author]:[]),d.words||''].join(' '));
     let q=' '+normText(findQ)+' ';
     for(const [k,w] of getDayWords()) while(q.includes(' '+w+' ')){ if(!hay.includes(w)&&!onDay(d,k)) return false; q=q.replace(' '+w+' ',' '); }
     return q.split(' ').filter(Boolean).every(w=>hay.includes(w)); }
@@ -4311,20 +4390,9 @@ async function home(){
   $('findIn').addEventListener('keydown',e=>{ if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); closeFind(); } else if(e.key==='Enter'){ e.preventDefault(); e.target.blur(); } });
   $('findClr').addEventListener('click',()=>{ haptic('tick'); setFind('',true); });
   $('findX').addEventListener('click',()=>closeFind());
-  /* the chosen collection's ⋯: a small menu with Rename and Delete (Delete still asks first) */
-  $('colChips').addEventListener('click',e=>{ const b=e.target.closest('#colMore'); if(!b) return; e.stopPropagation(); haptic('tick');
-    popMenu(b,[{id:'colRename',icon:ICON.pencil,label:'Rename collection',run:renameCol},{id:'colDelete',icon:ICON.trash,label:'Delete collection',danger:true,run:deleteCol}]); });
+  /* bsr-saved: folders are fixed (the brand kit), so there is no Rename / Delete menu on a folder any more */
   /* "Make a design" (empty Saved): the + menu */
   document.addEventListener('click',e=>{ if(e.target.closest('[data-new]')) $('fab').click(); });
-  function renameCol(){ const c=cols.find(x=>'c:'+x.id===filter); if(!c) return;
-    const d=dialog(`<form method="dialog" class="dlg-body"><h3>Rename collection</h3><input type="text" id="crName" dir="auto" maxlength="40"><div class="status" id="crSt"></div><div class="dlg-actions"><button type="button" class="mini" id="crX">Cancel</button><button type="submit" class="btn">Rename</button></div></form>`);
-    d.querySelector('#crName').value=c.name; d.querySelector('#crX').onclick=()=>d.close();
-    d.querySelector('form').onsubmit=async e=>{ e.preventDefault(); try{ await C.renameCollection(c.id,d.querySelector('#crName').value); d.close(); loadSaved(true); }catch(err){ d.querySelector('#crSt').textContent=err.message; } }; };
-  function deleteCol(){ const c=cols.find(x=>'c:'+x.id===filter); if(!c) return;
-    const d=dialog(`<div class="dlg-body"><h3>Delete “${esc(c.name)}”?</h3><p class="small">Only the collection goes. The designs in it stay in Saved.</p><div class="status" id="cdSt" role="status"></div><div class="dlg-actions"><button type="button" class="mini" id="cdX">Cancel</button><button type="button" class="btn danger" id="cdGo">Delete collection</button></div></div>`);
-    /* 1.46.0: a failed delete (no signal) says so; the dialog used to stay open with no word */
-    d.querySelector('#cdX').onclick=()=>d.close(); d.querySelector('#cdGo').onclick=async ev=>{ const b=ev.currentTarget; b.disabled=true; d.querySelector('#cdSt').textContent='';
-      try{ await C.deleteCollection(c.id); d.close(); setFilter('all'); loadSaved(true); }catch(err){ d.querySelector('#cdSt').textContent=err.message||String(err); b.disabled=false; } }; };
   /* a small menu under a button: arrow keys move, Escape / a tap outside / scrolling closes it, focus goes back to the button */
   function popMenu(btn,items){
     const old=document.querySelector('.pop-menu'); if(old){ if(old._close) old._close(false); else old.remove(); }
@@ -4369,8 +4437,7 @@ async function home(){
     $('sortBtn').hidden=on||!all.length; $('findBtn').hidden=on||!all.length||!$('findRow').hidden;
     document.querySelectorAll('#savedGrid .sv-card').forEach(c=>{ const p=on&&sel.has(c.dataset.id), a=c.querySelector('.sv-open');
       c.classList.toggle('picked',p); if(on){ a.setAttribute('role','checkbox'); a.setAttribute('aria-checked',String(p)); } else { a.removeAttribute('role'); a.removeAttribute('aria-checked'); } });
-    const col=filter.startsWith('c:')&&cols.find(c=>'c:'+c.id===filter);
-    $('selOut').hidden=!col; if(col) $('selOut').setAttribute('aria-label','Take them out of “'+col.name+'”');
+    $('selCol').setAttribute('aria-label','Move to a folder'); $('selOut').setAttribute('aria-label','Add a tag');
     ['selCol','selOut','selSave','selDel'].forEach(id=>$(id).disabled=!n);
   }
   /* Save pictures (1.18.0): each selected design's picture at full quality, in one share sheet (phone) or one ZIP (computer).
@@ -4403,36 +4470,49 @@ async function home(){
       try{ await eachDesign(list,st,'Deleting',async d=>{ await C.deleteDesign(d.id); done++; }); cf.close(); endSelect(true);
         all=all.filter(x=>!list.includes(x)); paint(); hubToast(one?'“'+list[0].name+'” deleted.':plural(list.length,'design')+' deleted.'); loadSaved(true); }
       catch(err){ st((done?plural(done,'design')+' deleted, then: ':'')+err.message); cf.querySelectorAll('button').forEach(x=>x.disabled=false); if(done) loadSaved(true); } }; });
-  /* 3.4.0: inside a collection, the dialog can move them instead (add to the new one, take out of this one, in one go);
-     the collection you're in is not offered as a chip (they are already in it). The Move choice is kept per device. */
-  $('selCol').addEventListener('click',()=>{ const list=picked(); if(!list.length) return; const here=filter.startsWith('c:')&&cols.find(c=>'c:'+c.id===filter);
-    const others=cols.filter(c=>!here||c.id!==here.id); let pick=(here?(others.length===1?others[0].name:''):(others[0]||{}).name)||'', move=!!here&&localStorage.getItem('studio:selMove')==='1';
-    const d=dialog(`<div class="dlg-body"><h3 id="scH">Add ${plural(list.length,'design')} to a collection</h3><div class="chips" id="scChips"></div>
-      <div class="inline"><input type="text" id="scNew" dir="auto" placeholder="New collection…" maxlength="40" aria-label="New collection"></div>
-      ${here?`<label class="check sc-move"><input type="checkbox" id="scMove"${move?' checked':''}><span class="check-txt" dir="auto">Move: take them out of “${esc(here.name)}”</span></label>`:''}
+  /* bsr-saved (3.50.0): put a design in a folder with these tags. Its old collections that still hold tags (before the migration) stay
+     linked; a database with no tags column yet keeps a new tag as a collection, like a save does (saveCols) */
+  async function applyPlace(d,folder,tags){ const legacy=(d.collections||[]).map(colOf).filter(c=>c&&!folderFor(B,c.name)), sc=saveCols(B,folder,tags,legacy);
+    let names=sc.collections, ok=true;
+    try{ d.tags=await C.setDesignTags(d.id,cleanTags(tags)); }catch(e){ if(e&&e.plain) ok=false; else throw e; }
+    if(!ok) names=[...new Set([...names,...sc.tagCols])];
+    const now=(d.collections||[]).map(colName).filter(Boolean);
+    if(names.length!==now.length||names.some(n=>!now.includes(n))) await C.setDesignCollections(B.id,d.id,names); }
+  /* Select → Folder: one tap on a folder, then Move (their tags stay) */
+  $('selCol').addEventListener('click',()=>{ const list=picked(); if(!list.length) return;
+    const F=foldersOf(B), here=filter.startsWith('f:')?filter.slice(2):null; let pick=F.find(f=>f.name!==here&&list.some(d=>pl(d).folder!==f.name))||F[0]; pick=pick.name;
+    const d=dialog(`<div class="dlg-body"><h3 id="scH">Move ${plural(list.length,'design')} to a folder</h3><div class="chips" id="scChips" role="radiogroup" aria-labelledby="scH"></div>
       <div class="status" id="scSt" role="status"></div>
-      <div class="dlg-actions"><button type="button" class="mini" id="scX">Cancel</button><button type="button" class="btn" id="scGo">Add</button></div></div>`);
-    const chips=d.querySelector('#scChips'), inp=d.querySelector('#scNew'), go=d.querySelector('#scGo'), st=t=>{ d.querySelector('#scSt').textContent=t; };
-    const draw=()=>{ chips.hidden=!others.length; chips.innerHTML=others.map(c=>`<button type="button" class="chip" dir="auto" data-n="${esc(c.name)}" aria-pressed="${!inp.value.trim()&&pick===c.name}">${esc(c.name)}</button>`).join('');
-      const name=inp.value.trim()||pick, same=!!here&&name===here.name, verb=move?'Move':'Add';
-      d.querySelector('#scH').textContent=verb+' '+plural(list.length,'design')+' to a collection';
-      go.disabled=!name||same; go.textContent=name&&!same?verb+' to “'+name+'”':verb; };
-    const mv=d.querySelector('#scMove'); if(mv) mv.addEventListener('change',()=>{ move=mv.checked; localStorage.setItem('studio:selMove',move?'1':'0'); haptic('tick'); draw(); });
+      <div class="dlg-actions"><button type="button" class="mini" id="scX">Cancel</button><button type="button" class="btn" id="scGo">Move</button></div></div>`);
+    const chips=d.querySelector('#scChips'), go=d.querySelector('#scGo'), st=t=>{ d.querySelector('#scSt').textContent=t; };
+    const draw=()=>{ chips.innerHTML=F.map(f=>`<button type="button" class="chip col-pick" role="radio" dir="auto" data-n="${esc(f.name)}" aria-checked="${pick===f.name}" aria-pressed="${pick===f.name}">${pick===f.name?ICON.check:''}<span>${esc(f.name)}</span></button>`).join('');
+      const same=list.every(x=>pl(x).folder===pick); go.disabled=same; go.textContent=same?'Already in “'+pick+'”':'Move to “'+pick+'”'; };
+    chips.onclick=e=>{ const c=e.target.closest('[data-n]'); if(!c) return; pick=c.dataset.n; haptic('tick'); draw(); };
+    d.querySelector('#scX').onclick=()=>d.close();
+    go.onclick=async()=>{ d.querySelectorAll('button').forEach(x=>x.disabled=true);
+      try{ await eachDesign(list,st,'Moving',async x=>{ if(pl(x).folder!==pick) await applyPlace(x,pick,pl(x).tags); });
+        d.close(); endSelect(true); hubToast('Moved '+plural(list.length,'design')+' to “'+pick+'”.'); loadSaved(true); }
+      catch(err){ st(err.message); d.querySelectorAll('button').forEach(x=>x.disabled=false); draw(); loadSaved(true); } };
+    draw(); });
+  /* Select → Tag: type a tag or tap one the team already uses; it is added to each (their folders stay) */
+  $('selOut').addEventListener('click',()=>{ const list=picked(); if(!list.length) return;
+    const known=new Map(); savedOnly().forEach(x=>pl(x).tags.forEach(t=>{ if(!pastMonthTag(t)) known.set(normText(t),t); })); known.set(normText(monthTag()),monthTag());
+    const opts=[...known.values()].slice(0,12); let pick='';
+    const d=dialog(`<div class="dlg-body"><h3 id="stH">Add a tag to ${plural(list.length,'design')}</h3><div class="chips" id="stChips"></div>
+      <div class="inline"><input type="text" id="stNew" dir="auto" placeholder="Type a tag, e.g. a partner" maxlength="40" aria-label="New tag" enterkeyhint="done" autocomplete="off"></div>
+      <div class="status" id="stSt" role="status"></div>
+      <div class="dlg-actions"><button type="button" class="mini" id="stX">Cancel</button><button type="button" class="btn" id="stGo">Add</button></div></div>`);
+    const chips=d.querySelector('#stChips'), inp=d.querySelector('#stNew'), go=d.querySelector('#stGo'), st=t=>{ d.querySelector('#stSt').textContent=t; };
+    const draw=()=>{ chips.innerHTML=opts.map(t=>`<button type="button" class="chip" dir="auto" data-n="${esc(t)}" aria-pressed="${!inp.value.trim()&&pick===t}">${esc(t)}</button>`).join('');
+      const name=cleanTags([inp.value.trim()||pick])[0]||''; go.disabled=!name; go.textContent=name?'Tag “'+name+'”':'Add'; };
     chips.onclick=e=>{ const c=e.target.closest('[data-n]'); if(!c) return; pick=c.dataset.n; inp.value=''; haptic('tick'); draw(); };
     inp.addEventListener('input',draw); inp.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); go.click(); } });
-    d.querySelector('#scX').onclick=()=>d.close();
-    go.onclick=async()=>{ const name=inp.value.trim()||pick; if(!name||here&&name===here.name) return; const out=move&&here?here.name:null; d.querySelectorAll('button,input').forEach(x=>x.disabled=true);
-      try{ await eachDesign(list,st,out?'Moving':'Adding',async x=>{ const names=x.collections.map(colName).filter(Boolean), next=[...names.filter(n=>n!==out),...(names.includes(name)?[]:[name])];
-          if(next.length!==names.length||next.some((n,i)=>n!==names[i])) await C.setDesignCollections(B.id,x.id,next); });
-        d.close(); endSelect(true); hubToast((out?'Moved ':'Added ')+plural(list.length,'design')+' to “'+name+'”.'); loadSaved(true); }
+    d.querySelector('#stX').onclick=()=>d.close();
+    go.onclick=async()=>{ const name=cleanTags([inp.value.trim()||pick])[0]; if(!name) return; d.querySelectorAll('button,input').forEach(x=>x.disabled=true);
+      try{ await eachDesign(list,st,'Tagging',async x=>{ if(!hasTag(x,name)) await applyPlace(x,pl(x).folder,[...pl(x).tags,name]); });
+        d.close(); endSelect(true); hubToast('Tagged '+plural(list.length,'design')+' “'+name+'”.'); loadSaved(true); }
       catch(err){ st(err.message); d.querySelectorAll('button,input').forEach(x=>x.disabled=false); draw(); loadSaved(true); } };
-    draw(); if(!cols.length) setTimeout(()=>inp.focus(),60); });
-  $('selOut').addEventListener('click',async()=>{ const list=picked(), col=filter.startsWith('c:')&&cols.find(c=>'c:'+c.id===filter); if(!list.length||!col) return;
-    const b=$('selOut'); b.disabled=true;
-    try{ await eachDesign(list,()=>{},'',x=>C.setDesignCollections(B.id,x.id,x.collections.map(colName).filter(n=>n&&n!==col.name)));
-      /* 3.34.0: Undo puts them back in the collection (each keeps its other collections) */
-      endSelect(true); hubToast('Took '+plural(list.length,'design')+' out of “'+col.name+'”.',async()=>{ try{ await eachDesign(list,()=>{},'',x=>C.setDesignCollections(B.id,x.id,[...new Set(x.collections.map(colName).filter(Boolean).concat(col.name))])); hubToast('Back in “'+col.name+'”.'); }catch(err){ hubToast('Could not put them back: '+err.message); } loadSaved(true); }); loadSaved(true); }
-    catch(err){ hubToast('Could not take them out: '+err.message); b.disabled=false; loadSaved(true); } });
+    draw(); });
 
   /* press and hold a saved design (phones), right-click or ⋯ (computers): its actions. A short tap opens it. */
   let lp=null;
@@ -4517,7 +4597,7 @@ async function home(){
   }
   function designSheet(dsg){
     try{
-      const page=toolPage(dsg.tool), names=dsg.collections.map(colName).filter(Boolean), url=urls[dsg.thumb_path], tpl=dsg.kind==='template', open=page+'?design='+encodeURIComponent(dsg.id);
+      const page=toolPage(dsg.tool), place0=pl(dsg), url=urls[dsg.thumb_path], tpl=dsg.kind==='template', open=page+'?design='+encodeURIComponent(dsg.id);
       const row=(act,ic,label,cls)=>`<button type="button" class="act-row${cls?' '+cls:''}" data-act="${act}">${ic}<span>${label}</span>${act==='team'?ICON.next:''}</button>`;
       /* team rows (mega): with the "team" preview on, Caption, Send for review and Comments live behind one Team row (a second list in the same sheet),
          so the menu stays short; each feature adds its rows here and nothing else changes with the flag off */
@@ -4525,8 +4605,8 @@ async function home(){
       /* 2.4.0 (from the archived preview): a big picture, the name and one line, four big actions; the other rows follow */
       const d=dialog(`<div class="dlg-body design-sheet ds-sheet">
       <button type="button" class="ds-peek ds-hero" aria-label="See it big">${url?`<img src="${url}" alt="">`:'<span class="ds-ph"></span>'}</button>
-      <div class="ds-txt" dir="auto"><h3>${esc(dsg.name)}</h3><p class="small"><bdi>${esc(toolName(dsg.tool))}${tpl?' · template':''}</bdi> · ${names.length?esc(names.join(', ')):'No collection'} · <bdi>${esc(ago(dsg.updated_at))}</bdi></p></div>
-      <div id="dsLists"><div class="ds-bigs" role="group" aria-label="Actions"><a class="ds-big go" href="${open}" autofocus><span>${ICON.pencil}</span>${tpl?'Use':'Open'}</a>${tpl?'':`<a class="ds-big" href="${open}&go=1"><span>${ICON.download}</span>Save picture</a><button type="button" class="ds-big" data-act="plan"><span>${CAL_SVG}</span>Calendar</button>`}<button type="button" class="ds-big" data-act="cols"><span>${ICON.folder}</span>Collection</button>${tpl?`<button type="button" class="ds-big" data-act="dup"><span>${ICON.copy}</span>Duplicate</button>`:''}</div>
+      <div class="ds-txt" dir="auto"><h3>${esc(dsg.name)}</h3><p class="small"><bdi>${esc(toolName(dsg.tool))}${tpl?' · template':''}</bdi> · <bdi>${esc(place0.folder)}</bdi>${place0.tags.length?' · '+esc(place0.tags.join(', ')):''} · <bdi>${esc(ago(dsg.updated_at))}</bdi></p></div>
+      <div id="dsLists"><div class="ds-bigs" role="group" aria-label="Actions"><a class="ds-big go" href="${open}" autofocus><span>${ICON.pencil}</span>${tpl?'Use':'Open'}</a>${tpl?'':`<a class="ds-big" href="${open}&go=1"><span>${ICON.download}</span>Save picture</a><button type="button" class="ds-big" data-act="plan"><span>${CAL_SVG}</span>Calendar</button>`}<button type="button" class="ds-big" data-act="cols"><span>${ICON.folder}</span>Folder</button>${tpl?`<button type="button" class="ds-big" data-act="dup"><span>${ICON.copy}</span>Duplicate</button>`:''}</div>
       <div class="act-list" id="dsMain">${row('rename',ICON.pencil,'Rename')}${tpl?'':row('dup',ICON.copy,'Duplicate')}${onSaved()?row('sel',ICON.check,'Select more'):''}${teamRows?row('team',ICON.user,'Team'):''}${C.versions?row('ver',ICON.clock,'Versions'):''}${!tpl&&C.setThumb?row('cover',ICON.rotate,'Redraw cover'):''}${row('del',ICON.trash,'Delete','danger')}</div>
       ${teamRows?`<div class="act-list" id="dsTeam" hidden>${row('teamback',ICON.back,'Back')}${teamRows}</div>`:''}</div>
       <div class="ds-panel" id="dsPanel"></div><div class="status" id="dsSt" role="status"></div>
@@ -4556,15 +4636,11 @@ async function home(){
       if(act==='cap'||act==='capcopy'){ capSheet(act,dsg,P,st,d); return; }   // captions (mega)
       if(act==='plan'){ d.close(); planDesign({...dsg,format:shapeOf(dsg),thumb:urls[dsg.thumb_path]||null,toast:hubToast}); return; }   /* 2.4.0: Add to calendar */
       if(act==='dup'){ st('Copying…'); b.disabled=true; try{ await C.duplicateDesign(dsg.id); d.close(); hubToast('Copied “'+dsg.name+'”.'); loadSaved(true); }catch(err){ st(err.message); b.disabled=false; } }
-      if(act==='cols'){ const picked=new Set(names); const draw=()=>{ const allN=[...new Set([...cols.map(c=>c.name),...picked])].sort((a,b)=>a.localeCompare(b));
-          P.innerHTML=`<div class="chips">${allN.map(n=>`<button type="button" class="chip" dir="auto" data-n="${esc(n)}" aria-pressed="${picked.has(n)}">${esc(n)}</button>`).join('')}</div><div class="inline"><input type="text" id="nc" dir="auto" placeholder="New collection…" maxlength="40" aria-label="New collection"><button type="button" class="mini" id="ncAdd">Add</button></div><button type="button" class="btn slim" id="colsGo">Save collections</button>`;
-          P.querySelector('.chips').onclick=ev2=>{ const c=ev2.target.closest('[data-n]'); if(c){ picked.has(c.dataset.n)?picked.delete(c.dataset.n):picked.add(c.dataset.n); draw(); } };
-          const nc=P.querySelector('#nc'), addNc=()=>{ const v=nc.value.trim(); if(v){ picked.add(v); draw(); P.querySelector('#nc').focus(); } };
-          P.querySelector('#ncAdd').onclick=addNc; nc.addEventListener('keydown',ev2=>{ if(ev2.key==='Enter'){ ev2.preventDefault(); addNc(); } });
-          P.querySelector('#colsGo').onclick=async ev2=>{ const v=nc.value.trim(); if(v) picked.add(v);   // a name typed without tapping Add still counts
-            const go=ev2.currentTarget; go.disabled=true; st('Saving…');
-            try{ await C.setDesignCollections(B.id,dsg.id,[...picked]); d.close(); hubToast(picked.size?'In '+[...picked].map(n=>'“'+n+'”').join(', ')+'.':'Taken out of every collection.'); loadSaved(true); }catch(err){ st(err.message); go.disabled=false; } }; };
-        draw(); }
+      /* bsr-saved: Folder: the shared folder + tags picker (one folder; tags can be taken off or added), then Save */
+      if(act==='cols'){ const fp2=folderPicker({B,ids:{cols:'dsCols',hint:'dsColsHint',tags:'dsTags',tagIn:'dsTagIn'},tool:dsg.tool,folder:place0.folder,tags:place0.tags,own:place0.tags});
+        P.innerHTML=`<div class="fp-host ds-place">${fp2.html()}</div><button type="button" class="btn slim" id="colsGo">Save</button>`; fp2.mount(P.querySelector('.ds-place'));
+        P.querySelector('#colsGo').onclick=async ev2=>{ const go=ev2.currentTarget; go.disabled=true; st('Saving…');
+          try{ const f=fp2.folder(), t=fp2.tags(); await applyPlace(dsg,f,t); d.close(); hubToast('In “'+f+'”'+(t.length?' · tagged '+t.map(x=>'“'+x+'”').join(', '):'')+'.'); loadSaved(true); }catch(err){ st(err.message); go.disabled=false; } }; }
       if(act==='del'){
         const cf=dialog(`<div class="dlg-body"><h3 dir="auto">Delete “${esc(dsg.name)}”?</h3>
           <p class="small">This removes the design and all its images from Studio for the whole team. It can't be undone.</p>
@@ -4662,5 +4738,5 @@ async function home(){
 const lab={teamRef,saveWord,teamSend,saveText,conflictAsk,devInfo,saveLog,designLock,obxSignInWanted,outboxWaiting,outboxPut,outboxDrop,outboxList,outboxFlush,outboxAuto,newDesignId,goBack,leaveTo,coverFlat,healCover,sameNameCheck,ROOT,assetPrevUrl,recentColours,addRecentColour,loadFile,isPhotoFile,isHeic,dialog,store,idb,esc,canvasBlob,stepDown,MORE_FONTS,ensureFont,brandFonts,brandAssets,brandTextFills,listedAssets,assetUrl,SHAPES,
   cloud,ensureMember,shareFiles,draftBase,listDrafts,removeDraft,DRAFT_CAP,devWord,TOOLS,toolPage,ICON,brandPalette,haptic,celebrate,fresh,lockScroll,getPins,setPin,movePin,
   brand:()=>BRAND, logo:()=>LOGO, unlocked:()=>store('studio:lab')==='1', lock:()=>store('studio:lab',null)};
-window.Studio={sticker:{draw:stickerDraw,PAD:STK_PAD}/* 3.36.0 */,goBack,leaveTo,ideaBack,ideaPending,ideaKeep,postPending,postKeep,shapeOf,fmtFromSize,planDesign,nav:NAV,lazy,loadScript,campaignRecipe,campaignStamp,version:VERSION,phrasesApproved,tool,home,registerBrand,registerPack,packSeason,useBrand,tokens,flags,lab,normText,normMap,groundField,brandList:window.Studio&&window.Studio.brandList||[],W,H};
+window.Studio={folders:FOLD/* bsr-saved */,sticker:{draw:stickerDraw,PAD:STK_PAD}/* 3.36.0 */,goBack,leaveTo,ideaBack,ideaPending,ideaKeep,postPending,postKeep,shapeOf,fmtFromSize,planDesign,nav:NAV,lazy,loadScript,campaignRecipe,campaignStamp,version:VERSION,phrasesApproved,tool,home,registerBrand,registerPack,packSeason,useBrand,tokens,flags,lab,normText,normMap,groundField,brandList:window.Studio&&window.Studio.brandList||[],W,H};
 })();

@@ -1,8 +1,7 @@
 /* Studio 0.8.0: select several saved designs on the Saved page.
    - Select in the header; bottom bar swaps for Collection / Take out / Delete (disabled until something is ticked)
    - a tap ticks instead of opening; Select all / Clear; the title counts
-   - Collection adds the ticked designs to a collection (existing chip or a new name) and keeps their other collections
-   - Take out (only while a collection is chosen) removes them from that collection
+   - Folder moves the ticked designs to one folder (3.50.0); Tag adds a tag to each (their folder stays)
    - Delete asks first ("Delete 2 designs?") and removes them all
    - ✕, Escape and the phone's Back stop selecting (Back stays on Saved; the next Back goes home)
    - press and hold → Select more starts selecting with that design ticked
@@ -44,7 +43,7 @@ for(const vp of [PHONE,DESK]){
   await tap(pg,'#selBtn'); await pg.waitForTimeout(300);
   let s=await state(pg);
   ok(N+'selecting: action bar shows, bottom bar and + hide',s.selecting&&s.bar&&!s.hubbar&&!s.fab,s);
-  ok(N+'nothing ticked: title "Select designs", actions disabled, Take out hidden',s.title==='Select designs'&&s.dis[0]&&s.dis[2]&&!s.out,s);
+  ok(N+'nothing ticked: title "Select designs", actions disabled (Folder, Tag, Delete)',s.title==='Select designs'&&s.dis[0]&&s.dis[1]&&s.dis[2],s);
   const url0=pg.url();
   await tap(pg,card('seed0')); await tap(pg,card('seed2')); await pg.waitForTimeout(300);
   s=await state(pg);
@@ -55,31 +54,25 @@ for(const vp of [PHONE,DESK]){
   await tap(pg,'#selBtn'); s=await state(pg); ok(N+'Select all ticks all 8, button says Clear',s.picked.length===8&&s.btn==='Clear',s);
   await tap(pg,'#selBtn'); s=await state(pg); ok(N+'Clear unticks all',s.picked.length===0&&s.btn==='Select all',s);
 
-  /* Collection */
-  await tap(pg,card('seed1')); await tap(pg,card('seed4')); await tap(pg,'#selCol'); await pg.waitForTimeout(400);
-  ok(N+'Collection opens a dialog with the collections as chips',await pg.$$eval('dialog[open] #scChips [data-n]',l=>l.map(x=>x.dataset.n).sort().join())==='Offers,Restocks');
-  await tap(pg,'dialog[open] [data-n="Offers"]');
-  ok(N+'the Add button names the collection',(await pg.textContent('#scGo'))==='Add to “Offers”');
-  await tap(pg,'#scGo'); await pg.waitForTimeout(700);
+  /* Folder (3.50.0 folders + tags): Select → Folder moves the ticked designs to one folder; their tags stay */
+  await tap(pg,card('seed1')); await tap(pg,card('seed2')); await tap(pg,'#selCol'); await pg.waitForTimeout(400);
+  const fl=await pg.$$eval('dialog[open] #scChips [data-n]',l=>l.map(x=>x.dataset.n));
+  ok(N+'Folder opens a dialog with the folders as chips',fl.includes('Collabs')&&fl.includes('Restock')&&fl.length>=5,fl);
+  await tap(pg,'dialog[open] [data-n="Collabs"]');
+  ok(N+'the Move button names the folder',(await pg.textContent('#scGo'))==='Move to “Collabs”');
+  await tap(pg,'#scGo'); await pg.waitForTimeout(800);
   let db=await fdb(pg); s=await state(pg);
-  ok(N+'both designs are in Offers now',db.designs.seed1.cols.includes('Offers')&&db.designs.seed4.cols.includes('Offers'),[db.designs.seed1.cols,db.designs.seed4.cols]);
-  ok(N+'selecting stops after Add, a toast says so',!s.selecting&&!s.bar&&/Added 2 designs to “Offers”/.test(await pg.textContent('#hubToast')),s);
-  /* a new collection name, keeping the old ones */
-  await tap(pg,'#selBtn'); await tap(pg,card('seed0')); await tap(pg,'#selCol'); await pg.waitForTimeout(300);
-  await pg.fill('#scNew','Week 43'); await tap(pg,'#scGo'); await pg.waitForTimeout(700);
-  db=await fdb(pg); ok(N+'a new collection name works and keeps the old one',db.designs.seed0.cols.join()==='Restocks,Week 43',db.designs.seed0.cols);
-
-  /* Take out (a collection is chosen) */
-  await tap(pg,'#colChips [data-f="c:Offers"]'); await pg.waitForTimeout(300);
-  await tap(pg,'#selBtn'); s=await state(pg); ok(N+'Take out shows while a collection is chosen',s.out,s);
-  await tap(pg,'#selBtn'); await tap(pg,'#selOut'); await pg.waitForTimeout(700);
-  db=await fdb(pg); ok(N+'Take out removes all three from Offers only',['seed1','seed2','seed4'].every(i=>!db.designs[i].cols.includes('Offers'))&&db.designs.seed0.cols.includes('Restocks'),Object.fromEntries(Object.entries(db.designs).map(([k,v])=>[k,v.cols])));
-  /* 3.34.0: Undo puts them back in Offers (their other collections kept) */
-  const keepCols=Object.fromEntries(['seed1','seed2','seed4'].map(i=>[i,db.designs[i].cols.slice()]));
-  ok(N+'the Took out toast offers Undo',!!(await pg.$('#hubToast:not([hidden]) .toast-btn')));
-  await tap(pg,'#hubToast .toast-btn'); await pg.waitForFunction(()=>{ const d=JSON.parse(localStorage.getItem('fakecloud')); return ['seed1','seed2','seed4'].every(i=>{ const x=d.designs[i]; return (x.collections||x.cols||[]).length; }); },null,{timeout:6000}).catch(()=>{}); await pg.waitForTimeout(500);
-  db=await fdb(pg); ok(N+'Undo puts all three back in Offers and keeps their other collections',['seed1','seed2','seed4'].every(i=>db.designs[i].cols.includes('Offers')&&keepCols[i].every(c=>db.designs[i].cols.includes(c))),Object.fromEntries(['seed1','seed2','seed4'].map(i=>[i,db.designs[i].cols])));
-  await tap(pg,'#colChips [data-f="c:Offers"]').catch(()=>{}); await pg.evaluate(()=>{ const b=document.querySelector('#savedEmpty [data-showall]'); if(b) b.click(); }); await pg.waitForTimeout(300);
+  ok(N+'both designs are in Collabs now; Offer keeps its Offers tag',db.designs.seed1.cols.includes('Collabs')&&db.designs.seed2.cols.includes('Collabs')&&(db.designs.seed2.tags||[]).includes('Offers'),[db.designs.seed1.cols,db.designs.seed2.cols,db.designs.seed2.tags]);
+  ok(N+'selecting stops after Move, a toast says so',!s.selecting&&!s.bar&&/Moved 2 designs to “Collabs”/.test(await pg.textContent('#hubToast')),s);
+  /* Tag: a typed tag is added, the folder stays */
+  await tap(pg,'#selBtn'); await tap(pg,card('seed0')); await tap(pg,'#selOut'); await pg.waitForTimeout(300);
+  await pg.fill('#stNew','Week 43');
+  ok(N+'the Tag button names the tag',(await pg.textContent('#stGo'))==='Tag “Week 43”');
+  await tap(pg,'#stGo'); await pg.waitForTimeout(800);
+  db=await fdb(pg); ok(N+'a typed tag is added and the folder kept',(db.designs.seed0.tags||[]).includes('Week 43')&&db.designs.seed0.cols.some(c=>/^Restocks?$/.test(c)),[db.designs.seed0.cols,db.designs.seed0.tags]);
+  /* the tag row filters by it */
+  await pg.waitForSelector('#tagChips [data-t="Week 43"]',{timeout:5000}).catch(()=>{});
+  ok(N+'the new tag shows in the tag row',!!(await pg.$('#tagChips [data-t="Week 43"]')));
 
   /* Delete */
   await tap(pg,'#selBtn'); await tap(pg,card('seed6')); await tap(pg,card('seed7')); await tap(pg,'#selDel'); await pg.waitForTimeout(300);

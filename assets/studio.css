@@ -1853,3 +1853,25 @@ body.on-plan{padding-bottom:0;overflow:hidden;overscroll-behavior:none}
 #tools .sec-head{margin-bottom:4px}
 @media (prefers-reduced-motion:reduce){#toolTiles .tile-ic,#toolTiles .tile-cam{transition:none}}
 /* /bsr-home */
+/* bsr-saved (3.50.0): folders + tags. The Save sheet's folder row (one choice) and tag row; Saved's slim tag row under the folders */
+.fp-host{display:flex;flex-direction:column;gap:10px}
+.fp-folders .chip.col-pick[aria-checked="true"]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.fp-tags{flex-wrap:wrap;gap:6px}
+.fp-tags .chip{min-height:40px;gap:5px;padding-inline:10px 14px;font-size:var(--fs-sm,14px)}
+.fp-tags .chip svg{width:15px;height:15px;flex:none}
+.fp-tags .chip.fp-tag:not(.on){background:none;border-style:dashed;color:var(--muted)}
+.fp-tags .chip.fp-tag.on{background:color-mix(in srgb,var(--accent) 14%,var(--surface));border-color:color-mix(in srgb,var(--accent) 45%,transparent);color:var(--fg)}
+.fp-tags .chip.add{min-height:40px}
+.fp-newrow{margin-top:2px}
+.fp-newrow input{min-height:44px}
+.fp-tagbox .tb-hint{margin-top:2px}
+.sp-tags{margin-top:6px}
+.sp-tags[hidden]{display:none}
+.sp-tags .chip.tag{min-height:44px;gap:5px;padding-inline:10px 12px;background:none;border:1px solid var(--line);color:var(--fg);font-size:var(--fs-sm,14px);box-shadow:none}
+.sp-tags .chip.tag svg{width:15px;height:15px;flex:none;color:var(--muted)}
+.sp-tags .chip.tag[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 16%,var(--surface));border-color:var(--accent)}
+.sp-tags .chip.tag[aria-pressed="true"] svg{color:var(--accent)}
+.sp-tags .chip.tag.past{border-style:dashed;color:var(--muted)}
+.sp-tags .chip.tag.past[aria-expanded="true"]{color:var(--fg);border-style:solid}
+.ds-place{margin-bottom:10px}
+/* /bsr-saved */

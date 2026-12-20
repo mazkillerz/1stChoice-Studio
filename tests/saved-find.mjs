@@ -45,7 +45,7 @@ async function core(vp,dark){
   ok(N+'4 "RESTOCK 24" -> 1 card (every word, any case)',c4b===1,c4b);
   /* 5 */
   await type('offers'); const n5=await pg.$$eval('#savedGrid .sv-card .sv-txt b',l=>l.map(x=>x.textContent));
-  ok(N+'5 a collection name ("offers") finds that design',n5.length===1&&n5[0]==='Offer – 22 Oct',n5.join('|'));
+  ok(N+'5 a tag ("offers", an old collection) finds that design',n5.length===1&&n5[0]==='Offer – 22 Oct',n5.join('|'));
   /* 6 */
   await type('xyzq');
   ok(N+'6 no match: 0 cards and the "No saved design matches" note',await cards(pg)===0&&await vis(pg,'#savedEmpty')&&/No saved design matches/.test(await txt(pg,'#savedEmpty')),await txt(pg,'#savedEmpty'));
@@ -53,10 +53,10 @@ async function core(vp,dark){
   await tap('#savedEmpty [data-clearfind]'); await settle(pg);
   ok(N+'6 Clear search: 8 cards, box empty, row stays open',await cards(pg)===8&&await pg.inputValue('#findIn')===''&&await vis(pg,'#findRow')&&!(await vis(pg,'#savedEmpty')));
   /* 7 */
-  await tap('#colChips [data-f="c:Restocks"]'); await settle(pg); await type('24');
+  await tap('#colChips [data-f="f:Restock"]'); await settle(pg); await type('24');
   const c7a=await cards(pg); await type('offer'); const c7b=await cards(pg);
-  ok(N+'7 Restocks chip + "24" -> 1 card',c7a===1,c7a);
-  ok(N+'7 Restocks chip + "offer" -> 0 cards and the empty note',c7b===0&&await vis(pg,'#savedEmpty'),c7b);
+  ok(N+'7 Restock folder chip + "24" -> 1 card',c7a===1,c7a);
+  ok(N+'7 Restock folder chip + "offer" -> 0 cards and the empty note',c7b===0&&await vis(pg,'#savedEmpty'),c7b);
   await tap('#colChips [data-f="all"]'); await settle(pg); await type('');
   ok(N+'7 All chip + empty box -> 8 again',await cards(pg)===8);
   /* 8 */

@@ -1,4 +1,4 @@
-/* Saving a story into a collection (2.2.1): a typed name counts without tapping Add, a collection link that did not go in
+/* Saving a story into a folder (2.2.1; folders + tags since 3.50.0): a typed name counts without tapping Add, a collection link that did not go in
    is tried again, leaving the page mid-save waits for the team save, and the Saved page's Collections sheet keeps a typed name.
    Run like tests/full.mjs (server on :8080, or BASE=...). */
 import { chromium } from 'playwright';
@@ -17,19 +17,19 @@ const teamDone=()=>pg.waitForFunction(()=>/Saved to the team|not added/.test(doc
 async function start(name){
   await pg.goto(BASE+'tools/restock.html'); await pg.waitForTimeout(900); await pg.setInputFiles('#pick',[S+'pair.jpg']); await pg.waitForTimeout(800);
   await pg.tap('#barSave'); await pg.waitForSelector('#sh-save.open',{timeout:5000});
-  await pg.tap('#saveWhere [data-where="team"]'); await pg.waitForSelector('#teamCols [data-newcol]'); await pg.fill('#teamName',name);   // 2.3.0: the team is a choice
+  await pg.tap('#saveWhere [data-where="team"]'); await pg.waitForSelector('#teamCols [data-col]'); await pg.fill('#teamName',name);   // 2.3.0: the team is a choice
 }
 await pg.goto(BASE+'index.html'); await pg.evaluate(()=>localStorage.clear());
 
-/* 1. a new collection typed but Add never tapped */
+/* 1. (3.50.0 folders + tags) a folder is picked, and a typed tag counts without tapping Add */
 await start('Typed only');
-ok('the picker shows "New collection" and a hint line',/New collection/.test(await pg.textContent('#teamCols [data-newcol]'))&&await pg.isVisible('#teamColsHint'));
-if(await pg.isHidden('#teamNewRow')) await pg.tap('#teamCols [data-newcol]'); await pg.fill('#teamNewCol','Collabs');
-ok('typing says the collection will be made on save',/“Collabs” will be made/.test(await pg.textContent('#teamColsHint')));
+ok('the picker shows the folders with Restock picked, and a hint line',await pg.getAttribute('#teamCols [data-col="Restock"]','aria-checked')==='true'&&await pg.isVisible('#teamColsHint'));
+await pg.tap('#teamCols [data-col="Collabs"]'); await pg.tap('#teamTags .fp-addtag'); await pg.fill('#teamTagIn','Offers');
+ok('typing says the tag goes on with the save',/“Collabs”.*tagged.*“Offers”/.test(await pg.textContent('#teamColsHint')),await pg.textContent('#teamColsHint'));
 await pg.tap('#save'); await teamDone();
 let d=await byName('Typed only');
-ok('the story is saved in the typed collection',d&&(d.cols||[]).includes('Collabs'),d&&d.cols);
-ok('the team line names the collection',/in “Collabs”/.test(await pg.textContent('#teamStatus')),await pg.textContent('#teamStatus'));
+ok('the story is saved in the folder with the typed tag',d&&(d.cols||[]).includes('Collabs')&&(d.tags||[]).includes('Offers'),d&&[d.cols,d.tags]);
+ok('the team line names the folder',/in “Collabs”/.test(await pg.textContent('#teamStatus')),await pg.textContent('#teamStatus'));
 
 /* 2. the collection link did not go in (cut off): it is tried again */
 await start('Retry link');
@@ -67,15 +67,15 @@ ok('...and goes once the save is done (r6: Back goes to the page before, here an
 d=await byName('Leave early');
 ok('the story that left early is in its collection',d&&(d.cols||[]).includes('Collabs'),d&&d.cols);
 
-/* 5. Saved page: Collections sheet keeps a typed name without Add */
+/* 5. Saved page: the design sheet's Folder picker keeps a typed tag without Add */
 pg.on('dialog',dl=>dl.type()==='beforeunload'?dl.accept():dl.dismiss());   /* r6: Back above returned to an earlier test page that may hold unsaved edits */
 await pg.goto(BASE+'index.html#saved'); await pg.waitForSelector('#savedGrid .sv-card[data-id]',{timeout:8000}); await pg.waitForTimeout(400);
 const card=pg.locator('#savedGrid .sv-card',{hasText:'Typed only'}).first();
 await card.click({button:'right'}); await pg.waitForTimeout(400);
-await pg.locator('[data-act="cols"], button:has-text("Collections")').first().tap(); await pg.waitForTimeout(300);
-await pg.fill('#nc','Offers'); await pg.tap('#colsGo'); await pg.waitForTimeout(800);
+await pg.locator('[data-act="cols"]').first().tap(); await pg.waitForSelector('#dsCols [data-col]');
+await pg.tap('#dsTags .fp-addtag'); await pg.fill('#dsTagIn','Eid'); await pg.tap('#colsGo'); await pg.waitForTimeout(800);
 d=await byName('Typed only');
-ok('Saved → Collections keeps a typed name without Add',d&&(d.cols||[]).includes('Offers')&&(d.cols||[]).includes('Collabs'),d&&d.cols);
+ok('Saved → Folder keeps a typed tag without Add',d&&(d.tags||[]).includes('Eid')&&(d.tags||[]).includes('Offers')&&(d.cols||[]).includes('Collabs'),d&&[d.cols,d.tags]);
 
 ok('no page errors',!errs.length,errs.join(' | '));
 await b.close();

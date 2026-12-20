@@ -115,22 +115,26 @@ if(part('saved')) { const vp=PHONE, N='phone: ', ctx=await mk(vp); const pg=awai
   const cards=()=>pg.$$eval('#savedGrid .sv-card',c=>c.length);
   ok(N+'Saved page: 8 cards, newest first',await cards()===8&&JSON.stringify(await gridNames(pg))===JSON.stringify(NEWEST));
   ok(N+'Saved page: every card links to its tool with ?design=',await pg.$$eval('#savedGrid .sv-open',l=>l.every(a=>/tools\/[a-z-]+\.html\?design=seed\d/.test(a.href))));
-  /* filter chips: All, then the collections (no type chips any more) */
+  /* filter chips (3.50.0 folders + tags): All, then the folders that hold designs; old collections that are not folders are tags */
   ok(N+'no type chip row any more',!(await pg.$('#typeChips')));
   const ac=await pg.$$eval('#colChips .chip',l=>l.map(c=>({f:c.dataset.f,n:+c.querySelector('i').textContent,on:c.getAttribute('aria-pressed')})));
-  ok(N+'the chip row starts with All (8), then the collections',ac[0]&&ac[0].f==='all'&&ac[0].n===8&&ac.length===3&&ac[0].on==='true',JSON.stringify(ac));
-  /* collection chips (fakecloud ids are the names) */
+  ok(N+'the chip row starts with All (8), then the folders',ac[0]&&ac[0].f==='all'&&ac[0].n===8&&ac.length===4&&ac[0].on==='true',JSON.stringify(ac));
   const cc=await pg.$$eval('#colChips .chip.col',l=>l.map(c=>({f:c.dataset.f,n:+c.querySelector('i').textContent})).sort((a,b)=>a.f.localeCompare(b.f)));
-  ok(N+'collection chips: Offers 1, Restocks 2',JSON.stringify(cc)==='[{"f":"c:Offers","n":1},{"f":"c:Restocks","n":2}]',cc);
-  ok(N+'the collection ⋯ menu button is there only once a collection is chosen',!(await pg.$('#colMore'))&&!(await pg.$('#colTools'))&&!(await pg.$('#colRename')));
-  await pg.tap('#colChips .chip[data-f="c:Restocks"]'); await pg.waitForTimeout(300);
+  ok(N+'folder chips: Posts 1, Restock 2, Stories 5',JSON.stringify(cc)==='[{"f":"f:Posts","n":1},{"f":"f:Restock","n":2},{"f":"f:Stories","n":5}]',cc);
+  ok(N+'folders are fixed: no folder ⋯ menu',!(await pg.$('#colMore'))&&!(await pg.$('#colTools'))&&!(await pg.$('#colRename')));
+  const tg=await pg.$$eval('#tagChips .chip[data-t]',l=>l.map(c=>c.dataset.t));
+  ok(N+'the tag row shows the old "Offers" collection as a tag',tg.includes('Offers'),tg);
+  await pg.tap('#colChips .chip[data-f="f:Restock"]'); await pg.waitForTimeout(300);
   const rs=await gridNames(pg);
-  ok(N+'a collection chip keeps only its designs',rs.length===2&&rs.every(n=>/^Restock/.test(n))&&await pg.isVisible('#colMore')&&(await pg.textContent('#spCount')).trim()==='2 of 8',rs.join(' | '));
-  ok(N+'the chosen chip and its ⋯ sit together (span.col-sel), ⋯ is a menu button',await pg.evaluate(()=>{ const m=document.getElementById('colMore'); return !!m&&m.parentElement.classList.contains('col-sel')&&!!m.parentElement.querySelector('.chip.col[aria-pressed="true"]')&&m.getAttribute('aria-haspopup')==='menu'&&m.getAttribute('aria-expanded')==='false'; }));
+  ok(N+'a folder chip keeps only its designs',rs.length===2&&rs.every(n=>/^Restock/.test(n))&&(await pg.textContent('#spCount')).trim()==='2 of 8',rs.join(' | '));
   await pg.tap('#colChips .chip[data-f="all"]'); await pg.waitForTimeout(300);
-  ok(N+'All brings everything back (and the ⋯ goes)',await cards()===8&&!(await pg.$('#colMore')));
-  await pg.tap('#colChips .chip[data-f="c:Offers"]'); await pg.waitForTimeout(250); await pg.tap('#colChips .chip[data-f="c:Offers"]'); await pg.waitForTimeout(300);
-  ok(N+'tapping the collection chip again clears it (and the ⋯ goes)',await cards()===8&&!(await pg.$('#colMore')));
+  ok(N+'All brings everything back',await cards()===8);
+  await pg.tap('#colChips .chip[data-f="f:Posts"]'); await pg.waitForTimeout(250); await pg.tap('#colChips .chip[data-f="f:Posts"]'); await pg.waitForTimeout(300);
+  ok(N+'tapping the folder chip again clears it',await cards()===8);
+  await pg.tap('#tagChips .chip[data-t="Offers"]'); await pg.waitForTimeout(300);
+  ok(N+'a tag chip keeps only its designs',await cards()===1);
+  await pg.tap('#tagChips .chip[data-t="Offers"]'); await pg.waitForTimeout(300);
+  ok(N+'tapping the tag chip again clears it',await cards()===8);
   /* sort */
   const pick=async v=>{ await pg.tap('#sortBtn'); await pg.waitForSelector('.sort-dlg[open] .sort-opt',{timeout:4000}); await pg.tap('.sort-dlg .sort-opt[data-sort="'+v+'"]'); await pg.waitForTimeout(400); };
   await pick('name');
@@ -153,7 +157,7 @@ if(part('saved')) { const vp=PHONE, N='phone: ', ctx=await mk(vp); const pg=awai
   ok(N+'press and hold does not navigate (the release click is swallowed)',pg.url()===url0&&await pg.isVisible('dialog.design-dlg[open]'),pg.url());
   ok(N+'the page behind the sheet cannot scroll',await pg.evaluate(()=>getComputedStyle(document.documentElement).overflow)==='hidden');
   const sh=await pg.evaluate(()=>{ const d=document.querySelector('dialog.design-dlg[open]'); const rows=[...d.querySelectorAll('.act-row')]; const go=d.querySelector('a.ds-big.go'), again=[...d.querySelectorAll('a.ds-big')].find(a=>/Save picture/.test(a.textContent)); return {title:d.querySelector('h3').textContent,open:go.textContent.trim(),openHref:go.getAttribute('href'),bigs:[...d.querySelectorAll('.ds-big')].map(b=>b.textContent.trim()).join('|'),rows:rows.map(r=>r.textContent.trim()),again:(again&&again.getAttribute('href')||''),acts:rows.map(r=>r.dataset.act||'link'),minH:Math.min(...rows.map(r=>r.getBoundingClientRect().height))}; });
-  ok(N+'the sheet: name, four big actions (2.4.0), and the other rows (common first, repairs last: 2.85.0)',sh.title==='Restock – 24 Oct'&&sh.open==='Open'&&/restock\.html\?design=seed0$/.test(sh.openHref)&&sh.bigs==='Open|Save picture|Calendar|Collection'&&sh.rows.join('|')==='Rename|Duplicate|Select more|Versions|Redraw cover|Delete',sh);
+  ok(N+'the sheet: name, four big actions (2.4.0), and the other rows (common first, repairs last: 2.85.0)',sh.title==='Restock – 24 Oct'&&sh.open==='Open'&&/restock\.html\?design=seed0$/.test(sh.openHref)&&sh.bigs==='Open|Save picture|Calendar|Folder'&&sh.rows.join('|')==='Rename|Duplicate|Select more|Versions|Redraw cover|Delete',sh);
   ok(N+'"Save picture" links with go=1',/restock\.html\?design=seed0&go=1$/.test(sh.again),sh.again);
   ok(N+'the sheet rows are finger-sized',sh.minH>=48,sh.minH);
   await pg.tap('#dsClose'); await pg.waitForTimeout(400);
@@ -170,12 +174,12 @@ if(part('saved')) { const vp=PHONE, N='phone: ', ctx=await mk(vp); const pg=awai
   ok(N+'Rename: the new name shows in the grid',names1[0]==='Renamed restock'&&!names1.includes('Restock – 24 Oct')&&!(await pg.locator('dialog[open]').count()),names1.join(' | '));
   ok(N+'Rename: a toast says so',/Renamed to .Renamed restock./.test(await pg.textContent('#hubToast')||''),await pg.textContent('#hubToast'));
   ok(N+'Rename is stored (team data)',(await fdb(pg)).designs.seed0.name==='Renamed restock');
-  /* collections */
-  await pg.tap(card0+' .sv-more'); await pg.waitForTimeout(500); await pg.tap('dialog.design-dlg [data-act="cols"]'); await pg.waitForSelector('#dsPanel .chip[data-n="Offers"]');
-  ok(N+'Collections: the design\'s own is on, the others off',await pg.getAttribute('#dsPanel .chip[data-n="Restocks"]','aria-pressed')==='true'&&await pg.getAttribute('#dsPanel .chip[data-n="Offers"]','aria-pressed')==='false');
-  await pg.tap('#dsPanel .chip[data-n="Offers"]'); await pg.tap('#colsGo'); await pg.waitForTimeout(900);
-  const oc=await pg.$eval('#colChips .chip[data-f="c:Offers"] i',e=>+e.textContent);
-  ok(N+'Collections: the design is now in Offers too',oc===2&&JSON.stringify((await fdb(pg)).designs.seed0.cols.sort())==='["Offers","Restocks"]',oc);
+  /* Folder (3.50.0): the design's own folder is picked; a typed tag is added */
+  await pg.tap(card0+' .sv-more'); await pg.waitForTimeout(500); await pg.tap('dialog.design-dlg [data-act="cols"]'); await pg.waitForSelector('#dsCols [data-col]');
+  ok(N+'Folder: the design\'s own folder is picked',await pg.getAttribute('#dsCols [data-col="Restock"]','aria-checked')==='true');
+  await pg.tap('#dsTags .fp-addtag'); await pg.fill('#dsTagIn','Offers'); await pg.tap('#colsGo'); await pg.waitForTimeout(900);
+  const oc=await pg.$eval('#tagChips .chip[data-t="Offers"] i',e=>+e.textContent).catch(()=>0), s0=(await fdb(pg)).designs.seed0;
+  ok(N+'Folder: the design now has the Offers tag too, folder kept',oc===2&&(s0.tags||[]).includes('Offers')&&s0.cols.some(c=>/^Restocks?$/.test(c)),{oc,cols:s0.cols,tags:s0.tags});
   /* duplicate */
   await pg.tap(card0+' .sv-more'); await pg.waitForTimeout(500); await pg.tap('dialog.design-dlg [data-act="dup"]'); await pg.waitForTimeout(1000);
   const names2=await gridNames(pg);
@@ -189,35 +193,10 @@ if(part('saved')) { const vp=PHONE, N='phone: ', ctx=await mk(vp); const pg=awai
   await pg.tap('dialog.design-dlg [data-act="del"]'); await pg.waitForSelector('#cfYes',{state:'visible'}); await pg.tap('#cfYes'); await pg.waitForTimeout(1000);
   ok(N+'Delete removes the design',await cards()===8&&!(await gridNames(pg)).includes('Renamed restock')&&!(await fdb(pg)).designs.seed0&&!(await pg.locator('dialog[open]').count()),(await gridNames(pg)).join(' | '));
   ok(N+'Delete: a toast, and the home row follows',/deleted/.test(await pg.textContent('#hubToast')||'')&&(await pg.textContent('#savedCount')).trim()==='8');
-  /* the chosen collection's ⋯ menu: Rename, Delete (asks first; the designs stay) */
-  await pg.tap('#colChips .chip[data-f="c:Offers"]'); await pg.waitForTimeout(300);
-  const mb=await pg.$eval('#colMore',e=>{ const r=e.getBoundingClientRect(), cx=(r.left+r.right)/2, cy=(r.top+r.bottom)/2, hit=(dx,dy)=>{ const t=document.elementFromPoint(cx+dx,cy+dy); return !!t&&(t===e||e.contains(t)); };
-    return {visual:Math.round(Math.min(r.width,r.height)),hit:hit(-22,0)&&hit(22,0)&&hit(0,-22)&&hit(0,22)}; });   // the button is 36px with an invisible 48px hit area around it
-  ok(N+'the collection ⋯ button is 36px+ with a 44px+ touch area',mb.visual>=36&&mb.hit,mb);
-  ok(N+'the menu is closed until ⋯ is tapped',!(await pg.$('.pop-menu')));
-  await pg.tap('#colMore'); await pg.waitForSelector('.pop-menu[role="menu"]',{state:'visible'});
-  const pm=await pg.evaluate(()=>{ const m=document.querySelector('.pop-menu'), b=document.getElementById('colMore'), r=m.getBoundingClientRect(); return {exp:b.getAttribute('aria-expanded'),items:[...m.querySelectorAll('button')].map(x=>x.id+':'+x.textContent.trim()+(x.classList.contains('danger')?':danger':'')).join('|'),inside:r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight,minH:Math.min(...[...m.querySelectorAll('button')].map(x=>x.getBoundingClientRect().height))}; });
-  ok(N+'⋯ opens a menu: Rename collection, Delete collection (danger), on screen, finger-sized',pm.exp==='true'&&pm.items==='colRename:Rename collection|colDelete:Delete collection:danger'&&pm.inside&&pm.minH>=44,pm);
-  await pg.keyboard.press('Escape'); await pg.waitForTimeout(300);
-  ok(N+'Escape closes the menu',!(await pg.$('.pop-menu'))&&await pg.getAttribute('#colMore','aria-expanded')==='false');
-  await pg.tap('#colMore'); await pg.waitForSelector('.pop-menu',{state:'visible'}); await pg.tap('#colMore'); await pg.waitForTimeout(300);
-  ok(N+'tapping ⋯ again closes the menu',!(await pg.$('.pop-menu'))&&await pg.getAttribute('#colMore','aria-expanded')==='false');
-  await pg.tap('#colMore'); await pg.waitForSelector('.pop-menu',{state:'visible'}); await pg.tap('#savedH'); await pg.waitForTimeout(300);
-  ok(N+'a tap outside closes the menu',!(await pg.$('.pop-menu'))&&await pg.getAttribute('#colMore','aria-expanded')==='false');
-  await pg.tap('#colMore'); await pg.waitForSelector('.pop-menu',{state:'visible'}); await pg.tap('#colRename'); await pg.waitForSelector('#crName',{state:'visible'});
-  ok(N+'Rename collection opens the rename dialog with the current name, and the menu closes',await pg.inputValue('#crName')==='Offers'&&!(await pg.$('.pop-menu')));
-  await pg.fill('#crName','Specials'); await pg.tap('dialog[open] button[type="submit"]'); await pg.waitForTimeout(900);
-  ok(N+'Rename collection: the chip has the new name',JSON.stringify(await pg.$$eval('#colChips .chip.col span',l=>l.map(x=>x.textContent).sort()))==='["Restocks","Specials"]');
-  await pg.tap('#colChips .chip[data-f="c:Specials"]'); await pg.waitForTimeout(300); await pg.tap('#colMore'); await pg.waitForSelector('.pop-menu',{state:'visible'}); await pg.tap('#colDelete'); await pg.waitForSelector('#cdGo',{state:'visible'});
-  ok(N+'Delete collection still asks first (nothing is deleted yet)',await pg.isVisible('#cdGo')&&await pg.isVisible('#cdX')&&JSON.stringify(await pg.$$eval('#colChips .chip.col span',l=>l.map(x=>x.textContent).sort()))==='["Restocks","Specials"]');
-  await pg.tap('#cdX'); await pg.waitForTimeout(400);
-  ok(N+'Cancel keeps the collection',!(await pg.locator('dialog[open]').count())&&JSON.stringify(await pg.$$eval('#colChips .chip.col span',l=>l.map(x=>x.textContent).sort()))==='["Restocks","Specials"]');
-  await pg.tap('#colMore'); await pg.waitForSelector('.pop-menu',{state:'visible'}); await pg.tap('#colDelete'); await pg.waitForSelector('#cdGo',{state:'visible'}); await pg.tap('#cdGo'); await pg.waitForTimeout(900);
-  ok(N+'Delete collection: the chip goes, the designs stay',JSON.stringify(await pg.$$eval('#colChips .chip.col span',l=>l.map(x=>x.textContent)))==='["Restocks"]'&&await cards()===8&&!(await pg.$('#colMore')));
   /* tapping a card opens it in its tool */
   await pg.tap('#savedGrid .sv-card[data-id="seed1"] .sv-open'); await pg.waitForURL(/photo-story\.html\?design=seed1/,{timeout:8000}).catch(()=>{}); await pg.waitForTimeout(1500);
   ok(N+'tapping a card opens that design in its tool',/tools\/photo-story\.html\?design=seed1$/.test(pg.url())&&!(await pg.locator('dialog[open]').count()),pg.url());
-  ok(N+'the design is loaded there (design bar set, team switch starts on)',await pg.evaluate(()=>!document.getElementById('designBar').hidden&&document.getElementById('teamOn').checked)&&/^(Update “|Pick a collection)/.test((await pg.textContent('#saveTxt')).trim()),await pg.textContent('#saveTxt'));   // a seeded design with no collection needs one first
+  ok(N+'the design is loaded there (design bar set, team switch starts on)',await pg.evaluate(()=>!document.getElementById('designBar').hidden&&document.getElementById('teamOn').checked)&&/^(Update “|Pick a folder)/.test((await pg.textContent('#saveTxt')).trim()),await pg.textContent('#saveTxt'));   // a seeded design with no collection needs one first
   await ctx.close();
 }
 
@@ -311,7 +290,7 @@ if(part('save')) { const vp=PHONE, N='phone: ', ctx=await mk(vp); const pg=await
   const savedNow=async()=>Object.values((await fdb(pg)).designs).filter(d=>!/^seed\d/.test(d.id));
   const sheetOpen=async()=>{ await pg.tap('#barSave'); await pg.waitForSelector('#sh-save.open',{timeout:5000}); await pg.waitForTimeout(500); };
   /* 2.3.0: the sheet starts on My phone; "teamReady" chooses Phone + Team and waits for the collection chips */
-  const teamReady=async()=>{ if(!(await pg.isChecked('#teamOn'))) await pg.tap('#saveWhere [data-where="team"]'); await pg.waitForSelector('#teamCols [data-col],#teamCols [data-newcol]',{timeout:8000}).catch(()=>{}); await pg.waitForTimeout(300); return await pg.isChecked('#teamOn'); };
+  const teamReady=async()=>{ if(!(await pg.isChecked('#teamOn'))) await pg.tap('#saveWhere [data-where="team"]'); await pg.waitForSelector('#teamCols [data-col]',{timeout:8000}).catch(()=>{}); await pg.waitForTimeout(300); return await pg.isChecked('#teamOn'); };
   await fresh(pg); await pg.evaluate(()=>localStorage.setItem('studio:lastCols:1stchoice','["Restocks"]'));
   await pg.goto(BASE+'tools/restock.html'); await pg.waitForTimeout(900);
   await pg.setInputFiles('#pick',[S+'pair.jpg']); await pg.waitForTimeout(1500);
@@ -323,18 +302,18 @@ if(part('save')) { const vp=PHONE, N='phone: ', ctx=await mk(vp); const pg=await
   ok(N+'choosing Phone + Team opens the panel',await teamReady()&&await pg.isChecked('#teamOn'));
   const nm=await pg.inputValue('#teamName');
   ok(N+'the name is filled in: tool title – day month',/^Restock – \d{1,2} [A-Z][a-z]{2}$/.test(nm),nm);
-  ok(N+'with nothing picked the button reads "Pick a collection"',(await pg.textContent('#saveTxt')).trim()==='Pick a collection',await pg.textContent('#saveTxt'));
+  ok(N+'3.50.0: the folder is pre-picked by the tool, the button reads Save to “Restock”',(await pg.textContent('#saveTxt')).trim()==='Save to “Restock”',await pg.textContent('#saveTxt'));
   const chips=await pg.$$eval('#teamCols .chip[data-col]',l=>l.map(c=>c.dataset.col+':'+c.getAttribute('aria-pressed')));
-  ok(N+'collections: the one used last (Restocks) comes first but nothing is preselected',JSON.stringify(chips)==='["Restocks:false","Offers:false"]',chips);
-  await pg.tap('#teamCols [data-col="Restocks"]');
-  ok(N+'collections sit in the sheet, not under More options',await pg.isVisible('#teamCols')&&!(await pg.isVisible('#teamMoreBox'))&&!(await pg.$('#teamMoreBox #teamCols')));
+  ok(N+'folders: all of them, only Restock picked',chips.length>=5&&chips.filter(c=>/:true$/.test(c)).join()==='Restock:true',chips);
+  await pg.tap('#teamCols [data-col="Restock"]');
+  ok(N+'folders sit in the sheet, not under More options',await pg.isVisible('#teamCols')&&!(await pg.isVisible('#teamMoreBox'))&&!(await pg.$('#teamMoreBox #teamCols')));
   await pg.tap('#teamMore'); await pg.waitForTimeout(300);
   ok(N+'More options holds only "Keep the photos" and "Save as a copy"',await pg.isVisible('#teamMoreBox #teamKeep')&&(await pg.$$eval('#teamMoreBox input',l=>l.map(x=>x.id))).join()==='teamKeep,teamAsNew');
-  await pg.tap('#teamCols [data-newcol]'); await pg.waitForTimeout(300);
-  ok(N+'"New" reveals a field to type a collection',await pg.isVisible('#teamNewRow')&&await pg.isVisible('#teamNewCol')&&await pg.isVisible('#teamAddCol'));
-  await pg.fill('#teamNewCol','Spring'); await pg.tap('#teamAddCol'); await pg.waitForTimeout(300);
-  ok(N+'the new collection joins the chips, picked',await pg.getAttribute('#teamCols .chip[data-col="Spring"]','aria-pressed')==='true'&&!(await pg.isVisible('#teamNewRow')));
-  ok(N+'two picked: the button reads "Save to 2 collections"',(await pg.textContent('#saveTxt')).trim()==='Save to 2 collections',await pg.textContent('#saveTxt'));
+  await pg.tap('#teamTags .fp-addtag'); await pg.waitForTimeout(300);
+  ok(N+'"+ Tag" reveals a field to type a tag',await pg.isVisible('#teamTagIn')&&await pg.isVisible('#teamPlace .fp-tagadd'));
+  await pg.fill('#teamTagIn','Spring'); await pg.tap('#teamPlace .fp-tagadd'); await pg.waitForTimeout(300);
+  ok(N+'the new tag joins the chips, picked',await pg.getAttribute('#teamTags .fp-tag[data-tag="Spring"]','aria-pressed')==='true'&&!(await pg.isVisible('#teamTagIn')));
+  ok(N+'a tag does not change the button: Save to “Restock”',(await pg.textContent('#saveTxt')).trim()==='Save to “Restock”',await pg.textContent('#saveTxt'));
   await pg.tap('#save');
   for(let i=0;i<60&&!dls.length;i++) await pg.waitForTimeout(300);
   await pg.waitForFunction(()=>/Saved to the team/.test(document.getElementById('teamStatus').textContent),null,{timeout:20000}).catch(()=>{}); await afterSave(pg);
@@ -343,10 +322,10 @@ if(part('save')) { const vp=PHONE, N='phone: ', ctx=await mk(vp); const pg=await
   ok(N+'the done box says "Saved!"',await pg.isVisible('#doneBox')&&(await pg.textContent('#doneTitle')).trim()==='Saved!',await pg.textContent('#doneTitle'));
   ok(N+'the team line says "Saved to the team as …"',/Saved to the team as/.test(await pg.textContent('#teamStatus')||''),await pg.textContent('#teamStatus'));
   const nd=await savedNow();
-  ok(N+'the team now has a new design in Restocks (and Spring)',nd.length===1&&nd[0].tool==='restock'&&nd[0].name===nm&&nd[0].cols.includes('Restocks')&&nd[0].cols.includes('Spring'),nd.map(d=>d.name+' '+d.cols));
+  ok(N+'the team now has a new design in Restock, tagged Spring',nd.length===1&&nd[0].tool==='restock'&&nd[0].name===nm&&nd[0].cols.includes('Restock')&&(nd[0].tags||[]).includes('Spring'),nd.map(d=>d.name+' '+d.cols+' '+d.tags));
   ok(N+'the page is now that saved design (?design=)',/\?design=/.test(pg.url()));
   ok(N+'afterwards the button says "Save again" and the switch is off',(await pg.textContent('#saveTxt')).trim()==='Save again'&&!(await pg.isChecked('#teamOn')),await pg.textContent('#saveTxt'));
-  ok(N+'the collections used are remembered for next time',JSON.stringify(await pg.evaluate(()=>JSON.parse(localStorage.getItem('studio:lastCols:1stchoice')).sort()))==='["Restocks","Spring"]');
+  ok(N+'the tags used are remembered for this tool (months left out)',JSON.stringify(await pg.evaluate(()=>JSON.parse(localStorage.getItem('studio:lastTags:1stchoice:restock'))))==='["Spring"]');
   /* an open saved design: the switch starts OFF (never overwrite by accident); switching it on offers Save & update */
   const did=nd[0]&&nd[0].id;
   await pg.goto(BASE+'tools/restock.html?design='+did); await pg.waitForTimeout(2600);
@@ -357,14 +336,17 @@ if(part('save')) { const vp=PHONE, N='phone: ', ctx=await mk(vp); const pg=await
   ok(N+'...with the design\'s own name in the name field',await pg.inputValue('#teamName')===nm,await pg.inputValue('#teamName'));
   await pg.waitForTimeout(300);
   ok(N+'the sheet starts on Phone + Team for an opened design',await pg.getAttribute('#saveWhere [data-where="team"]','aria-checked')==='true');
-  ok(N+'the design\'s own collections are preselected',JSON.stringify(await pg.$$eval('#teamCols .chip[data-col][aria-pressed="true"]',l=>l.map(c=>c.dataset.col).sort()))==='["Restocks","Spring"]');
+  ok(N+'the design\'s own folder and tags are preselected',JSON.stringify(await pg.$$eval('#teamCols .chip[data-col][aria-pressed="true"]',l=>l.map(c=>c.dataset.col)))==='["Restock"]'&&await pg.getAttribute('#teamTags .fp-tag[data-tag="Spring"]','aria-pressed')==='true');
   const nBefore=Object.keys((await fdb(pg)).designs).length; dls.length=0;
   await pg.tap('#save'); for(let i=0;i<60&&!dls.length;i++) await pg.waitForTimeout(300);
   await pg.waitForFunction(()=>/Saved to the team/.test(document.getElementById('teamStatus').textContent),null,{timeout:20000}).catch(()=>{}); await afterSave(pg);
   ok(N+'Save & update changes the same design (no extra one) and makes a picture',Object.keys((await fdb(pg)).designs).length===nBefore&&dls.length===1&&/Saved to the team/.test(await pg.textContent('#teamStatus')||''));
+  /* the tags used last in this tool are suggested (not picked) on a new design */
+  await pg.goto(BASE+'tools/restock.html'); await pg.waitForTimeout(1500); await sheetOpen(); await teamReady(); await pg.waitForTimeout(300);
+  ok(N+'the tag used last (Spring) is suggested, not picked',await pg.getAttribute('#teamTags .fp-tag[data-tag="Spring"]','aria-pressed')==='false');
   /* the bar Save, tapped again while the sheet is open, saves */
   await fresh(pg,'tools/restock.html'); await pg.setInputFiles('#pick',[S+'pair.jpg']); await pg.waitForTimeout(1500); dls.length=0;
-  await sheetOpen(); await teamReady(); await pg.tap('#teamCols [data-col="Restocks"]');
+  await sheetOpen(); await teamReady(); await pg.tap('#teamCols [data-col="Restock"]');
   await pg.tap('#barSave'); for(let i=0;i<60&&!dls.length;i++) await pg.waitForTimeout(300);
   await pg.waitForFunction(()=>/Saved to the team/.test(document.getElementById('teamStatus').textContent),null,{timeout:20000}).catch(()=>{}); await afterSave(pg);
   ok(N+'bar Save again while the sheet is open saves (picture + team)',dls.length===1&&await pg.isVisible('#doneBox')&&/Saved to the team/.test(await pg.textContent('#teamStatus')||''));
@@ -373,19 +355,14 @@ if(part('save')) { const vp=PHONE, N='phone: ', ctx=await mk(vp); const pg=await
   await sheetOpen(); await teamReady();
   const before=Object.keys((await fdb(pg)).designs).length;
   ok(N+'"Only save to the team" is offered',await pg.isVisible('#teamOnly'));
-  await pg.tap('#teamCols [data-col="Restocks"]');
+  await pg.tap('#teamCols [data-col="Restock"]');
   await pg.tap('#teamOnly'); await pg.waitForFunction(()=>/Saved to the team/.test(document.getElementById('teamStatus').textContent),null,{timeout:20000}).catch(()=>{}); await pg.waitForTimeout(500);
   ok(N+'"Only save to the team" saves the design and makes no picture',Object.keys((await fdb(pg)).designs).length===before+1&&!dls.length&&!(await pg.isVisible('#doneBox'))&&/\?design=/.test(pg.url()));
-  /* a remembered collection that is gone is dropped (the team has collections); a team without collections keeps it */
-  await pg.goto(BASE+'index.html'); await pg.evaluate(()=>localStorage.setItem('studio:lastCols:1stchoice','["Gone","Offers"]'));
-  await pg.goto(BASE+'tools/restock.html'); await pg.waitForTimeout(1500); await sheetOpen(); await teamReady(); await pg.waitForTimeout(500);
-  const ch2=await pg.$$eval('#teamCols .chip[data-col]',l=>l.map(c=>c.dataset.col+':'+c.getAttribute('aria-pressed')).sort());
-  ok(N+'a remembered collection that no longer exists is not shown; the one that does comes first, not picked',JSON.stringify(ch2)==='["Offers:false","Restocks:false"]',ch2);
+  /* the tags used last in this tool are suggested (not picked) next time; a team with no collections still has every folder */
   await ctx.close();
   const ctx2=await mk(vp,{seed:false}); const p2=await page(ctx2,'save sheet, no collections');
-  await p2.goto(BASE+'index.html'); await p2.evaluate(()=>localStorage.setItem('studio:lastCols:1stchoice','["Gone"]'));
-  await p2.goto(BASE+'tools/restock.html'); await p2.waitForTimeout(1500); await p2.tap('#barSave'); await p2.waitForSelector('#sh-save.open'); await p2.tap('#saveWhere [data-where="team"]'); await p2.waitForSelector('#teamCols [data-newcol]'); await p2.waitForTimeout(600);
-  ok(N+'when the team has no collections at all: only New collection, opened, "Name your first collection"',!(await p2.$('#teamCols [data-col]'))&&await p2.isVisible('#teamNewRow')&&/Name your first collection/.test(await p2.textContent('#teamColsHint')));
+  await p2.goto(BASE+'tools/restock.html'); await p2.waitForTimeout(1500); await p2.tap('#barSave'); await p2.waitForSelector('#sh-save.open'); await p2.tap('#saveWhere [data-where="team"]'); await p2.waitForSelector('#teamCols [data-col]'); await p2.waitForTimeout(600);
+  ok(N+'a team with no collections yet: every folder is there, Restock picked',(await p2.$$('#teamCols [data-col]')).length>=5&&await p2.getAttribute('#teamCols [data-col="Restock"]','aria-checked')==='true');
   await ctx2.close();
 }
 
@@ -396,14 +373,14 @@ if(part('save')) { const vp=DESK, N='desktop: ', ctx=await mk(vp); const pg=awai
   await pg.setInputFiles('#pick',[S+'pair.jpg']); await pg.waitForTimeout(1800);
   ok(N+'the Save card is always visible',await pg.isVisible('#sh-save')&&await pg.isVisible('#save'));
   ok(N+'the card starts on This device (the team is a choice)',!(await pg.isChecked('#teamOn'))&&(await pg.textContent('#saveTxt')).trim()==='Save to this device');
-  await pg.click('#saveWhere [data-where="team"]'); await pg.waitForSelector('#teamCols [data-col]'); await pg.click('#teamCols [data-col="Restocks"]');
-  ok(N+'Phone + Team: name ready, Restocks picked',await pg.isChecked('#teamOn')&&/^Restock – /.test(await pg.inputValue('#teamName'))&&await pg.getAttribute('#teamCols .chip[data-col="Restocks"]','aria-pressed')==='true');
-  ok(N+'the button reads Save to “Restocks”',(await pg.textContent('#saveTxt')).trim()==='Save to “Restocks”');
+  await pg.click('#saveWhere [data-where="team"]'); await pg.waitForSelector('#teamCols [data-col]'); await pg.click('#teamCols [data-col="Restock"]');
+  ok(N+'Phone + Team: name ready, Restock picked',await pg.isChecked('#teamOn')&&/^Restock – /.test(await pg.inputValue('#teamName'))&&await pg.getAttribute('#teamCols .chip[data-col="Restock"]','aria-pressed')==='true');
+  ok(N+'the button reads Save to “Restock”',(await pg.textContent('#saveTxt')).trim()==='Save to “Restock”');
   await pg.click('#save'); for(let i=0;i<60&&!dls.length;i++) await pg.waitForTimeout(300);
   await pg.waitForFunction(()=>/Saved to the team/.test(document.getElementById('teamStatus').textContent),null,{timeout:20000}).catch(()=>{}); await afterSave(pg);
   let size=''; if(dls[0]){ const f=os.tmpdir()+'/h7d-'+dls[0].suggestedFilename(); await dls[0].saveAs(f); size=pngSize(f); }
   const fresh1=Object.values((await fdb(pg)).designs).filter(d=>!/^seed\d/.test(d.id));
-  ok(N+'one click saves the 2× PNG and the design to the team',dls.length===1&&size==='2160x3840'&&fresh1.length===1&&fresh1[0].cols.includes('Restocks')&&await pg.isVisible('#doneBox'),{n:dls.length,size,cols:fresh1.map(d=>d.cols)});
+  ok(N+'one click saves the 2× PNG and the design to the team',dls.length===1&&size==='2160x3840'&&fresh1.length===1&&fresh1[0].cols.includes('Restock')&&await pg.isVisible('#doneBox'),{n:dls.length,size,cols:fresh1.map(d=>d.cols)});
   ok(N+'then the button says "Save again" and the switch is off',(await pg.textContent('#saveTxt')).trim()==='Save again'&&!(await pg.isChecked('#teamOn')));
   await ctx.close();
 }

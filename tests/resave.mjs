@@ -34,7 +34,7 @@ for(const [name,vp,touch] of [['phone',{width:390,height:844},true],['desktop',{
   const tool=async url=>{ await pg.goto(BASE+url); await pg.waitForFunction(()=>window.Studio&&Studio.debug,null,{polling:100}); await pg.waitForTimeout(700); };
   const opened=async id=>{ await tool('tools/restock.html?design='+id); await pg.waitForFunction(()=>!document.getElementById('designBar').hidden,null,{polling:100}); };
   const sheet=async()=>{ if(touch){ await tap('#barSave'); await pg.waitForTimeout(600); } await pg.waitForFunction(()=>document.getElementById('teamOn'),null,{polling:100}); await pg.waitForTimeout(1500); };
-  const tm=async(n='Resave')=>{ await tap('#saveWhere [data-where="team"]'); await pg.waitForSelector('#teamCols [data-newcol]',{timeout:15000}); await pg.waitForTimeout(300); if(await pg.isHidden('#teamNewRow')) await tap('#teamCols [data-newcol]'); await pg.fill('#teamNewCol',n); };
+  const tm=async(n='Resave')=>{ await tap('#saveWhere [data-where="team"]'); await pg.waitForSelector('#teamCols [data-col]',{timeout:15000}); await pg.waitForTimeout(300); await tap('#teamTags .fp-addtag'); await pg.fill('#teamTagIn',n); };   /* 3.50.0: a folder is pre-picked; the name goes on as a tag */
   const lab=()=>pg.evaluate(()=>({btn:document.getElementById('saveTxt').textContent.trim(),alt:(a=>!a||a.hidden?'':a.textContent.trim())(document.getElementById('saveAlt')),team:document.getElementById('teamOn').checked,where:document.querySelector('#saveWhere [aria-checked="true"]').dataset.where}));
   const edit=async()=>{ await pg.keyboard.press('Escape'); await pg.waitForTimeout(400); await pg.evaluate(()=>{ const S=Studio.debug.S; S.values.small='__none'; Studio.debug.render(); }); await pg.waitForTimeout(300); };
 
@@ -79,7 +79,7 @@ for(const [name,vp,touch] of [['phone',{width:390,height:844},true],['desktop',{
   const csave=async()=>{ await tap('#crBar [data-cr="save"]'); await pg.waitForSelector('#crGo'); await pg.waitForTimeout(400); };
   const clab=()=>pg.evaluate(()=>({go:document.getElementById('crGo').textContent.trim(),alt:(a=>a?a.textContent.trim():'')(document.getElementById('crAlt')),on:document.getElementById('crTeamOn').checked}));
   await pg.goto(BASE+'tools/create.html?tpl=ice-cold'); await cready();
-  await csave(); await tap('#crWhere [data-where="team"]'); await pg.waitForTimeout(300); await pg.fill('#crCol','Resave');
+  await csave(); await tap('#crWhere [data-where="team"]'); await pg.waitForSelector('#crCols [data-col]',{timeout:15000}); await tap('#crTags .fp-addtag'); await pg.fill('#crTagIn','Resave');
   await tap('#crTeamOnly'); await waitCalls(pg,1); await pg.waitForTimeout(800);
   db=await dbOf(pg); const cd=Object.keys(db.designs)[0]; c=await calls(pg);
   ok(N+'3: Create, no photos: one design of kind "design"',Object.keys(db.designs).length===1&&db.designs[cd].kind==='design'&&c[0].kind==='design',{n:Object.keys(db.designs).length,c});
