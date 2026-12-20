@@ -35,14 +35,7 @@ const home=async(pg,sel)=>{ await pg.goto(BASE+'index.html'); await pg.waitForSe
 const small=async(pg,sel)=>{ await pg.waitForTimeout(450); return pg.$$eval(sel,els=>els.filter(e=>e.offsetParent&&!e.closest('[hidden]')).map(e=>{ const r=e.getBoundingClientRect(); return {t:(e.innerText||e.getAttribute('aria-label')||'').trim().slice(0,20),w:Math.round(r.width),h:Math.round(r.height)}; }).filter(x=>x.h<44)); };
 const filled=pg=>pg.$$eval('dialog[open] .btn:not(.ghost), dialog[open] .mini.solid',els=>els.filter(e=>e.offsetParent).length);
 
-/* 1 flag off */
-{ const ctx=await mk({viewport:{width:390,height:844},isMobile:true,hasTouch:true},{name:'Sara',owner:true},false,JSON.stringify(withReview)); const pg=await ctx.newPage(); pg.on('pageerror',e=>errs.push('off: '+e.message));
-  let req=0; pg.on('request',r=>{ if(/review\.(js|css)/.test(r.url())) req++; });
-  await home(pg); await pg.waitForTimeout(600);
-  ok('1 flag off: no chip, no review row, no review file',await pg.evaluate(()=>!document.querySelector('.rv-chip')&&!document.getElementById('rvRow'))&&req===0,req);
-  await pg.tap('#savedRowList .sv-more[data-dmore="seed0"]'); await pg.waitForSelector('dialog[open] .act-row');
-  ok('1 flag off: the design menu has no review rows',await pg.evaluate(()=>!document.querySelector('[data-act="rvsend"],[data-act="rvcom"]')));
-  await ctx.close(); }
+/* 1 flag off: retired (bsr-settings 3.51.0: Team workflow is always on, there is no off state any more) */
 
 let dbSara=null, dbOmar=null;
 for(const [name,vp,touch,scheme] of [['phone/light',{width:390,height:844},true,'light'],['phone/dark',{width:390,height:844},true,'dark'],['desktop',{width:1280,height:800},false,'light']]){
