@@ -81,8 +81,8 @@ const MAP=[
   [/assets\/studio\.css/,['contrast','polish71-saved','polish71-bar','waiting-tag','simplify45','toolfix43']],[/\.css$/,['simplify45']],
   [/^lab\//,['lab','lab-pro','board-penpot','board-flex','board-stickers','board-touch','board-assets','board-flexwrap','board-laysearch','bsr-board']],,
   [/^tools\/board\.html$/,['bsr-board','lab']],   /* bsr-board */
-  [/assets\/templates\.|brands\//,['templates','postpresets','tplfav','reels-hub','feedlayouts','tpl-peek','tpl-season']],
-  [/tools\/create-templates|assets\/search\./,['postpresets','feedlayouts','create-fit']],
+  [/assets\/templates\.|brands\//,['templates','postpresets','tplfav','reels-hub','feedlayouts','tpl-peek','tpl-season','bsr-tpl']],
+  [/tools\/create-templates|assets\/search\./,['postpresets','feedlayouts','create-fit']],[/tools\/create\.(js|css)/,['bsr-tpl']],
   [/assets\/welcome\./,['welcome']],
   [/assets\/brandkit\./,['brandpage','brandkit','brandkit-plus']],   // brandpage
   [/tools\/restock/,['restock-styles','backgrounds']],[/tools\/photo-story/,['photostory-styles','backgrounds']],[/tools\/collage/,['collage-grids','backgrounds','simplify40','collage-corners']],[/tools\/cinematic|tools\/new-place|tools\/offer/,['backgrounds','full']],
