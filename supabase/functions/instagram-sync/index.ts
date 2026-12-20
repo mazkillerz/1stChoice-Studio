@@ -181,9 +181,10 @@ type Tokens = { brand: string; access_token: string; page_token: string | null; 
 type Account = { brand: string; ig_user_id: string | null; page_id: string | null; username: string | null; last_sync_at: string | null; last_full_sync_at: string | null; last_error: string | null; token_expires_at: string | null; connected_at: string | null };
 
 async function getTokens(db: SupabaseClient, brand: string): Promise<Tokens | null> {
-  const { data, error } = await db.schema("private").from("ig_tokens").select("*").eq("brand", brand).maybeSingle();
+  // the private schema is not served by the API: read through a service-role-only function (migration 20261220080000)
+  const { data, error } = await db.rpc("ig_token_get", { p_brand: brand });
   if (error) throw new Plain("Instagram is not set up in the database yet. The migration has to be applied first.", "setup", 500);
-  return data as Tokens | null;
+  return ((data as Tokens[] | null) || [])[0] || null;
 }
 async function getAccount(db: SupabaseClient, brand: string): Promise<Account | null> {
   const { data, error } = await db.from("ig_account").select("*").eq("brand", brand).maybeSingle();
@@ -280,7 +281,7 @@ async function connect(db: SupabaseClient, brand: string, pasted: string): Promi
   const page = await findPage(ll.token).catch((e) => { throw plainOf(e); });
   const d = await tokenDates(ll.token);
   const row = { brand, access_token: ll.token, page_token: page.pageToken, expires_at: d.expires || ll.expiresAt, data_expires_at: d.data, refreshed_at: new Date().toISOString() };
-  const { error } = await db.schema("private").from("ig_tokens").upsert(row, { onConflict: "brand" });
+  const { error } = await db.rpc("ig_token_put", { p_row: row });
   if (error) throw new Plain("Could not keep the token safe in the database. The migration has to be applied first.", "setup", 500);
   await setAccount(db, brand, { ig_user_id: page.igId, page_id: page.pageId, username: page.username, connected_at: new Date().toISOString(), last_error: null, token_expires_at: whenEnds(row) });
   let first: Json = {};
@@ -301,7 +302,8 @@ async function refresh(db: SupabaseClient, brand: string, force = false): Promis
     try { pageToken = (await findPage(ll.token)).pageToken || pageToken; } catch (_) { /* keep the old Page token */ }
     const d = await tokenDates(ll.token);
     const row = { brand, access_token: ll.token, page_token: pageToken, expires_at: d.expires || ll.expiresAt, data_expires_at: d.data || t.data_expires_at, refreshed_at: new Date().toISOString() };
-    await db.schema("private").from("ig_tokens").upsert(row, { onConflict: "brand" });
+    const { error: pe } = await db.rpc("ig_token_put", { p_row: row });
+    if (pe) throw new Plain("Could not keep the new token in the database.", "setup", 500);
     await setAccount(db, brand, { token_expires_at: whenEnds(row) });
     return row as Tokens;
   } catch (e) {
