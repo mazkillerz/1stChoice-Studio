@@ -65,12 +65,12 @@ for(const how of ['button','gesture']){
 for(const how of ['button','gesture']){
   const {ctx,pg}=await mk(), T='saved collection '+how+': ';
   await pg.goto(BASE+'index.html'); await wait(pg,900); await pg.tap('.hubbar a[data-tab="saved"]'); await pg.waitForSelector('#savedGrid .sv-card'); await wait(pg,700);
-  await pg.tap('#colChips [data-f="c:Restocks"]'); await wait(pg,600);
-  ok(T+'the collection is open',await pg.getAttribute('#colChips [data-f="c:Restocks"]','aria-pressed')==='true');
+  await pg.tap('#colChips [data-f="f:Restock"]'); await wait(pg,600);
+  ok(T+'the folder is open',await pg.getAttribute('#colChips [data-f="f:Restock"]','aria-pressed')==='true');
   await pg.tap('#savedGrid .sv-open >> nth=0'); await pg.waitForURL(/tools\/restock\.html/,{timeout:8000}); await wait(pg,1200);
   if(how==='button') await topBack(pg); else await gback(pg);
   ok(T+'back on Saved',/#saved$/.test(pg.url())&&await pg.isVisible('#saved'),pg.url());
-  ok(T+'the same collection',await pg.getAttribute('#colChips [data-f="c:Restocks"]','aria-pressed')==='true');
+  ok(T+'the same folder',await pg.getAttribute('#colChips [data-f="f:Restock"]','aria-pressed')==='true');
   await gback(pg);
   ok(T+'Back from the collection: the full list',await pg.getAttribute('#colChips [data-f="all"]','aria-pressed')==='true'&&/#saved$/.test(pg.url()),pg.url());
   await gback(pg);
@@ -89,7 +89,7 @@ for(const how of ['button','gesture']){
   /* a reload keeps the place too */
   await pg.reload(); await wait(pg,2000); const y2=await y(pg); ok(T+'a reload keeps it',near(y2,y0,60),[y0,y2]);
   /* from the far place, open a collection, then Back: the full list at the far place */
-  await scrollTo(pg,0); await pg.tap('#colChips [data-f="c:Offers"]'); await wait(pg,500); await gback(pg);
+  await scrollTo(pg,0); await pg.tap('#colChips [data-f^="f:"]:not([data-f="f:Restock"])'); await wait(pg,500); await gback(pg);
   ok(T+'collection then Back: list again',await pg.getAttribute('#colChips [data-f="all"]','aria-pressed')==='true');
   await ctx.close(); }
 

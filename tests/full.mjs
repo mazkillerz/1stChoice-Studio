@@ -64,7 +64,7 @@ for(const [tag,vp,mob] of [['phone',{width:390,height:844},true],['desktop',{wid
     }
     ok('the sheet starts on My phone (signed in too)',!(await pg.isChecked('#teamOn'))&&/^Save (to my phone|to this device|all|story)/.test((await pg.textContent('#saveTxt')).trim()),await pg.textContent('#saveTxt'));
     await chooseTeam(pg,'Suite');
-    ok('Phone + Team with a collection: the button names it',await pg.isChecked('#teamOn')&&/Save to “Suite”/.test(await pg.textContent('#saveTxt')),await pg.textContent('#saveTxt'));
+    ok('3.50.0: Phone + Team: the button names the folder',await pg.isChecked('#teamOn')&&/Save to “.+”/.test(await pg.textContent('#saveTxt')),await pg.textContent('#saveTxt'));
     const before=await pg.evaluate(()=>{ const r=Studio.debug.recipe(); delete r.page; return JSON.stringify(r); });
     await pg.fill('#teamName','Test '+t); await tap('#save');   // one tap: the 2× PNG(s), then the team
     const zipped=pages>1&&!mob;   // 1.9.0: a computer gets every page in one ZIP

@@ -1592,7 +1592,7 @@ async function tool(cfg){
     html+=`</div>`;
   }
   html+=`<div class="slots" id="slots"></div><div class="swap-row" id="swapRow" hidden><button type="button" class="mini" id="swapBtn" aria-pressed="false">${ICON.swap}<span>Swap two</span></button><button type="button" class="mini" id="shuffleBtn">${ICON.shuffle}<span>Shuffle</span></button></div><div class="small">Drag a photo in the preview to move it; pinch or use Zoom to resize.</div>
-  ${flags.on('cutout')?`<div class="photo-flip cut-row" id="cutRow" hidden><button type="button" class="mini" id="photoCut">${CUT_ICON}<span>Remove background</span></button><span class="small cut-note" id="cutNote" role="status" aria-live="polite"></span></div>`:''}
+  ${`<div class="photo-flip cut-row" id="cutRow" hidden><button type="button" class="mini" id="photoCut">${CUT_ICON}<span>Remove background</span></button><span class="small cut-note" id="cutNote" role="status" aria-live="polite"></span></div>`}
   <div class="field" id="zoomRow" hidden><label class="lbl" for="zoom">Zoom</label><input type="range" id="zoom" min="1" max="3" step="0.01" value="1"><button type="button" class="link" id="fitBtn">Reset photo</button></div>
   <div class="photo-flip" id="flipRow" hidden><button type="button" class="mini" id="photoFlip" aria-pressed="false">${ICON.flip}<span>Flip</span></button></div>
   ${cfg.noLook?'':`<div class="field look-row" id="lookRow" hidden><span class="lbl" id="lookLbl">Photo look</span><div class="looks" id="looks" role="group" aria-labelledby="lookLbl">${PHOTO_LOOKS.map(l=>`<button type="button" class="look" data-look="${l.id}" aria-pressed="false"><canvas width="112" height="112" aria-hidden="true"></canvas><span>${esc(l.label)}</span></button>`).join('')}</div>
@@ -1637,7 +1637,7 @@ async function tool(cfg){
     <button type="button" class="link" id="teamOnly">Only save to the team (no picture)</button>
     <button type="button" class="link save-plan" id="savePlan" hidden>${CAL_SVG}<span>Add to calendar</span></button><!-- 2.4.0 -->
     <a class="link" id="seeSaved" href="${ROOT}index.html#saved" hidden>See it in Saved</a>
-    ${flags.on('team')?'<button type="button" class="link rv-save" id="rvSend" hidden>Send for review</button>':''}<!-- review (mega) -->
+    <button type="button" class="link rv-save" id="rvSend" hidden>Send for review</button><!-- review (mega) -->
     ${cfg.pages?'<button type="button" class="link" id="saveThis">Save this '+PN.one+' only</button>':''}
     ${cfg.frameOnly?'<button type="button" class="link" id="saveFrame">Save the frame only (see-through PNG)</button>':''}
     <div class="status" id="status" role="status" aria-live="polite"></div>
@@ -2323,17 +2323,17 @@ async function tool(cfg){
   /* captions (mega 4.3, preview flag "team"): a collapsed Caption row in the team part of the Save sheet (caption + hashtags, phrase chips,
      Copy), "Copy caption" after Save. A team save stores them with C.setCaption; until then they stay on this phone with the draft.
      Assets: assets/captions.js + captions.css (lazy). Flag off: none of this exists. */
-  var CAP_ON=flags.on('team'), capSt={caption:'',tags:[],dirty:false}, capEd=null, capCopyBtn=null;
+  var capSt={caption:'',tags:[],dirty:false}, capEd=null, capCopyBtn=null;
   const CAP_KEY='studio:cap:'+B.id+':'+cfg.id;
   const capHas=()=>!!String(capSt.caption||'').trim()||capSt.tags.length>0;
   const capLib=()=>lazy('captions',{css:1});
   function capSum(){ const el=document.getElementById('capSum'); if(!el) return; const f=String(capSt.caption||'').split(/\r?\n/).find(l=>l.trim()); el.textContent=f?f.trim():capSt.tags.length?capSt.tags.join(' '):'Add a caption and hashtags'; el.dir='auto'; }
-  function capDoneSync(){ if(!CAP_ON||!capCopyBtn) return; const tl=$('teamStatus'); capCopyBtn.hidden=!(capHas()&&(!$('doneBox').hidden||(!tl.hidden&&tl.classList.contains('ok')))); }
-  function capLoad(d){ if(!CAP_ON) return; capSt={caption:d.caption||'',tags:Array.isArray(d.hashtags)?d.hashtags.slice():[],dirty:false}; if(capEd) capEd.set(capSt.caption,capSt.tags); capSum(); capDoneSync(); }
-  async function capSave(C,id,asNew){ if(!CAP_ON||!(capSt.dirty||(asNew&&capHas()))) return;
+  function capDoneSync(){ if(!capCopyBtn) return; const tl=$('teamStatus'); capCopyBtn.hidden=!(capHas()&&(!$('doneBox').hidden||(!tl.hidden&&tl.classList.contains('ok')))); }
+  function capLoad(d){ capSt={caption:d.caption||'',tags:Array.isArray(d.hashtags)?d.hashtags.slice():[],dirty:false}; if(capEd) capEd.set(capSt.caption,capSt.tags); capSum(); capDoneSync(); }
+  async function capSave(C,id,asNew){ if(!(capSt.dirty||(asNew&&capHas()))) return;
     try{ await C.setCaption(id,capSt.caption.trim()?capSt.caption:null,capSt.tags.length?capSt.tags:null); capSt.dirty=false; try{ localStorage.removeItem(CAP_KEY); }catch(_){} }
     catch(err){ status('Saved, but the caption did not save: '+(err&&err.message||err)); } }
-  if(CAP_ON){
+  {   /* captions: always on (bsr-settings) */
     try{ const dr=JSON.parse(localStorage.getItem(CAP_KEY)||'null'); if(dr&&(dr.caption||(dr.tags||[]).length)) capSt={caption:dr.caption||'',tags:dr.tags||[],dirty:true}; }catch(_){}
     capLib().catch(()=>{});   // the stylesheet is needed for the row; the script is small
     const wrap=document.createElement('div'); wrap.className='tb-field cap-wrap';
@@ -4601,7 +4601,7 @@ async function home(){
       const row=(act,ic,label,cls)=>`<button type="button" class="act-row${cls?' '+cls:''}" data-act="${act}">${ic}<span>${label}</span>${act==='team'?ICON.next:''}</button>`;
       /* team rows (mega): with the "team" preview on, Caption, Send for review and Comments live behind one Team row (a second list in the same sheet),
          so the menu stays short; each feature adds its rows here and nothing else changes with the flag off */
-      const teamRows=flags.on('team')?capRows(dsg,row)+rvRows(dsg,row):'';
+      const teamRows=capRows(dsg,row)+rvRows(dsg,row);
       /* 2.4.0 (from the archived preview): a big picture, the name and one line, four big actions; the other rows follow */
       const d=dialog(`<div class="dlg-body design-sheet ds-sheet">
       <button type="button" class="ds-peek ds-hero" aria-label="See it big">${url?`<img src="${url}" alt="">`:'<span class="ds-ph"></span>'}</button>
