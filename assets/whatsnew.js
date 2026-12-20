@@ -108,7 +108,7 @@
     var li=el('li','wn-line');li.setAttribute('data-type',c.type);
     var t=el('h4','wn-lt',c.title);t.setAttribute('dir','auto');li.appendChild(t);
     if(c.note.length)li.appendChild(rich(c.note.join(' '),'wn-ln'));
-    if(c.flag)li.appendChild(flagRow(c.flag));
+    if(c.flag)li.appendChild(LIVE_FLAGS.indexOf(c.flag.id)>=0?flagRow(c.flag):el('p','wn-prevdone small',KEPT_FLAGS.indexOf(c.flag.id)>=0?'Now part of Studio for everyone.':'This preview has ended.'));
     if(c.before||c.after){
       var g=el('div','wn-shots'+(c.before&&c.after?' two':''));
       if(c.before)g.appendChild(fig('before',c.before,c.title));
@@ -117,6 +117,9 @@
     }
     return li;
   }
+  /* bsr-settings (3.51.0): only a preview that still exists gets a switch (keep LIVE_FLAGS in step with FLAGS in studio.js); an old note's
+     [flag:] line says what became of it instead of a switch that does nothing */
+  var LIVE_FLAGS=[], KEPT_FLAGS=['team','cutout','look','plan'];
   /* a preview switch: per device, the same key Settings → Previews uses (studio:flag:<id>) */
   function flagOn(id){try{return localStorage.getItem('studio:flag:'+id)==='1';}catch(e){return false;}}
   function flagRow(f){

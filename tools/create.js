@@ -446,7 +446,7 @@ function openAdd(){ reopen=null; const as=L.listedAssets();
      the same tile classes (comp-tile, asset-tile, sticker-tile) and the same sheet geometry (it sits on the bar, the design stays above it) */
   const groups={}; as.forEach(a=>{ (groups[a.group||'Brand']=groups[a.group||'Brand']||[]).push(a); });
   const tile=(attr,img,label)=>`<button type="button" class="asset-tile" ${attr} title="${esc(label)}">${img}<span dir="auto">${esc(label)}</span></button>`;
-  const body=openSheet('add','Add',`${impRow()}<div class="cr-jump">${[['els','Elements'],['assets','Assets'],['shapes','Shapes'],['lines','Lines'],['icons','Icons'],['stickers','Stickers'],['emoji','Emoji']].map(([i,l])=>`<button type="button" data-j="${i}">${l}</button>`).join('')}</div>
+  const body=openSheet('add','Add',`<div class="cr-jump">${[['els','Elements'],['assets','Assets'],['shapes','Shapes'],['lines','Lines'],['icons','Icons'],['stickers','Stickers'],['emoji','Emoji']].map(([i,l])=>`<button type="button" data-j="${i}">${l}</button>`).join('')}</div>
     <div class="cr-rec" id="crRec" hidden><span class="lbl">Recent</span><div class="cr-rec-row" id="crRecRow"></div></div>
     <span class="lbl" id="j-els">Elements</span><div class="comp-grid cr-els" data-fold="4" data-noun="elements">${els.map(e=>`<button type="button" class="comp-tile cr-el" data-el="${e.id}"><span class="im" data-prev="${e.id}"></span><span dir="auto">${esc(e.label)}</span></button>`).join('')}</div>
     <p class="small">Each element is ordinary layers: move, size, recolour, change the words (double-tap), or ungroup it.</p>
@@ -471,7 +471,6 @@ function openAdd(){ reopen=null; const as=L.listedAssets();
   body.querySelectorAll('[data-fold]').forEach(fold); paintRecent();
   body.querySelectorAll('[data-prev]').forEach(sp=>{ const e=CR.element(sp.dataset.prev); if(e&&e.asset){ const a=as.find(x=>x.id===e.asset); if(a) sp.innerHTML=`<img alt="" src="${L.assetPrevUrl(a)}">`; return; } const u=CR.preview(sp.dataset.prev); if(u) sp.innerHTML=`<img alt="" src="${u}">`; });
   body.addEventListener('click',async e=>{ const b=e.target.closest('button'); if(!b) return; const d=b.dataset, f=BD.activeFrame(), w=f?fsize(f).w:1080, c=CR.colors();
-    if(d.import){ impPick(); return; }
     if(d.more!==undefined){ const g=b.previousElementSibling; g.dataset.open='1'; [...g.children].forEach(k=>{ k.hidden=false; }); b.remove(); return; }
     if(d.grp!==undefined){ const on=b.getAttribute('aria-expanded')!=='true'; b.setAttribute('aria-expanded',String(on)); b.nextElementSibling.hidden=!on; return; }
     if(d.j){ const t=body.querySelector('#j-'+d.j); if(t) body.scrollTo({top:t.offsetTop-56,behavior:'smooth'}); return; }
@@ -559,12 +558,12 @@ async function openTemplates(opt){ opt=opt||{}; reopen=null; const start=!!opt.s
   const list=all.filter(d=>favs.has('t:'+d.id)).concat(all.filter(d=>!favs.has('t:'+d.id)));   // favourites first
   const recent=recentRow(byId,null).filter(r=>r.d).map(r=>r.d);   // brand templates now; team ones fill in once paintTeam has them (#46)
   const body=openSheet('templates',start?'What are you making?':'Templates',
-    `${start?impRow():''}<span class="lbl">${start?'Start blank':'Add a blank page'}</span>${sizeRow()}
+    `<span class="lbl">${start?'Start blank':'Add a blank page'}</span>${sizeRow()}
      ${recent.length?recentHtml(recent.map(d=>tplCard(d,{recent:true})).join('')):'<span id="crRecentAt" hidden></span>'}
      <span class="lbl">Templates</span>${list.length>=6?TPL_SEARCH:''}${list.length?`<div class="cr-tpls">${list.map(d=>tplCard(d,{favs,focus:opt.focus})).join('')}</div><div class="cr-empty" id="crTplNone" hidden>No templates match</div>`:'<div class="cr-empty">This brand kit has no templates yet.</div>'}
      <span class="lbl">Team templates</span><div id="crTeamT"><div class="cr-empty">Looking…</div></div>
      <p class="small">Templates are starting points: every word, picture and shape can be changed.</p>`);
-  body.addEventListener('click',async e=>{ if(e.target.closest('[data-import]')){ impPick(); return; }
+  body.addEventListener('click',async e=>{
     const sz=e.target.closest('[data-size]'), tp=e.target.closest('[data-tpl],[data-rtpl]'), tt=e.target.closest('[data-team],[data-rteam]'), si=e.target.closest('#crTeamSign'), rt=e.target.closest('#crTeamRetry'), sr=e.target.closest('[data-star],[data-tstar]');
     if(sr){ const id=sr.dataset.tstar?'team:'+sr.dataset.tstar:'t:'+sr.dataset.star, on=sr.getAttribute('aria-pressed')!=='true'; idMark(favKey(),id,on); sr.setAttribute('aria-pressed',String(on)); sr.title=on?'Remove from favourites':'Add to favourites'; return; }   // order changes the next time the sheet opens, nothing jumps now
     if(sz){ closeSheet(true); if(start||isBlank()) startBlank(sz.dataset.size); else addBlank(sz.dataset.size); }
@@ -911,7 +910,6 @@ $('crMenu').onclick=e=>openMenu(e.currentTarget,[
   {label:'New design',run:()=>{ if(S.id) BD.saveNow(); location.href=location.pathname+'?new=1'; }},
   {label:'Templates',run:()=>openTemplates()},
   {label:'Save…',run:openSave},
-  ...(motionOn()?[{label:'Moving story…',run:openMotion}]:[]),
   '-',{label:'This page…',run:openPage},{label:'Add a page',run:()=>addPage()},
   {label:'Story safe zones',check:!!BD.showSafe,run:()=>{ BD.showSafe=!BD.showSafe; BD.paintUI(); }},
   {label:'Story frame',check:!!BD.showIg,run:()=>{ BD.setIg(!BD.showIg); toast(BD.showIg?'Story frame: on. Only on screen, never saved.':'Story frame: off.'); }},
@@ -937,35 +935,9 @@ async function startRender(draft,design){ let ok=false;
     async page(pg,max){ const f=frames()[pg]; if(!f) return null; if(document.fonts&&document.fonts.ready) await document.fonts.ready;
       try{ const r=await BD.exportFrame(f,{scale:max&&max<2?max:2,type:'image/png'}); return {blob:r.blob,K:r.scale}; }catch(_){ return null; } }}; }
 
-/* import (mega 3.1): Claude Design boards -> layers, behind the `import` preview flag. Nothing here runs or shows with the flag off. */
-const impOn=()=>{ try{ return Studio.flags.on('import'); }catch(_){ return false; } };
-const impRow=()=>impOn()?`<div class="act-list cr-imp"><button type="button" class="act-row" data-import="1">${I.plus}<span class="set-txt"><b>Import a Claude Design board</b><small>.html or .zip, every piece becomes its own layer</small></span></button></div>`:'';
-let impIn=null, impP=null;
-const impIsBoard=f=>!!f&&/\.(html?|zip)$/i.test(f.name||'');
-function impPick(){ if(!impIn){ impIn=document.createElement('input'); impIn.type='file'; impIn.accept='.html,.htm,.zip,text/html,application/zip'; impIn.hidden=true; impIn.id='crImport'; document.body.appendChild(impIn);
-    impIn.addEventListener('change',()=>{ const f=impIn.files[0]; impIn.value=''; if(f) impRun(f); }); } impIn.click(); }
-function impMode(){ if(isBlank()) return Promise.resolve('replace');
-  return new Promise(res=>{ let done=false; const fin=v=>{ if(!done){ done=true; res(v); } };
-    const d=L.dialog(`<div class="dlg-body"><h3>Import this board</h3><p class="small">Add it as new pages after what you have, or start over with it.</p>
-      <div class="dlg-actions col"><button type="button" class="btn" id="imAdd">Add as new pages</button><button type="button" class="btn ghost" id="imRep">Replace everything</button><button type="button" class="link" id="imNo">Cancel</button></div></div>`);
-    d.addEventListener('close',()=>fin(null)); d.querySelector('#imNo').onclick=()=>d.close(); d.querySelector('#imAdd').onclick=()=>{ fin('add'); d.close(); }; d.querySelector('#imRep').onclick=()=>{ fin('replace'); d.close(); }; }); }
-async function impRun(file){ if(!impOn()||impP) return; closeSheet(true);
-  impP=(async()=>{ try{ if(!window.CRImport) await Studio.loadScript('create-import.js');
-      await CRImport.run(file,{busy:t=>BD.busy(t),toast,mode:impMode,clearAll,addDocNodes,afterBuild}); }
-    catch(err){ console.error(err); BD.busy(null); toast('Could not open the importer. Check your connection and try again.'); } })();
-  await impP; impP=null; }
-if(impOn()){ const has=e=>[...(e.dataTransfer&&e.dataTransfer.items||[])].some(i=>i.kind==='file');
-  addEventListener('dragover',e=>{ if(has(e)){ e.preventDefault(); e.dataTransfer.dropEffect='copy'; } });
-  addEventListener('drop',e=>{ const f=[...(e.dataTransfer&&e.dataTransfer.files||[])].find(impIsBoard); if(!f) return; e.preventDefault(); impRun(f); }); }
-
-/* moving stories (w3-mp4, plan 3.4): tools/create-motion.js, behind the `motion` preview flag; nothing here runs or shows with the flag off */
-const motionOn=()=>{ try{ return Studio.flags.on('motion'); }catch(_){ return false; } };
-let motionP=null;
-async function openMotion(){ if(!motionOn()) return; const f=BD.activeFrame(); if(!f) return; reopen=null;
-  try{ motionP=motionP||(async()=>{ if(!document.getElementById('crMotionCss')){ const l=document.createElement('link'); l.rel='stylesheet'; l.href='create-motion.css'; l.id='crMotionCss'; document.head.appendChild(l); }
-      if(!window.CRMotion) await Studio.loadScript('create-motion.js'); })();
-    await motionP; CRMotion.open({openSheet,closeSheet,toast,esc,I,fname,savePicture:fr=>saveImages([fr])}); }
-  catch(err){ motionP=null; console.warn(err); toast('Could not open Moving story. Check your connection and try again.'); } }
+/* bsr-settings (3.51.0): Import a Claude Design board (`import`) and Moving stories (`motion`) were never used: archived with their files in
+   _archive/create-import-and-motion (2026-12-19)/. A design made with a moving story keeps its enter/motion settings on its layers;
+   they do nothing now, so it opens, edits and saves as a still picture. */
 
 /* ---------- start ---------- */
 (async function(){
@@ -991,11 +963,11 @@ async function openMotion(){ if(!motionOn()) return; const f=BD.activeFrame(); i
   if(startWith) await startWith();
   else if(tpl&&CR.templates().some(d=>d.id===tpl)) await openTemplates({focus:tpl});   // opened on a draft/design: show the picker on the asked-for template
   if(st.openSaveAfter) openSave();
-  window.CRUI={teamSave,openMotion,openSheet,closeSheet,openWords,openColor,openFont,openSize,openArrange,openLayers,openAdd,openPage,openSave,openTemplates,paintCtx,st};
+  window.CRUI={teamSave,openSheet,closeSheet,openWords,openColor,openFont,openSize,openArrange,openLayers,openAdd,openPage,openSave,openTemplates,paintCtx,st};
 })();
 /* remove background (cutout mega 3.5): behind the `cutout` preview flag. A new image layer above the photo holds the cut-out
    (same place, size and turn); the photo is hidden, not deleted, so Undo or the eye in Layers brings it back. */
-function cutOn(){ try{ return Studio.flags.on('cutout'); }catch(_){ return false; } }
+function cutOn(){ return true; }   /* bsr-settings: Remove background is part of Create for everyone (was the `cutout` preview) */
 let cutBusy=false;
 async function cutRun(n){
   if(cutBusy||!n||!n.getStage()) return;

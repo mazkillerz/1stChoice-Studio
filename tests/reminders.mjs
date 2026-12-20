@@ -51,7 +51,7 @@ for(const dark of [false,true]){ tag=dark?'dark: ':'light: ';
   { const ctx=await mk(PHONE,{db:DB_LATE,on:false,scheme:sch}); const pg=await newPage(ctx); await home(pg);
     ok('off: no badge calls, no note, no notification',(await badge(pg)).length===0&&!(await pg.$('.remind-bar'))&&(await notes(pg)).length===0,await badge(pg));
     /* 5 settings row */
-    await pg.tap('#setBtn'); await pg.waitForSelector('dialog.set-dlg[open]');
+    await pg.tap('#setBtn'); await pg.waitForSelector('dialog.set-dlg[open]'); await pg.tap('[data-set="g:app"]'); await pg.waitForSelector('dialog[open][data-group="app"]'); await pg.waitForTimeout(450); 
     await settle(pg);
     const row=await pg.evaluate(()=>{ const r=document.querySelector('[data-set="remind"]'); if(!r) return null; const bb=r.getBoundingClientRect(); return {on:r.getAttribute('aria-checked'),h:bb.height,w:bb.width,t:r.textContent.trim(),vw:innerWidth,right:bb.right}; });
     ok('Settings row: off by default, "Remind me about planned posts", 44px+, fits 390',row&&row.on==='false'&&row.h>=44&&/Remind me about planned posts/.test(row.t)&&row.right<=row.vw+1,row);
@@ -66,7 +66,7 @@ for(const dark of [false,true]){ tag=dark?'dark: ':'light: ';
     await ctx.close(); }
   /* 5b blocked permission: subline */
   { const ctx=await mk(PHONE,{db:DB_FAR,on:true,perm:'denied',scheme:sch}); const pg=await newPage(ctx); await home(pg);
-    await pg.tap('#setBtn'); await pg.waitForSelector('dialog.set-dlg[open]'); await pg.waitForSelector('[data-set="remind"]');
+    await pg.tap('#setBtn'); await pg.waitForSelector('dialog.set-dlg[open]'); await pg.tap('[data-set="g:app"]'); await pg.waitForSelector('dialog[open][data-group="app"]'); await pg.waitForTimeout(450); await pg.waitForSelector('[data-set="remind"]');
     const sub=await pg.$eval('[data-set="remind"] small',e=>e.textContent);
     ok('denied: row says notifications are blocked in the browser; badge still set',/blocked in the browser/.test(sub)&&JSON.stringify(await badge(pg)).includes('["set",2]'),[sub,await badge(pg)]);
     ok('far item (4 h away): no note',!(await pg.$('.remind-bar')));

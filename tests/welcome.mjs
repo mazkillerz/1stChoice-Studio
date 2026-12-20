@@ -210,7 +210,7 @@ for(const [W,H] of [[360,740],[360,640]]){
   ok('hub: the next visit does not show it again',!(await shown()));
   await pg.evaluate(()=>{ localStorage.clear(); localStorage.setItem('studio:1stchoice:restock',JSON.stringify({style:'white'})); }); await pg.reload(); await pg.waitForTimeout(1600);
   ok('hub: a phone that already used Studio does not get it',!(await shown())&&await pg.evaluate(()=>localStorage.getItem('studio:welcome')==='"old"'));
-  await pg.tap('#setBtn'); await pg.waitForTimeout(500); await pg.tap('[data-set="welcome"]'); await pg.waitForTimeout(900);
+  await pg.tap('#setBtn'); await pg.waitForTimeout(500); await pg.tap('[data-set="g:about"]'); await pg.waitForTimeout(500); await pg.tap('[data-set="welcome"]'); await pg.waitForTimeout(900);
   const fromSet=await shown(); if(fromSet){ await pg.keyboard.press('Escape'); await pg.waitForTimeout(500); }
   ok('hub: Settings → Welcome tour shows it again',fromSet);
   await pg.goto(BASE+'index.html?welcome=1'); await pg.waitForTimeout(1200);

@@ -1804,3 +1804,24 @@ body.on-plan{padding-bottom:0;overflow:hidden;overscroll-behavior:none}
 /* 2.99.0: Settings → What's new says New until the update is opened (the same rule as the hub dot) */
 .set-end:has(.set-new){background:var(--accent);color:var(--on-accent,#fff)}
 .set-end .set-new{font-weight:600}
+/* bsr-settings (3.51.0): Settings in four groups, one tap deep; Look (Auto/Light/Dark) per device */
+:root[data-theme="light"]{color-scheme:light}
+.set-sub-head{justify-content:flex-start}
+.set-sub-head h3{flex:1;min-width:0}
+.set-back{display:inline-flex;align-items:center;gap:2px;min-height:44px;padding-inline:6px 12px}
+.set-back svg{width:20px;height:20px}
+.set-info{cursor:default}
+.set-list .set-theme{border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent);padding-bottom:4px;min-height:0;cursor:default}
+.set-seg{display:flex;gap:8px;padding:0 18px 12px}
+.set-seg .seg{flex:1 1 0;min-height:44px;padding:0 10px}
+.set-seg .seg[aria-checked="true"]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset;background:color-mix(in srgb,var(--accent) 12%,var(--surface))}
+.set-members{border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent);padding:4px 0 12px}
+.set-members:empty{display:none}
+.set-members .set-gl{margin:8px 0 6px}
+.set-members>.small{margin:6px 18px 0}
+.set-team{list-style:none;margin:0;padding:0 18px;display:flex;flex-direction:column;gap:2px}
+.set-team li{display:flex;align-items:baseline;justify-content:space-between;gap:12px;min-height:36px;align-items:center}
+.set-team li span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:500 var(--fs-m) var(--sans)}
+.set-team li small{flex:none;color:var(--muted);font:400 var(--fs-s) var(--sans)}
+.set-sub .set-foot{padding:12px 18px 4px;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+/* /bsr-settings */

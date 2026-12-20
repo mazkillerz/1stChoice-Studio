@@ -113,7 +113,7 @@ for(const [tag,opts,touch] of [['phone light',{viewport:{width:390,height:844},i
   await ctx.close();
 
   const s2=await mk(tag,opts), t2=s=>touch?s2.pg.tap(s):s2.pg.click(s);   // Settings: Brand check off -> no check
-  await s2.pg.goto(BASE+'index.html'); await s2.pg.waitForSelector('#setBtn'); await t2('#setBtn'); await s2.pg.waitForSelector('dialog.set-dlg[open]'); await calm(s2.pg);
+  await s2.pg.goto(BASE+'index.html'); await s2.pg.waitForSelector('#setBtn'); await t2('#setBtn'); await s2.pg.waitForSelector('dialog.set-dlg[open]'); await t2('[data-set="g:brand"]'); await s2.pg.waitForSelector('dialog[open][data-group="brand"]'); await s2.pg.waitForTimeout(450); await calm(s2.pg);
   const row=await s2.pg.evaluate(()=>{ const q=document.querySelector('[data-set=rules]'); return q&&{on:q.getAttribute('aria-checked'),role:q.getAttribute('role'),h:Math.round(q.getBoundingClientRect().height),t:q.textContent}; });
   ok(N+'Settings has a Brand check switch, on by default, 44px+',row&&row.role==='switch'&&row.on==='true'&&row.h>=44&&/Brand check/.test(row.t),row);
   await t2('[data-set=rules]'); const off=await s2.pg.evaluate(()=>({on:document.querySelector('[data-set=rules]').getAttribute('aria-checked'),ls:localStorage.getItem('studio:rulesOff')}));

@@ -128,7 +128,7 @@ for(const how of ['button','gesture']){
 /* ---- What's New from Settings -> Back ---- */
 { const {ctx,pg}=await mk(), T='whats new: ';
   await pg.goto(BASE+'index.html'); await wait(pg,1000);
-  await pg.tap('#setBtn'); await wait(pg,500); await pg.tap('.set-row[data-set="new"]'); await pg.waitForURL(/whats-new\.html/,{timeout:8000}); await wait(pg,1200);
+  await pg.tap('#setBtn'); await wait(pg,500); await pg.tap('.set-row[data-set="g:about"]'); await wait(pg,500); await pg.tap('.set-row[data-set="new"]'); await pg.waitForURL(/whats-new\.html/,{timeout:8000}); await wait(pg,1200);
   await pg.tap('.back'); await pg.waitForURL(/index\.html/,{timeout:8000}); await wait(pg,1200);
   ok(T+'Back lands on the hub, no sheet left open',!/#/.test(pg.url())&&await pg.evaluate(()=>document.querySelectorAll('dialog[open]').length)===0,pg.url());
   await pg.goBack({waitUntil:'commit'}).catch(()=>{}); await wait(pg,900);

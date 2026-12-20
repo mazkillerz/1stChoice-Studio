@@ -20,7 +20,7 @@ for(const scheme of ['light','dark']){ const T=scheme+': ';
   await ctx.addInitScript(()=>{ try{ localStorage.setItem('studio:welcome','1'); }catch(e){} });
   const pg=await ctx.newPage(); pg.on('pageerror',e=>errs.push(T+e.message));
   await pg.goto(BASE+'index.html'); await pg.waitForSelector('#setBtn'); await pg.waitForTimeout(500);
-  await pg.tap('#setBtn'); await pg.waitForSelector('dialog.set-dlg[open]'); await pg.tap('[data-set=brandkit]'); await pg.waitForSelector('dialog.bk-dlg[open] .bk-sec',{timeout:8000}); await pg.waitForTimeout(400);
+  await pg.tap('#setBtn'); await pg.waitForSelector('dialog.set-dlg[open]'); await pg.tap('[data-set="g:brand"]'); await pg.waitForSelector('dialog[open][data-group="brand"]'); await pg.waitForTimeout(450); await pg.tap('[data-set=brandkit]'); await pg.waitForSelector('dialog.bk-dlg[open] .bk-sec',{timeout:8000}); await pg.waitForTimeout(400);
   const r=await pg.evaluate(()=>{ const s=document.getElementById('bk-packs'); if(!s) return null;
     return {jump:!!document.querySelector('.bk-jump [data-j="packs"]'),rows:[...s.querySelectorAll('.bk-pack')].map(x=>({name:x.querySelector('b').textContent,when:x.querySelector('.bk-pw').textContent,what:(x.querySelector('.bk-pn')||{}).textContent||'',btn:x.querySelector('[data-pack]')?{cat:x.querySelector('[data-pack]').dataset.pack,h:x.querySelector('[data-pack]').getBoundingClientRect().height}:null}))}; });
   ok(T+'the Brand kit has an Occasion packs section and a Packs chip',!!r&&r.jump&&r.rows.length>=4,r);

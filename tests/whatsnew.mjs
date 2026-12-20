@@ -120,7 +120,7 @@ for(const vp of [{name:'phone',width:390,height:844,touch:true},{name:'desktop',
   const tb=await pg.$$eval('#toolGrid .row-cam',l=>l.map(x=>x.getBoundingClientRect()).every(r=>r.height>=44&&r.width>=44&&r.right<=innerWidth+1));
   ok(vp.name+': the camera buttons are finger-sized and fit the screen',tb);
   ok(vp.name+': What\'s New dot shows for a new version',await pg.evaluate(()=>document.getElementById('wnBtn').classList.contains('has-new')));
-  const setNew=async()=>{ await pg.click('#setBtn'); await pg.waitForSelector('dialog[open] [data-set="new"]'); const r=await pg.$eval('dialog[open] [data-set="new"]',b=>{ const e=b.querySelector('.set-end'); return e?e.textContent.trim():''; }); await pg.click('dialog[open] [data-x]'); await pg.waitForTimeout(300); return r; };   // 2.99.0
+  const setNew=async()=>{ await pg.click('#setBtn'); await pg.waitForSelector('dialog[open] [data-set="g:about"]'); const r=await pg.$eval('dialog[open] [data-set="g:about"]',b=>{ const e=b.querySelector('.set-end'); return e?e.textContent.trim():''; }); await pg.click('dialog[open] [data-x]'); await pg.waitForTimeout(300); return r; };   // 2.99.0
   ok(vp.name+': Settings → What\'s new says New for a new version',await setNew()==='New');
   await Promise.all([pg.waitForURL(/restock\.html/),pg.setInputFiles('input[data-quick="restock"]',S+'pair.jpg')]); await pg.waitForTimeout(2500);
   ok(vp.name+': Restock opens with the photo in',await real()===1);

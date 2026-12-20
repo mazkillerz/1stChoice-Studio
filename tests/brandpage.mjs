@@ -32,7 +32,7 @@ async function mk(opts,test){
 const PHONE={viewport:{width:390,height:844},isMobile:true,hasTouch:true}, SMALL={viewport:{width:360,height:740},isMobile:true,hasTouch:true}, DESK={viewport:{width:1280,height:800}};
 const page=async(ctx,tag)=>{ const p=await ctx.newPage(); p.on('pageerror',e=>errs.push(tag+': '+e.message)); await p.goto(BASE+'index.html'); await p.waitForSelector('#setBtn',{timeout:10000}); return p; };
 const tap=(p,s)=>p.locator(s).first().click();
-const openSet=async p=>{ await tap(p,'#setBtn'); await p.waitForSelector('dialog.set-dlg[open]'); await tap(p,'[data-set=brandkit]'); await p.waitForSelector('dialog.bk-dlg[open] .bk-sec',{timeout:8000}); await p.waitForTimeout(500); };
+const openSet=async p=>{ await tap(p,'#setBtn'); await p.waitForSelector('dialog.set-dlg[open]'); await tap(p,'[data-set="g:brand"]'); await p.waitForSelector('dialog[open][data-group="brand"]'); await p.waitForTimeout(450); await tap(p,'[data-set=brandkit]'); await p.waitForSelector('dialog.bk-dlg[open] .bk-sec',{timeout:8000}); await p.waitForTimeout(500); };
 
 /* 1 + 3 + 4: 1st Choice, phone light */
 { const ctx=await mk({...PHONE,colorScheme:'light'}); const p=await page(ctx,'p1'); await openSet(p);

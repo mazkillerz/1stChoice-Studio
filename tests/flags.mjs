@@ -1,6 +1,5 @@
-/* Preview flags (Studio.flags, Settings → Previews, ?flag-<id>=1|0, search actions): 390x844 touch light + dark and 1280x800.
-   Every flag is off by default; Settings shows Previews with the count; the switches flip the stored value; a link sets one;
-   search lists "Try preview: …". Needs BASE (default http://127.0.0.1:8080/). Exit 1 on any FAIL. */
+/* Preview flags (Studio.flags): 390x844 touch light + dark and 1280x800. bsr-settings (3.51.0): FLAGS is empty, so Settings has no
+   Previews row and search no "Try preview"; team + cutout answer on, the old stored switches are cleared, links for gone ids do nothing. Needs BASE (default http://127.0.0.1:8080/). Exit 1 on any FAIL. */
 import { chromium } from 'playwright';
 import fs from 'fs';
 const BASE=process.env.BASE||'http://127.0.0.1:8080/';
@@ -11,27 +10,24 @@ async function run(tag,opts){
   const ctx=await b.newContext({serviceWorkers:'block',...opts});
   await ctx.route(/supabase\.co/,r=>r.abort()); await ctx.route(/assets\/cloud\.js/,r=>r.fulfill({contentType:'application/javascript',body:fake}));
   const pg=await ctx.newPage(); pg.on('pageerror',e=>errs.push(tag+': '+e.message));
-  await pg.addInitScript(()=>{ try{ localStorage.setItem('studio:welcome','seen'); }catch(_){} });
+  await pg.addInitScript(()=>{ try{ localStorage.setItem('studio:welcome','seen'); if(!sessionStorage.getItem('once')){ sessionStorage.setItem('once','1'); ['team','import','motion','cutout'].forEach(id=>localStorage.setItem('studio:flag:'+id,'1')); } }catch(_){} });
   await pg.goto(BASE+'index.html'); await pg.waitForSelector('#setBtn',{timeout:8000});
   const tap=s=>opts.hasTouch?pg.tap(s):pg.click(s), N=tag+': ';
+  /* bsr-settings (3.51.0): nothing waits in Previews now: Team workflow and Remove background are part of Studio, Import and Moving stories are archived */
   const def=await pg.evaluate(()=>Studio.flags.list());
-  ok(N+'there are flags and every one is off by default',def.length>0&&def.every(f=>!f.on),def);
+  ok(N+'no previews left',def.length===0,def);
+  ok(N+'team and cutout are on for everyone, import and motion are off',await pg.evaluate(()=>Studio.flags.on('team')&&Studio.flags.on('cutout')&&!Studio.flags.on('import')&&!Studio.flags.on('motion')));
+  ok(N+'the old stored switches were cleared',await pg.evaluate(()=>['team','import','motion','cutout'].every(id=>localStorage.getItem('studio:flag:'+id)===null)));
   await tap('#setBtn'); await pg.waitForSelector('dialog.set-dlg[open]');
-  const row=await pg.evaluate(()=>{ const r=document.querySelector('[data-set=previews]'); return r&&{end:r.querySelector('.set-end').textContent,h:r.getBoundingClientRect().height}; });
-  ok(N+'Settings has a Previews row that says Off, at least 44px tall',row&&row.end==='Off'&&row.h>=44,row);
-  await tap('[data-set=previews]'); await pg.waitForSelector('[data-flag]');
-  await pg.waitForFunction(()=>!document.getAnimations().some(a=>a.playState==='running'),null,{timeout:4000}).catch(()=>{});
-  const sw=await pg.evaluate(()=>[...document.querySelectorAll('[data-flag]')].map(b=>({id:b.dataset.flag,role:b.getAttribute('role'),on:b.getAttribute('aria-checked'),h:Math.round(b.getBoundingClientRect().height),w:Math.round(b.getBoundingClientRect().width)})));
-  ok(N+'one switch per flag, all off, at least 44px, inside the screen',sw.length===def.length&&sw.every(s=>s.role==='switch'&&s.on==='false'&&s.h>=44&&s.w<=(opts.viewport.width)),sw);
-  await tap('[data-flag="'+sw[0].id+'"]');
-  const after=await pg.evaluate(id=>({stored:localStorage.getItem('studio:flag:'+id),on:Studio.flags.on(id),aria:document.querySelector('[data-flag="'+id+'"]').getAttribute('aria-checked'),end:document.querySelector('[data-set=previews] .set-end').textContent}),sw[0].id);
-  ok(N+'tapping a switch turns that preview on and updates the count',after.stored==='1'&&after.on&&after.aria==='true'&&after.end==='1 on',after);
-  await tap('[data-flag="'+sw[0].id+'"]');
-  ok(N+'tapping again turns it off',await pg.evaluate(id=>!Studio.flags.on(id)&&localStorage.getItem('studio:flag:'+id)===null,sw[0].id));
-  await pg.goto(BASE+'index.html?flag-'+sw[0].id+'=1'); await pg.waitForSelector('#setBtn');
-  ok(N+'a ?flag-<id>=1 link switches it on',await pg.evaluate(id=>Studio.flags.on(id),sw[0].id));
-  await pg.goto(BASE+'index.html?flag-'+sw[0].id+'=0&flag-nonsense=1'); await pg.waitForSelector('#setBtn');
-  ok(N+'?flag-<id>=0 switches it off and unknown ids are ignored',await pg.evaluate(id=>!Studio.flags.on(id)&&localStorage.getItem('studio:flag:nonsense')===null,sw[0].id));
+  await tap('[data-set="g:about"]'); await pg.waitForSelector('dialog[open][data-group="about"]');
+  ok(N+'Settings has no Previews row anywhere',await pg.evaluate(()=>!document.querySelector('[data-set=previews]')));
+  await pg.keyboard.press('Escape'); await pg.waitForTimeout(300); await pg.keyboard.press('Escape'); await pg.waitForTimeout(400);
+  await pg.fill('#uq','preview'); await pg.waitForTimeout(500);
+  ok(N+'search offers no "Try preview"',await pg.evaluate(()=>!/Try preview|Turn off preview/.test(document.body.innerText)));
+  await pg.fill('#uq','dark mode'); await pg.waitForTimeout(500);
+  ok(N+'search finds the App settings (look, dark mode)',await pg.evaluate(()=>/App settings/.test(document.body.innerText)));
+  await pg.goto(BASE+'index.html?flag-motion=1&flag-nonsense=1'); await pg.waitForSelector('#setBtn');
+  ok(N+'a ?flag-<id>=1 link for a gone preview does nothing',await pg.evaluate(()=>!Studio.flags.on('motion')&&localStorage.getItem('studio:flag:motion')===null&&localStorage.getItem('studio:flag:nonsense')===null));
   await ctx.close();
 }
 await run('phone light',{viewport:{width:390,height:844},isMobile:true,hasTouch:true,colorScheme:'light'});

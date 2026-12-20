@@ -1,3 +1,5 @@
+/* bsr-settings: Settings → App → Look (light / dark chosen on this device) on every page, before studio.js */
+try{ (function(t){ if(t==='light'||t==='dark') document.documentElement.dataset.theme=t; })(localStorage.getItem('studio:theme')); }catch(_){}
 /* r6-nav: the top-left Back button goes to exactly where you came from (the same screen, collection, tab and scroll), never "always Home".
    Tiny and standalone: loaded first on every page that has a back link (tools, Create, Video, Board, the Lab, What's New). studio.js's
    Studio.goBack(href) wraps go() so open layers' history entries are stepped over and the leave prompts run first.

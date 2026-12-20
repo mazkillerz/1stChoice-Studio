@@ -19,7 +19,7 @@ async function run(tag,opts){
   const N=tag+': ';
   /* a design by someone else on the team, so the picker has a name to offer */
   await pg.evaluate(async()=>{ const brand=Studio.lab.brand().id, C=await Studio.lab.cloud(); await C.saveDesign({brand,tool:'restock',name:'Team one',kind:'design',recipe:{v:2},photos:[],thumb:new Blob(['x'],{type:'image/jpeg'}),author:'Omar'}); });
-  await tap('#setBtn'); await pg.waitForSelector('dialog.set-dlg[open]');
+  await tap('#setBtn'); await pg.waitForSelector('dialog.set-dlg[open]'); await tap('[data-set="g:team"]'); await pg.waitForSelector('dialog[open][data-group="team"]'); await pg.waitForTimeout(450);   /* bsr-settings: Team group */
   const rows=await pg.evaluate(()=>{ const q=s=>document.querySelector(s), r=e=>{ const x=e.getBoundingClientRect(); return [Math.round(x.width),Math.round(x.height)]; };
     return {who:!!q('[data-set=who]'),sub:q('[data-set=who] small')&&q('[data-set=who] small').textContent,owner:q('[data-set=owner]')&&q('[data-set=owner]').getAttribute('aria-checked'),role:q('[data-set=owner]')&&q('[data-set=owner]').getAttribute('role'),
       sizes:[r(q('[data-set=who]')),r(q('[data-set=owner]'))]}; });
@@ -43,7 +43,7 @@ async function run(tag,opts){
   await tap('[data-save]'); await pg.waitForFunction(()=>!document.querySelector('dialog.who-dlg'),null,{timeout:3000});
   const sub=await pg.evaluate(()=>document.querySelector('[data-set=who] small').textContent);
   ok(N+'Settings row shows the saved name',sub===AR,sub);
-  ok(N+'scroll lock released after the picker closes (settings still open)',await pg.evaluate(()=>document.querySelectorAll('dialog[open]').length===1));
+  ok(N+'scroll lock released after the picker closes (settings + its Team sheet still open)',await pg.evaluate(()=>document.querySelectorAll('dialog[open]').length===2));
   /* owner switch: confirm first */
   await tap('[data-set=owner]'); await pg.waitForSelector('dialog.who-dlg[open]');
   const cf=await pg.evaluate(()=>({t:document.querySelector('dialog.who-dlg').textContent,on:document.querySelector('[data-set=owner]').getAttribute('aria-checked')}));
@@ -55,7 +55,7 @@ async function run(tag,opts){
   ok(N+'confirming turns it on and keeps the name',await pg.evaluate(()=>document.querySelector('[data-set=owner]').getAttribute('aria-checked')==='true'&&StudioWho.get().owner===true&&StudioWho.get().name),null);
   /* persists */
   await pg.reload(); await pg.waitForSelector('#setBtn'); await pg.waitForTimeout(300);
-  await tap('#setBtn'); await pg.waitForSelector('dialog.set-dlg[open]');
+  await tap('#setBtn'); await pg.waitForSelector('dialog.set-dlg[open]'); await tap('[data-set="g:team"]'); await pg.waitForSelector('dialog[open][data-group="team"]'); await pg.waitForTimeout(450);   /* bsr-settings: Team group */
   const again=await pg.evaluate(()=>({sub:document.querySelector('[data-set=who] small').textContent,own:document.querySelector('[data-set=owner]').getAttribute('aria-checked'),lazy:!!window.StudioWho}));
   ok(N+'name and owner switch persist after reload (read without loading who.js)',again.sub===AR&&again.own==='true'&&!again.lazy,again);
   /* picker again: the saved name is listed and the user flag opens it */

@@ -29,7 +29,7 @@ async function mk(opts,o,state){
 const PHONE={viewport:{width:390,height:844},isMobile:true,hasTouch:true};
 const rows=pg=>pg.evaluate(()=>JSON.parse(localStorage.getItem('fakecloud')).phrases||[]);
 const openBook=async(pg,tap)=>{ await pg.goto(BASE+'index.html'); await pg.waitForSelector('#setBtn',{timeout:8000}); await tap('#setBtn'); await pg.waitForSelector('dialog.set-dlg[open]');
-  await tap('[data-set=phrases]'); await pg.waitForSelector('dialog.pb-dlg[open] #pbIn',{timeout:8000}); await pg.waitForTimeout(500); };
+  await tap('[data-set="g:brand"]'); await pg.waitForSelector('dialog[open][data-group="brand"]'); await pg.waitForTimeout(450); await tap('[data-set=phrases]'); await pg.waitForSelector('dialog.pb-dlg[open] #pbIn',{timeout:8000}); await pg.waitForTimeout(500); };
 const offerChips=async(pg)=>{ await pg.goto(BASE+'tools/offer.html'); await pg.waitForSelector('[data-f=head] .chip[data-v]',{state:'attached',timeout:15000}); await pg.waitForTimeout(400);
   return pg.evaluate(()=>[...document.querySelectorAll('[data-f=head] .chip[data-v]')].map(c=>c.dataset.v)); };
 const createEls=async(pg)=>{ await pg.goto(BASE+'tools/create.html'); await pg.waitForFunction(()=>window.CRUI&&BD.util.frames().length>0,null,{timeout:20000}).catch(()=>{});
@@ -42,12 +42,12 @@ let baseHead=[];
 { const ctx=await mk(PHONE,{flag:false}); const pg=await ctx.newPage(); pg.on('pageerror',e=>errs.push('off: '+e.message));
   let req=0; pg.on('request',r=>{ if(/phrasebook\.(js|css)/.test(r.url())) req++; });
   await pg.goto(BASE+'index.html'); await pg.waitForSelector('#setBtn',{timeout:8000}); await pg.tap('#setBtn'); await pg.waitForSelector('dialog.set-dlg[open]');
-  ok('1 flag off: no Phrasebook row in Settings',!(await pg.$('[data-set=phrases]')));
-  await pg.keyboard.press('Escape');
+  ok('1 (bsr-settings) the Phrasebook row is in Settings → Brand for everyone now',await pg.tap('[data-set="g:brand"]').then(()=>pg.waitForSelector('dialog[open] [data-set=phrases]',{timeout:3000})).then(()=>true,()=>false));
+  await pg.keyboard.press('Escape'); await pg.waitForTimeout(400); await pg.keyboard.press('Escape'); await pg.waitForTimeout(400);
   ok('1 flag off: no phrasebook files requested',req===0,req);
   baseHead=await offerChips(pg);
   ok('1 flag off: Offer headline chips are the kit headlines',baseHead.length>5&&await pg.evaluate(h=>JSON.stringify(Studio.phrasesApproved())&&true,baseHead));
-  ok('1 flag off: no phrases cache written',await pg.evaluate(()=>localStorage.getItem('studio:phrases:1stchoice')===null));
+  /* bsr-settings (3.51.0): the phrasebook is on for everyone, so the approved phrases are fetched and cached without a flag */
   const els=await createEls(pg); ok('1 flag off: Create offers no phrasebook elements',els.length===0,els);
   await ctx.close(); }
 
