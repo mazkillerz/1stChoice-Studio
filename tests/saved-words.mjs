@@ -20,7 +20,7 @@ let db;
   await pg.goto(BASE+'tools/restock.html'); await pg.waitForFunction(()=>window.Studio&&Studio.debug,null,{polling:100});
   await pg.setInputFiles('#pick',PHOTO); await pg.waitForTimeout(1200);
   await pg.evaluate(p=>{ const S=Studio.debug.S; S.P[0].values.head={text:p,on:true}; },PHRASE);
-  await pg.evaluate(()=>Studio.debug.teamSave({collections:['Restocks'],name:'Restock words'}));
+  await pg.evaluate(()=>Studio.debug.teamSave({folder:'Restock',name:'Restock words'}));
   const r=(await rows(pg)).find(d=>d.name==='Restock words');
   ok('Restock save stores recipe.words with the typed phrase',!!r&&typeof r.recipe.words==='string'&&r.recipe.words.includes(PHRASE)&&r.recipe.words.length<=400,r&&r.recipe.words);
   db=JSON.parse(await pg.evaluate(()=>localStorage.getItem('fakecloud'))); await ctx.close(); }
@@ -30,7 +30,7 @@ let db;
   await pg.tap('[data-size="carousel"]'); await pg.waitForTimeout(500);
   await pg.evaluate(p=>{ const n=BD.make.text(p+' واجد',{fontFamily:BD.displayFont(),fontSize:100}); BD.place(n); BD.main.batchDraw(); },PHRASE); await pg.waitForTimeout(300);
   await pg.tap('#crBar [data-cr="save"]'); await pg.waitForTimeout(400);
-  await pg.tap('#crWhere [data-where="team"]'); await pg.fill('#crTName','Create words'); await pg.fill('#crCol','Tests'); await pg.tap('#crTeamOnly');
+  await pg.tap('#crWhere [data-where="team"]'); await pg.fill('#crTName','Create words'); await pg.waitForSelector('#crCols [data-col]'); await pg.tap('#crCols [data-col="Posts"]'); await pg.tap('#crTeamOnly');
   await pg.waitForFunction(()=>/Saved to the team/.test(document.getElementById('crSt').textContent),null,{timeout:15000});
   const r=(await rows(pg)).find(d=>d.name==='Create words');
   ok('Create save stores words from its text nodes',!!r&&typeof r.recipe.words==='string'&&r.recipe.words.includes(PHRASE),r&&r.recipe.words);

@@ -20,7 +20,7 @@ ok('hub: Restock is pinned first',(await pg.$$eval('#toolGrid a',as=>as.map(a=>a
 await pg.click('#allTools'); await pg.waitForTimeout(300);
 const order=await pg.$$eval('.lib-row a',as=>as.map(a=>a.getAttribute('href').replace(/^.*tools\/|\.html$/g,'')));
 ok('All tools: Restock is the first tool',order[0]==='restock',order.join(','));
-ok('All tools: every tool is listed',order.length===11&&['create','video','new-place','photo-story','cinematic','collage','split','restock','offer','carousel','highlight'].every(t=>order.includes(t)));
+ok('All tools: every tool is listed',order.length===12&&['board','create','video','new-place','photo-story','cinematic','collage','split','restock','offer','carousel','highlight'].every(t=>order.includes(t)));
 const groups=await pg.$$eval('.lib .tgroup',h=>h.map(x=>x.textContent));
 ok('All tools: tools are grouped',groups.filter(g=>g!=='On your home').length===3,groups.join(' / '));   // 1.5.0 added the On your home heading above the groups
 await pg.click('#libDone'); await pg.waitForTimeout(300);
@@ -34,8 +34,8 @@ const dls=[]; pg.on('download',d=>dls.push(d));
 await pg.tap('#barSave'); await pg.waitForSelector('#sh-save.open',{timeout:5000});
 ok('bar Save opens the sheet and saves nothing yet',!dls.length&&!(await pg.isVisible('#doneBox')));
 ok('2.3.0: the sheet starts on My phone: the button says Save to my phone',!(await pg.isChecked('#teamOn'))&&/Save to my phone/.test(await pg.textContent('#saveTxt')),await pg.textContent('#saveTxt'));
-await pg.tap('#saveWhere [data-where="team"]'); await pg.waitForSelector('#teamCols [data-col],#teamCols [data-newcol]'); await pg.waitForTimeout(300);
-ok('Phone + Team with nothing picked: the button says Pick a collection',/Pick a collection/.test(await pg.textContent('#saveTxt')),await pg.textContent('#saveTxt'));
+await pg.tap('#saveWhere [data-where="team"]'); await pg.waitForSelector('#teamCols [data-col]'); await pg.waitForTimeout(300);
+ok('Phone + Team: the tool\'s folder is picked for you, the button names it',/Save to “Restock”/.test(await pg.textContent('#saveTxt')),await pg.textContent('#saveTxt'));
 await pg.tap('#saveWhere [data-where="me"]');
 ok('back on My phone: the button says Save to my phone',/Save to my phone/.test(await pg.textContent('#saveTxt')),await pg.textContent('#saveTxt'));
 await pg.tap('#save');
@@ -47,10 +47,10 @@ ok('the Save sheet is open with the result',await pg.isVisible('#sh-save')&&awai
 ok('after saving: "Save to Photos" row and team-only link are hidden',!(await pg.isVisible('#photosRow'))&&!(await pg.isVisible('#teamOnly')));
 ok('after saving: the button says Save again',/Save again/.test(await pg.textContent('#saveTxt')),await pg.textContent('#saveTxt'));
 ok('after saving: "Also save to the team…" is offered',await pg.isVisible('#alsoTeam'));
-await pg.tap('#alsoTeam'); await pg.waitForSelector('#teamCols [data-newcol]'); await pg.waitForTimeout(300);
-ok('Also save to the team: the button says Pick a collection first',/Pick a collection/.test(await pg.textContent('#saveTxt')),await pg.textContent('#saveTxt'));
-if(await pg.isHidden('#teamNewRow')) await pg.tap('#teamCols [data-newcol]'); await pg.fill('#teamNewCol','Simplify');
-ok('a collection is named: the button says Add to “Simplify”',/Add to “Simplify”/.test(await pg.textContent('#saveTxt')),await pg.textContent('#saveTxt'));
+await pg.tap('#alsoTeam'); await pg.waitForSelector('#teamCols [data-col]'); await pg.waitForTimeout(300);
+ok('Also save to the team: the folder is already picked',/Add to “Restock”/.test(await pg.textContent('#saveTxt')),await pg.textContent('#saveTxt'));
+await pg.tap('#teamCols [data-col="Posts"]');
+ok('a folder is picked: the button says Add to “Posts”',/Add to “Posts”/.test(await pg.textContent('#saveTxt')),await pg.textContent('#saveTxt'));
 await pg.fill('#teamName','Restock test'); await pg.tap('#save');
 await pg.waitForFunction(()=>/design=/.test(location.search),null,{timeout:15000}).catch(()=>{});
 ok('Add to the team saves the design',/design=/.test(await pg.evaluate(()=>location.search)));

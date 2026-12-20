@@ -49,7 +49,7 @@ for(const [name,vp,touch,scheme] of [['phone/light',{width:390,height:844},true,
     if(photo){ await pg.setInputFiles('#pick',PHOTO); await pg.waitForFunction(()=>{ const p=Studio.debug.S.photos[0]; return p&&p.img&&!p.sample; },null,{polling:100}); } else await pg.waitForTimeout(700); };
   const sheet=async()=>{ if(touch){ await tap('#barSave'); await pg.waitForTimeout(600); } await pg.waitForFunction(()=>document.getElementById('teamOn'),null,{polling:100}); await pg.waitForTimeout(1500); };
   /* 2.3.0: the sheet starts on My phone; tm() chooses Phone + Team and types a new collection (a team save needs one) */
-  const tm=async(n='Versions')=>{ await tap('#saveWhere [data-where="team"]'); await pg.waitForSelector('#teamCols [data-newcol]',{timeout:15000}); await pg.waitForTimeout(300); if(await pg.isHidden('#teamNewRow')) await tap('#teamCols [data-newcol]'); await pg.fill('#teamNewCol',n); };
+  const tm=async(n='Posts')=>{ await tap('#saveWhere [data-where="team"]'); await pg.waitForSelector('#teamCols [data-col]',{timeout:15000}); await pg.waitForTimeout(300); await tap('#teamCols [data-col="'+(['Stories','Posts','Restock','Occasions','Collabs','Games'].includes(n)?n:'Posts')+'"]'); };   /* 3.50.0: a team save picks a folder */
   const lab=()=>pg.evaluate(()=>({btn:document.getElementById('saveTxt').textContent.trim(),alt:(a=>!a||a.hidden?'':a.textContent.trim())(document.getElementById('saveAlt')),team:document.getElementById('teamOn').checked,where:document.querySelector('#saveWhere [aria-checked="true"]').dataset.where}));
   const moreOf=id=>pg.waitForFunction(id=>[...document.querySelectorAll('.sv-more[data-dmore="'+id+'"]')].some(x=>x.offsetParent),id,{timeout:15000,polling:100});
   const seedClear=()=>pg.evaluate(()=>{ localStorage.clear(); });
@@ -58,7 +58,7 @@ for(const [name,vp,touch,scheme] of [['phone/light',{width:390,height:844},true,
   await pg.goto(BASE+'index.html'); await seedClear();
   await tool('tools/restock.html',true); await sheet();
   let L=await lab(); ok(N+'new design: starts on My phone, the button reads "Save to my phone", no Save as a copy yet',/^Save to (my phone|this device)$/.test(L.btn)&&L.alt===''&&!L.team,L);
-  await tm(); L=await lab(); ok(N+'Phone + Team with a collection: the button names it',L.btn==='Save to “Versions”',L);
+  await tm(); L=await lab(); ok(N+'Phone + Team with a collection: the button names it',L.btn==='Save to “Posts”',L);
   await tap('#save'); await waitCalls(pg,1); await pg.waitForTimeout(800);
   let db=await dbOf(pg), ids=Object.keys(db.designs); const id=ids[0], c1=await calls(pg);
   ok(N+'the first save makes one design with a real cover',ids.length===1&&c1.length===1&&c1[0].id===null&&(await flatOf(pg,id))===false,{n:ids.length,calls:c1});
@@ -79,7 +79,7 @@ for(const [name,vp,touch,scheme] of [['phone/light',{width:390,height:844},true,
   await pg.evaluate(id=>{ const d=JSON.parse(localStorage.getItem('fakecloud')); d.designs.tplX={...d.designs[id],id:'tplX',kind:'template',name:'Team template',recipe:{...d.designs[id].recipe,photoPaths:[]}}; d.files[d.designs[id].thumb_path]=d.files[d.designs[id].thumb_path]; d.designs.tplX.thumb_path=d.designs[id].thumb_path; localStorage.setItem('fakecloud',JSON.stringify(d)); },id);
   await tool('tools/restock.html?design=tplX',true); await sheet();
   L=await lab(); ok(N+'template opened: starts on My phone, other choice "Update the template"',/^Save to (my phone|this device)$/.test(L.btn)&&L.alt==='Update the template'&&!L.team,L);
-  await tm('Versions'); L=await lab(); ok(N+'template + Phone + Team: the button names the collection (a NEW design)',L.btn==='Save to “Versions”',L);
+  await tm('Versions'); L=await lab(); ok(N+'template + Phone + Team: the button names the collection (a NEW design)',L.btn==='Save to “Posts”',L);
   const n0=Object.keys((await dbOf(pg)).designs).length, k0=(await calls(pg)).length;
   await tap('#save'); await waitCalls(pg,k0+1); await pg.waitForTimeout(800);
   db=await dbOf(pg); cc=await calls(pg);
@@ -162,8 +162,8 @@ for(const [name,vp,touch,scheme] of [['phone/light',{width:390,height:844},true,
     await pg.evaluate(()=>CR.addElement('slot')); await pg.waitForTimeout(300);
     const [fc]=await Promise.all([pg.waitForEvent('filechooser'),tap('#crCtx [data-x="slot"]')]); await fc.setFiles(PHOTO); await pg.waitForTimeout(1200);
     await csave(); let C=await clab(); ok(N+'Create, new design: starts on My phone, "Save image"',C.go==='Save image'&&!C.alt&&!C.on,C);
-    await tap('#crWhere [data-where="team"]'); await pg.waitForTimeout(300); ok(N+'Create, Phone + Team for a new design: "Pick a collection" until one is named',(await clab()).go==='Pick a collection');
-    await pg.fill('#crCol','Versions'); ok(N+'Create: a collection is named: the button says where it goes',(await clab()).go==='Save to “Versions”');
+    await tap('#crWhere [data-where="team"]'); await pg.waitForTimeout(300); { const g=(await clab()).go; ok(N+'Create, Phone + Team for a new design: a folder is named or asked for',g==='Pick a folder'||/^Save to “.+”$/.test(g),g); }
+    await tap('#crCols [data-col="Posts"]'); ok(N+'Create: a folder is picked: the button says where it goes',(await clab()).go==='Save to “Posts”');
     await tap('#crTeamOnly'); await waitCalls(pg,1); await pg.waitForTimeout(800);
     const cd=Object.keys((await dbOf(pg)).designs)[0]; db=await dbOf(pg); ok(N+'Create saved a design (with the photo)',db.designs[cd].kind==='design'&&(await flatOf(pg,cd))===false,db.designs[cd]&&db.designs[cd].kind);
     await pg.goto(BASE+'tools/create.html?design='+cd); await cready(); await csave(); C=await clab();

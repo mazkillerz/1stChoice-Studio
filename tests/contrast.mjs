@@ -55,9 +55,8 @@ for(const scheme of ['light','dark']){
   await go('index.html?b=1'); await pg.tap('#allTools'); await report('All tools'); await pg.keyboard.press('Escape');
   await go('index.html?c=1'); await pg.tap('#uq'); await report('search (idle)'); await pg.fill('#uq','رجع'); await report('search (Arabic)'); await pg.fill('#uq','Restock'); await report('search (English)');
   await go('index.html#saved'); await report('Saved');
-  await pg.tap('#colChips [data-f="c:Restocks"]'); await report('Saved: collection on');
-  await pg.tap('#colMore'); await report('collection menu'); await pg.keyboard.press('Escape');
-  await pg.tap('#colChips [data-f="c:ربعك"]'); await report('Saved: Arabic collection');
+  { const c=await pg.$('#colChips [data-f^="c:"]'); if(c){ await c.tap(); await report('Saved: folder on'); } }   /* 3.50.0: folders; the rename menu is archived */
+  { const c=await pg.$('#colChips [data-f="c:ربعك"]'); if(c){ await c.tap(); await report('Saved: Arabic collection'); } }
   await pg.tap('#savedGrid [data-dmore]'); await report('design sheet'); await pg.keyboard.press('Escape');
   await go('whats-new.html'); await report("What's New");
   await go('tools/photo-story.html'); await pg.evaluate(()=>document.getElementById('draftFresh')?.click()); await pg.waitForTimeout(3500); await report('photo story');

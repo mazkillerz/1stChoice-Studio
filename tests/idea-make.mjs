@@ -74,7 +74,7 @@ for(const dark of [false,true]){
     await pg.goto(BASE+'tools/restock.html?preset=rs-glow&idea=s1'); await pg.waitForFunction(()=>window.Studio&&Studio.debug,null,{polling:100}); await pg.waitForTimeout(800);
     ok('tool page remembers the idea after rewriting its address',await pg.evaluate(()=>Studio.ideaPending()==='s1'&&!/idea=/.test(location.search)),await pg.evaluate(()=>[Studio.ideaPending(),location.search]));
     await pg.tap('#barSave'); await pg.waitForTimeout(700); await pg.waitForFunction(()=>document.getElementById('teamOn'),null,{polling:100}); await pg.waitForTimeout(1200);
-    await pg.tap('#saveWhere [data-where="team"]'); await pg.waitForSelector('#teamCols [data-newcol]',{timeout:15000}); await pg.waitForTimeout(300); if(await pg.isHidden('#teamNewRow')) await pg.tap('#teamCols [data-newcol]'); await pg.fill('#teamNewCol','Ideas');
+    await pg.tap('#saveWhere [data-where="team"]'); await pg.waitForSelector('#teamCols [data-col]',{timeout:15000}); await pg.waitForTimeout(300); await pg.tap('#teamCols [data-col="Posts"]');   /* 3.50.0: pick a folder */
     await pg.tap('#save');
     await pg.waitForFunction(()=>{ const x=JSON.parse(localStorage.getItem('fakecloud')).ideas.find(i=>i.id==='s1'); return !!x.design_id; },null,{timeout:30000,polling:200}).catch(()=>{});
     const s1=await idea(pg,'s1'), dbs=await dbOf(pg);
@@ -93,7 +93,7 @@ for(const dark of [false,true]){
     /* Create from an idea */
     await pg.goto(BASE+'tools/create.html?size=post&idea=c1'); await pg.waitForFunction(()=>window.CRUI&&CRUI.st&&CRUI.st.ready,null,{timeout:20000,polling:100}); await pg.waitForTimeout(600);
     ok('Create from an idea opens a blank post',await pg.evaluate(()=>{ const f=BD.activeFrame(); return !!f&&BD.util.fsize(f).h===1350; }));
-    const cr=await pg.evaluate(async()=>{ try{ await CRUI.teamSave({collections:['Ideas']}); return 'ok'; }catch(e){ return String(e.message||e); } });
+    const cr=await pg.evaluate(async()=>{ try{ await CRUI.teamSave({folder:'Posts'}); return 'ok'; }catch(e){ return String(e.message||e); } });
     await pg.waitForFunction(()=>{ const x=JSON.parse(localStorage.getItem('fakecloud')).ideas.find(i=>i.id==='c1'); return !!x.design_id; },null,{timeout:15000,polling:200}).catch(()=>{});
     const c1=await idea(pg,'c1');
     ok('team save from Create links the design and moves the idea to In progress',!!c1.design_id&&c1.stage==='progress',{cr,c1:{d:c1.design_id,s:c1.stage}});
