@@ -303,7 +303,7 @@ async function hub(c){
   await c.go('index.html'); await c.wait(700);
   if(await c.press('a[data-tab="templates"]')){ await pg.waitForSelector('#templatesView .tp-card',{timeout:6000}).catch(()=>miss.push(c.tag+': templates cards')); await c.wait(900);
     await c.scan('templates',{page:true,last:true,align:'templates'});
-    if(await c.press('.tp-chip[data-id="restock"]')){ await c.wait(800); await c.scan('templates (Restock chip on)',{page:true}); } }
+    if(await c.press('.tp-chip[data-id="Restock"]')){ await c.wait(800); await c.scan('templates (Restock folder on)',{page:true}); } }
   /* Saved, folder + tag chips, design sheet */
   await c.go('index.html#saved'); await pg.waitForSelector('#savedGrid .sv-card',{timeout:8000}).catch(()=>miss.push(c.tag+': saved cards')); await c.wait(900);
   await c.scan('saved',{page:true,last:true,align:'saved'});
