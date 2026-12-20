@@ -77,10 +77,10 @@ let batchHash={}, batchNames=[];
   let c=await clip(); ok('label not clipped at 390',c.sw<=c.cw+1,c);
   await tap('#selBtn'); await tap('#selBtn'); /* all -> clear */ await tap('#selBtn');
   await pg.setViewportSize({width:360,height:740}); await tap('#savedBack').catch(()=>{}); await pg.waitForTimeout(300);
-  await tap('#colChips [data-f="c:Restocks"]'); await pg.waitForTimeout(300); await tap('#selBtn'); await pg.waitForTimeout(300);
+  await tap('#colChips [data-f="f:Restock"]'); await pg.waitForTimeout(300); await tap('#selBtn'); await pg.waitForTimeout(300);
   await pick(pg,tap,['sRestock']);
-  ok('Take out shows beside Save pictures (collection chosen)',await pg.isVisible('#selOut')&&await pg.isVisible('#selSave'));
-  c=await clip(); ok('label not clipped at 360 with Take out showing',c.sw<=c.cw+1,c);
+  ok('3.50.0: Tag (#selOut) shows beside Save pictures (folder chosen)',await pg.isVisible('#selOut')&&await pg.isVisible('#selSave'));
+  c=await clip(); ok('label not clipped at 360 with Tag showing',c.sw<=c.cw+1,c);
   ok('360: no filled .btn in the bar',await pg.$$eval('#selBar .btn',l=>l.filter(x=>x.getClientRects().length).length)===0);
   await pg.setViewportSize(PHONE);
   /* 2. the save */
