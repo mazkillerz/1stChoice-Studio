@@ -32,6 +32,8 @@ const CAL_IC=SVG('<rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d
 const ICF={post:SVG('<rect x="4" y="4" width="16" height="16" rx="2.5"/>'),story:SVG('<rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/>'),reel:SVG('<rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="m10.5 9.5 4 2.5-4 2.5z"/>')};
 const FMTS=[['post','Post'],['story','Story'],['reel','Reel']], FNAME={post:'Post',story:'Story',reel:'Reel'};
 /* a saved design's shape: the stored format first (2.4.0: Create posts are 1080×1350), else its tool; a highlight cover counts as a post */
+/* bsr-series (3.57.0): the brand's series (the list Series keeps on this device): a chip on items, one optional row in the sheet */
+const serList=b=>{ try{ const v=JSON.parse(localStorage.getItem('studio:series:'+b)||'[]'); return Array.isArray(v)?v.filter(x=>x&&x.id&&!x.archived_at):[]; }catch(_){ return []; } };
 const dShape=g=>{ if(!g) return null; const s=window.Studio&&Studio.shapeOf?Studio.shapeOf(g):(POST_TOOLS.includes(g.tool)?'post':'story'); return s==='story'?'story':'post'; };
 
 /* the old local log: a list of {day|date, title|name|text} under one of a few keys; read once, shown read-only */
@@ -116,7 +118,7 @@ function quickSheet(o){
     $('#cqAt').addEventListener('input',()=>{ at=$('#cqAt').value||null; });
     d.querySelector('form').addEventListener('submit',async e=>{ e.preventDefault(); const sv=$('#cqSave'); sv.disabled=true; $('#cqSt').textContent='Saving…';
       const caption=$('#cqCap').value, title=(g&&g.name)||o.title||firstLine(caption).slice(0,60)||FNAME[fmt];
-      const row={brand:o.brand,day,at,status:'draft',format:fmt,title,caption,hashtags:tagsOf(caption),design_ids:g&&g.id?[g.id]:[],campaign_id:null,author:(o.who&&o.who())||null};
+      const row={brand:o.brand,day,at,status:'draft',format:fmt,title,caption,hashtags:tagsOf(caption),design_ids:g&&g.id?[g.id]:[],campaign_id:null,author:(o.who&&o.who())||null}; if(o.series_id) row.series_id=o.series_id;   /* bsr-series: planned from a series page */
       try{ done=await C.saveCalendarItem(row); hap('success'); d.close(); o.toast&&o.toast('Added to the calendar · '+dayLbl(day)+(at?' '+fmtTime(at):'')); }
       catch(err){ sv.disabled=false; $('#cqSt').textContent='Could not save: '+(err.message||err)+' Try again.'; } });
     d.addEventListener('close',()=>resolve(done));
@@ -225,11 +227,12 @@ function make(o){
   const designHref=(id,tool)=>'tools/'+encodeURIComponent(tool)+'.html?design='+encodeURIComponent(id);
   const thumbs=it=>{ const ds=it.design_ids.map(designOf).filter(Boolean); return ds.length?`<span class="ci-thumbs">${ds.map(d=>`<img alt="Open the design" title="Open the design" data-design="${esc(d.id)}" data-tool="${esc(d.tool||'')}" decoding="async" data-path="${esc(d.thumb_path||'')}"${urls[d.thumb_path]?` src="${urls[d.thumb_path]}"`:''}>`).join('')}</span>`:''; };
   const chip=s=>`<span class="cal-chip st-${s}">${esc(SLABEL[s]||s)}</span>`;
+  const serChip=id=>{ const x=id&&serList(o.brand).find(q=>q.id===id); return x?`<span class="ser-chip" dir="auto">${esc(x.name)}</span>`:''; };   // bsr-series
   const card=it=>{ const ro=!!it.legacy, cap=capOf(it), f=fmtOf(it), t0=firstLine(cap).slice(0,60);
     const showTitle=!cap||it.title!==t0;   // a title made from the caption's first line would only repeat it
     return `<article class="cal-item st-${it.status}${ro?' ro':''}" data-id="${esc(it.id)}"${ro?'':' draggable="true"'}>
       <button type="button" class="ci-main" data-open="${esc(it.id)}"${ro?' disabled':''}>
-        <span class="ci-top"><span class="ci-fmt" role="img" aria-label="${FNAME[f]||'Post'}">${ICF[f]||ICF.post}</span>${it.at?`<bdi class="ci-time">${esc(fmtTime(it.at))}</bdi>`:''}${chip(it.status)}</span>
+        <span class="ci-top"><span class="ci-fmt" role="img" aria-label="${FNAME[f]||'Post'}">${ICF[f]||ICF.post}</span>${it.at?`<bdi class="ci-time">${esc(fmtTime(it.at))}</bdi>`:''}${chip(it.status)}${serChip(it.series_id)}</span>
         <span class="ci-body">${thumbs(it)}<span class="ci-txt">${showTitle?`<b class="ci-title" dir="auto">${esc(it.title||'Untitled')}</b>`:''}${cap?`<span class="ci-cap" dir="auto">${esc(cap)}</span>`:''}${ro?'<span class="ci-note">From the old posted log</span>':''}</span></span>
       </button>${ro?'':`<button type="button" class="ci-more" data-more="${esc(it.id)}" aria-label="Options for ${esc(it.title||'this item')}">${ic('more')}</button>${cap?`<button type="button" class="ci-copy" data-copy="${esc(it.id)}">Copy caption</button>`:''}`}</article>`; };
   const pill=it=>`<button type="button" class="cal-pill st-${it.status}${it.legacy?' ro':''}" data-open="${esc(it.id)}" data-id="${esc(it.id)}"${it.legacy?' disabled':' draggable="true"'} dir="auto"><i aria-hidden="true"></i>${esc(it.title||'Untitled')}</button>`;
@@ -318,7 +321,7 @@ function make(o){
   function setMode(m,day){ if(m===mode&&!day) return; if(day) anchor=parse(day); mode=m; wr('studio:calMode',m); hap('tick'); view(0); }
 
   /* ---------- save, move, status, delete ---------- */
-  const keep=it=>({id:it.id,brand:o.brand,day:it.day,at:it.at||null,status:it.status,format:it.format||null,title:it.title||'',caption:it.caption||'',hashtags:it.hashtags||[],design_ids:it.design_ids||[],campaign_id:it.campaign_id||null,author:it.author||null});
+  const keep=it=>({id:it.id,brand:o.brand,day:it.day,at:it.at||null,status:it.status,format:it.format||null,title:it.title||'',caption:it.caption||'',hashtags:it.hashtags||[],design_ids:it.design_ids||[],campaign_id:it.campaign_id||null,author:it.author||null,...('series_id' in it?{series_id:it.series_id||null}:{})});   // bsr-series
   async function persist(it,msg){ try{ await C.saveCalendarItem(keep(it)); if(msg) o.toast(msg); }catch(err){ o.toast('Could not save: '+(err.message||err)); } await load(); }
   async function move(id,day){ const it=items.find(x=>x.id===id); if(!it||it.legacy||it.day===day) return; const was=it.day; it.day=day; draw(); fillThumbs();
     try{ await C.saveCalendarItem(keep(it)); o.toast('Moved to '+L(parse(day),{weekday:'short',day:'numeric',month:'short'})+'.',()=>move(id,was)); }   /* 2.46.0: Undo moves it back */catch(err){ it.day=was; o.toast('Could not move it: '+(err.message||err)); }
@@ -350,10 +353,12 @@ function make(o){
         <div class="chips cal-times" role="group" aria-label="Time">${TIMES.map(([v,l])=>`<button type="button" class="chip" data-at="${v}" aria-pressed="${it.at===v}">${l.replace(' ','&nbsp;')}</button>`).join('')}<button type="button" class="chip" data-at="other" aria-pressed="${other}">Other</button></div>
         <input type="time" id="calAt" aria-label="Time" value="${esc(other?it.at:'')}"${other?'':' hidden'}></div></div>
       <div class="field"><label class="lbl" for="calCap">Caption</label><textarea id="calCap" class="cal-ta" dir="auto" rows="3" placeholder="Write or paste the caption">${esc(it.caption)}</textarea><div class="cal-count small" id="calCount" aria-live="off"></div></div>
+      ${serList(o.brand).length?`<div class="field"><span class="lbl" id="calSrL">Series <span class="muted">(optional)</span></span><div class="chips cal-ser" role="group" aria-labelledby="calSrL">${serList(o.brand).map(x=>`<button type="button" class="chip" data-ser="${esc(x.id)}" aria-pressed="${it.series_id===x.id}" dir="auto">${esc(x.name)}</button>`).join('')}</div></div>`:''}<!-- bsr-series -->
       <div class="field"><span class="lbl" id="calStL">Status</span>${it.status==='in_review'?'<p class="small cal-rev">In review</p>':''}<div class="cal-seg3" role="group" aria-labelledby="calStL">${STATUS.map(([k,l])=>`<button type="button" class="cs3" data-st="${k}" aria-pressed="${it.status===k}">${l}</button>`).join('')}</div></div>
       <div class="status" id="calSt" role="status"></div>
       <div class="cal-foot"><button type="submit" class="btn" id="calSave">Save</button>${isNew?'':'<button type="button" class="link danger-link" id="calDel">Delete this post</button>'}</div></form>`,'cal-dlg cal-edit');
     d.setAttribute('aria-labelledby','calEH'); const $=s=>d.querySelector(s), st=t=>{ $('#calSt').textContent=t; };
+    d.addEventListener('click',e=>{ const b=e.target.closest('[data-ser]'); if(!b) return; it.series_id=it.series_id===b.dataset.ser?null:b.dataset.ser; d.querySelectorAll('[data-ser]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.ser===it.series_id))); });   // bsr-series
     const dayTxt=()=>{ const v=$('#calDay').value; $('#calDayTxt').innerHTML=/^\d{4}-\d{2}-\d{2}$/.test(v)?'<bdi>'+esc(L(parse(v),{weekday:'short',day:'numeric',month:'short'}))+'</bdi>':'Pick a day'; };
     const paintTile=()=>{ $('#calPick').innerHTML=tileHtml(it); $('#calSkip').hidden=!it.design_ids.length; { const g=it.design_ids.map(designOf).find(Boolean), a=$('#calOpenD'); a.hidden=!(g&&g.tool); if(g&&g.tool) a.href=designHref(g.id,g.tool); } $('#calMake').hidden=!canMake(isNew?(fmt?{...it,format:fmt}:null):{...it,format:fmt}); fillThumbsIn(d); };   /* 2.71.0: a new post offers it as soon as it has a format (it is saved first) */
     const count=()=>{ const n=$('#calCap').value.length; const c=$('#calCount'); c.innerHTML=`<bdi>${n.toLocaleString('en')}</bdi> / ${MAXCAP.toLocaleString('en')}`; c.classList.toggle('over',n>MAXCAP); };

@@ -64,8 +64,8 @@ declare
   br constant text := '1stchoice';
   sid uuid; ids uuid[]; cov uuid;
 begin
-  insert into public.series (brand, name, folder, sort)
-    select br, 'من الآخر؟', 'Posts', 1
+  insert into public.series (brand, name, folder, sections, sort)
+    select br, 'من الآخر؟', 'Posts', array['من الآخر · AI scenes'], 1   -- its kit: the brand kit's own asset group for it (Dec pack)
     where not exists (select 1 from public.series s where s.brand = br and s.name in ('من الآخر؟','من الآخر'));
   insert into public.series (brand, name, sort)
     select br, 'بين الرفوف', 2

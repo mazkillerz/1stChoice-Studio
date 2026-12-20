@@ -1875,3 +1875,17 @@ body.on-plan{padding-bottom:0;overflow:hidden;overscroll-behavior:none}
 .sp-tags .chip.tag.past[aria-expanded="true"]{color:var(--fg);border-style:solid}
 .ds-place{margin-bottom:10px}
 /* /bsr-saved */
+/* bsr-series */
+.ser-kitbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px;padding:6px 6px 6px 12px;border-radius:var(--r-m);background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.ser-kitbar span{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ser-kitbar .mini{min-height:44px;flex:none}
+.ser-tw{position:relative;display:grid}
+.ser-tw>.asset-tile,.ser-tw>.comp-tile{width:100%}
+.ser-add{position:absolute;top:2px;inset-inline-end:2px;width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--fg);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;z-index:1}
+.ser-add::before{content:"";position:absolute;inset:-7px}
+.ser-add svg{width:16px;height:16px}
+.ser-add:disabled{opacity:.5}
+/* a chip with the series' name on calendar items and idea cards */
+.ser-chip{display:inline-block;max-width:12em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;font-size:11px;font-weight:600;line-height:1.6;padding:0 7px;border-radius:999px;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--fg)}
+.ser-pk .chips{display:flex;flex-wrap:wrap;gap:6px}
+/* /bsr-series */

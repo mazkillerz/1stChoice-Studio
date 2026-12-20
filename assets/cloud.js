@@ -221,12 +221,13 @@ async function designs(brand){
   const c=await client();
   const q=s=>c.from('designs').select(s).eq('brand',brand).order('updated_at',{ascending:false}), TAIL=',author,review,review_by,review_at,caption,hashtags,campaign_id,format,design_collections(collection_id)';
   /* 3.50.0: tags (a database from before the folders migration has no tags column: the same list without them) */
-  let r=await q(DESIGN_COLS+',words:recipe->>words,tags'+TAIL);
+  let r=await q(DESIGN_COLS+',words:recipe->>words,tags,series_id'+TAIL);   /* bsr-series: series_id (no column yet: the list without it) */
+  if(r.error&&missing(r.error)) r=await q(DESIGN_COLS+',words:recipe->>words,tags'+TAIL);
   if(r.error&&missing(r.error)) r=await q(DESIGN_COLS+',words:recipe->>words'+TAIL);
   if(r.error) r=await q(DESIGN_COLS+TAIL);
   if(r.error&&missing(r.error)) r=await q(DESIGN_COLS+',design_collections(collection_id)');
   fail(r.error,'Saved designs');
-  return r.data.map(d=>({review:null,caption:null,hashtags:null,author:null,campaign_id:null,format:null,...d,tags:Array.isArray(d.tags)?d.tags:[],words:typeof d.words==='string'?d.words:'',collections:(d.design_collections||[]).map(x=>x.collection_id)}));
+  return r.data.map(d=>({review:null,caption:null,hashtags:null,author:null,campaign_id:null,format:null,series_id:null,...d,tags:Array.isArray(d.tags)?d.tags:[],words:typeof d.words==='string'?d.words:'',collections:(d.design_collections||[]).map(x=>x.collection_id)}));
 }
 /* sig (3.45.1): the content as opened, taken before a shipped layout is read into the recipe (the save's conflict check compares it) */
 async function getDesign(id){ const c=await client(); const {data,error}=await c.from('designs').select('*,design_collections(collection_id,collections(name,created_at))').eq('id',id).single(); fail(error,'Open design'); data.sig=recipeSig(data.recipe); await siteDoc(data.recipe); data.collectionNames=(data.design_collections||[]).map(x=>x.collections&&x.collections.name).filter(Boolean);

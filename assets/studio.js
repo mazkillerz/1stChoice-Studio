@@ -818,7 +818,7 @@ async function planDesign(o){ o=o||{};
     return await Cal.quick({brand:BRAND&&BRAND.id||o.brand,cloud:C,dialog,esc,icons:ICON,haptic,toast:o.toast||planToast,
       who:()=>{ try{ return window.StudioWho?StudioWho.author():(JSON.parse(localStorage.getItem('studio:who')||'{}').name||'').trim()||null; }catch(_){ return null; } },
       design:o.id?{id:o.id,name:o.name,tool:o.tool,thumb_path:o.thumb_path,thumb:o.thumb,caption:o.caption,hashtags:o.hashtags}:null,
-      format:o.format==='post'||o.format==='square'||o.format==='cover'?'post':o.format==='reel'?'reel':o.format?'story':null,caption:o.caption||'',title:o.title||'',day:o.day||null});
+      format:o.format==='post'||o.format==='square'||o.format==='cover'?'post':o.format==='reel'?'reel':o.format?'story':null,caption:o.caption||'',title:o.title||'',day:o.day||null,series_id:o.series_id||null/* bsr-series */});
   }catch(err){ (o.toast||planToast)('Could not open the calendar: '+(err&&err.message||err)); return null; }
 }
 /* ---------- 2.43.0: Make the design from an idea. A maker opened with ?idea=<id> remembers the idea for this tab (the page soon
@@ -846,6 +846,32 @@ async function ideaBack(designId,C,toast){ postBack(designId,C,toast); const id=
   try{ sessionStorage.removeItem(IDEA_KEY); }catch(_){}
   try{ const r=await C.linkIdea(id,designId); if(r) (toast||planToast)('Linked to the idea “'+(String(r.title||'').trim()||'Idea')+'”.'); return r; }
   catch(_){ try{ sessionStorage.setItem(IDEA_KEY,id); }catch(_){} return null; } }   // offline: try again on the next save
+/* ---------- bsr-series (3.57.0): an editor opened with ?series=<id> (Make an episode) keeps the series for this tab, like ?idea; a draft
+   keeps it too (record field `series`). The editor then shows the series' asset kit first and pre-fills the Save sheet (folder, tag, caption).
+   A design that already belongs to a series (series_id) does the same without ?series. ---------- */
+const SER_KEY='studio:ser:'+location.pathname;
+try{ const q=new URLSearchParams(location.search).get('series'), nav=(performance.getEntriesByType&&performance.getEntriesByType('navigation')[0]||{}).type;
+  if(q&&/^[\w-]{1,64}$/.test(q)) sessionStorage.setItem(SER_KEY,q); else if(nav!=='reload'&&nav!=='back_forward'&&!new URLSearchParams(location.search).get('draft')) sessionStorage.removeItem(SER_KEY); }catch(_){}
+const seriesPending=()=>{ try{ return sessionStorage.getItem(SER_KEY); }catch(_){ return null; } };
+const seriesKeep=id=>{ try{ if(id&&/^[\w-]{1,64}$/.test(id)&&!sessionStorage.getItem(SER_KEY)) sessionStorage.setItem(SER_KEY,id); }catch(_){} };
+/* the series row: the cached list first (works offline), then the cloud's */
+async function seriesGet(id){ if(!id) return null; let s=null; try{ s=(store('studio:series:'+(BRAND&&BRAND.id))||[]).find(x=>x.id===id)||null; }catch(_){}
+  try{ const C=await cloud(); if(C.getSeries){ const f=await C.getSeries(id); if(f) s=f; } }catch(_){} return s; }
+const serTopic=n=>{ const t=String(n||'').trim(), i=t.search(/[·•]/); return (i>=0?t.slice(i+1):t).trim(); };
+function serCaption(sr,name){ const c=sr&&sr.caption||{}, f=String(c.format||''), tags=Array.isArray(c.hashtags)?c.hashtags:[]; if(!f.trim()&&!tags.length) return null;
+  return {caption:f.replace(/\{topic\}/gi,serTopic(name)).replace(/[ \t]+\n/g,'\n').trim(),tags:[...tags]}; }
+/* is a brand asset / a team asset row in the series' kit (its sections, or added one by one)? */
+const serInKit=(sr,a)=>!sr||(sr.sections||[]).includes(a.group||'Brand')||(sr.asset_refs||[]).includes(a.id);
+const serInKitTeam=(sr,r)=>!sr||(sr.sections||[]).includes('team:'+(r.folder||''))||(sr.asset_refs||[]).includes('team:'+r.id);
+/* one asset more in the kit (from "+ Add to this series") */
+async function serAddAsset(sr,ref,toast){ try{ const C=await cloud(); const f=await C.seriesAddAsset(sr.id,ref); sr.asset_refs=f.asset_refs||[...(sr.asset_refs||[]),ref]; (toast||planToast)('Added to “'+sr.name+'”.'); return true; }
+  catch(err){ (toast||planToast)(err&&err.plain?err.message:'Could not add it. Check your connection.'); return false; } }
+/* the bar above the Asset sheet: the kit's name and Show all assets / Only this series */
+const serKitBar=(sr,all)=>`<div class="ser-kitbar"><span dir="auto">${all?'All assets':'“'+esc(sr.name)+'” kit'}</span><button type="button" class="mini" data-ser-all aria-pressed="${!!all}">${all?'Only this series':'Show all assets'}</button></div>`;
+/* a tile outside the kit (all mode) with a quick "+ Add to this series" next to it */
+const serWrap=(tile,ref,label)=>`<span class="ser-tw">${tile}<button type="button" class="ser-add" data-ser-add="${esc(ref)}" aria-label="Add ${esc(label)} to this series" title="Add to this series">${ICON.plus}</button></span>`;
+const SERIES={pending:seriesPending,keep:seriesKeep,get:seriesGet,topic:serTopic,caption:serCaption,inKit:serInKit,inKitTeam:serInKitTeam,add:serAddAsset,kitBar:serKitBar,wrap:serWrap};
+/* ---------- /bsr-series ---------- */
 async function ensureMember(reason){
   const C=await cloud();
   /* 2.59.0: a check that could not reach the team (slow or no signal) says so; it used to read as "not signed in" and asked for the password */
@@ -2107,8 +2133,8 @@ async function tool(cfg){
     const key=DKEY(), pfx=draftPfx||key, ph=S.photos.slice(), keys=ph.map(p=>p.img&&!p.sample&&p.key?p.key:null), paths=ph.map(p=>p.path||null);
     const link=design?{id:design.id,name:design.name,kind:design.kind,collections:design.collections||[],at:designAt}:linkMeta;   // r6-resume
     const record=()=>{ const old=store(key), thumb=draftThumb(); if(thumb) idb.put(key+':thumb',thumb);
-      const idea=design?null:ideaPending(), post=design?null:postPending();
-      if(store(key,{json:s.json,keys,at:Date.now(),pfx,...(link?{link,paths}:{}),...(idea?{idea}:{}),...(post?{post}:{})})===null){ toast('This '+devWord()+' is out of room for drafts. Remove old ones in Continue editing.',6000); return; }
+      const idea=design?null:ideaPending(), post=design?null:postPending(), series=design?null:seriesPending();   // bsr-series
+      if(store(key,{json:s.json,keys,at:Date.now(),pfx,...(link?{link,paths}:{}),...(idea?{idea}:{}),...(post?{post}:{}),...(series?{series}:{})})===null){ toast('This '+devWord()+' is out of room for drafts. Remove old ones in Continue editing.',6000); return; }
       if(old&&old.keys) old.keys.forEach(k=>{ if(k&&!keys.includes(k)) idb.del(pfx+':'+k); }); };
     if(now) record();
     for(const p of ph){ if(p.img&&!p.sample&&p.key&&p.draftSaved!==pfx){ const blob=await photoBlob(p); if(blob){ await idb.put(pfx+':'+p.key,blob); p.draftSaved=pfx; } } }
@@ -2124,7 +2150,7 @@ async function tool(cfg){
     const d=x.d, pfx=d.pfx||x.key, slots=[];
     for(let i=0;i<(d.keys||[]).length;i++){ const k=d.keys[i]; if(!k) continue; const blob=await idb.get(pfx+':'+k); if(blob){ try{ slots[i]=await photoFromBlob(blob,k,true); }catch(_){ continue; }   /* a photo the phone can no longer read is skipped; the rest of the draft still opens */ slots[i].draftSaved=pfx; if(design&&d.paths&&d.paths[i]){ slots[i].path=d.paths[i]; slots[i].changed=false; } } }   // r6-resume: a photo that is already in the team keeps its file
     const r=JSON.parse(d.json); await fontsOf(r); applyRecipe(r,slots);
-    draftId=x.id; draftPfx=pfx; dirty=true; if(!design) linkMeta=d.link||null; if(!design&&d.idea) ideaKeep(d.idea); if(!design&&d.post) postKeep(d.post);
+    draftId=x.id; draftPfx=pfx; dirty=true; if(!design) linkMeta=d.link||null; if(!design&&d.idea) ideaKeep(d.idea); if(!design&&d.post) postKeep(d.post); if(!design&&d.series){ seriesKeep(d.series); serLoad(); }
     if(!design&&!d.link&&new URLSearchParams(location.search).get('draft')!==x.id) history.replaceState(null,'',location.pathname+'?draft='+x.id);
   }
   async function photoFromBlob(blob,key,draftSaved){
@@ -2162,9 +2188,16 @@ async function tool(cfg){
   /* bsr-saved (3.50.0): the folder + tags picker (one folder, required and always picked; tags optional, suggested) */
   const fmtNow=()=>cfg.id==='highlight'?'cover':fmtFromSize(W,H);
   let fp=null;
+  /* bsr-series: the series this design is made for (?series, or the opened design's own) */
+  let SER=null, serAll=false, serCap=null;
+  async function serLoad(){ const id=seriesPending()||(design&&design.series_id)||null; if(!id||(SER&&SER.id===id)) return SER; const s=await seriesGet(id); if(s){ SER=s; if(fp) placeReset(); if($('assetList')&&$('assetList').isConnected&&openName==='assets') paintAssets(); } return SER; }
+  if(seriesPending()) serLoad();
   function place(){ if(!fp){ fp=folderPicker({B,ids:{cols:'teamCols',hint:'teamColsHint',tags:'teamTags',tagIn:'teamTagIn'},tool:cfg.id,onChange:()=>{ if(fp) $('saveTxt').textContent=mainLabel(); }});
       $('teamPlace').innerHTML=fp.html(); fp.mount($('teamPlace')); placeReset(); } return fp; }
-  function placeReset(){ const p=placeStart(B,{design,asNew:wantsNew(),tool:cfg.id,format:fmtNow()}); place().set(p.folder,p.tags,design?design.tags:[]); }
+  function placeReset(){ const p=placeStart(B,{design,asNew:wantsNew(),tool:cfg.id,format:fmtNow()});
+    if(SER&&wantsNew()){ if(SER.folder&&foldersOf(B).some(f=>f.name===SER.folder)) p.folder=SER.folder; p.tags=cleanTags([...p.tags,SER.name]);   /* bsr-series: its folder + its name as a tag */
+      if(CAP_ON&&!capHas()){ const c=serCaption(SER,($('teamName')&&$('teamName').value)||''); if(c){ capSt={caption:c.caption,tags:c.tags,dirty:true}; serCap=c.caption; if(capEd) capEd.set(capSt.caption,capSt.tags); capSum(); } } }
+    place().set(p.folder,p.tags,design?design.tags:[]); }
   const hasPhotosNow=()=>S.photos.some((p,i)=>photoUsed(i)&&p.img&&!p.sample);
   function defaultName(){ const d=new Date(); return cfg.title+' – '+d.getDate()+' '+d.toLocaleString('en',{month:'short'}); }
   /* who (mega): the name for the design's author; the first save on a device asks once (never in automated browsers) */
@@ -2204,7 +2237,8 @@ async function tool(cfg){
     /* 2.61.0: a new design keeps the id of a try that did not finish, so tapping Save again updates that row instead of making a copy */
     if(!target&&!retryNew) retryNew=newDesignId();
     /* 3.47.0: baseSig = the design's content when it was opened here: the save stops if someone else saved it since (asked below) */
-    const args={id:target,newId:target?undefined:retryNew,brand:B.id,tool:cfg.id,name,kind:kindOut,recipe:campaignStamp(cfg.id,r),photos,thumb,thumbRemake:()=>thumbBlob(240),collections:cols,tags,tagCols:sc.tagCols,author:whoNow(),format:fmtNow(),baseSig:sameRow&&designSig||undefined,force:!!o.force,onProgress:x=>{ if(o.onProgress) o.onProgress(x); }};
+    if(serCap!=null&&SER&&capSt.caption===serCap){ const c=serCaption(SER,name); if(c){ capSt={caption:c.caption,tags:capSt.tags,dirty:true}; serCap=c.caption; capSum(); } }   /* bsr-series: {topic} = the name saved */
+    const args={series_id:SER?SER.id:undefined,id:target,newId:target?undefined:retryNew,brand:B.id,tool:cfg.id,name,kind:kindOut,recipe:campaignStamp(cfg.id,r),photos,thumb,thumbRemake:()=>thumbBlob(240),collections:cols,tags,tagCols:sc.tagCols,author:whoNow(),format:fmtNow(),baseSig:sameRow&&designSig||undefined,force:!!o.force,onProgress:x=>{ if(o.onProgress) o.onProgress(x); }};
     let id; try{ id=await teamSend(C,args); }   // 2.62.0 outbox, 2.66.0 write-ahead
     catch(err){ if(err&&err.queued){ markSaved(); queuedId=args.id||args.newId; designSig=null; }   // kept: its content is not known here until it is sent
       if(err&&err.code==='conflict'){ const pick=await conflictAsk({name:design&&design.name||name,who:err.who,at:err.at});
@@ -2426,7 +2460,7 @@ async function tool(cfg){
     const slots=[];
     if(d.kind!=='template') await Promise.all((r.photoPaths||[]).map(async(p,i)=>{ if(!p) return; try{ const ph=await photoFromBlob(await C.download(p)); ph.path=p; ph.changed=false; slots[i]=ph; }catch(_){ } }));
     await fontsOf(r); applyRecipe(r,slots);
-    design={id:d.id,name:d.name,kind:d.kind,collections:d.collectionNames,...designPlace(B,d)}; designAt=d.updated_at||null; designSig=d.sig||null; if(!isTpl()) $('teamOn').checked=true; pickDefaultCols(); showDesignBar();   /* r3-save: an opened design starts on Phone + Team */ status(''); markSaved(); capLoad(d);   // captions (mega)
+    design={id:d.id,name:d.name,kind:d.kind,collections:d.collectionNames,series_id:d.series_id||null,...designPlace(B,d)}; serLoad(); designAt=d.updated_at||null; designSig=d.sig||null; if(!isTpl()) $('teamOn').checked=true; pickDefaultCols(); showDesignBar();   /* r3-save: an opened design starts on Phone + Team */ status(''); markSaved(); capLoad(d);   // captions (mega)
     if(!ready&&!RENDER_FRAME&&new URLSearchParams(location.search).get('saved')!=='1') await resumeDesign(d);   // r6-resume: unsaved edits from this device come back
     if(d.kind!=='template'&&!RENDER_FRAME) healCover(C,d,thumbBlob);   // a blank cover is redrawn quietly (saved-versions, mega)
     if(ready&&d.kind!=='template'){
@@ -2724,9 +2758,9 @@ async function tool(cfg){
     try{ const m=await checkTeam(); if(quiet()||m===null) return;
       if(!m){ host.innerHTML='<button type="button" class="link" data-team-signin>Team assets: sign in</button>'; return; }
       const C=await cloud(); if(!(await C.teamAssetsReady())){ if(!quiet()) host.innerHTML=`<span class="lbl">Team</span><div class="asset-grid">${browse}</div>`; return; }
-      const rows=(await C.teamAssets(B.id)).slice(0,6), urls=rows.length?await C.fileUrls(rows.map(r=>r.prev_path||r.path)):{}; if(quiet()) return;
+      const rows=(await C.teamAssets(B.id)).filter(r=>!SER||serAll||serInKitTeam(SER,r)).slice(0,SER&&!serAll?24:6), urls=rows.length?await C.fileUrls(rows.map(r=>r.prev_path||r.path)):{}; if(quiet()) return;   /* bsr-series: the kit's team pictures */
       rows.forEach(r=>{ teamDef(teamRef(r),r.path,r.name,r.prev_path); teamRowById.set(String(r.id),r); });
-      host.innerHTML=`<span class="lbl">Team</span><div class="asset-grid">${rows.map(r=>tile(r,urls[r.prev_path||r.path])).join('')}${browse}</div>`;
+      host.innerHTML=`<span class="lbl">Team</span><div class="asset-grid">${rows.map(r=>SER&&serAll&&!serInKitTeam(SER,r)?serWrap(tile(r,urls[r.prev_path||r.path]),'team:'+r.id,r.name):tile(r,urls[r.prev_path||r.path])).join('')}${browse}</div>`;
     }catch(_){ if(!quiet()) host.innerHTML=''; }
   }
   function addTeamAsset(r){ const ref=teamRef(r); teamDef(ref,r.path,r.name,r.prev_path); return addAsset(ref); }
@@ -2743,8 +2777,11 @@ async function tool(cfg){
     status('Added '+got.length+' pictures.');
   }
   function paintAssets(){
-    const groups={}; listedAssets().forEach(a=>{ (groups[a.group||'Brand']=groups[a.group||'Brand']||[]).push(a); }); groups.Shapes=SHAPES;
-    $('assetList').innerHTML='<div id="assetTeam" class="asset-team"></div>'+Object.entries(groups).map(([g,list])=>`<span class="lbl">${esc(g)}</span><div class="asset-grid">${list.map(a=>`<button type="button" class="asset-tile" data-asset="${esc(a.id)}" title="${esc(a.file?a.label+' ('+a.file+')':a.label)}">${assetThumb(a)}<span>${esc(a.label)}</span><i class="miss-note">Not added yet</i></button>`).join('')}</div>`).join('')
+    /* bsr-series: inside a series only its kit shows (Shapes stay), with Show all assets; then every other asset has "+ Add to this series" */
+    const kit=SER&&!serAll, groups={}; listedAssets().filter(a=>!kit||serInKit(SER,a)).forEach(a=>{ (groups[a.group||'Brand']=groups[a.group||'Brand']||[]).push(a); }); groups.Shapes=SHAPES;
+    const aTile=a=>`<button type="button" class="asset-tile" data-asset="${esc(a.id)}" title="${esc(a.file?a.label+' ('+a.file+')':a.label)}">${assetThumb(a)}<span>${esc(a.label)}</span><i class="miss-note">Not added yet</i></button>`;
+    $('assetList').innerHTML=(SER?serKitBar(SER,serAll):'')+'<div id="assetTeam" class="asset-team"></div>'+Object.entries(groups).map(([g,list])=>`<span class="lbl">${esc(g)}</span><div class="asset-grid">${list.map(a=>SER&&serAll&&a.file&&!serInKit(SER,a)?serWrap(aTile(a),a.id,a.label):aTile(a)).join('')}</div>`).join('')
+      +(kit&&!Object.keys(groups).some(g=>g!=='Shapes')?'<p class="small">This series has no assets yet. Tap Show all assets and add the ones it needs.</p>':'')
       +(listedAssets().length?'':'<p class="small">This brand kit lists no asset files yet.</p>');
     paintTeamGroup();
   }
@@ -2759,7 +2796,10 @@ async function tool(cfg){
     if(!isPhone()) closeSheet('assets'); select(id);   // r3-nav
   }
   $('addAsset').addEventListener('click',()=>{ paintAssets(); openSheet('assets'); });
-  $('assetList').addEventListener('click',async e=>{ const t=e.target.closest('[data-asset]'); if(t){ addAsset(t.dataset.asset); return; }
+  $('assetList').addEventListener('click',async e=>{   /* bsr-series: Show all / Only this series, + Add to this series */
+    if(e.target.closest('[data-ser-all]')){ serAll=!serAll; haptic('tick'); paintAssets(); return; }
+    const sa=e.target.closest('[data-ser-add]'); if(sa&&SER){ sa.disabled=true; if(await serAddAsset(SER,sa.dataset.serAdd,status)){ const w=sa.closest('.ser-tw'); if(w) w.replaceWith(...[...w.children].filter(x=>x!==sa)); } else sa.disabled=false; return; }
+    const t=e.target.closest('[data-asset]'); if(t){ addAsset(t.dataset.asset); return; }
     /* r3-assets */
     const tm=e.target.closest('[data-team]'); if(tm){ const r=teamRowById.get(tm.dataset.team); if(r) addTeamAsset(r); else addAsset('team:'+tm.dataset.team); return; }
     if(e.target.closest('[data-team-signin]')){ if(await ensureMember('Team assets are shared with the team. Sign in to use them.')){ teamMember=true; paintTeamGroup(); } return; }
@@ -3598,6 +3638,8 @@ async function home(){
   const VIEWS={home:'homeView',templates:'templatesView',saved:'saved'};
   /* calendar (mega): a fourth page, only with the "team" preview on; its section is made here so with the flag off nothing is added */
   if(!$('calendarView')){   /* calendar: permanent since 2.2.0 (was the team preview) */ const s=document.createElement('section'); s.id='calendarView'; s.className='cal-view'; s.setAttribute('aria-label','Calendar'); s.hidden=true; $('templatesView').after(s); VIEWS.calendar='calendarView'; }
+  /* bsr-series (3.57.0): #series (every series) and #series/<id> (one series), a page like Templates; drawn by assets/series.js (lazy) */
+  if(!$('seriesView')){ const s=document.createElement('section'); s.id='seriesView'; s.setAttribute('role','main'); s.setAttribute('aria-label','Series'); s.hidden=true; $('templatesView').after(s); VIEWS.series='seriesView'; }
   /* 2.4.0 Plan (preview flag "plan"): Ideas (#ideas) and Goals (#goals) sit next to the calendar, one tab strip on top of the three */
   const PLAN_ON=true;   /* 2.4.1: Ideas and Goals are permanent (owner); was the preview flag "plan" */
   try{ localStorage.removeItem('studio:flag:plan'); }catch(_){}
@@ -3612,9 +3654,9 @@ async function home(){
     $('templatesView').after(sh); return sh; })();
   const planTabsUi=swipeTabs({bar:planView.querySelector('.pv-tabs'),track:planView.querySelector('.pv-track'),onChange:(i,how)=>{ if(how!=='swipe') return; const v=PLAN_ORDER[i]; haptic('tick'); planShown(v); }});
   planView.querySelector('.pv-back').onclick=()=>goHome();
-  const curView=()=>!$('saved').hidden?'saved':$('templatesView')&&!$('templatesView').hidden?'templates':!planView.hidden?PLAN_ORDER[planTabsUi.index()]:'home';
+  const curView=()=>!$('saved').hidden?'saved':$('templatesView')&&!$('templatesView').hidden?'templates':!$('seriesView').hidden?'series':!planView.hidden?PLAN_ORDER[planTabsUi.index()]:'home';
   const onSaved=()=>curView()==='saved';
-  const hashView=()=>location.hash==='#saved'?'saved':location.hash==='#templates'&&$('templatesView')?'templates':location.hash==='#calendar'&&$('calendarView')?'calendar':location.hash==='#ideas'&&$('ideasView')?'ideas':location.hash==='#goals'&&$('goalsView')?'goals':'home';
+  const hashView=()=>location.hash==='#saved'?'saved':/^#series(\/|$)/.test(location.hash)?'series':location.hash==='#templates'&&$('templatesView')?'templates':location.hash==='#calendar'&&$('calendarView')?'calendar':location.hash==='#ideas'&&$('ideasView')?'ideas':location.hash==='#goals'&&$('goalsView')?'goals':'home';
   function setTab(v){ if(PLAN_VIEWS.includes(v)) v='home';   // the Plan pages (calendar, ideas, goals) sit under Home
     tabs.forEach(a=>a.setAttribute('aria-current',String(a.dataset.tab===v)));
     const on=tabs.find(a=>a.dataset.tab===v); if(on&&pill&&on.offsetWidth) placePill(on); }
@@ -3674,10 +3716,11 @@ async function home(){
     if(was==='home') homeY=scrollY;
     Object.entries(VIEWS).forEach(([k,id])=>{ if(PLAN_VIEWS.includes(k)) return; const el=$(id); if(el) el.hidden=k!==v; });
     const plan=PLAN_VIEWS.includes(v); planView.hidden=!plan; if(plan) planTabsUi.go(PLAN_ORDER.indexOf(v),PLAN_VIEWS.includes(was)&&!reduce());
-    document.body.classList.toggle('on-saved',v==='saved'); document.body.classList.toggle('on-templates',v==='templates'); document.body.classList.toggle('on-calendar',v==='calendar'); document.body.classList.toggle('on-plan',PLAN_VIEWS.includes(v));
+    document.body.classList.toggle('on-saved',v==='saved'); document.body.classList.toggle('on-templates',v==='templates'); document.body.classList.toggle('on-series',v==='series'); document.body.classList.toggle('on-calendar',v==='calendar'); document.body.classList.toggle('on-plan',PLAN_VIEWS.includes(v));
     window.scrollTo({top:v==='home'?homeY:0,behavior:'instant'});
     if(v==='saved'){ paintPage(); const h=$('savedH'); h.setAttribute('tabindex','-1'); h.focus({preventScroll:true}); }
     if(v==='templates') showTemplates();
+    if(v==='series') showSeries();   /* bsr-series */
     snapSoon();
     if(plan){ planWarm(v); return planShow(v); } }
   const planShow=v=>v==='calendar'?showCalendar():v==='ideas'?showIdeas():showGoals();
@@ -3695,7 +3738,7 @@ async function home(){
     if(sel) endSelect(true);   // r3-nav
     dropViewLayers();   /* r6-nav */
     NAV.idle(()=>{ if(history.state&&history.state.sp) history.back(); else { try{ history.replaceState(null,'',location.pathname+location.search); }catch(_){} showView('home'); } }); }
-  addEventListener('popstate',()=>{ const want=hashView(); if(want!==curView()) showView(want); });
+  addEventListener('popstate',()=>{ const want=hashView(); if(want!==curView()) showView(want); else if(want==='series'&&serApi&&(serIdNow()||null)!==(serApi.id||null)) showSeries(); });   /* bsr-series: list ↔ one series */
   tabs.forEach(a=>a.addEventListener('click',e=>{ e.preventDefault(); haptic('tick'); if(a.dataset.tab==='home') goHome(); else openView(a.dataset.tab); }));
   document.addEventListener('click',e=>{ const a=e.target.closest('[data-see-all]'); if(a){ e.preventDefault(); openSaved(); } });
   $('savedBack').onclick=()=>{ if(sel) return endSelect(); if(NAV.has('sv-col')) return NAV.back(); goHome(); };   /* r6-nav: from a collection, Back is the full list first */
@@ -3893,6 +3936,21 @@ async function home(){
       teamNote:()=>member?{text:'No team templates yet. Save a design with “Keep the photos” off, and it shows here for everyone.'}
                         :{text:'Templates your team saves show here.',action:{label:'Sign in',run:()=>$('acct').click()}}});
     const want=tplWant; tplWant=null; if(want&&typeof want==='object'){ tplApi.restore(want.cat,want.y,want.layer); tplApi.show(); } else if(want) tplApi.show(want); else tplApi.show(); const h=$('templatesView').querySelector('h1'); if(h){ h.setAttribute('tabindex','-1'); h.focus({preventScroll:true}); } }
+  /* ---------- bsr-series (3.57.0): the Series pages. openSeries(id) opens one (its own Back step); null = every series ---------- */
+  let serApi=null;
+  const serIdNow=()=>{ const m=/^#series\/(.+)$/.exec(location.hash); try{ return m?decodeURIComponent(m[1]):null; }catch(_){ return null; } };
+  function showSeries(){ const root=$('seriesView'); if(!root) return;
+    lazy('series',{css:1}).then(S=>{ if(curView()!=='series') return;
+      if(!serApi) serApi=S.init({root,B,esc,haptic,icons:ICON,dialog,toast:hubToast,nav:NAV,store,normText,toolPage,toolName,
+        member:()=>member,signIn:async()=>{ const ok=await ensureMember('Series are shared with your team.'); if(ok) loadSaved(true); return ok; },
+        designs:()=>all,openSeries,onBack:()=>goHome(),planDesign:o=>planDesign(o),
+        openPlan:(v,o)=>{ if(v==='ideas'&&o&&o.id) openIdea(o.id); else if(o&&o.day) openCalDay(o.day); else openView(v); }});
+      serApi.show(serIdNow()); },()=>{ root.innerHTML='<div class="sv-note" style="margin:16px"><div class="sn-txt"><b>Series did not open</b><p>Check your connection and try again.</p></div></div>'; }); }
+  function openSeries(id){ const h='#series'+(id?'/'+encodeURIComponent(id):''); if(location.hash===h) return; dropViewLayers();
+    NAV.idle(()=>{ try{ if(curView()==='home'||curView()==='series'||!(history.state&&history.state.sp)) history.pushState({sp:1},'',h); else history.replaceState({sp:1},'',h); }catch(_){} if(curView()==='series') showSeries(); else showView('series'); }); }
+  /* the list of series kept on this device (studio:series:<brand>): Calendar and Ideas show a series chip from it, search reads it */
+  setTimeout(()=>{ cloud().then(C=>C.seriesList?C.seriesList(B.id):null).then(l=>{ if(Array.isArray(l)) store('studio:series:'+B.id,l.map(x=>({id:x.id,brand:x.brand,name:x.name,cover_path:x.cover_path||null,cover_design:x.cover_design||null,folder:x.folder||null,sections:x.sections||[],asset_refs:x.asset_refs||[],caption:x.caption||{},sort:x.sort||0}))); }).catch(()=>{}); },1500);
+  /* ---------- /bsr-series ---------- */
   /* occasion banner (w2-packs, mega): a quiet card under the search while a pack is in season; dismissed per pack and season on this device */
   (function(){
     const hero=document.querySelector('#homeView .hero'); if(!hero||!(B.packList||[]).length) return;
@@ -4738,5 +4796,5 @@ async function home(){
 const lab={teamRef,saveWord,teamSend,saveText,conflictAsk,devInfo,saveLog,designLock,obxSignInWanted,outboxWaiting,outboxPut,outboxDrop,outboxList,outboxFlush,outboxAuto,newDesignId,goBack,leaveTo,coverFlat,healCover,sameNameCheck,ROOT,assetPrevUrl,recentColours,addRecentColour,loadFile,isPhotoFile,isHeic,dialog,store,idb,esc,canvasBlob,stepDown,MORE_FONTS,ensureFont,brandFonts,brandAssets,brandTextFills,listedAssets,assetUrl,SHAPES,
   cloud,ensureMember,shareFiles,draftBase,listDrafts,removeDraft,DRAFT_CAP,devWord,TOOLS,toolPage,ICON,brandPalette,haptic,celebrate,fresh,lockScroll,getPins,setPin,movePin,
   brand:()=>BRAND, logo:()=>LOGO, unlocked:()=>store('studio:lab')==='1', lock:()=>store('studio:lab',null)};
-window.Studio={folders:FOLD/* bsr-saved */,sticker:{draw:stickerDraw,PAD:STK_PAD}/* 3.36.0 */,goBack,leaveTo,ideaBack,ideaPending,ideaKeep,postPending,postKeep,shapeOf,fmtFromSize,planDesign,nav:NAV,lazy,loadScript,campaignRecipe,campaignStamp,version:VERSION,phrasesApproved,tool,home,registerBrand,registerPack,packSeason,useBrand,tokens,flags,lab,normText,normMap,groundField,brandList:window.Studio&&window.Studio.brandList||[],W,H};
+window.Studio={folders:FOLD/* bsr-saved */,series:SERIES/* bsr-series */,sticker:{draw:stickerDraw,PAD:STK_PAD}/* 3.36.0 */,goBack,leaveTo,ideaBack,ideaPending,ideaKeep,postPending,postKeep,shapeOf,fmtFromSize,planDesign,nav:NAV,lazy,loadScript,campaignRecipe,campaignStamp,version:VERSION,phrasesApproved,tool,home,registerBrand,registerPack,packSeason,useBrand,tokens,flags,lab,normText,normMap,groundField,brandList:window.Studio&&window.Studio.brandList||[],W,H};
 })();
