@@ -11,7 +11,7 @@ async function ctx(mode){ const c=await browser.newContext({viewport:{width:390,
   await c.route(GOOGLE,r=>mode==='hang'?undefined:r.abort()); return c; }   // 'hang': never fulfilled
 const AR='نص عربي! ؟ : … ،', LA='Sample 0123!';
 const checks=[['400 16px "IBM Plex Sans Arabic"'],['500 16px "IBM Plex Sans Arabic"'],['600 16px "IBM Plex Sans Arabic"'],
-  ['400 40px Lalezar'],['600 40px Cairo'],['800 40px Cairo'],['400 40px Modak']];
+  ['400 40px Lalezar'],['600 40px Cairo'],['800 40px Cairo'],['400 40px Modak'],['700 40px "Baloo Bhaijaan 2"']];
 const NEEDS_AR={Modak:0};
 async function fontsOf(p,label){
   await p.evaluate(()=>new Promise(r=>setTimeout(r,300)));

@@ -286,13 +286,15 @@ function swatches(key,val){
   const all=[...pal.map(p=>({hex:p.hex,name:p.name||p.hex})),...rec.map(h=>({hex:h,name:h}))];
   return `<div class="vd-sws" role="group" aria-label="${key==='color'?'Text colour':'Box colour'}">${all.map(p=>`<button type="button" class="vd-sw" data-sw="${key}" data-hex="${esc(p.hex)}" style="--c:${esc(p.hex)}" aria-label="${esc(p.name)}" aria-pressed="${up===p.hex.toUpperCase()}"></button>`).join('')}<label class="vd-sw custom" aria-label="Custom colour"><input type="color" data-sw-custom="${key}" value="${/^#[0-9a-f]{6}$/i.test(val||'')?val:'#888888'}">${I.plus.replace('width="22" height="22"','width="18" height="18"')}</label></div>`;
 }
+/* Headline and Body, then the kit's other fonts by name */
+const fontChips=()=>{ const F=L.brand().fonts; return [['display','Headline'],['body','Body'],...L.brandFonts().filter(f=>f.family!==F.display&&f.family!==F.body).map(f=>[f.family,f.family])]; };
 SHEETS.edit=()=>{
   const t=st.sel&&st.sel.kind==='text'?V.byId(st.R.texts,st.sel.id):null; if(!t) return {title:'Edit text',html:'<p class="small">Pick a text on the timeline or the preview first.</p>'};
   const timing=()=>`<div class="vd-times"><div class="vd-tm"><span>Starts <bdi data-ts>${sec(t.start)}</bdi></span><button type="button" class="mini" data-at="start">Start at playhead</button></div><div class="vd-tm"><span>Ends <bdi data-te>${sec(t.end)}</bdi></span><button type="button" class="mini" data-at="end">End at playhead</button></div></div>`;
   const html=`<div class="vd-edit">
     <textarea id="vdTx" dir="auto" rows="2" maxlength="200" spellcheck="false" autocomplete="off" aria-label="Words">${esc(t.value)}</textarea>
     <section class="vd-sec"><h3>Colour</h3>${swatches('color',t.color)}</section>
-    <section class="vd-sec"><h3>Font</h3>${chips('font',[['display','Headline'],['body','Body']],t.font,'Font')}</section>
+    <section class="vd-sec"><h3>Font</h3>${chips('font',fontChips(),t.font,'Font')}</section>
     ${range('Size','size',32,240,2,t.size,String(t.size),'Text size')}
     <section class="vd-sec" id="vdBoxSec">${sw(!!t.box,['Box behind',''])}<div id="vdBoxCols" ${t.box?'':'hidden'}>${swatches('box',t.box||'')}</div></section>
     <section class="vd-sec"><h3>Animation in</h3>${chips('in',IN_ANIM,t.in||'none','Animation in')}</section>
@@ -312,7 +314,7 @@ SHEETS.edit=()=>{
     },
     click(e){
       const s=e.target.closest('[data-sw]'); if(s){ const k=s.dataset.sw; t[k==='color'?'color':'box']=s.dataset.hex; shB.querySelectorAll(`[data-sw="${k}"]`).forEach(x=>x.setAttribute('aria-pressed',String(x===s))); redo(); return; }
-      const c=e.target.closest('[data-chip]'); if(c){ const k=c.dataset.chip; t[k]=c.dataset.v; shB.querySelectorAll(`[data-chip="${k}"]`).forEach(x=>x.setAttribute('aria-pressed',String(x===c))); redo(); if(k!=='font'){ replay(t); } return; }
+      const c=e.target.closest('[data-chip]'); if(c){ const k=c.dataset.chip; t[k]=c.dataset.v; shB.querySelectorAll(`[data-chip="${k}"]`).forEach(x=>x.setAttribute('aria-pressed',String(x===c))); redo(); if(k!=='font'){ replay(t); } else if(k==='font'&&L.fontInfo&&L.fontInfo(t.font)) L.ensureFont(t.font).then(redo); return; }
       const a=e.target.closest('[data-at]'); if(a){ const now=+st.t.toFixed(3);
         if(a.dataset.at==='start'){ t.start=clamp(now,0,t.end-0.2); } else { t.end=clamp(Math.max(now,t.start+0.2),t.start+0.2,Math.max(V.dur(),t.start+0.2)); }
         shB.querySelector('[data-ts]').textContent=sec(t.start); shB.querySelector('[data-te]').textContent=sec(t.end); redo(); }

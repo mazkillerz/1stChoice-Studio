@@ -14,11 +14,12 @@ Studio.registerBrand({
     body:'Cairo',              // small lines, buttons, place names
     latin:'Modak',             // the brand's Latin display face (numbers, kicker, handle)
     css:'fonts/fonts.css',     // self-hosted copies (woff2 + OFL licences in fonts/), loaded first
-    google:'family=Cairo:wght@600;800&family=Lalezar&family=Modak&family=Anton',   // fallback only
+    google:'family=Cairo:wght@600;800&family=Lalezar&family=Modak&family=Anton&family=Baloo+Bhaijaan+2:wght@400..800',   // fallback only
     /* fonts offered first in the Font menu; new text always starts in display/body above */
     choices:[
       {family:'Lalezar',label:'Lalezar (headlines)',wt:''},
       {family:'Cairo',label:'Cairo (body)',wt:'800'},
+      {family:'Baloo Bhaijaan 2',label:'Baloo Bhaijaan 2 (Arabic + English)',wt:'700'},
       {family:'Modak',label:'Modak (English, logo style)',wt:''},
       {family:'Anton',label:'Anton (English, GTA VI headlines)',wt:''}
     ]
