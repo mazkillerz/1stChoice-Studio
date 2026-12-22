@@ -60,7 +60,7 @@ function paintProps(){
   if(objs.length&&objs.some(x=>FILLABLE.includes(kind(x)))&&!(all&&k==='image')) h+=fillPanel(objs.filter(x=>FILLABLE.includes(kind(x))));
   if(objs.length&&objs.some(x=>STROKABLE.includes(kind(x)))) h+=strokePanel(objs.filter(x=>STROKABLE.includes(kind(x))));
   if(list.length===1) h+=shapePanel(n);
-  if(all&&k==='image') h+=photoPanel(list);
+  if(all&&k==='image') h+=photoPanel(list); else if(list.length===1&&k==='asset') h+=sec('photo','Picture',`<div class="row"><button type="button" class="mini" data-act="crop">${IC.crop} Crop</button><button type="button" class="link" data-act="resetCrop">Reset crop</button></div>`);
   if(list.some(x=>kind(x)==='mask')) h+=sec('mask','Mask',`<p class="hint">Double-click to move or change what's inside. The mask shape is in the layers list.</p><button type="button" class="mini" data-act="unmask">Release mask</button>`);
   else if(BD.tools.canMask(list)) h+=sec('mask','Mask',`<p class="hint">Put the other things inside the top shape.</p><button type="button" class="mini" data-act="mask">${IC.mask} Mask</button>`);
   if(list.length===1&&k==='bool') h+=boolPanel(n);
@@ -178,9 +178,9 @@ function shapePanel(n){ const k=kind(n); let b='';
   if(k==='ring') b=range('Thickness','ringRatio',Math.round((1-n.innerRadius()/n.outerRadius())*100),2,98,1,'%');
   return b?sec('shape','Shape',b):''; }
 function photoPanel(list){ const n=list[0], one=list.length===1, cr=typeof n.cornerRadius()==='number'?n.cornerRadius():0;
-  return sec('photo','Photo',(one?`<div class="row"><button type="button" class="mini" data-act="crop">${IC.crop} Crop / move</button><button type="button" class="mini" data-act="replace">Replace</button></div>`:'')+
+  return sec('photo','Photo',(one?`<div class="row"><button type="button" class="mini" data-act="crop">${IC.crop} Crop</button><button type="button" class="mini" data-act="replace">Replace</button></div>`:'')+
     `<div class="row"><button type="button" class="mini" data-act="fillFrame">Fill the frame</button><button type="button" class="mini" data-act="asBg">Make background</button></div>
-    ${range('Zoom','cropZ',num(n.getAttr('cropZ')||1,100),1,4,.01,'×')}${range('Corners','cornerRadius',num(cr),0,Math.round(Math.min(n.width(),n.height())/2),1,'px')}
+    ${range('Corners','cornerRadius',num(cr),0,Math.round(Math.min(n.width(),n.height())/2),1,'px')}
     <div class="row"><button type="button" class="link" data-act="circle">Make it a circle</button><button type="button" class="link" data-act="resetCrop">Reset crop</button><button type="button" class="link" data-act="natural">Original size</button></div><p class="hint">Looks and adjustments are in the Effects tab.</p>`); }
 function effectsTab(list,objs,k,all){ const n=objs[0]||list[0]; let h='';
   if(!objs.length) return h+'<p class="ps-note">Effects work on things inside frames. Select a text, shape or photo.</p>';
@@ -279,7 +279,6 @@ function liveSet(k,t,final){ const v=val(t), n=n0(), dp=n?BD.units.dpiOf(n):S.dp
     case 'numPoints': apply(m=>m.numPoints(v)); return;
     case 'innerRatio': apply(m=>m.innerRadius(m.outerRadius()*v/100)); return;
     case 'ringRatio': apply(m=>m.innerRadius(m.outerRadius()*(1-v/100))); return;
-    case 'cropZ': apply(m=>{ m.setAttr('cropZ',v); BD.applyCrop(m); BD.applyFx(m); }); return;
     case 'opacity': apply(m=>m.opacity(v/100)); return;
     case 'blend': apply(m=>m.globalCompositeOperation(v)); return;
     case 'lblur': apply(m=>{ m.setAttr('lblur',v||undefined); BD.applyFx(m); }); return;
@@ -326,9 +325,9 @@ props.addEventListener('click',e=>{
     saveStyle:()=>{ const r=BD.tools.saveShared(n);   // shared with the tool pages and Create (1.36.0); auto-named, renamed in Assets › Text
       UI.toast(r.dup?'Already saved as “'+r.dup.name+'”.':r.full?'You have '+BD.tools.TS_MAX+' styles. Remove one in Assets › Text to save a new one.':'Saved as “'+r.t.name+'”. Find it in the tool pages too.'); paintProps(); },
     crop:()=>UI.startCrop(n), replace:()=>UI.replacePhoto(n), fillFrame:()=>BD.act.fillFrame(n), asBg:()=>BD.act.fillFrame(n,true),
-    circle:()=>apply(m=>{ const s=Math.min(m.width(),m.height()); const r=wrect(m); m.width(s); m.height(s); BD.applyCrop(m); m.cornerRadius(s/2); const r2=wrect(m); U.moveByWorld(m,r.x+r.width/2-(r2.x+r2.width/2),r.y+r.height/2-(r2.y+r2.height/2)); BD.applyFx(m); },{repaint:true}),
-    resetCrop:()=>apply(m=>{ m.setAttrs({cropZ:1,focX:.5,focY:.5,stretch:undefined}); BD.applyCrop(m); BD.applyFx(m); },{repaint:true}),
-    natural:()=>apply(m=>{ const im=BD.IMGS.get(m.getAttr('imgId')); if(!im) return; const f=frameOf(m), box=f?fsize(f):{w:im.w,h:im.h}, k=Math.min(1,box.w/im.w,box.h/im.h); m.setAttrs({width:Math.round(im.w*k),height:Math.round(im.h*k),cropZ:1,focX:.5,focY:.5,stretch:undefined}); BD.applyCrop(m); BD.applyFx(m); },{repaint:true}),
+    circle:()=>apply(m=>{ BD.photo.plain(m); const s=Math.min(m.width(),m.height()); const r=wrect(m); m.width(s); m.height(s); BD.applyCrop(m); m.cornerRadius(s/2); const r2=wrect(m); U.moveByWorld(m,r.x+r.width/2-(r2.x+r2.width/2),r.y+r.height/2-(r2.y+r2.height/2)); BD.applyFx(m); },{repaint:true}),
+    resetCrop:()=>apply(m=>{ BD.photo.reset(m); BD.applyFx(m); },{repaint:true}),
+    natural:()=>apply(m=>{ const im=BD.IMGS.get(m.getAttr('imgId')); if(!im) return; const f=frameOf(m), box=f?fsize(f):{w:im.w,h:im.h}, k=Math.min(1,box.w/im.w,box.h/im.h); m.setAttrs({width:Math.round(im.w*k),height:Math.round(im.h*k),cropZ:1,focX:.5,focY:.5,stretch:undefined,cropBox:undefined}); BD.applyCrop(m); BD.applyFx(m); },{repaint:true}),
     fxReset:()=>apply(m=>{ m.setAttr('fx',{}); BD.applyFx(m); },{repaint:true}),
     expSel:()=>UI.exportSel(), exportMore:()=>UI.exportDialog()};
   if(a.startsWith('bool:')){ BD.bool.make(a.slice(5)); return; }
