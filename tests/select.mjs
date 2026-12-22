@@ -9,6 +9,7 @@
    Saved designs are seeded with tests/seed.js; the team is tests/fakecloud.js (collection ids are their names).
    Run like tests/full.mjs (server on :8080, or BASE=...). */
 import { chromium } from 'playwright';
+import { SAVED, listTags } from './_tagsheet.mjs';
 import fs from 'fs';
 import { seedDesigns, seedScript } from './seed.js';
 const BASE=process.env.BASE||'http://127.0.0.1:8080/';
@@ -69,8 +70,7 @@ for(const vp of [PHONE,DESK]){
   await tap(pg,'#stGo'); await pg.waitForTimeout(800);
   db=await fdb(pg); ok(N+'a typed tag is added and the folder kept',(db.designs.seed0.tags||[]).includes('Week 43')&&db.designs.seed0.cols.some(c=>/^Restocks?$/.test(c)),[db.designs.seed0.cols,db.designs.seed0.tags]);
   /* the tag row filters by it */
-  await pg.waitForSelector('#tagChips [data-t="Week 43"]',{timeout:5000}).catch(()=>{});
-  ok(N+'the new tag shows in the tag row',!!(await pg.$('#tagChips [data-t="Week 43"]')));
+  ok(N+'the new tag is in the Filter sheet',(await listTags(pg,SAVED)).some(x=>x.t==='Week 43'));
 
   /* Delete */
   await tap(pg,'#selBtn'); await tap(pg,card('seed6')); await tap(pg,card('seed7')); await tap(pg,'#selDel'); await pg.waitForTimeout(300);

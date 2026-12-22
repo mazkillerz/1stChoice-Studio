@@ -3,6 +3,7 @@
    Each opens at its size with every slide and every piece as its own layer (no flat background picture), Arabic text editable, the follower photo is a
    replaceable photo, and Save gives a 2× PNG. Phone 390×844 touch + 1280×800. Run: server on :8080 (BASE=...), node tests/got-talent.mjs. */
 import { chromium } from 'playwright';
+import { TPL, listTags, pickTags } from './_tagsheet.mjs';
 import fs from 'fs';
 import { loadKit } from './kit.mjs';
 const BASE=process.env.BASE||'http://127.0.0.1:8080/';
@@ -36,8 +37,8 @@ for(const [tag,o] of Object.entries({phone:{viewport:{width:390,height:844},devi
   const [dl]=await Promise.all([pg.waitForEvent('download',{timeout:60000}),tag==='phone'?pg.tap('#crGo'):pg.click('#crGo')]); const f=OUT+'/'+tag+'-'+dl.suggestedFilename(); await dl.saveAs(f);
   ok(tag+' gt-story-winner: Save image is 2160×3840 PNG',JSON.stringify(pngSize(f))==='[2160,3840]',pngSize(f));
   await pg.goto(BASE+'index.html#templates'); await pg.waitForSelector('.tp-chip',{timeout:15000});
-  ok(tag+': Templates has a Got Talent tag (bsr-tpl: packs are tags)',(await pg.locator('.tp-tags [data-t="Got Talent"]').count())===1);
-  await pg.locator('.tp-tags [data-t="Got Talent"]').click(); await pg.waitForTimeout(600);
+  ok(tag+': Templates has a Got Talent tag (bsr-tpl: packs are tags)',(await listTags(pg,TPL)).filter(x=>x.t==='Got Talent').length===1);
+  await pickTags(pg,TPL,['Got Talent']); await pg.waitForTimeout(600);
   const ids=await pg.evaluate(()=>[...document.querySelectorAll('#templatesView .tp-body a.tp-card')].map(a=>a.getAttribute('href')||''));
   ok(tag+': the tag lists the 5 Got Talent templates',ids.length===5&&ids.every(h=>/tpl=gt-/.test(h)),ids.length);
   await ctx.close(); }

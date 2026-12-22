@@ -24,6 +24,9 @@ const sh0=c=>execSync(c,{encoding:'utf8',stdio:['ignore','pipe','ignore']});
 
 /* file pattern → suites (mirrors the test map in .claude/skills/studio-improver/SKILL.md) */
 const MAP=[
+  /* bc-hub: line icons, the tag Filter, Series on Home, calm headers (h1/h2/h3 = every header at 390 / 360 / 1280) */
+  [/assets\/(studio|templates|series|unfinished|whatsnew|tagfilter|search)\.(js|css)|tools\/create\.(js|css)|^index\.html/,['bc-hub','bc-hub-h1','bc-hub-h2','bc-hub-h3']],
+  [/assets\/tagfilter\.js/,['bsr-saved','bsr-tpl','home7-saved','templates','reels-hub']],
   /* bc-work: unfinished work, Series on save, Move to, series page */
   [/assets\/(studio|unfinished|wip|moveto|series|templates|cloud)\.(js|css)|lab\/board-studio\.js|tools\/(create|video)\.js|^index\.html|tests\/fakecloud\.js/,['bc-work']],
   /* Home start-up; r6: the New Home preview (home2) is archived */

@@ -9,6 +9,7 @@
    Saved designs are seeded with tests/seed.js; the team is tests/fakecloud.js (collection ids are their names).
    Run like tests/full.mjs (server on :8080, or BASE=...). */
 import { chromium } from 'playwright';
+import { SAVED, listTags, pickTags } from './_tagsheet.mjs';
 import fs from 'fs'; import os from 'os';
 import { seedDesigns, seedScript } from './seed.js';
 const BASE=process.env.BASE||'http://127.0.0.1:8080/';
@@ -122,8 +123,8 @@ if(part('saved')) { const vp=PHONE, N='phone: ', ctx=await mk(vp); const pg=awai
   const cc=await pg.$$eval('#colChips .chip.col',l=>l.map(c=>({f:c.dataset.f,n:+c.querySelector('i').textContent})).sort((a,b)=>a.f.localeCompare(b.f)));
   ok(N+'folder chips: Posts 1, Restock 2, Stories 5',JSON.stringify(cc)==='[{"f":"f:Posts","n":1},{"f":"f:Restock","n":2},{"f":"f:Stories","n":5}]',cc);
   ok(N+'folders are fixed: no folder ⋯ menu',!(await pg.$('#colMore'))&&!(await pg.$('#colTools'))&&!(await pg.$('#colRename')));
-  const tg=await pg.$$eval('#tagChips .chip[data-t]',l=>l.map(c=>c.dataset.t));
-  ok(N+'the tag row shows the old "Offers" collection as a tag',tg.includes('Offers'),tg);
+  const tg=(await listTags(pg,SAVED)).map(x=>x.t);
+  ok(N+'the Filter sheet shows the old "Offers" collection as a tag',tg.includes('Offers'),tg);
   await pg.tap('#colChips .chip[data-f="f:Restock"]'); await pg.waitForTimeout(300);
   const rs=await gridNames(pg);
   ok(N+'a folder chip keeps only its designs',rs.length===2&&rs.every(n=>/^Restock/.test(n))&&(await pg.textContent('#spCount')).trim()==='2 of 8',rs.join(' | '));
@@ -131,10 +132,10 @@ if(part('saved')) { const vp=PHONE, N='phone: ', ctx=await mk(vp); const pg=awai
   ok(N+'All brings everything back',await cards()===8);
   await pg.tap('#colChips .chip[data-f="f:Posts"]'); await pg.waitForTimeout(250); await pg.tap('#colChips .chip[data-f="f:Posts"]'); await pg.waitForTimeout(300);
   ok(N+'tapping the folder chip again clears it',await cards()===8);
-  await pg.tap('#tagChips .chip[data-t="Offers"]'); await pg.waitForTimeout(300);
-  ok(N+'a tag chip keeps only its designs',await cards()===1);
-  await pg.tap('#tagChips .chip[data-t="Offers"]'); await pg.waitForTimeout(300);
-  ok(N+'tapping the tag chip again clears it',await cards()===8);
+  await pickTags(pg,SAVED,['Offers']);
+  ok(N+'a tag keeps only its designs',await cards()===1);
+  await pg.tap('#tagLine .tf-x'); await pg.waitForTimeout(300);
+  ok(N+'the × on the filter line clears it',await cards()===8);
   /* sort */
   const pick=async v=>{ await pg.tap('#sortBtn'); await pg.waitForSelector('.sort-dlg[open] .sort-opt',{timeout:4000}); await pg.tap('.sort-dlg .sort-opt[data-sort="'+v+'"]'); await pg.waitForTimeout(400); };
   await pick('name');
@@ -177,7 +178,7 @@ if(part('saved')) { const vp=PHONE, N='phone: ', ctx=await mk(vp); const pg=awai
   /* Folder (3.50.0): the design's own folder is picked; a typed tag is added */
   await pg.tap(card0+' .sv-more'); await pg.waitForTimeout(500); await pg.tap('dialog.design-dlg [data-act="tags"]'); await pg.waitForSelector('#dsTags .fp-addtag');
   await pg.tap('#dsTags .fp-addtag'); await pg.fill('#dsTagIn','Offers'); await pg.tap('#tagsGo'); await pg.waitForTimeout(900);
-  const oc=await pg.$eval('#tagChips .chip[data-t="Offers"] i',e=>+e.textContent).catch(()=>0), s0=(await fdb(pg)).designs.seed0;
+  const oc=((await listTags(pg,SAVED)).find(x=>x.t==='Offers')||{n:0}).n, s0=(await fdb(pg)).designs.seed0;
   ok(N+'Tags: the design now has the Offers tag too, folder kept',oc===2&&(s0.tags||[]).includes('Offers')&&s0.cols.some(c=>/^Restocks?$/.test(c)),{oc,cols:s0.cols,tags:s0.tags});
   /* duplicate */
   await pg.tap(card0+' .sv-more'); await pg.waitForTimeout(500); await pg.tap('dialog.design-dlg [data-act="dup"]'); await pg.waitForTimeout(1000);

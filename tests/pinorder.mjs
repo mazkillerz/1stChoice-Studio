@@ -25,7 +25,7 @@ for(const scheme of ['light','dark']){
   ok(scheme+': each tool appears exactly once',ids.length>=8&&new Set(ids).size===ids.length,ids.length+' rows, '+new Set(ids).size+' unique');
   const hs=await pg.$$eval('dialog[open] .lib-row.pinned',l=>l.map(r=>{ const h=r.querySelector('.drag-h').getBoundingClientRect(), rr=r.getBoundingClientRect(), star=r.querySelector('.pin-btn').getBoundingClientRect(); return {w:h.width,h:h.height,end:rr.right-h.right,afterStar:h.left>=star.right-6,ta:getComputedStyle(r.querySelector('.drag-h')).touchAction}; }));
   ok(scheme+': drag handles are at least 44x44, at the row\'s end, touch-action none',hs.length===3&&hs.every(h=>h.w>=44&&h.h>=44&&h.end<=24&&h.afterStar&&h.ta==='none'),JSON.stringify(hs));
-  const xs=await pg.$$eval('dialog[open] .lib-row .tthumb',l=>l.map(t=>Math.round(t.getBoundingClientRect().left*10)/10));
+  const xs=await pg.$$eval('dialog[open] .lib-row .tl-ic',l=>l.map(t=>Math.round(t.getBoundingClientRect().left*10)/10));
   ok(scheme+': thumbnails of pinned and unpinned rows share one left edge',xs.length>=8&&Math.max(...xs)-Math.min(...xs)<=1,Math.min(...xs)+'..'+Math.max(...xs));
   if(process.env.SHOTS) await pg.screenshot({path:`${process.env.SHOTS}/order-${scheme}.jpg`,quality:72});
   /* touch drag: Restock two places down */

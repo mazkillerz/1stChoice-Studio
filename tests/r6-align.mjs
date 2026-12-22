@@ -19,13 +19,13 @@ const css=(pg,sel,p)=>pg.evaluate(([s,p])=>{ const e=document.querySelector(s); 
 const TOK=['10px','14px','20px','26px','999px','50%','3333.33px'];
 for(const scheme of ['light','dark']){
   const N=scheme+': ', pg=await mk(390,scheme);
-  /* Saved: sort lives in the chip row, one row less */
+  /* Saved (bc-hub): the folders have a full-width row of their own; count, Filter and Sort sit under it, so no chip can hide under a button */
   await go(pg,'#saved'); await pg.waitForSelector('#savedGrid .sv-card');
   const ch=await R(pg,'#colChips'), so=await R(pg,'#sortBtn'), gr=await R(pg,'#savedGrid');
-  ok(N+'Saved: chips and sort share one row',ch&&so&&so.t>=ch.t-6&&so.b<=ch.b+16&&Math.abs((so.t+so.h/2)-(ch.t+ch.h/2))<16,{ch,so});
-  ok(N+'Saved: the sort button is 48px and stays in the page gutter',so&&so.w>=48&&so.r<=390-16+1,so&&so.w+' r'+so.r);
-  { const tg=await pg.$eval('#tagChips',e=>e.hidden?null:e.getBoundingClientRect().bottom).catch(()=>null), above=tg||(ch&&ch.b);   /* 3.50.0: the tag row sits between */
-    ok(N+'Saved: the grid starts within 24px under the chip (or tag) row (no spare row)',gr&&above&&gr.t-above<=24,gr&&above&&(gr.t-above)); }
+  ok(N+'Saved: the chips reach both page edges and Sort is under them, not over them',ch&&so&&ch.l<=0&&ch.r>=390&&so.t>=ch.b-14,{ch,so});
+  ok(N+'Saved: the sort button is 48px and stays in the page gutter',so&&so.w>=48&&so.h>=48&&so.r<=390-16+11,so&&so.w+' r'+so.r);
+  { const above=so&&so.b;
+    ok(N+'Saved: the grid starts within 24px under the Filter / Sort row (no spare row)',gr&&above&&gr.t-above<=24,gr&&above&&(gr.t-above)); }
   ok(N+'Saved: the sort button keeps its name',(await pg.getAttribute('#sortBtn','aria-label'))==='Sort: Recent');
   const sortTap=await pg.evaluate(()=>{ const b=document.getElementById('sortBtn'); b.click(); return !!document.querySelector('dialog[open] .sort-opts'); });
   ok(N+'Saved: the sort button still opens the sort sheet',sortTap); await pg.keyboard.press('Escape'); await pg.waitForTimeout(300);

@@ -76,7 +76,7 @@ const sizes=(pg,sel)=>pg.$$eval(sel,l=>l.map(e=>{ const r=e.getBoundingClientRec
 const shot=async(pg,name,full)=>{ if(SHOTS) await pg.screenshot({path:SHOTS+'/'+name+'.png',fullPage:!!full}); };
 const ratio=(pg,sel)=>pg.$eval(sel,e=>{ const r=e.getBoundingClientRect(); return r.height/r.width; });
 const near=(a,b,t)=>Math.abs(a-b)<=b*t;
-const CONTRAST=['.tp-ttl','.tp-count','.tp-lead','.tp-chip .tp-cl','.tp-chip .tp-cn','.tp-chip[aria-pressed="true"]','.tp-h span','.tp-t','.tp-s','.tp-badge','.tp-nt','.tp-na'];
+const CONTRAST=['.tp-ttl','.tp-chip .tp-cl','.tp-chip .tp-cn','.tp-chip[aria-pressed="true"]','.tp-h span','.tp-t','.tp-s','.tp-badge','.tp-nt','.tp-na'];
 
 /* ================= phone: 390x844, touch, light and dark ================= */
 for(const scheme of ['light','dark']){
@@ -87,10 +87,10 @@ for(const scheme of ['light','dark']){
   const url0=pg.url();
 
   /* 1. header, back button, chips with counts */
-  const head=await pg.evaluate(()=>({h1:document.querySelector('h1.tp-ttl')&&document.querySelector('h1.tp-ttl').textContent,count:document.querySelector('.tp-count').textContent,lead:document.querySelector('.tp-lead').textContent,
+  const head=await pg.evaluate(()=>({h1:document.querySelector('h1.tp-ttl')&&document.querySelector('h1.tp-ttl').textContent,extra:!!document.querySelector('.tp-count,.tp-lead,.tp-tags'),
     back:document.querySelector('.tp-back').getAttribute('aria-label'),chips:[...document.querySelectorAll('.tp-chip')].map(c=>c.querySelector('.tp-cl').textContent+(c.querySelector('.tp-cn')?' '+c.querySelector('.tp-cn').textContent:'')),
     pressed:[...document.querySelectorAll('.tp-chip')].filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.id),fw:getComputedStyle(document.querySelector('.tp-ttl')).fontWeight}));
-  ok(N+'header: title, count, one short line, labelled back button',head.h1==='Templates'&&head.count==='14 templates'&&/^Tap one to start\. Every word and photo can be changed\.$/.test(head.lead)&&head.back==='Back to home'&&head.fw==='600',head);
+  ok(N+'header: only the title and a labelled back button (bc-hub: no count line, no intro)',head.h1==='Templates'&&!head.extra&&head.back==='Back to home'&&head.fw==='600',head);
   ok(N+'chips show label + count; the empty Seasonal chip is hidden (bsr-tpl: no Team chip, team templates sit in their folders)',JSON.stringify(head.chips)===JSON.stringify(['All 14','Restock 4','Stories 4','Posts 3','Highlights 3'])&&JSON.stringify(head.pressed)==='["all"]',head.chips);
   const bk=(await sizes(pg,'.tp-back'))[0];
   await pg.tap('.tp-back'); await pg.waitForTimeout(100);
@@ -282,13 +282,13 @@ for(const scheme of ['light','dark']){
   const pg=await BOOT(ctx,'slow',{mode:'async',delay:700});
   await pg.evaluate(()=>window.__init()); await pg.waitForTimeout(250);
   await shot(pg,'phone-light-loading');
-  const sk=await pg.evaluate(()=>({shimmer:getComputedStyle(document.querySelector('.tp-wait'),'::before').animationName,busy:document.querySelector('.tp-body').getAttribute('aria-busy'),cards:document.querySelectorAll('.tp-card').length,bones:document.querySelectorAll('.tp-wait').length,pills:document.querySelectorAll('.tp-pill').length,count:document.querySelector('.tp-count').textContent}));
+  const sk=await pg.evaluate(()=>({shimmer:getComputedStyle(document.querySelector('.tp-wait'),'::before').animationName,busy:document.querySelector('.tp-body').getAttribute('aria-busy'),cards:document.querySelectorAll('.tp-card').length,bones:document.querySelectorAll('.tp-wait').length,pills:document.querySelectorAll('.tp-pill').length}));
   await pg.waitForTimeout(1100);
-  const sk2=await pg.evaluate(()=>({busy:document.querySelector('.tp-body').getAttribute('aria-busy'),cards:document.querySelectorAll('.tp-card').length,chips:document.querySelectorAll('.tp-chip').length,count:document.querySelector('.tp-count').textContent}));
-  ok('a slow list: shimmer cards while waiting, then the real ones (a promise from entries() works)',sk.busy==='true'&&sk.shimmer==='tp-sh'&&sk.cards===0&&sk.bones>=4&&sk.pills>=3&&sk.count===''&&!sk2.busy&&sk2.cards===14&&sk2.chips===5&&sk2.count==='14 templates',{sk,sk2});
+  const sk2=await pg.evaluate(()=>({busy:document.querySelector('.tp-body').getAttribute('aria-busy'),cards:document.querySelectorAll('.tp-card').length,chips:document.querySelectorAll('.tp-chip').length}));
+  ok('a slow list: shimmer cards while waiting, then the real ones (a promise from entries() works)',sk.busy==='true'&&sk.shimmer==='tp-sh'&&sk.cards===0&&sk.bones>=4&&sk.pills>=3&&!sk2.busy&&sk2.cards===14&&sk2.chips===5,{sk,sk2});
   await pg.evaluate(()=>{ window.__mode='empty'; window.__api.refresh(); }); await pg.waitForTimeout(400);
-  const em=await pg.evaluate(()=>({text:document.querySelector('.tp-empty')&&document.querySelector('.tp-empty').textContent.trim(),chips:[...document.querySelectorAll('.tp-chip')].map(c=>c.dataset.id),cat:window.__api.cat,count:document.querySelector('.tp-count').textContent}));
-  ok('an empty library: the friendly note, only the All chip',em.text==='No templates here yet.'&&JSON.stringify(em.chips)==='["all"]'&&em.cat==='all'&&em.count==='0 templates',em);
+  const em=await pg.evaluate(()=>({text:document.querySelector('.tp-empty')&&document.querySelector('.tp-empty').textContent.trim(),chips:[...document.querySelectorAll('.tp-chip')].map(c=>c.dataset.id),cat:window.__api.cat}));
+  ok('an empty library: the friendly note, only the All chip',em.text==='No templates here yet.'&&JSON.stringify(em.chips)==='["all"]'&&em.cat==='all',em);
   ok('an empty library: the team note with its button under it',await pg.evaluate(()=>!!document.querySelector('.tp-note .tp-na')));
   /* a saved category that no longer exists falls back to All and is not lost */
   await pg.evaluate(()=>{ window.__store['studio:tplCat2']='seasonal'; window.__mode='sync'; window.__init(); }); await pg.waitForTimeout(500);

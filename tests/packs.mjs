@@ -8,6 +8,7 @@
    5. Templates has the chip from the pack and it filters. Phone 390x844 touch light + dark (targets >= 44, no sideways scroll) and desktop 1280x800.
    Run: server on :8080 (BASE=...), node tests/packs.mjs. Exit 1 on any FAIL. */
 import { chromium } from 'playwright';
+import { TPL, listTags, pickTags } from './_tagsheet.mjs';
 import fs from 'fs'; import crypto from 'crypto'; import vm from 'vm';
 import { loadKit } from './kit.mjs';
 const BASE=process.env.BASE||'http://127.0.0.1:8080/';
@@ -108,7 +109,7 @@ await blk('banner season',async()=>{
   await home(p2); ok('next season: the banner is back',await banner(p2).isVisible()); await nx.close(); });
 await blk('banner open',async()=>{ const {ctx,pg}=await atHome(NOON('2026-11-07'));
   await banner(pg).locator('.pb-go').click(); await pg.waitForFunction(()=>!document.getElementById('templatesView').hidden);
-  await pg.waitForSelector('.tp-tags [data-t="National Day"][aria-pressed="true"]',{timeout:15000});
+  await pg.waitForFunction(()=>(document.querySelector('.tp .tf-what')||{textContent:''}).textContent.trim()==='National Day',null,{timeout:15000});
   ok('Open templates: Templates with the National Day tag on (bsr-tpl)',true);
   const c=await pg.evaluate(()=>[...document.querySelectorAll('#templatesView a.tp-card')].length);
   ok('Templates lists the National Day cards',c>=29,c);
@@ -119,9 +120,8 @@ async function tplChip(vp,o,tag){ const ctx=await mk(vp,Object.assign({at:NOON('
   await home(pg); ok(tag+': no banner out of season, Home unchanged',(await pg.locator('#packBanner').count())===0);
   await pg.goto(BASE+'index.html#templates'); await pg.waitForSelector('.tp-chip',{timeout:15000});
   /* bsr-tpl (3.55.0): the pack is a tag (under Past out of season) */
-  await pg.locator('.tp-tags [data-past]').click(); await pg.waitForTimeout(300);
-  ok(tag+': National Day tag from the pack, under Past out of season',(await pg.locator('.tp-tags [data-t="National Day"]').count())===1);
-  await pg.locator('.tp-tags [data-t="National Day"]').click(); await pg.waitForTimeout(600);
+  ok(tag+': National Day tag from the pack, under Past out of season',(await listTags(pg,TPL)).some(x=>x.t==='National Day'&&x.past));
+  await pickTags(pg,TPL,['National Day']); await pg.waitForTimeout(600);
   const ids=await pg.evaluate(()=>[...document.querySelectorAll('#templatesView .tp-body a.tp-card')].map(a=>a.getAttribute('href')||''));
   ok(tag+': the tag filters to the National Day templates',ids.length>=29&&ids.every(h=>/tpl=(nd-|lr-)/.test(h)),ids.slice(0,3));
   await ctx.close(); }
@@ -136,7 +136,7 @@ for(const dark of [false,true]) await blk('phone banner '+(dark?'dark':'light'),
   ok(tag+': targets at least 44px',m.go[1]>=44&&m.x[0]>=44&&m.x[1]>=44,m);
   ok(tag+': no sideways scroll, fits the screen',!m.over&&m.box<=390,m);
   ok(tag+': themed (dark differs from light)',dark?m.bg!==m.fg&&/^rgb\((\d+), (\d+), (\d+)\)/.test(m.bg)&&+/\((\d+)/.exec(m.bg)[1]<80:+/\((\d+)/.exec(m.bg)[1]>200,m.bg);
-  await banner(pg).locator('.pb-go').tap(); await pg.waitForSelector('.tp-tags [data-t="National Day"][aria-pressed="true"]',{timeout:15000}); ok(tag+': Open templates tap works',true);
+  await banner(pg).locator('.pb-go').tap(); await pg.waitForFunction(()=>(document.querySelector('.tp .tf-what')||{textContent:''}).textContent.trim()==='National Day',null,{timeout:15000}); ok(tag+': Open templates tap works',true);
   await ctx.close(); });
 
 ok('no page errors',errs.length===0,errs.slice(0,3));
