@@ -40,6 +40,7 @@ const iou=(pg,label)=>pg.evaluate(label=>{ const m=BD.activeFrame().getChildren(
   ok('Board: a selected photo has Image to layers in its menu, tagged Try it',!!it&&/Try it/.test(await it.textContent()));
   if(it){ ok('nothing of it is loaded before opening',got.length===0,got);
     await it.tap(); await pg.waitForSelector('dialog.il-dlg[open]'); ok('opening loads only the sheet, no model',got.length&&got.every(u=>/^image-layers\.(js|css)$/.test(u)),got);
+    await pg.waitForFunction(()=>document.querySelector('.il-dlg').getAnimations({subtree:true}).every(a=>a.playState==='finished'));   /* the sheet has finished sliding in */
     const ui=await pg.evaluate(()=>({t:[...document.querySelectorAll('.il-go')].map(b=>b.textContent),small:[...document.querySelectorAll('.il-dlg button')].filter(b=>b.offsetParent&&b.getBoundingClientRect().height<44).length,wide:document.documentElement.scrollWidth>innerWidth}));
     ok('two steps with their size, targets >= 44px, no sideways scroll',/23 MB/.test(ui.t[0])&&/8 MB/.test(ui.t[1])&&!ui.small&&!ui.wide,ui); await shot(pg,'1-open');
     const cdp=await ctx.newCDPSession(pg); await cdp.send('Emulation.setCPUThrottlingRate',{rate:4}); const T=await now(pg);
@@ -54,7 +55,7 @@ const iou=(pg,label)=>pg.evaluate(label=>{ const m=BD.activeFrame().getChildren(
     const rows=await rowsOf(pg); ok('English and Arabic lines are read and on',[EN,AR].every(t=>rows.some(r=>r[0]===t&&r[1])),rows); ok('words printed on a cut-out thing (its label) stay on it',rows.filter(r=>r[1]).length===5,rows);
     ok('the board is untouched until Add',(await kids(pg)).filter(k=>k.v).length===1);
     const n0=(await kids(pg)).length; await pg.tap('#ilAdd'); await pg.waitForFunction(()=>!document.querySelector('dialog.il-dlg'),null,{timeout:180000}); const lt=await long(pg,T), st=await pg.evaluate(()=>StudioImageLayers.stats);
-    ok('the page stays responsive at 4x slower CPU (longest block < 400 ms)',Math.max(0,...lt)<400,{longest:Math.max(0,...lt),n:lt.length,st});
+    ok('the page stays responsive at 4x slower CPU (longest block < 400 ms)',Math.max(0,...lt)<400,{longest:Math.max(0,...lt),all:lt,st});
     const ks=await kids(pg); ok('5 layers above the photo, the photo hidden, not deleted',ks.length===n0+5&&ks.filter(k=>k.v).length===5&&!ks[n0-1].v&&ks[n0].l==='Background',ks); ok('the text boxes are editable text, Arabic right to left',ks.some(k=>k.t===EN)&&ks.some(k=>k.t===AR&&k.dir==='rtl'),ks);
     const q=await iou(pg,'Thing 1'); ok('the can is cut along its true outline (overlap > 0.97)',q>.97,q);
     /* the new words sit on the old ones, about the same size; the ground under them is clean */
@@ -86,7 +87,7 @@ const iou=(pg,label)=>pg.evaluate(label=>{ const m=BD.activeFrame().getChildren(
   const pic=()=>pg.evaluate(()=>{ const c=BD.renderFrame(BD.activeFrame(),.25); return [...c.getContext('2d').getImageData(0,0,c.width,c.height).data]; });
   if(has){ const was=await pic(); await it.tap(); await pg.waitForSelector('dialog.il-dlg[open]'); const m=await pg.evaluate(()=>[document.querySelector('[data-il="cut"]').disabled,document.querySelector('[data-il="cut"]').textContent,document.querySelector('[data-il="words"]').disabled,document.documentElement.scrollWidth<=innerWidth]); ok('a device short of memory: a plain message, the words still work',m[0]&&/not have enough memory/.test(m[1])&&!m[2]&&m[3],m); await shot(pg,'7-lowmem');
     await pg.tap('[data-il="words"]'); await pg.waitForSelector('.il-row',{timeout:120000}); await idle(pg); await pg.tap('#ilAdd'); await pg.waitForFunction(()=>!document.querySelector('dialog.il-dlg'),null,{timeout:120000}); const ks=await kids(pg); ok('Create: the words are text boxes over a clean background',ks.some(k=>k.t===EN)&&ks.some(k=>k.t===AR)&&ks.some(k=>k.l==='Background'),ks); await shot(pg,'8-create');
-    const is=await pic(); let far=0; for(let i=0;i<was.length;i+=4) if(Math.abs(was[i]-is[i])+Math.abs(was[i+1]-is[i+1])+Math.abs(was[i+2]-is[i+2])>90) far++; ok('Create: a cropped photo looks the same after (under 1% of the page differs)',was.length===is.length&&far/(was.length/4)<.01,[far,was.length/4]);
+    const is=await pic(); if(SHOTS) for(const [n,d] of [['was',was],['is',is]]) fs.writeFileSync(SHOTS+'/'+n+'.json',JSON.stringify(d)); let far=0; for(let i=0;i<was.length;i+=4) if(Math.abs(was[i]-is[i])+Math.abs(was[i+1]-is[i+1])+Math.abs(was[i+2]-is[i+2])>90) far++; ok('Create: a cropped photo looks the same after (under 1% of the page differs)',was.length===is.length&&far/(was.length/4)<.01,[far,was.length/4]);
     await pg.waitForFunction(()=>BD.canUndo()); await pg.evaluate(()=>BD.undo()); const u=await kids(pg); ok('Create: one Undo',u.length===n0+1&&u[u.length-1].v,u); }
   await ctx.close(); }
 ok('no page errors',!errs.length,errs); console.log(bad?bad+' failed':'all passed'); await b.close(); process.exit(bad?1:0);
