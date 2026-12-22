@@ -107,7 +107,7 @@ function fitText(t,r0){ const f=t.getParent(); if(!r0||!f||!isFrame(f)||t.rotati
 /* the edit bar */
 function cx(act,icon,label,o){ o=o||{}; return `<button type="button" class="cx${o.cls?' '+o.cls:''}" data-x="${act}"${o.pressed!=null?` aria-pressed="${!!o.pressed}"`:''} aria-label="${esc(o.aria||label)}">${icon}${label?`<span>${esc(label)}</span>`:''}</button>`; }
 function paintCtx(){ const el=$('crCtx'), list=sel(); let h='';
-  if(BD.cropping()){ el.innerHTML=`<span class="cx-info">Move and zoom the photo, then Done</span>`; return; }
+  if(BD.cropping()){ el.innerHTML=`<span class="cx-info">Move or resize the picture, then Done</span>`; return; }
   if(!list.length){ const fs=frames(), i=fs.indexOf(BD.activeFrame());
     h=S.multi?`<span class="cx-info">Tap things to select them</span>`+cx('multi',I.several,'Done selecting',{pressed:true}):cx('page',I.page,fs.length>1?'Page '+(i+1)+' of '+fs.length:'Page')+cx('bg',I.color,'Background')+cx('multi',I.several,'Select several')+cx('all',I.all,'Select all'); }
   else if(list.length===1&&!S.multi){ const n=list[0], locked=U.isLocked(n);

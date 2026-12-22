@@ -485,7 +485,7 @@ async function coverBlob(t){
   const P=st.P, W=P.W||1080, H=P.H||1920; try{ await P.prepare(t); }catch(_){}
   for(const k of [2,1.5,1]){ const cv=document.createElement('canvas'); cv.width=Math.round(W*k); cv.height=Math.round(H*k);
     try{ const cx=cv.getContext('2d'); if(!cx) throw new Error('no canvas'); P.draw(cx,t,{});
-      const b=await new Promise(r=>cv.toBlob(r,'image/png')); cv.width=cv.height=0; if(b&&b.size>1000) return {blob:b,k,w:Math.round(W*k),h:Math.round(H*k)}; }catch(_){ cv.width=cv.height=0; } }
+      const b=await L.canvasBlob(cv,'image/png'); cv.width=cv.height=0; if(b&&b.size>1000) return {blob:b,k,w:Math.round(W*k),h:Math.round(H*k)}; }catch(_){ cv.width=cv.height=0; } }
   throw new Error('This '+L.devWord()+' could not make the picture.');
 }
 async function openSave(){

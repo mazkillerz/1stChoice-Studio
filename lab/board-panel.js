@@ -35,7 +35,7 @@ function geomOf(){ const list=S.sel; if(!list.length) return null; const n=list[
   const r=unionRect(list), p=frameOf(n); const same=list.every(x=>frameOf(x)===p&&!isFrame(x)); return {x:r.x-(same&&p?p.x():0),y:r.y-(same&&p?p.y():0),w:r.width,h:r.height,r:null}; }
 
 /* ---------- painting ---------- */
-function paintProps(){
+function paintProps(){ if(UI.shut('R',paintProps)) return;
   document.querySelectorAll('#right [data-rtab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.rtab===tab)));
   const list=S.sel;
   if(tab==='export'){ props.innerHTML=exportTab(); return; }
@@ -60,7 +60,7 @@ function paintProps(){
   if(objs.length&&objs.some(x=>FILLABLE.includes(kind(x)))&&!(all&&k==='image')) h+=fillPanel(objs.filter(x=>FILLABLE.includes(kind(x))));
   if(objs.length&&objs.some(x=>STROKABLE.includes(kind(x)))) h+=strokePanel(objs.filter(x=>STROKABLE.includes(kind(x))));
   if(list.length===1) h+=shapePanel(n);
-  if(all&&k==='image') h+=photoPanel(list);
+  if(all&&k==='image') h+=photoPanel(list); else if(list.length===1&&k==='asset') h+=sec('photo','Picture',`<div class="row"><button type="button" class="mini" data-act="crop">${IC.crop} Crop</button><button type="button" class="link" data-act="resetCrop">Reset crop</button></div>`);
   if(list.some(x=>kind(x)==='mask')) h+=sec('mask','Mask',`<p class="hint">Double-click to move or change what's inside. The mask shape is in the layers list.</p><button type="button" class="mini" data-act="unmask">Release mask</button>`);
   else if(BD.tools.canMask(list)) h+=sec('mask','Mask',`<p class="hint">Put the other things inside the top shape.</p><button type="button" class="mini" data-act="mask">${IC.mask} Mask</button>`);
   if(list.length===1&&k==='bool') h+=boolPanel(n);
@@ -178,9 +178,9 @@ function shapePanel(n){ const k=kind(n); let b='';
   if(k==='ring') b=range('Thickness','ringRatio',Math.round((1-n.innerRadius()/n.outerRadius())*100),2,98,1,'%');
   return b?sec('shape','Shape',b):''; }
 function photoPanel(list){ const n=list[0], one=list.length===1, cr=typeof n.cornerRadius()==='number'?n.cornerRadius():0;
-  return sec('photo','Photo',(one?`<div class="row"><button type="button" class="mini" data-act="crop">${IC.crop} Crop / move</button><button type="button" class="mini" data-act="replace">Replace</button></div>`:'')+
+  return sec('photo','Photo',(one?`<div class="row"><button type="button" class="mini" data-act="crop">${IC.crop} Crop</button><button type="button" class="mini" data-act="replace">Replace</button></div>`:'')+
     `<div class="row"><button type="button" class="mini" data-act="fillFrame">Fill the frame</button><button type="button" class="mini" data-act="asBg">Make background</button></div>
-    ${range('Zoom','cropZ',num(n.getAttr('cropZ')||1,100),1,4,.01,'×')}${range('Corners','cornerRadius',num(cr),0,Math.round(Math.min(n.width(),n.height())/2),1,'px')}
+    ${range('Corners','cornerRadius',num(cr),0,Math.round(Math.min(n.width(),n.height())/2),1,'px')}
     <div class="row"><button type="button" class="link" data-act="circle">Make it a circle</button><button type="button" class="link" data-act="resetCrop">Reset crop</button><button type="button" class="link" data-act="natural">Original size</button></div><p class="hint">Looks and adjustments are in the Effects tab.</p>`); }
 function effectsTab(list,objs,k,all){ const n=objs[0]||list[0]; let h='';
   if(!objs.length) return h+'<p class="ps-note">Effects work on things inside frames. Select a text, shape or photo.</p>';
@@ -193,16 +193,14 @@ function effectsTab(list,objs,k,all){ const n=objs[0]||list[0]; let h='';
     h+=sec('adjust','Adjust',FX.map(([kk,l,a,b])=>range(l,'fx:'+kk,fx[kk]||0,a,b,1,'')).join('')+`<div class="row">${toggle('fx:invert',!!fx.invert,'Invert colours')}<button type="button" class="link" data-act="fxReset">Reset</button></div>`,{cls:'adjust'}); }
   return h; }
 function lookIs(fx,l){ const ks=new Set([...Object.keys(fx).filter(k=>fx[k]),...Object.keys(l)]); for(const k of ks) if((fx[k]||0)!==(l[k]||0)) return false; return true; }
-function exportTab(){ const sel=S.sel, fs=[...new Set(sel.map(n=>isFrame(n)?n:frameOf(n)).filter(Boolean))], target=sel.length&&!sel.every(isFrame)?'selection':'frames', list=fs.length?fs:frames();
-  const print=list.some(f=>f.getAttr('print'));
-  if(!frames().length) return '<p class="ps-note">Add a frame to export.</p>';
-  return `<div class="ps-head"><span class="ps-ic">${IC.upload}</span><b>Export</b><span class="ps-kind">${target==='selection'?'Selection':list.length+' frame'+(list.length===1?'':'s')}</span></div>`+
+function exportTab(){ const t=UI.exportTargets(), list=t.items; if(!list.length) return '<p class="ps-note">Nothing to export yet.</p>'; const i=BD.io.info(list[0]), print=i.print, what=t.what==='selection'?'Selection':t.what==='board'?'Whole board':list.length+' frame'+(list.length===1?'':'s');
+  return `<div class="ps-head"><span class="ps-ic">${IC.upload}</span><b>Export</b><span class="ps-kind">${what}</span></div>`+
     sec('xq','Quick export',`<div class="xgrid">${[['png','PNG','Best quality'],['jpg','JPG','Smaller'],['pdf','PDF',print?'Print-ready':'Document'],['svg','SVG','Layers'],['webp','WebP','Web']].map(([f,l,s])=>`<button type="button" class="xb" data-xfmt="${f}"><b>${l}</b><small>${s}</small></button>`).join('')}</div>
-      ${target==='selection'?`<button type="button" class="mini wide" data-act="expSel">Selection as see-through PNG</button>`:''}<button type="button" class="link" data-act="exportMore">More options…</button>
-      <p class="hint">${list.length===1?esc(nameOf(list[0])):list.length+' frames'}${print?' · print frames export at their real size and DPI':' · screen frames export at 2×'}.</p>`); }
+      <button type="button" class="mini wide" data-act="printB">Print…</button><button type="button" class="link" data-act="exportMore">More options…</button>
+      <p class="hint">${list.length===1&&t.what!=='board'?esc(i.name)+' · ':''}${print?'real print size and DPI':'2× size'}</p>`); }
 
 /* ---------- reacting to edits ---------- */
-BD.on('geom',()=>{ const g=geomOf(); if(!g||tab!=='design') return; const dp=BD.units.dpiOf(S.sel[0]); ['x','y','w','h'].forEach(k=>{ const i=props.querySelector(`input[data-k="${k}"]`); if(i&&document.activeElement!==i) i.value=+BD.units.fmt(g[k],dp); }); const r=props.querySelector('input[data-k="rot"]'); if(r&&document.activeElement!==r&&g.r!=null) r.value=g.r; });
+BD.on('geom',()=>{ if(tab!=='design'||UI.shut('R',paintProps)) return; const g=geomOf(); if(!g) return; const dp=BD.units.dpiOf(S.sel[0]); ['x','y','w','h'].forEach(k=>{ const i=props.querySelector(`input[data-k="${k}"]`); if(i&&document.activeElement!==i) i.value=+BD.units.fmt(g[k],dp); }); const r=props.querySelector('input[data-k="rot"]'); if(r&&document.activeElement!==r&&g.r!=null) r.value=g.r; });
 const apply=UI.apply, targets=UI.targets;
 function rerot(n,r){ const b=wrect(n), c={x:b.x+b.width/2,y:b.y+b.height/2}; n.rotation(r); const b2=wrect(n); U.moveByWorld(n,c.x-(b2.x+b2.width/2),c.y-(b2.y+b2.height/2)); }
 function setW(n,w,h){ const k=kind(n), r=wrect(n);
@@ -229,7 +227,7 @@ const val=t=>t.type==='checkbox'?t.checked:(t.type==='number'||t.type==='range')
 function liveSet(k,t,final){ const v=val(t), n=n0(), dp=n?BD.units.dpiOf(n):S.dpi, px=x=>BD.units.fromUnit(x,dp);
   if(t.type==='number'&&t.value==='') return;
   switch(k){
-    case 'x': case 'y': { const g=geomOf(); if(!g) return; const d=px(v)-(k==='x'?g.x:g.y); targets().forEach(m=>{ if(isFrame(m)) m[k](Math.round(m[k]()+d)); else U.moveByWorld(m,k==='x'?d:0,k==='y'?d:0); }); apply(()=>{}); return; }
+    case 'x': case 'y': { const g=geomOf(); if(!g) return; const d=px(v)-(k==='x'?g.x:g.y); targets().forEach(m=>{ if(isFrame(m)) m[k](Math.round(m[k]()+d)); else U.moveByWorld(m,k==='x'?d:0,k==='y'?d:0); }); BD.safe.settle(targets()); apply(()=>{}); return; }
     case 'w': case 'h': if(v<=0) return; targets().forEach(m=>{ if(isFrame(m)&&BD.flex.hug(m)&&BD.flex.of(m)) BD.flex.set(m,{hug:undefined}); }); if(S.sel.length===1) apply(m=>setW(m,k==='w'?px(v):null,k==='h'?px(v):null)); else { setGroupSize(k==='w'?px(v):null,k==='h'?px(v):null); apply(()=>{}); } paintProps(); return;
     case 'rot': apply(m=>rerot(m,v)); return;
     case 'unit': UI.setUnit(v); return;
@@ -279,7 +277,6 @@ function liveSet(k,t,final){ const v=val(t), n=n0(), dp=n?BD.units.dpiOf(n):S.dp
     case 'numPoints': apply(m=>m.numPoints(v)); return;
     case 'innerRatio': apply(m=>m.innerRadius(m.outerRadius()*v/100)); return;
     case 'ringRatio': apply(m=>m.innerRadius(m.outerRadius()*(1-v/100))); return;
-    case 'cropZ': apply(m=>{ m.setAttr('cropZ',v); BD.applyCrop(m); BD.applyFx(m); }); return;
     case 'opacity': apply(m=>m.opacity(v/100)); return;
     case 'blend': apply(m=>m.globalCompositeOperation(v)); return;
     case 'lblur': apply(m=>{ m.setAttr('lblur',v||undefined); BD.applyFx(m); }); return;
@@ -326,20 +323,19 @@ props.addEventListener('click',e=>{
     saveStyle:()=>{ const r=BD.tools.saveShared(n);   // shared with the tool pages and Create (1.36.0); auto-named, renamed in Assets › Text
       UI.toast(r.dup?'Already saved as “'+r.dup.name+'”.':r.full?'You have '+BD.tools.TS_MAX+' styles. Remove one in Assets › Text to save a new one.':'Saved as “'+r.t.name+'”. Find it in the tool pages too.'); paintProps(); },
     crop:()=>UI.startCrop(n), replace:()=>UI.replacePhoto(n), fillFrame:()=>BD.act.fillFrame(n), asBg:()=>BD.act.fillFrame(n,true),
-    circle:()=>apply(m=>{ const s=Math.min(m.width(),m.height()); const r=wrect(m); m.width(s); m.height(s); BD.applyCrop(m); m.cornerRadius(s/2); const r2=wrect(m); U.moveByWorld(m,r.x+r.width/2-(r2.x+r2.width/2),r.y+r.height/2-(r2.y+r2.height/2)); BD.applyFx(m); },{repaint:true}),
-    resetCrop:()=>apply(m=>{ m.setAttrs({cropZ:1,focX:.5,focY:.5,stretch:undefined}); BD.applyCrop(m); BD.applyFx(m); },{repaint:true}),
-    natural:()=>apply(m=>{ const im=BD.IMGS.get(m.getAttr('imgId')); if(!im) return; const f=frameOf(m), box=f?fsize(f):{w:im.w,h:im.h}, k=Math.min(1,box.w/im.w,box.h/im.h); m.setAttrs({width:Math.round(im.w*k),height:Math.round(im.h*k),cropZ:1,focX:.5,focY:.5,stretch:undefined}); BD.applyCrop(m); BD.applyFx(m); },{repaint:true}),
+    circle:()=>apply(m=>{ BD.photo.plain(m); const s=Math.min(m.width(),m.height()); const r=wrect(m); m.width(s); m.height(s); BD.applyCrop(m); m.cornerRadius(s/2); const r2=wrect(m); U.moveByWorld(m,r.x+r.width/2-(r2.x+r2.width/2),r.y+r.height/2-(r2.y+r2.height/2)); BD.applyFx(m); },{repaint:true}),
+    resetCrop:()=>apply(m=>{ BD.photo.reset(m); BD.applyFx(m); },{repaint:true}),
+    natural:()=>apply(m=>{ const im=BD.IMGS.get(m.getAttr('imgId')); if(!im) return; const f=frameOf(m), box=f?fsize(f):{w:im.w,h:im.h}, k=Math.min(1,box.w/im.w,box.h/im.h); m.setAttrs({width:Math.round(im.w*k),height:Math.round(im.h*k),cropZ:1,focX:.5,focY:.5,stretch:undefined,cropBox:undefined}); BD.applyCrop(m); BD.applyFx(m); },{repaint:true}),
     fxReset:()=>apply(m=>{ m.setAttr('fx',{}); BD.applyFx(m); },{repaint:true}),
-    expSel:()=>UI.exportSel(), exportMore:()=>UI.exportDialog()};
+    printB:()=>UI.printDialog(), exportMore:()=>UI.exportDialog()};
   if(a.startsWith('bool:')){ BD.bool.make(a.slice(5)); return; }
   if(a.startsWith('flexAdd:')){ BD.flex.add(n,{dir:a.slice(8)}); BD.select([n]); return; }
   if(a.startsWith('flexStack:')){ BD.flex.stack(a.slice(10)); return; }
   if(a==='flexRemove'){ BD.flex.remove(n); paintProps(); return; }
   if(a==='flexSel'){ const p=BD.flex.parentOf(n); if(p) BD.select([p]); return; }
   if(acts[a]) acts[a](); });
-function quickExport(fmt){ const sel=S.sel, fs=[...new Set(sel.map(n=>isFrame(n)?n:frameOf(n)).filter(Boolean))], list=fs.length?fs:frames();
-  const print=list.some(f=>f.getAttr('print'));
-  UI.runExport({frames:list,fmt,scale:print?1:2,bleed:print,marks:false,onePdf:true,zip:list.length>3}); }
+function quickExport(fmt){ const t=UI.exportTargets(), list=t.items, print=list.some(x=>BD.io.info(x).print);
+  UI.runExport({items:list,fmt,scale:null,bleed:print,marks:false,transparent:t.what==='selection',onePdf:true,zip:list.length>3}); }
 function segSet(key,v){
   if(key==='flexDir') return flexSet({dir:v},true);
   if(key==='flexAlign') return flexSet({align:v},true);

@@ -17,65 +17,89 @@ async function deliver(files){ if(phoneShare()&&navigator.canShare({files})){ tr
   for(const f of files){ saveBlob(f,f.name); await new Promise(r=>setTimeout(r,350)); } return true; }
 UI.saveBlob=saveBlob; UI.fileBase=fileBase;
 
-/* the one place every export goes through */
-UI.runExport=async function(o,status){ const st=status||(t=>BD.busy(t)); const fr=o.frames.filter(f=>f&&f.getStage()); if(!fr.length){ toast('Pick at least one frame.'); return; }
-  const fmt=o.fmt||'png', files=[]; let smaller=false;
+/* what an export or a print is about: the selection, else the frames, else the whole board (no frame needed) */
+UI.exportTargets=function(list){ const IO=BD.io, fs=frames(), objs=S.sel.filter(n=>!isFrame(n)), sel=!list&&objs.length?IO.area('selection'):null, ticked=list&&list.length?list:S.sel.filter(isFrame);
+  if(sel) return {what:'selection',items:[sel],sel,pre:objs.map(frameOf).filter(Boolean)}; if(fs.length) return {what:'frames',items:ticked.length?ticked:[...fs],pre:ticked.length?ticked:[...fs]};
+  const all=IO.area('board'); return {what:'board',items:all?[all]:[],pre:[]}; };
+const wait=()=>new Promise(r=>setTimeout(r,20));
+/* the one place every export goes through. o.items: frames and areas (board-io.js) */
+UI.runExport=async function(o,status){ const st=status||(t=>BD.busy(t)), IO=BD.io, xs=(o.items||o.frames||[]).filter(x=>x&&(x.area||x.getStage())); if(!xs.length){ toast('Nothing to export yet.'); return; }
+  if(BD.editing()) BD.commitEdit();
+  const fmt=o.fmt||'png', files=[], fname=(x,end)=>fileBase()+'-'+slug(IO.info(x).name)+'-'+stamp()+end; let smaller=false;
   try{
-    if(fmt==='pdf'){ const pages=[]; for(let i=0;i<fr.length;i++){ st('Making page '+(i+1)+' of '+fr.length+'…'); await new Promise(r=>setTimeout(r,20)); pages.push(await BD.io.pdfPage(fr[i],{bleed:o.bleed,marks:o.marks,scale:o.scale,transparent:false}));
-        if(!o.onePdf){ st('Writing the PDF…'); files.push(new File([await BD.io.pdf([pages.pop()])],fileBase()+'-'+slug(nameOf(fr[i]))+'-'+stamp()+'.pdf',{type:'application/pdf'})); } }
-      if(o.onePdf){ st('Writing the PDF…'); files.push(new File([await BD.io.pdf(pages)],fileBase()+'-'+stamp()+'.pdf',{type:'application/pdf'})); } }
-    else if(fmt==='svg'){ for(let i=0;i<fr.length;i++){ st('Making '+(i+1)+' of '+fr.length+'…'); const t=await BD.io.svg(fr[i],{bleed:o.bleed,transparent:o.transparent}); files.push(new File([t],fileBase()+'-'+slug(nameOf(fr[i]))+'-'+stamp()+'.svg',{type:'image/svg+xml'})); } }
+    if(fmt==='pdf'){ const pages=[]; for(let i=0;i<xs.length;i++){ st('Making page '+(i+1)+' of '+xs.length+'…'); await wait(); const pg=await IO.pdfPage(xs[i],{bleed:o.bleed,marks:o.marks,scale:o.scale,transparent:false}); if(pg.scale<(IO.info(xs[i]).print?1:o.scale||2)) smaller=true; pages.push(pg);
+        if(!o.onePdf){ st('Writing the PDF…'); files.push(new File([await IO.pdf([pages.pop()])],fname(xs[i],'.pdf'),{type:'application/pdf'})); } }
+      if(o.onePdf){ st('Writing the PDF…'); files.push(new File([await IO.pdf(pages)],fileBase()+'-'+stamp()+'.pdf',{type:'application/pdf'})); } }
+    else if(fmt==='svg'){ for(let i=0;i<xs.length;i++){ st('Making '+(i+1)+' of '+xs.length+'…'); const t=await IO.svg(xs[i],{bleed:o.bleed,transparent:o.transparent}); files.push(new File([t],fname(xs[i],'.svg'),{type:'image/svg+xml'})); } }
     else { const type=fmt==='jpg'?'image/jpeg':fmt==='webp'?'image/webp':'image/png';
-      for(let i=0;i<fr.length;i++){ const f=fr[i]; st('Making '+(i+1)+' of '+fr.length+'…'); await new Promise(r=>setTimeout(r,20));
-        const print=!!f.getAttr('print'), sc=o.scale||(print?1:2); const res=await BD.exportFrame(f,{type,scale:sc,bleed:o.bleed,transparent:o.transparent&&type!=='image/jpeg'}); if(res.scale<sc) smaller=true;
-        let blob=res.blob; if(print) blob=await BD.io.withDpi(blob,Math.round(BD.units.dpiOf(f)*res.scale));
-        files.push(new File([blob],fileBase()+'-'+slug(nameOf(f))+'-'+stamp()+(fr.length>1?'-'+(i+1):'')+'.'+(fmt==='jpg'?'jpg':fmt),{type})); } }
+      for(let i=0;i<xs.length;i++){ const x=xs[i], n=IO.info(x); st('Making '+(i+1)+' of '+xs.length+'…'); await wait();
+        const sc=o.scale||(n.print?1:2), res=await IO.picture(x,{type,scale:sc,bleed:o.bleed,transparent:o.transparent&&type!=='image/jpeg'}); if(res.scale<sc) smaller=true;
+        let blob=res.blob; if(n.print) blob=await IO.withDpi(blob,Math.round(n.dpi*res.scale));
+        files.push(new File([blob],fname(x,(xs.length>1?'-'+(i+1):'')+'.'+(fmt==='webp'&&blob.type==='image/png'?'png':fmt)),{type:blob.type||type})); } }
     if(o.copy&&files[0]&&navigator.clipboard&&window.ClipboardItem){ const f=files[0]; const png=f.type==='image/png'?f:null; if(!png) throw new Error('Copying works for PNG.'); await navigator.clipboard.write([new ClipboardItem({'image/png':png})]); BD.busy(null); toast('Copied. Paste it anywhere.'); return true; }
-    let out=files; if(o.zip&&files.length>1){ st('Packing a ZIP…'); out=[new File([await BD.io.zip(files.map(f=>({name:f.name,blob:f})))],fileBase()+'-'+stamp()+'.zip',{type:'application/zip'})]; }
+    let out=files; if(o.zip&&files.length>1){ st('Packing a ZIP…'); out=[new File([await IO.zip(files.map(f=>({name:f.name,blob:f})))],fileBase()+'-'+stamp()+'.zip',{type:'application/zip'})]; }
     BD.busy(null); await deliver(out);
     toast((out.length>1?out.length+' files saved.':'Saved '+out[0].name.split('.').pop().toUpperCase()+'.')+(smaller?' (A bit smaller than asked: this device can\'t make it that big.)':''),5000); return true;
   }catch(err){ BD.busy(null); toast(err.message||'Could not export.'); return false; } };
 
-UI.exportDialog=function(list,fmt0){ const fs=frames(); if(!fs.length){ toast('Add a frame first.'); return; }
-  const pre=new Set((list&&list.length?list:(S.sel.length?[...new Set(S.sel.map(n=>isFrame(n)?n:frameOf(n)).filter(Boolean))]:fs)).map(f=>f.id())); if(!pre.size) fs.forEach(f=>pre.add(f.id()));
-  let fmt=fmt0||L.store('lab:xfmt')||'png', scale='auto', bleed=true, marks=false, transparent=false, onePdf=true, zip=false;
-  const d=L.dialog(`<div class="dlg-body exp"><h3>Export</h3>
-    <span class="lbl">Frames</span><div class="exp-list">${fs.map(f=>{ const s=fsize(f), dp=BD.units.dpiOf(f), pr=!!f.getAttr('print'); return `<label class="tg"><input type="checkbox" value="${f.id()}" ${pre.has(f.id())?'checked':''}><span dir="auto">${esc(nameOf(f))} <small>${pr?BD.units.fmt(s.w,dp,'mm')+' × '+BD.units.fmt(s.h,dp,'mm')+' mm · '+dp+' dpi':s.w+' × '+s.h+' px'}</small></span></label>`; }).join('')}</div>
-    <div class="row"><button type="button" class="link" id="exAll">All</button><button type="button" class="link" id="exNone">None</button></div>
-    <span class="lbl">Format</span>${seg('fmt',fmt,[['png','PNG'],['jpg','JPG'],['webp','WebP'],['pdf','PDF'],['svg','SVG']])}<p class="small fmt-note" id="exFmtNote"></p>
+/* print: each frame or area is one page in the browser's own print window. Print frames keep their real size; anything else fills an A4 page.
+   The pictures sit in this page (not a pop-up or a frame inside it), which is the way that also works on iPhone. */
+let printed=null;
+function endPrint(){ if(!printed) return; clearTimeout(printed.t); printed.el.remove(); printed.css.remove(); printed.urls.forEach(u=>URL.revokeObjectURL(u)); document.body.classList.remove('b-printing'); printed=null; }
+UI.runPrint=async function(xs,status){ const st=status||(t=>BD.busy(t)), IO=BD.io; if(!xs.length){ toast('Nothing to print yet.'); return false; } if(BD.editing()) BD.commitEdit(); endPrint();
+  const el=document.createElement('div'), css=document.createElement('style'), urls=[]; el.id='bPrint'; let rules='';
+  try{ for(let i=0;i<xs.length;i++){ const n=IO.info(xs[i]); st('Making page '+(i+1)+' of '+xs.length+'…'); await wait(); const r=await IO.picture(xs[i],{type:'image/png',scale:n.print?1:2}), u=URL.createObjectURL(r.blob); urls.push(u);
+      const mm=v=>Math.round(v/n.dpi*2540)/100, wide=n.w>n.h, page=n.print?`size:${mm(n.w)}mm ${mm(n.h)}mm;margin:0`:`size:A4 ${wide?'landscape':'portrait'};margin:10mm`;
+      const k=n.print?0:Math.min((wide?277:190)/n.w,(wide?188:275)/n.h), W=n.print?mm(n.w):n.w*k, H=n.print?mm(n.h):n.h*k;
+      rules+=(i?'':`@page{${page}}`)+`@page bp${i}{${page}}#bPrint .p${i}{page:bp${i}}#bPrint .p${i} img{width:${W.toFixed(2)}mm;height:${(H-.1).toFixed(2)}mm}`;
+      const d=document.createElement('div'), im=new Image(); d.className='bp-page p'+i; im.alt=n.name; im.src=u; d.appendChild(im); el.appendChild(d); await im.decode(); } }
+  catch(err){ BD.busy(null); urls.forEach(u=>URL.revokeObjectURL(u)); toast(err.message&&!/decod/i.test(err.message)?err.message:'Could not get this ready to print. Try again.'); return false; }
+  css.textContent=rules; document.head.appendChild(css); document.body.appendChild(el); document.body.classList.add('b-printing'); BD.busy(null); printed={el,css,urls,t:setTimeout(endPrint,180000)};   /* iPhone reads the page while its print sheet is open, so it stays a while */
+  try{ window.print(); }catch(_){ toast('Printing is not available here. Export a PDF and print that.'); endPrint(); return false; } return true; };
+UI.printDialog=list=>UI.exportDialog(list,null,true);
+
+UI.exportDialog=function(list,fmt0,print){ const IO=BD.io; if(BD.editing()) BD.commitEdit(); const t0=UI.exportTargets(list), fs=[...frames()], all=IO.area('board'); if(!t0.items.length){ toast(print?'Nothing to print yet.':'Nothing to export yet.'); return; }
+  let what=t0.what, fmt=print?'print':(fmt0||L.store('lab:xfmt')||'png'), scale='auto', bleed=true, marks=false, transparent=what==='selection', onePdf=true, zip=false;
+  const pre=new Set((t0.pre.length?t0.pre:fs).map(f=>f.id())), alone=fs.length===1&&BD.main.getChildren(n=>!isFrame(n)&&n.visible()).length===0;   /* one frame and nothing beside it: the whole board is that frame */
+  const whats=[t0.sel&&['selection','Selection'],fs.length&&['frames',fs.length===1?'Frame':'Frames'],all&&(what==='board'||!alone)&&['board','Whole board']].filter(Boolean);
+  const d=L.dialog(`<div class="dlg-body exp"><h3>${print?'Print':'Export'}</h3>
+    ${whats.length>1?seg('what',what,whats):''}
+    <div id="exFrames"><div class="exp-list">${fs.map(f=>{ const s=fsize(f), dp=BD.units.dpiOf(f), pr=!!f.getAttr('print'); return `<label class="tg"><input type="checkbox" value="${f.id()}" ${pre.has(f.id())?'checked':''}><span dir="auto">${esc(nameOf(f))} <small>${pr?BD.units.fmt(s.w,dp,'mm')+' × '+BD.units.fmt(s.h,dp,'mm')+' mm · '+dp+' dpi':s.w+' × '+s.h+' px'}</small></span></label>`; }).join('')}</div>
+    ${fs.length>1?'<div class="row"><button type="button" class="link" id="exAll">All</button><button type="button" class="link" id="exNone">None</button></div>':''}</div>
+    ${print?'':`<span class="lbl">Format</span>${seg('fmt',fmt,[['png','PNG'],['jpg','JPG'],['webp','WebP'],['pdf','PDF'],['svg','SVG']])}<p class="small fmt-note" id="exFmtNote"></p>`}
     <div id="exOpts"></div><p class="small" id="exInfo"></p><div class="status" id="exSt" role="status"></div>
-    <div class="dlg-actions"><button type="button" class="mini" id="exNo">Cancel</button>${navigator.clipboard&&window.ClipboardItem?'<button type="button" class="mini" id="exCopy">Copy image</button>':''}<button type="button" class="btn" id="exGo">Export</button></div></div>`,'wide');
-  const chosen=()=>[...d.querySelectorAll('.exp-list input:checked')].map(i=>BD.main.findOne('#'+i.value)).filter(Boolean);
-  const NOTES={png:'Lossless, sharpest. See-through background possible.',jpg:'Smaller files, no see-through background.',webp:'Small files for the web.',pdf:'Each frame is a page at its exact size. Print frames keep their mm size and DPI.',svg:'Keeps layers, so it opens again in Board, Figma, Illustrator or Canva.'};
-  function opts(){ const fr=chosen(), anyPrint=fr.some(f=>f.getAttr('print')), anyBleed=fr.some(f=>U.bleedOf(f)>0); let h='';
+    <div class="dlg-actions"><button type="button" class="mini" id="exNo">Cancel</button>${!print&&navigator.clipboard&&window.ClipboardItem?'<button type="button" class="mini" id="exCopy">Copy image</button>':''}<button type="button" class="btn" id="exGo">${print?'Print':'Export'}</button></div></div>`,'wide');
+  const chosen=()=>what==='selection'?[t0.sel]:what==='board'?[all]:[...d.querySelectorAll('.exp-list input:checked')].map(i=>BD.main.findOne('#'+i.value)).filter(Boolean);
+  const NOTES={png:'Lossless, sharpest.',jpg:'Smaller files, no see-through background.',webp:'Small files for the web.',pdf:'Print frames keep their mm size and DPI.',svg:'Keeps layers, so it opens again in Board, Figma, Illustrator or Canva.'};
+  function opts(){ const xs=chosen(), is=xs.map(IO.info), anyPrint=is.some(i=>i.print), anyBleed=is.some(i=>i.bleed>0); let h=''; d.querySelector('#exFrames').hidden=what!=='frames'; if(print){ info(); return; }
     /* screen frames only: "2× (sharp)" already is 2×, so no second 2× button (1.42.0) */
     if(!anyPrint&&scale==='2') scale='auto';
     if(fmt!=='svg'&&fmt!=='pdf') h+=`<span class="lbl">Size</span>${seg('scale',scale,anyPrint?[['auto','Print size'],['1','1×'],['2','2×'],['3','3×']]:[['auto','2× (sharp)'],['1','1×'],['3','3×']])}`;
-    if(fmt==='pdf'&&fr.some(f=>!f.getAttr('print'))) h+=`<span class="lbl">Screen frames</span>${seg('scale',scale,[['auto','2× (sharp)'],['1','1×'],['3','3×']])}`;
+    if(fmt==='pdf'&&is.some(i=>!i.print)) h+=`<span class="lbl">${anyPrint?'Screen frames':'Size'}</span>${seg('scale',scale,[['auto','2× (sharp)'],['1','1×'],['3','3×']])}`;
     if(anyBleed) h+=`<label class="tg"><input type="checkbox" id="exBleed" ${bleed?'checked':''}><span>Include the bleed</span></label>`;
-    if(fmt==='pdf'&&anyPrint) h+=`<label class="tg"><input type="checkbox" id="exMarks" ${marks?'checked':''}><span>Crop marks</span></label>`;
-    if(fmt==='pdf'&&fr.length>1) h+=`<label class="tg"><input type="checkbox" id="exOne" ${onePdf?'checked':''}><span>One PDF with every frame as a page</span></label>`;
+    if(fmt==='pdf'&&anyPrint&&what==='frames') h+=`<label class="tg"><input type="checkbox" id="exMarks" ${marks?'checked':''}><span>Crop marks</span></label>`;
+    if(fmt==='pdf'&&xs.length>1) h+=`<label class="tg"><input type="checkbox" id="exOne" ${onePdf?'checked':''}><span>One PDF with every frame as a page</span></label>`;
     if(fmt==='png'||fmt==='webp'||fmt==='svg') h+=`<label class="tg"><input type="checkbox" id="exTr" ${transparent?'checked':''}><span>See-through background</span></label>`;
-    if(fr.length>1&&!(fmt==='pdf'&&onePdf)) h+=`<label class="tg"><input type="checkbox" id="exZip" ${zip?'checked':''}><span>Download as one ZIP</span></label>`;
+    if(xs.length>1&&!(fmt==='pdf'&&onePdf)) h+=`<label class="tg"><input type="checkbox" id="exZip" ${zip?'checked':''}><span>Download as one ZIP</span></label>`;
     d.querySelector('#exOpts').innerHTML=h; d.querySelector('#exFmtNote').textContent=NOTES[fmt]; info(); }
-  function info(){ const fr=chosen(); d.querySelector('#exGo').disabled=!fr.length; if(!fr.length){ d.querySelector('#exInfo').textContent='Pick at least one frame.'; return; } const f=fr[0], s=fsize(f), b=bleed?U.bleedOf(f):0, pr=!!f.getAttr('print'), dp=BD.units.dpiOf(f);
-    const sc=scale==='auto'?(pr?1:2):+scale; const w=Math.round((s.w+2*b)*sc), h=Math.round((s.h+2*b)*sc);
-    d.querySelector('#exInfo').textContent=(fr.length>1?fr.length+' frames · first: ':'')+(fmt==='svg'?'vector layers':w+' × '+h+' px')+(pr&&fmt!=='svg'?' · '+BD.units.fmt(s.w+2*b,dp,'mm')+' × '+BD.units.fmt(s.h+2*b,dp,'mm')+' mm at '+Math.round(dp*sc)+' dpi':''); }
-  segs(d,(k,v)=>{ if(k==='fmt'){ fmt=v; L.store('lab:xfmt',v); opts(); } if(k==='scale'){ scale=v; info(); } });
+  function info(){ const xs=chosen(), out=d.querySelector('#exInfo'); d.querySelector('#exGo').disabled=!xs.length; if(!xs.length){ out.textContent='Pick at least one frame.'; return; } const i=IO.info(xs[0]), b=!print&&bleed?i.bleed:0, mm=v=>BD.units.fmt(v,i.dpi,'mm');
+    if(print){ out.textContent=(xs.length>1?xs.length+' pages · ':'')+(i.print?mm(i.w)+' × '+mm(i.h)+' mm, real size':'Fitted on A4'); return; }
+    const sc=scale==='auto'?(i.print?1:2):+scale, w=Math.round((i.w+2*b)*sc), h=Math.round((i.h+2*b)*sc);
+    out.textContent=(xs.length>1?xs.length+' frames · first: ':'')+(fmt==='svg'?'vector layers':w+' × '+h+' px')+(i.print&&fmt!=='svg'?' · '+mm(i.w+2*b)+' × '+mm(i.h+2*b)+' mm at '+Math.round(i.dpi*sc)+' dpi':''); }
+  segs(d,(k,v)=>{ if(k==='what'){ what=v; transparent=v==='selection'; opts(); } if(k==='fmt'){ fmt=v; L.store('lab:xfmt',v); opts(); } if(k==='scale'){ scale=v; info(); } });
   d.addEventListener('change',e=>{ const id=e.target.id; if(id==='exBleed') bleed=e.target.checked; if(id==='exMarks') marks=e.target.checked; if(id==='exOne'){ onePdf=e.target.checked; opts(); } if(id==='exTr') transparent=e.target.checked; if(id==='exZip') zip=e.target.checked; if(e.target.closest('.exp-list')) opts(); else info(); });
-  d.querySelector('#exAll').onclick=()=>{ d.querySelectorAll('.exp-list input').forEach(i=>i.checked=true); opts(); }; d.querySelector('#exNone').onclick=()=>{ d.querySelectorAll('.exp-list input').forEach(i=>i.checked=false); opts(); };
+  if(fs.length>1){ d.querySelector('#exAll').onclick=()=>{ d.querySelectorAll('.exp-list input').forEach(i=>i.checked=true); opts(); }; d.querySelector('#exNone').onclick=()=>{ d.querySelectorAll('.exp-list input').forEach(i=>i.checked=false); opts(); }; }
   d.querySelector('#exNo').onclick=()=>d.close(); opts();
-  const run=async copy=>{ const st=d.querySelector('#exSt'); d.querySelectorAll('button').forEach(b=>b.disabled=true);
-    const ok=await UI.runExport({frames:chosen(),fmt:copy?'png':fmt,scale:scale==='auto'?null:+scale,bleed,marks,transparent,onePdf,zip,copy},t=>{ st.textContent=t; });
-    if(ok) d.close(); else d.querySelectorAll('button').forEach(b=>b.disabled=false); };
+  const run=async copy=>{ const st=d.querySelector('#exSt'), say=t=>{ st.textContent=t; }; d.querySelectorAll('button').forEach(b=>b.disabled=true);
+    const ok=print?await UI.runPrint(chosen(),say):await UI.runExport({items:chosen(),fmt:copy?'png':fmt,scale:scale==='auto'?null:+scale,bleed,marks,transparent,onePdf,zip,copy},say);
+    if(ok) d.close(); else { say(''); d.querySelectorAll('button').forEach(b=>b.disabled=false); } };
   d.querySelector('#exGo').onclick=()=>run(false); const cp=d.querySelector('#exCopy'); if(cp) cp.onclick=()=>run(true); };
-UI.exportSel=async function(){ if(!S.sel.length) return; if(S.sel.length===1&&isFrame(S.sel[0])){ UI.exportDialog([S.sel[0]]); return; }
-  try{ BD.busy('Exporting…'); const res=await BD.exportSelection({scale:2}); BD.busy(null); await deliver([new File([res.blob],fileBase()+'-selection-'+stamp()+'.png',{type:'image/png'})]); toast('Saved with a see-through background.'); }catch(err){ BD.busy(null); toast(err.message); } };
+UI.exportSel=function(){ const t=UI.exportTargets(); if(!S.sel.length) return; if(t.what!=='selection'){ UI.exportDialog(S.sel.filter(isFrame)); return; } return UI.runExport({items:t.items,fmt:'png',transparent:true}); };
 $('exportB').onclick=()=>UI.exportDialog();
 
 /* ---------- board menu ---------- */
 $('fileMenu').onclick=e=>{ const r=e.currentTarget.getBoundingClientRect(); UI.openMenu(r.left,r.bottom+6,[
-  {label:'Save to Saved designs…',run:()=>BD.studio.openSave()},{label:'Add from Studio…',run:()=>BD.studio.open()},{label:'Export…',key:UI.mod+'+E',run:()=>UI.exportDialog()},'-',   /* bsr-board */
+  {label:'Save to Saved designs…',run:()=>BD.studio.openSave()},{label:'Add from Studio…',run:()=>BD.studio.open()},{label:'Export…',key:UI.mod+'+E',run:()=>UI.exportDialog()},{label:'Print…',key:UI.mod+'+P',run:()=>UI.printDialog()},'-',   /* bsr-board */
   {label:'New board',run:()=>newBoardDialog()},{label:'All boards',run:()=>{ BD.saveNow().then(()=>location.href='../tools/board.html'); }},{label:'Duplicate this board',run:dupBoard},'-',
   {label:'Rename',run:()=>{ $('bName').focus(); $('bName').select(); }},{label:'Versions…',run:()=>UI.versionsDialog()},{label:'Save a version now',run:()=>BD.tools.saveVersion().then(()=>toast('Version saved.'))},'-',
   {label:'Download board file',run:()=>UI.downloadBoard()},{label:'Open board file…',run:()=>$('pickBoard').click()},'-',

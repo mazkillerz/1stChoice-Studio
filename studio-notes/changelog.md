@@ -13,6 +13,33 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 3.58.1 · 22 Dec 2026
+The Board: smooth for hours, crop that cuts the right side, and nothing gets lost.
+
+### The Board stays smooth
+type: fix
+The freeze after every change is gone. It came from pictures the Board made while saving and never let go of.
+
+### Nothing disappears
+type: fix
+Things you move into a frame stay visible, and boards that already lost something are repaired when you open them. Tap a layer and the Board goes to it.
+
+### Crop cuts the side you pull
+type: fix
+The other sides and the picture stay where they are. Double-tap a photo to see the whole picture around the part you keep. Zooming the board never changes a crop.
+
+### Print and export without a frame
+type: feature
+Pick the selection, the whole board or a frame. Print is in the board menu (Ctrl+P on a computer).
+
+### No more empty pictures
+type: fix
+A picture too big for the phone is made a little smaller by itself instead of coming out empty.
+
+### New font: Baloo Bhaijaan 2
+type: feature
+Arabic and English, in every font list: the tools, Create, Board and Video.
+
 ## 3.58.0 · 20 Dec 2026
 Search finds everything in Studio.
 

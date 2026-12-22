@@ -45,10 +45,10 @@ const kind=n=>n&&n.getAttr('kind');
 const isFrame=n=>kind(n)==='frame';
 const isObj=n=>!!n&&n.hasName&&n.hasName('obj');
 const isLocked=n=>!!(n&&n.getAttr('locked'));
-const frameBg=f=>f.findOne('.frame-bg');
+const frameBg=f=>f.children.find(c=>c.hasName('frame-bg'))||f.findOne('.frame-bg');
 const frames=()=>main.getChildren(isFrame);
 const items=c=>c.getChildren(n=>isObj(n)||isFrame(n));
-const fsize=f=>{ const w=f.getAttr('fw'), h=f.getAttr('fh'); if(w&&h) return {w,h}; if(f.clipWidth()) return {w:f.clipWidth(),h:f.clipHeight()}; const bg=f.findOne('.frame-bg'); return {w:bg?bg.width():1,h:bg?bg.height():1}; };
+const fsize=f=>{ const w=f.getAttr('fw'), h=f.getAttr('fh'); if(w&&h) return {w,h}; if(f.clipWidth()) return {w:f.clipWidth(),h:f.clipHeight()}; const bg=frameBg(f); return {w:bg?bg.width():1,h:bg?bg.height():1}; };
 const bleedOf=f=>f&&f.getAttr('bleed')||0;
 const sc=()=>stage.scaleX();
 function wrect(n){ return n.getClientRect({relativeTo:stage,skipShadow:true}); }   // box in canvas (world) units
@@ -58,8 +58,15 @@ function toScreen(p){ return stage.getAbsoluteTransform().point(p); }
 function toLocal(container,screenPt){ return container.getAbsoluteTransform().copy().invert().point(screenPt); }
 function frameAt(w,skip){ const fs=frames().filter(f=>f!==skip&&f.visible()); for(let i=fs.length-1;i>=0;i--){ const f=fs[i], s=fsize(f); if(w.x>=f.x()&&w.x<=f.x()+s.w&&w.y>=f.y()&&w.y<=f.y()+s.h) return f; } return null; }
 function frameOf(n){ let p=n; while(p&&p!==main){ if(isFrame(p)) return p; p=p.getParent(); } return null; }
-/* keep a node exactly where it is on screen while moving it to another parent */
-function reparent(n,to,index){ const m=n.getAbsoluteTransform().copy(); n.moveTo(to); if(index!=null) n.zIndex(index); const inv=to.getAbsoluteTransform().copy().invert(); inv.multiply(m); const d=inv.decompose(); n.setAttrs({x:d.x,y:d.y,rotation:d.rotation,scaleX:d.scaleX,scaleY:d.scaleY,skewX:d.skewX,skewY:d.skewY}); if(isFrame(to)) frameBg(to).moveToBottom(); }
+/* keep a node exactly where it is on screen while moving it to another parent (bc-core: numbers that make no sense are never written, an offset counts, a mask shape that leaves its mask shows again) */
+function reparent(n,to,index){ const m=n.getAbsoluteTransform().copy(); n.moveTo(to); if(index!=null) n.zIndex(index); const inv=to.getAbsoluteTransform().copy().invert(); inv.multiply(m);
+  const d=inv.decompose(), at=inv.point({x:n.offsetX(),y:n.offsetY()}), v={x:at.x,y:at.y,rotation:d.rotation,scaleX:d.scaleX,scaleY:d.scaleY,skewX:d.skewX,skewY:d.skewY};
+  if(Object.values(v).every(Number.isFinite)) n.setAttrs(v);
+  if(n.getAttr('isMask')&&kind(to)!=='mask') unmaskShape(n);
+  if(isFrame(to)) ensureBg(to).moveToBottom(); }
+function unmaskShape(n){ n.setAttrs({opacity:n.getAttr('maskOpacity')??1,isMask:undefined,maskOpacity:undefined}); }
+/* every frame has a background; one without gets a see-through one, so it can always hold and order things */
+function ensureBg(f){ let bg=frameBg(f); if(!bg){ const w=f.getAttr('fw')||f.clipWidth()||1080, h=f.getAttr('fh')||f.clipHeight()||1080, b=bleedOf(f); bg=new Konva.Rect({name:'frame-bg',x:-b,y:-b,width:w+2*b,height:h+2*b,fill:'rgba(0,0,0,0)'}); f.add(bg); bg.moveToBottom(); } return bg; }
 function moveByWorld(n,dx,dy){ const p=n.absolutePosition(), k=sc(); n.absolutePosition({x:p.x+dx*k,y:p.y+dy*k}); }
 function nameOf(n){ const l=n.getAttr('label'); if(l) return l; const k=kind(n);
   if(k==='text'){ const t=(n.text()||'').replace(/\s+/g,' ').trim(); return t.slice(0,28)||'Text'; }
@@ -71,10 +78,22 @@ function toUnit(px,dpi,u){ u=u||S.unit; return u==='px'?px:px/(dpi||300)*UNITS[u
 function fromUnit(v,dpi,u){ u=u||S.unit; return u==='px'?v:v/UNITS[u]*(dpi||300); }
 function fmtU(px,dpi,u){ u=u||S.unit; const v=toUnit(px,dpi,u); const q=u==='px'?1:u==='mm'||u==='pt'?10:100; return String(Math.round(v*q)/q); }
 BD.units={toUnit,fromUnit,fmt:fmtU,dpiOf,list:['px','mm','cm','in','pt']};
-BD.util={bleedOf,kind,isFrame,isObj,isLocked,frames,items,fsize,wrect,unionRect,toWorld,toScreen,frameOf,nameOf,frameBg,uid,clamp,AR,reparent,moveByWorld};
+BD.util={ensureBg,unmaskShape,bleedOf,kind,isFrame,isObj,isLocked,frames,items,fsize,wrect,unionRect,toWorld,toScreen,frameOf,nameOf,frameBg,uid,clamp,AR,reparent,moveByWorld};
 
 /* ---------- photos ---------- */
-async function imgFromBlob(blob){ const el=await L.loadFile(blob); return {el,w:el.width,h:el.height}; }
+async function imgFromBlob(blob){ const el=await L.loadFile(blob); return {el,w:el.width,h:el.height,t:Date.now()}; }
+/* bc-core: the screen draws a lighter copy of a big photo (2048 px, made once) whenever that copy is sharp enough for the size shown;
+   zooming in and every export draw the full photo. */
+const LO_PX=4.5e6, LO_SIDE=2048;
+function loOf(v){ if(v.w*v.h<=LO_PX) return null; if(v.lo===undefined){ const k=LO_SIDE/Math.max(v.w,v.h); try{ v.lo={k,el:L.stepDown(v.el,Math.round(v.w*k),Math.round(v.h*k))}; }catch(_){ v.lo=null; } } return v.lo; }
+/* bc-core: photos no layer uses any more are let go (undo reads them again from this device). Only a photo that is safely stored here, and not one that was just loaded. */
+let gcT=0, gcAt=0;
+function gcImgs(){ clearTimeout(gcT); gcT=setTimeout(async()=>{ gcAt=Date.now();
+    const used=()=>{ const u=new Set(); main.find(n=>{ for(const k in n.attrs){ const v=n.attrs[k]; if(typeof v==='string'&&IMGS.has(v)) u.add(v); } return false; }); return u; };
+    const u=used(), old=[...IMGS].filter(([id,v])=>!u.has(id)&&!id.startsWith('brand:')&&Date.now()-(v.t||0)>BD.IMG_KEEP).map(([id])=>id);
+    for(const id of old){ if(!await L.idb.get('bimg:'+id)||used().has(id)) continue; const v=IMGS.get(id); if(!v) continue; IMGS.delete(id); if(v.lo) v.lo.el.width=v.lo.el.height=0; if(v.el.close) v.el.close(); else if(v.el.getContext) v.el.width=v.el.height=0; }
+  },Math.max(400,BD.IMG_GAP-(Date.now()-gcAt))); }
+BD.IMG_KEEP=60000; BD.IMG_GAP=15000;
 const TEAMP=new Map();   /* 'team:<id>' -> its file path in the team bucket, noted when a board or a paste is read */
 async function teamCloud(){ return L.cloud?await L.cloud():window.StudioCloud; }
 async function getImg(id){
@@ -85,7 +104,7 @@ async function getImg(id){
       if(path){ try{ v=await imgFromBlob(await (await teamCloud()).download(path)); }catch(_){ v=null; } }
       if(!v||!v.w){ const blob=await L.idb.get('bimg:'+id); v=blob?await imgFromBlob(blob):null; }   /* 3.32.0: a board file carries a copy, so it shows when signed out or offline too */
       if(!v) return null; IMGS.set(id,v); return v; }
-    if(id.startsWith('brand:')){ const a=L.brandAssets().find(x=>x.id===id.slice(6)); if(!a) return null; const im=await new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=rej; i.src=L.assetUrl(a); }); const v={el:im,w:im.width,h:im.height}; IMGS.set(id,v); return v; }
+    if(id.startsWith('brand:')){ const a=L.brandAssets().find(x=>x.id===id.slice(6)); if(!a) return null; const im=await new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=rej; i.src=L.assetUrl(a); }); const v={el:im,w:im.width,h:im.height,t:Date.now()}; IMGS.set(id,v); return v; }
     const blob=await L.idb.get('bimg:'+id); if(!blob) return null; const v=await imgFromBlob(blob); IMGS.set(id,v); return v;
   }catch(_){ return null; }
 }
@@ -95,10 +114,12 @@ async function addPhotoFile(file){
 }
 BD.getImg=getImg;
 
-/* cover crop: the photo always fills its box; side handles crop instead of stretching */
+/* the part of the picture that shows. cropZ + focX/focY (scale against "just covers the box" + place) describe any window exactly, so old boards
+   and Create designs look the same; a picture that is stretched (stretch:true) shows whole, or its window cropBox [x,y,w,h] (0..1 of the picture).
+   board-crop.js (BD.photo) reads and writes windows: a side handle cuts its own side */
 function applyCrop(n){
   const im=IMGS.get(n.getAttr('imgId')); if(!im) return;
-  if(n.getAttr('stretch')){ n.crop({x:0,y:0,width:im.w,height:im.h}); return; }
+  if(n.getAttr('stretch')){ const b=n.getAttr('cropBox')||[0,0,1,1]; n.crop({x:b[0]*im.w,y:b[1]*im.h,width:b[2]*im.w,height:b[3]*im.h}); return; }
   const w=n.width(), h=n.height(), z=n.getAttr('cropZ')||1, fx=n.getAttr('focX')??.5, fy=n.getAttr('focY')??.5;
   const k=Math.max(w/im.w,h/im.h)*z, cw=Math.min(im.w,w/k), ch=Math.min(im.h,h/k);
   n.crop({x:(im.w-cw)*fx,y:(im.h-ch)*fy,width:cw,height:ch});
@@ -124,17 +145,26 @@ function Adjust(id){
 }
 const FX_KEYS=['bright','contrast','sat','temp','fade','vignette','gray','sepia','invert','blur','noise','hue'];
 function hasFx(n){ const f=n.getAttr('fx'); return !!f&&FX_KEYS.some(k=>f[k]); }
-function applyFx(n,pr){
+/* bc-core: Konva means to empty the canvases of a layer that is no longer kept as a picture, but empties its own wrapper and not the canvas (9.3): every look or blur change left four behind */
+Konva.Util.releaseCanvas=(...list)=>list.forEach(c=>{ const e=c&&(c._canvas||c); if(e) e.width=e.height=0; });
+/* bc-core: a look or blur is only worked out again when something that changes it did (it used to run on every edit of anything).
+   _fxSig = what the kept picture was made from, _fxPr = its sharpness. On screen it is kept to a sane size; an export makes its own at full size. */
+const FX_CAP=COARSE?2.6e6:6e6, FX_SKIP=['x','y','rotation','id','label','opacity','visible','locked','globalCompositeOperation','blurRadius','hue','noise','ovr','guides','ref','path'];
+const fxSig=n=>{ const o=toObj(n); FX_SKIP.forEach(k=>delete o.a[k]); return JSON.stringify(o); };
+function BlurFx(id){ const a=this.attrs, r=a.blurRadius; a.blurRadius=Math.max(1,r*(this._fxPr||2)/2); try{ Konva.Filters.Blur.call(this,id); } finally{ a.blurRadius=r; } }   // the same blur at any sharpness
+function applyFx(n,pr,force){
   if(!n||!n.getStage||isFrame(n)) return;
   const img=kind(n)==='image'||kind(n)==='asset', fxOn=img&&hasFx(n), lb=+n.getAttr('lblur')||0;
   if(!fxOn&&!lb){ if(n.isCached()) n.clearCache(); if(n.filters) n.filters([]); return; }
-  const f=fxOn?n.getAttr('fx'):{}, list=[]; let blur=lb;
-  if(fxOn){ list.push(Adjust); if(f.hue){ list.push(Konva.Filters.HSL); n.hue(f.hue); } if(f.noise){ list.push(Konva.Filters.Noise); n.noise(f.noise/100); } blur=Math.max(blur,f.blur||0); }
-  if(blur){ list.push(Konva.Filters.Blur); n.blurRadius(blur); }
-  n.filters(list);
-  if(!n.getStage()) return;
+  const f=fxOn?n.getAttr('fx'):{}, list=[], put=(k,v)=>{ if(n.attrs[k]!==v) n[k](v); }; let blur=lb;
+  if(fxOn){ list.push(Adjust); if(f.hue){ list.push(Konva.Filters.HSL); put('hue',f.hue); } if(f.noise){ list.push(Konva.Filters.Noise); put('noise',f.noise/100); } blur=Math.max(blur,f.blur||0); }
+  if(blur){ list.push(BlurFx); put('blurRadius',blur); }
+  if(!n.getStage()){ n.filters(list); return; }
   const r=n.getClientRect({skipTransform:true}), big=Math.max(1,r.width*Math.abs(n.scaleX()),r.height*Math.abs(n.scaleY()));
-  try{ n.clearCache(); n.cache({pixelRatio:pr||Math.min(2,4096/big),offset:Math.ceil(lb*2)}); }catch(_){}
+  const full=Math.min(2,4096/big), k=pr?(img?pr:Math.min(pr,full)):Math.min(full,Math.sqrt(FX_CAP/Math.max(1,r.width*r.height))), sig=fxSig(n), im=img?n.image():null;
+  if(!force&&n.isCached()&&n._fxSig===sig&&n._fxIm===im&&Math.abs(n._fxPr-k)<.005) return;
+  n.filters(list); n._fxPr=k; n._fxSig=sig; n._fxIm=im; BD.fxRuns=(BD.fxRuns||0)+1;
+  try{ n.clearCache(); n.cache({pixelRatio:k,offset:Math.ceil(lb*2)}); }catch(_){}
 }
 /* masks, outline position and other drawing extras are functions, so they are put back after loading */
 function maskClip(ctx){ const g=this;
@@ -187,14 +217,20 @@ BD.prepText=prepText;
 /* bsr-board: Create's extras, so a Create design or template added from Studio looks the same here.
    Picture-filled text (fillTex:'brand:<id>', the fill colour stays the fallback) and the sticker look on a picture (stk:{col,w}, stkShadow). */
 function texApply(n){ const id=n.getAttr('fillTex'); if(!id){ if(n.getAttr('fillPriority')==='pattern'&&n.fillPatternImage()){ n.fillPatternImage(null); n.fillPriority('color'); } return; }
-  const set=v=>{ if(!v||!v.el||n.getAttr('fillTex')!==id) return; const k=Math.min(1,Math.max(.15,(n.fontSize()||96)/300)); n.fillPatternImage(v.el); n.fillPatternRepeat('repeat'); n.fillPriority('pattern'); n.fillPatternScale({x:k,y:k}); n.getLayer&&n.getLayer()&&n.getLayer().batchDraw(); };
+  const set=v=>{ if(!v||!v.el||n.getAttr('fillTex')!==id) return; const k=Math.min(1,Math.max(.15,(n.fontSize()||96)/300)); n.fillPatternImage(v.el); n.fillPatternRepeat('repeat'); n.fillPriority('pattern'); n.fillPatternScale({x:k,y:k}); if(n.isCached()) applyFx(n,0,true); n.getLayer&&n.getLayer()&&n.getLayer().batchDraw(); };
   const have=IMGS.get(id); if(have) set(have); else getImg(id).then(set).catch(()=>{}); }
 function stkScene(ctx,shape){ const o=shape.getAttr('stk'), sh=!!shape.getAttr('stkShadow'), img=shape.image();
-  if(!Studio.sticker||!img||(shape.filters()&&shape.filters().length)||!(o&&o.col&&o.w>0||sh)){ Konva.Image.prototype._sceneFunc.call(shape,ctx); return; }
+  if(!Studio.sticker||!img||(shape.filters()&&shape.filters().length)||!(o&&o.col&&o.w>0||sh)){ picScene(ctx,shape); return; }
   const c=shape.crop(); let src=img; if(c&&c.width&&(c.x||c.y||c.width<img.width-.5||c.height<img.height-.5)){ src=document.createElement('canvas'); src.width=Math.max(1,Math.round(c.width)); src.height=Math.max(1,Math.round(c.height)); src.getContext('2d').drawImage(img,c.x,c.y,c.width,c.height,0,0,src.width,src.height); }
   const nc=ctx._context, m=nc.getTransform(), px=Math.hypot(m.a,m.b)||1, r=o&&o.col?Math.max(0,Math.min(Studio.sticker.PAD,o.w||0)):0;
   nc.save(); nc.translate(-r,-r); Studio.sticker.draw(nc,{src,pic:src,w:shape.width(),hh:shape.height(),r,col:r>0?o.col:null,shadow:sh,px,preview:true}); nc.restore(); }
-function prepPic(n){ if(!n||n.getClassName()!=='Image') return; if(n.getAttr('stk')||n.getAttr('stkShadow')){ n.sceneFunc(stkScene); n.hitFunc(Konva.Image.prototype._hitFunc); } }
+let fullPics=false;   // an export: always the photo itself
+function picScene(ctx,shape){ const own=Konva.Image.prototype._sceneFunc, v=IMGS.get(shape.getAttr('imgId')), c=shape.crop();
+  if(fullPics||!v||v.el!==shape.image()||v.w*v.h<=LO_PX||!c||!c.width){ own.call(shape,ctx); return; }
+  const m=ctx._context.getTransform(), k0=LO_SIDE/Math.max(v.w,v.h); if(c.width*k0<shape.width()*Math.hypot(m.a,m.b)||c.height*k0<shape.height()*Math.hypot(m.c,m.d)){ own.call(shape,ctx); return; }
+  const lo=loOf(v); if(!lo){ own.call(shape,ctx); return; }
+  const p=Object.create(ctx); p.drawImage=(im,x,y,w,h,a,b,d,e)=>ctx.drawImage(lo.el,x*lo.k,y*lo.k,w*lo.k,h*lo.k,a,b,d,e); own.call(shape,p); }
+function prepPic(n){ if(!n||n.getClassName()!=='Image') return; n.sceneFunc(n.getAttr('stk')||n.getAttr('stkShadow')?stkScene:picScene); n.hitFunc(Konva.Image.prototype._hitFunc); }
 BD.prepPic=prepPic;
 
 /* fills: solid, linear or radial gradient (angle in degrees) */
@@ -242,7 +278,7 @@ function makeShape(def,size,color){ const s=size||300, c=color||brandColors().ac
   else n=obj('Path',{kind:'path',data:def.path,fill:c,scaleX:s/100,scaleY:s/100,strokeScaleEnabled:false});
   return n; }
 function makeIcon(def,size,color){ const s=size||200; return obj('Path',{kind:'icon',data:def.d,stroke:color||brandColors().ink,strokeWidth:2,lineCap:'round',lineJoin:'round',fill:'',scaleX:s/24,scaleY:s/24,hitStrokeWidth:6,iconId:def.id}); }
-function makeImage(imgId,w,h,k){ const im=IMGS.get(imgId); const n=obj('Image',{kind:k||'image',imgId,image:im&&im.el,width:w,height:h,cropZ:1,focX:.5,focY:.5}); applyCrop(n); return n; }
+function makeImage(imgId,w,h,k){ const im=IMGS.get(imgId); const n=obj('Image',{kind:k||'image',imgId,image:im&&im.el,width:w,height:h,cropZ:1,focX:.5,focY:.5}); applyCrop(n); prepPic(n); return n; }
 BD.make={text:makeText,shape:makeShape,icon:makeIcon,image:makeImage,frame:makeFrame};
 
 /* place a new object in the frame you're looking at (or the selected one), centred */
@@ -293,7 +329,7 @@ function select(list,opt){
   tr.enabledAnchors(onlyText?['top-left','top-right','bottom-left','bottom-right','middle-left','middle-right']:
     t.length===1&&['line','arrow'].includes(kind(t[0]))?['middle-left','middle-right']:
     ['top-left','top-center','top-right','middle-right','middle-left','bottom-left','bottom-center','bottom-right']);
-  tr.keepRatio(t.length>1||t.some(n=>['icon','path','stroke','star','poly','ring','group','pen','asset','sticker'].includes(kind(n))));
+  tr.keepRatio(t.length>1||t.some(n=>['icon','path','stroke','star','poly','ring','group','pen','image','asset','sticker'].includes(kind(n))));
   hoverBox.visible(false);
   paintUI();
   if(!(opt&&opt.quiet)) emit('select',list);
@@ -303,8 +339,10 @@ function selectAll(){ const scope=S.entered||(S.sel[0]&&frameOf(S.sel[0])&&!isFr
 BD.selectAll=selectAll;
 
 /* ---------- drawing the overlay: frame names, safe zones, entered group ---------- */
+let uiK=0;   // the zoom the overlay was last drawn at
+function paintLight(){ if(S.entered&&S.entered.getStage()){ const r=wrect(S.entered); groupBox.setAttrs({x:r.x,y:r.y,width:r.width,height:r.height,visible:true}); } else groupBox.visible(false); ui.batchDraw(); drawRulers(); }   // while things inside frames move: the frame names and zones stay as they are
 function paintUI(){
-  const k=sc(); labelG.destroyChildren(); overlayG.destroyChildren(); userGuides.destroyChildren();
+  const k=uiK=sc(); labelG.destroyChildren(); overlayG.destroyChildren(); userGuides.destroyChildren();
   const muted=document.documentElement.dataset.dark==='1'?'#a9a49b':'#6b665e';
   frames().forEach(f=>{ if(!f.visible()) return; const s=fsize(f), on=S.sel.includes(f), b=bleedOf(f), dpi=dpiOf(f), x=f.x(), y=f.y();
     const size=fmtU(s.w,dpi)+' × '+fmtU(s.h,dpi)+(S.unit==='px'?'':' '+S.unit);
@@ -341,7 +379,7 @@ function drawRulers(){ if(!rx) return; if(rulerRaf) return; rulerRaf=requestAnim
   for(;;){ const c=steps.map(x=>x*mag).find(v=>v*ppu>=60); if(c){ step=c; break; } mag*=10; }
   const minor=step/((step/mag)===2?4:5);
   const sel=S.sel.length?unionRect(S.sel):null;
-  const one=(cv,len,horiz)=>{ cv.width=(horiz?len:T)*dpr; cv.height=(horiz?T:len)*dpr; const x=cv.getContext('2d'); x.setTransform(dpr,0,0,dpr,0,0);
+  const one=(cv,len,horiz)=>{ const cw=Math.round((horiz?len:T)*dpr), ch=Math.round((horiz?T:len)*dpr); if(cv.width!==cw) cv.width=cw; if(cv.height!==ch) cv.height=ch; const x=cv.getContext('2d'); x.setTransform(dpr,0,0,dpr,0,0);
     x.fillStyle=bg; x.fillRect(0,0,horiz?len:T,horiz?T:len); x.fillStyle=line; if(horiz) x.fillRect(0,T-1,len,1); else x.fillRect(T-1,0,1,len);
     const s0=horiz?stage.x():stage.y(), o=horiz?ox:oy;
     if(sel){ const a=(horiz?sel.x:sel.y)*k+s0, b=((horiz?sel.x+sel.width:sel.y+sel.height))*k+s0; x.fillStyle=hi; if(horiz) x.fillRect(a,0,b-a,T); else x.fillRect(0,a,T,b-a); }
@@ -366,7 +404,8 @@ function fitSel(){ if(S.sel.length) fitRect(unionRect(S.sel),80); else fitAll();
 let viewT=0;
 function viewChanged(){ const k=sc(), g=20*k;
   wrap.style.backgroundSize=S.grid&&g>=6?g+'px '+g+'px':'0 0'; wrap.style.backgroundPosition=stage.x()+'px '+stage.y()+'px';
-  paintUI(); if(edit) placeEditor(); emit('view'); clearTimeout(viewT); viewT=setTimeout(()=>scheduleSave(),800); }
+  if(k!==uiK) paintUI(); else drawRulers();   // panning moves the overlay with the canvas: nothing to draw again
+  if(edit) placeEditor(); emit('view'); clearTimeout(viewT); viewT=setTimeout(()=>scheduleSave(true),800); }
 BD.view={set:setView,zoomAt,zoomBy,fitRect,fitAll,fitSel,changed:viewChanged};
 function resize(){ stage.size({width:wrap.clientWidth,height:wrap.clientHeight}); viewChanged(); }
 new ResizeObserver(()=>resize()).observe(wrap);
@@ -434,20 +473,24 @@ function bakeScale(n){
   if(k==='text'){ if(/middle-(left|right)/.test(anchor)){ n.width(Math.max(24,n.width()*ax)); n.setAttr('autoW',false); }
       else { n.fontSize(Math.max(4,n.fontSize()*ay)); if(!n.getAttr('autoW')) n.width(Math.max(24,n.width()*ax)); n.padding(n.padding()*ay); }
       n.scale({x:Math.sign(sx)||1,y:Math.sign(sy)||1}); if(n.getAttr('autoW')) n.width(undefined); return; }
+  if((k==='image'||k==='asset')&&BD.photo&&BD.photo.bake(n)) return;   /* a side handle cuts that side (board-crop.js) */
   if(k==='rect'||k==='image'||k==='asset'||k==='sticker'){ n.width(Math.max(2,n.width()*ax)); n.height(Math.max(2,n.height()*ay)); n.scale({x:Math.sign(sx)||1,y:Math.sign(sy)||1}); if(k!=='rect'&&k!=='sticker') applyCrop(n); return; }
   if(k==='ellipse'){ n.radiusX(Math.max(1,n.radiusX()*ax)); n.radiusY(Math.max(1,n.radiusY()*ay)); n.scale({x:Math.sign(sx)||1,y:Math.sign(sy)||1}); return; }
   if(k==='line'||k==='arrow'){ n.points(n.points().map((v,i)=>i%2?v*ay:v*ax)); n.scale({x:Math.sign(sx)||1,y:Math.sign(sy)||1}); return; }
 }
-tr.on('transformstart',()=>{ if(drag&&drag.type!=='move'&&drag.type!=='pan'&&drag.type!=='pinch'){ const p=drag.prevSel; drag=null; marquee.visible(false); if(p) select(p,{quiet:true}); } anchorLines=S.snap?targetsFor(tr.nodes()):null; transforming=true; });
-tr.on('transform',()=>{ tr.nodes().forEach(n=>{ bakeScale(n); applyFill(n); }); badge(); paintUI(); emit('geom'); });
-tr.on('transformend',()=>{ transforming=false; anchorLines=null; clearGuides(); tr.nodes().forEach(n=>{ applyFx(n); }); badge(true); changed(); emit('geom'); });
-let transforming=false;
+tr.on('transformstart',()=>{ if(drag&&drag.type!=='move'&&drag.type!=='pan'&&drag.type!=='pinch'){ const p=drag.prevSel; drag=null; marquee.visible(false); if(p) select(p,{quiet:true}); } anchorLines=S.snap?targetsFor(tr.nodes()):null; transforming=true; hitsOff(); });
+tr.on('transform',()=>{ tr.nodes().forEach(n=>{ bakeScale(n); applyFill(n); }); if(!trRaf) trRaf=requestAnimationFrame(()=>{ trRaf=0; if(!transforming) return; badge(); tr.nodes().some(isFrame)?paintUI():paintLight(); emit('geom'); }); });
+tr.on('transformend',()=>{ transforming=false; anchorLines=null; if(BD.photo) BD.photo.baked(); hitsOn(); clearGuides(); paintUI(); tr.nodes().forEach(n=>{ applyFx(n); }); badge(true); changed(); emit('geom'); });
+let transforming=false, trRaf=0;
+/* while something is dragged nothing needs picking, so the hidden hit picture isn't drawn (half the work of a frame) */
+function hitsOff(){ main.listening(false); }
+function hitsOn(){ if(!main.listening()){ main.listening(true); main.drawHit(); } }
 
 /* ---------- size badge (W × H under the selection while moving/resizing) ---------- */
 const badgeEl=$('badge');
 function badge(hide,txt){ if(hide){ badgeEl.hidden=true; return; } const r=S.sel.length?unionRect(S.sel):null; if(!r){ badgeEl.hidden=true; return; }
   const dp=dpiOf(S.sel[0]); const p=toScreen({x:r.x+r.width/2,y:r.y+r.height}); badgeEl.textContent=txt||fmtU(r.width,dp)+' × '+fmtU(r.height,dp)+(S.unit==='px'?'':' '+S.unit); badgeEl.style.transform=`translate(${Math.round(p.x)}px,${Math.round(p.y+12)}px) translateX(-50%)`; badgeEl.hidden=false; }
-BD.badge=badge;
+BD.badge=badge; BD.busyMove=()=>!!drag||transforming;
 
 /* ---------- pointer: select, move, marquee, draw, pan ---------- */
 let drag=null, spaceDown=false, edit=null;
@@ -481,11 +524,12 @@ wrap.addEventListener('mousedown',e=>{ if(!e.target.closest('.ed-text,input,text
 const OVER='.ed-text,.crop-pad,.crop-bar,.b-corner,.drop-hint,.dock,.qbar,.ruler-c';
 wrap.addEventListener('pointerdown',e=>{
   if(e.target.closest(OVER)) return;
+  flushMove(); if(!drag&&!transforming) hitsOn();
   const ae=document.activeElement; if(ae&&ae!==document.body&&!ae.classList.contains('ed-text')&&/^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)) ae.blur();
   const p=spt(e); ptrs.set(e.pointerId,p);
   if(edit) commitEdit();
   if(ptrs.size===2){ // two fingers: pinch to zoom, move to pan
-    cancelDrag(); const [a,b]=[...ptrs.values()]; drag={type:'pinch',d0:Math.hypot(a.x-b.x,a.y-b.y),k0:sc(),c0:{x:(a.x+b.x)/2,y:(a.y+b.y)/2},s0:stage.position()}; return; }
+    cancelDrag(); const [a,b]=[...ptrs.values()]; drag={type:'pinch',d0:Math.hypot(a.x-b.x,a.y-b.y),k0:sc(),c0:{x:(a.x+b.x)/2,y:(a.y+b.y)/2},s0:stage.position()}; hitsOff(); return; }
   if(ptrs.size>2) return;
   if(e.button===2) return;
   const shape=stage.getIntersection(p);
@@ -497,7 +541,7 @@ wrap.addEventListener('pointerdown',e=>{
   if(shape&&shape.hasName('guide')){ drag={type:'guide',axis:shape.getAttr('axis'),f:main.findOne('#'+shape.getAttr('guideOf')),idx:shape.getAttr('idx')}; return; }
   if(S.tool==='eraser'){ drag={type:'erase',hit:false}; eraseAt(w); return; }
   const touchPan=e.pointerType==='touch'&&S.tool==='select'&&!shape;
-  if(e.button===1||spaceDown||S.tool==='hand'||touchPan){ drag={type:'pan',p0:p,s0:stage.position(),tap:touchPan}; wrap.classList.add('panning'); e.preventDefault(); return; }
+  if(e.button===1||spaceDown||S.tool==='hand'||touchPan){ drag={type:'pan',p0:p,s0:stage.position(),tap:touchPan}; hitsOff(); wrap.classList.add('panning'); e.preventDefault(); return; }
   if(DRAW_TOOLS.includes(S.tool)){ startDraw(w,p,e); return; }
   const prevSel=[...S.sel];
   const hit=pick(shape,e.ctrlKey||e.metaKey);
@@ -522,6 +566,10 @@ wrap.addEventListener('pointerdown',e=>{
 wrap.addEventListener('pointermove',e=>{ if(!drag&&e.target.closest(OVER)) return;
   const p=spt(e); if(ptrs.has(e.pointerId)) ptrs.set(e.pointerId,p);
   if(!drag){ hover(p); return; }
+  if(drag.type==='draw'||drag.type==='erase'||!mvRaf){ dragStep(p,e); if(!mvRaf) mvRaf=requestAnimationFrame(()=>{ mvRaf=0; flushMove(); }); } else mvNext=[p,e]; });   // one step per screen frame, however fast the mouse reports; a drawing keeps every point
+let mvRaf=0, mvNext=null;
+function flushMove(){ const m=mvNext; mvNext=null; if(m&&drag) dragStep(m[0],m[1]); }
+function dragStep(p,e){
   if(drag.type==='pinch'){ if(ptrs.size<2) return; const [a,b]=[...ptrs.values()], d=Math.hypot(a.x-b.x,a.y-b.y), c={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
     const k=clamp(drag.k0*d/Math.max(1,drag.d0),.02,8), w0={x:(drag.c0.x-drag.s0.x)/drag.k0,y:(drag.c0.y-drag.s0.y)/drag.k0};
     setView(c.x-w0.x*k,c.y-w0.y*k,k); return; }
@@ -530,21 +578,23 @@ wrap.addEventListener('pointermove',e=>{ if(!drag&&e.target.closest(OVER)) retur
   if(drag.type==='guide'){ const f=drag.f||frameAt(w)||activeFrame(); if(!f) return; drag.f=f; const v=Math.round(drag.axis==='v'?w.x-f.x():w.y-f.y()); drag.v=v; drag.out=S.rulers&&(drag.axis==='v'?p.x<20:p.y<20);
     guideG.destroyChildren(); if(!drag.out) guideG.add(guideLine(f,drag.axis,-1,v)); ui.batchDraw(); badgeEl.textContent=(drag.axis==='v'?'X ':'Y ')+fmtU(v,dpiOf(f))+(S.unit==='px'?'':' '+S.unit); badgeEl.hidden=false; placeBadge(p); return; }
   if(drag.type==='erase'){ eraseAt(w); return; }
-  if(drag.type==='pending'){ if(Math.hypot(p.x-drag.p0.x,p.y-drag.p0.y)<(e.pointerType==='touch'?8:4)) return; clearTimeout(drag.hold); startMove(drag.alt); }
+  if(drag.type==='pending'){ if(Math.hypot(p.x-drag.p0.x,p.y-drag.p0.y)<(e.pointerType==='touch'?8:4)) return; clearTimeout(drag.hold); startMove(drag.alt); if(!drag) return; }
   if(drag.type==='move'){ moveTo(w,e); return; }
   if(drag.type==='marquee'){ const r=normRect(drag.w0,w); marquee.setAttrs({...r,visible:true});
     const hits=items(drag.scope).filter(n=>n.visible()&&!isLocked(n)&&Konva.Util.haveIntersection(r,wrect(n)));
     select([...new Set([...drag.base,...hits])],{quiet:true}); ui.batchDraw(); return; }
   if(drag.type==='draw'){ drawMove(w,e); return; }
-});
-function endPtr(e){
+}
+function endPtr(e){ if(ptrs.has(e.pointerId)) flushMove();
   ptrs.delete(e.pointerId);
+  try{ endDrag(e); } finally{ if(!drag&&!transforming) hitsOn(); } }
+function endDrag(e){
   if(!drag) return;
   if(drag.type==='pinch'){ if(ptrs.size<2){ drag=null; } return; }
   const d=drag; drag=null; clearTimeout(d.hold);
   /* bsr-board: a double tap on a phone edits the words (text) or crops (photo), like a double-click */
   if(d.type==='pending'&&e.pointerType==='touch'&&e.type==='pointerup'&&d.n){ const t=Date.now(), l=lastTap; lastTap={n:d.n,t,p:d.p0};
-    if(l&&l.n===d.n&&t-l.t<380&&Math.hypot(l.p.x-d.p0.x,l.p.y-d.p0.y)<30){ lastTap=null; dtapAt=t; const k=kind(d.n); if(k==='text'&&!isLocked(d.n)) startEdit(d.n); else if(k==='image') emit('crop',d.n); return; } }
+    if(l&&l.n===d.n&&t-l.t<380&&Math.hypot(l.p.x-d.p0.x,l.p.y-d.p0.y)<30){ lastTap=null; dtapAt=t; const k=kind(d.n); if(k==='text'&&!isLocked(d.n)) startEdit(d.n); else if(k==='image'||k==='asset') emit('crop',d.n); return; } }
   if(d.type==='pan'){ wrap.classList.remove('panning'); if(d.tap&&e.type==='pointerup'&&S.sel.length) select([]); return; }   // a still tap on the empty canvas lets go of the selection (1.42.0)
   if(d.type==='move'){ endMove(d.list); return; }
   if(d.type==='marquee'){ marquee.visible(false); ui.batchDraw(); emit('select',S.sel); return; }
@@ -558,17 +608,17 @@ function endPtr(e){
 wrap.addEventListener('pointerup',endPtr); wrap.addEventListener('pointercancel',endPtr);
 let lastTap=null, dtapAt=0;
 wrap.addEventListener('dblclick',e=>{ if(e.target.closest(OVER)||Date.now()-dtapAt<700) return;
-  const p=spt(e), shape=stage.getIntersection(p); if(shape&&trPart(shape)){ const n=S.sel[0]; if(n&&kind(n)==='text') startEdit(n); else if(n&&kind(n)==='image') emit('crop',n); return; }
+  const p=spt(e), shape=stage.getIntersection(p); if(shape&&trPart(shape)){ const n=S.sel[0]; if(n&&kind(n)==='text') startEdit(n); else if(n&&(kind(n)==='image'||kind(n)==='asset')) emit('crop',n); return; }
   const hit=pick(shape); if(!hit) return;
   if(hit.label){ emit('rename',hit.node); return; }
   const n=hit.node; if(!n) return;
   if(kind(n)==='text'){ startEdit(n); return; }
   if(kind(n)==='group'||kind(n)==='mask'||kind(n)==='bool'){ S.entered=n; let inner=pick(shape,true); /* go one level in at a time */ if(inner&&inner.node){ let c=inner.node; while(c.getParent()&&c.getParent()!==n) c=c.getParent(); select([c]); } paintUI(); return; }
   if(kind(n)==='barcode'||kind(n)==='qr'||kind(n)==='arc'){ emit('editspecial',n); return; }
-  if(kind(n)==='image') emit('crop',n);
+  if(kind(n)==='image'||kind(n)==='asset') emit('crop',n);
 });
 function normRect(a,b){ return {x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),width:Math.abs(a.x-b.x),height:Math.abs(a.y-b.y)}; }
-function cancelDrag(){ if(drag&&drag.type==='move') endMove(); if(drag&&drag.type==='marquee'){ marquee.visible(false); } drag=null; }
+function cancelDrag(){ mvNext=null; if(drag&&drag.type==='move') endMove(); if(drag&&drag.type==='marquee'){ marquee.visible(false); } drag=null; }
 
 /* hold Alt to measure: distances from the selection to the thing under the pointer (or its frame) */
 let altDown=false, lastP=null;
@@ -599,9 +649,17 @@ function startMove(dup){
   let list=S.sel.filter(n=>!isLocked(n)); if(!list.length){ drag=null; return; }
   if(dup){ list=duplicate(list,0); }
   const r=unionRect(list);
-  drag={type:'move',list,w0:drag.w0,r0:r,start:list.map(n=>n.absolutePosition()),lines:S.snap?targetsFor(list):null,sibs:S.snap?siblingRects(list):[]};
-  hoverBox.visible(false);
+  drag={type:'move',list,w0:drag.w0,r0:r,start:list.map(n=>n.absolutePosition()),lines:S.snap?targetsFor(list):null,sibs:S.snap?siblingRects(list):[],
+    home:list.map(n=>({p:n.getParent(),z:n.zIndex()})),rank:rankOf(list),fr:list.some(isFrame)};
+  hoverBox.visible(false); hitsOff();
 }
+/* bc-core: which of these is above which, all over the board (a frame's things sit at the frame's level) */
+function rankOf(list){ const key=n=>{ const k=[]; let p=n; while(p&&p!==main){ k.unshift(p.zIndex()); p=p.getParent(); } return k; }, ks=new Map(list.map(n=>[n,key(n)]));
+  const cmp=(a,b)=>{ const x=ks.get(a), y=ks.get(b); for(let i=0;i<Math.max(x.length,y.length);i++){ const d=(x[i]??-1)-(y[i]??-1); if(d) return d; } return 0; }; return new Map(list.slice().sort(cmp).map((n,i)=>[n,i])); }
+/* bc-core: after things moved into another frame together they keep their own order (a photo that got there last used to land on top and hide the words),
+   and things that come back to the frame they started in get their old place back */
+function keepOrder(d,p){ const back=[], came=[]; d.list.forEach((n,i)=>{ if(n.getParent()!==p) return; (d.home[i].p===p?back:came).push({n,z:d.home[i].z}); });
+  came.sort((a,b)=>d.rank.get(a.n)-d.rank.get(b.n)).forEach(o=>o.n.moveToTop()); back.sort((a,b)=>a.z-b.z).forEach(o=>o.n.zIndex(Math.min(o.z,p.children.length-1))); }
 function moveTo(w,e){
   const d=drag; let dx=w.x-d.w0.x, dy=w.y-d.w0.y;
   if(e.shiftKey){ if(Math.abs(dx)>Math.abs(dy)) dy=0; else dx=0; }
@@ -615,12 +673,14 @@ function moveTo(w,e){
   const k=sc();
   d.list.forEach((n,i)=>{ n.absolutePosition({x:d.start[i].x+dx*k,y:d.start[i].y+dy*k}); });
   // objects follow the frame under them (so they never vanish behind a frame's edge)
+  const into=new Set();
   d.list.forEach((n,i)=>{ if(isFrame(n)||(n.getParent()!==main&&!isFrame(n.getParent()))) return; const r=wrect(n), c={x:r.x+r.width/2,y:r.y+r.height/2}, f=frameAt(c)||main;
-    if(f!==n.getParent()){ reparent(n,f); d.start[i]=n.absolutePosition(); d.start[i]={x:d.start[i].x-dx*k,y:d.start[i].y-dy*k}; tr.nodes(tr.nodes()); } });
+    if(f!==n.getParent()){ reparent(n,f); into.add(f); const a=n.absolutePosition(); d.start[i]={x:a.x-dx*k,y:a.y-dy*k}; } });
+  if(into.size){ into.forEach(f=>keepOrder(d,f)); tr.nodes(tr.nodes()); }
   const r={x:d.r0.x+dx,y:d.r0.y+dy,width:d.r0.width,height:d.r0.height};
   if(gx!=null||gy!=null) drawGuides(gx,gy,r); else clearGuides();
   if(marks.length) drawMarks(marks);
-  tr.forceUpdate(); paintUI(); { const dp=dpiOf(d.list[0]), o=frameOrigin(d.list[0]); badge(false,'X '+fmtU(r.x-o.x,dp)+'   Y '+fmtU(r.y-o.y,dp)); }
+  tr.forceUpdate(); d.fr?paintUI():paintLight(); { const dp=dpiOf(d.list[0]), o=frameOrigin(d.list[0]); badge(false,'X '+fmtU(r.x-o.x,dp)+'   Y '+fmtU(r.y-o.y,dp)); }
   emit('geom');
 }
 /* eraser: removes the part of a drawing it passes over (drawings split where they're cut) */
@@ -631,7 +691,7 @@ function eraseAt(w){ const sp=toScreen(w), R=Math.max(4,S.pen.size)*sc();
     const par=n.getParent(), z=n.zIndex(); runs.forEach(pts=>{ const c=n.clone({id:uid(),points:pts}); par.add(c); c.zIndex(Math.min(z,par.children.length-1)); }); n.destroy(); drag.hit=true; });
   main.batchDraw(); }
 function frameOrigin(n){ const f=n&&!isFrame(n)&&frameOf(n); return f?{x:f.x(),y:f.y()}:{x:0,y:0}; }
-function endMove(list){ clearGuides(); badge(true); if(!list&&drag) list=drag.list; if(drag) drag=null; if(BD.flex&&list) BD.flex.dropped(list); changed(); emit('geom'); emit('doc'); }
+function endMove(list){ clearGuides(); badge(true); if(!list&&drag) list=drag.list; if(drag) drag=null; if(BD.safe&&list) BD.safe.dropped(list); if(BD.flex&&list) BD.flex.dropped(list); changed(); emit('geom'); emit('doc'); }
 
 /* drawing new shapes, frames, text and freehand lines */
 function startDraw(w,p,e){
@@ -708,12 +768,17 @@ BD.startEdit=startEdit; BD.commitEdit=commitEdit; BD.editing=()=>!!edit; BD.edit
 
 /* ---------- actions on the selection ---------- */
 function del(){ const list=S.sel.filter(n=>!isLocked(n)); if(!list.length) return; list.forEach(n=>n.destroy()); select([]); changed(); emit('doc'); paintUI(); }
+/* a new frame never lands on top of another one */
+function freeSpot(f){ const s=fsize(f); for(let i=0;i<200;i++){ const o=frames().find(g=>g!==f&&g.visible()&&f.x()<g.x()+fsize(g).w&&f.x()+s.w>g.x()&&f.y()<g.y()+fsize(g).h&&f.y()+s.h>g.y()); if(!o) return; f.x(o.x()+fsize(o).w+80); } }
 function duplicate(list,off){ list=list||S.sel; off=off==null?24:off; const out=[];
-  list.forEach(n=>{ const c=rebuild(toObj(n),true); n.getParent().add(c); c.zIndex(Math.min(n.getParent().children.length-1,n.zIndex()+1)); if(isFrame(c)){ c.x(c.x()+fsize(n).w+80); c.setAttr('label',nameOf(n)+' copy'); } else { c.x(c.x()+off); c.y(c.y()+off); } out.push(c); });
+  list.forEach(n=>{ const c=rebuild(toObj(n),true); n.getParent().add(c); c.zIndex(Math.min(n.getParent().children.length-1,n.zIndex()+1)); if(isFrame(c)){ c.x(c.x()+fsize(n).w+80); freeSpot(c); c.setAttr('label',nameOf(n)+' copy'); } else { c.x(c.x()+off); c.y(c.y()+off); } out.push(c); });
   select(out); changed(); emit('doc'); return out; }
-function nudge(dx,dy){ const list=S.sel.filter(n=>!isLocked(n)); if(!list.length) return; list.forEach(n=>{ n.x(n.x()+dx); n.y(n.y()+dy); }); tr.forceUpdate(); paintUI(); changed(); emit('geom'); }
-function order(how){ S.sel.forEach(n=>{ if(how==='front') n.moveToTop(); if(how==='back'){ n.moveToBottom(); const p=n.getParent(); if(isFrame(p)) frameBg(p).moveToBottom(); }
-    if(how==='up') n.moveUp(); if(how==='down'){ n.moveDown(); const p=n.getParent(); if(isFrame(p)) frameBg(p).moveToBottom(); } }); main.batchDraw(); changed(); emit('doc'); }
+function nudge(dx,dy){ const list=S.sel.filter(n=>!isLocked(n)); if(!list.length) return; list.forEach(n=>{ n.x(n.x()+dx); n.y(n.y()+dy); }); if(BD.safe) BD.safe.settle(list); tr.forceUpdate(); paintUI(); changed(); emit('geom'); }
+/* the floor of a frame: its background and a locked background photo. Nothing goes under it (it could never be seen or picked again) */
+const isFloor=(b,n)=>!!b&&(b.hasName('frame-bg')||b.hasName('flex-bg')||(isFrame(b.getParent())&&b.getAttr('isBg')&&isLocked(b)&&!(n&&n.getAttr('isBg'))));
+function toBack(n){ const p=n.getParent(); let z=0; while(p.children[z]&&p.children[z]!==n&&isFloor(p.children[z],n)) z++; n.zIndex(Math.min(z,p.children.length-1)); if(isFrame(p)) ensureBg(p).moveToBottom(); }
+function order(how){ S.sel.forEach(n=>{ if(how==='front') n.moveToTop(); if(how==='back') toBack(n);
+    if(how==='up') n.moveUp(); if(how==='down'&&!isFloor(n.getParent().children[n.zIndex()-1],n)) n.moveDown(); }); main.batchDraw(); changed(); emit('doc'); }
 function group(){ const list=S.sel.filter(n=>!isFrame(n)); if(list.length<2) return; const parent=list[0].getParent(); if(!list.every(n=>n.getParent()===parent)){ toast('Pick things inside the same frame to group them.'); return; }
   const top=Math.max(...list.map(n=>n.zIndex())); const g=new Konva.Group({id:uid(),name:'obj',kind:'group'}); parent.add(g); g.zIndex(Math.min(top,parent.children.length-1));
   list.sort((a,b)=>a.zIndex()-b.zIndex()).forEach(n=>reparent(n,g)); select([g]); changed(); emit('doc'); }
@@ -730,7 +795,7 @@ function align(how){ const list=S.sel.filter(n=>!isLocked(n)); if(!list.length) 
     if(how==='left') dx=ref.x-r.x; if(how==='hcenter') dx=ref.x+ref.width/2-(r.x+r.width/2); if(how==='right') dx=ref.x+ref.width-(r.x+r.width);
     if(how==='top') dy=ref.y-r.y; if(how==='vcenter') dy=ref.y+ref.height/2-(r.y+r.height/2); if(how==='bottom') dy=ref.y+ref.height-(r.y+r.height);
     moveByWorld(n,Math.round(dx),Math.round(dy)); });
-  tr.forceUpdate(); main.batchDraw(); paintUI(); changed(); emit('geom'); }
+  if(BD.safe) BD.safe.settle(list); tr.forceUpdate(); main.batchDraw(); paintUI(); changed(); emit('geom'); }
 function distribute(axis){ const list=S.sel.filter(n=>!isLocked(n)); if(list.length<3) return; const rs=list.map(n=>({n,r:wrect(n)}));
   const k=axis==='x'?'x':'y', sz=axis==='x'?'width':'height'; rs.sort((a,b)=>a.r[k]-b.r[k]);
   const total=rs.reduce((s,o)=>s+o.r[sz],0), span=rs[rs.length-1].r[k]+rs[rs.length-1].r[sz]-rs[0].r[k], gap=(span-total)/(rs.length-1);
@@ -739,7 +804,7 @@ function distribute(axis){ const list=S.sel.filter(n=>!isLocked(n)); if(list.len
 /* make one object cover its frame (photo backgrounds) */
 function fillFrame(n,lockIt,quiet){ n=n||S.sel[0]; const f=n&&frameOf(n); if(!f) return; const s=fsize(f);
   n.rotation(0); n.scale({x:Math.sign(n.scaleX())||1,y:Math.sign(n.scaleY())||1});
-  if(n.width&&['image','asset','rect'].includes(kind(n))){ n.setAttrs({x:n.scaleX()<0?s.w:0,y:n.scaleY()<0?s.h:0,width:s.w,height:s.h}); if(kind(n)!=='rect') applyCrop(n); applyFx(n); }
+  if(n.width&&['image','asset','rect'].includes(kind(n))){ if(kind(n)!=='rect'&&BD.photo) BD.photo.plain(n); n.setAttrs({x:n.scaleX()<0?s.w:0,y:n.scaleY()<0?s.h:0,width:s.w,height:s.h}); if(kind(n)!=='rect') applyCrop(n); applyFx(n); }
   else { const r=n.getClientRect({relativeTo:f}), k=Math.max(s.w/r.width,s.h/r.height); n.scale({x:n.scaleX()*k,y:n.scaleY()*k}); const r2=n.getClientRect({relativeTo:f}); n.x(n.x()+s.w/2-(r2.x+r2.width/2)); n.y(n.y()+s.h/2-(r2.y+r2.height/2)); }
   if(quiet) return;
   if(lockIt){ n.moveToBottom(); frameBg(f).moveToBottom(); n.setAttr('locked',true); n.setAttr('isBg',true); n.setAttr('label',(n.getAttr('label')||nameOf(n)).replace(/ \(background\)$/,'')+' (background)'); select([]); } else select([n]);
@@ -773,7 +838,7 @@ BD.act={resizeWithContent,del,duplicate,nudge,order,group,ungroup,flip,lock,hide
 
 /* ---------- copy / paste (also between tabs and boards, through the clipboard) ---------- */
 let clip=null;
-function copy(cut){ if(!S.sel.length) return null; clip={items:S.sel.map(n=>({o:toObj(n),abs:n.getAbsoluteTransform().copy().getMatrix(),parent:(frameOf(n)&&!isFrame(n))?frameOf(n).id():null}))};
+function copy(cut){ if(!S.sel.length) return null; clip={items:S.sel.map(n=>({o:toObj(n),abs:n.getAbsoluteTransform(stage).copy().getMatrix(),world:1,parent:(frameOf(n)&&!isFrame(n))?frameOf(n).id():null}))};   // the place on the board, whatever the zoom is when it is pasted
   try{ localStorage.setItem('lab:clip',JSON.stringify(clip)); }catch(_){}
   if(cut) del(); return 'board-clip:'+JSON.stringify(clip); }
 async function paste(data){ let c=data||clip; if(!c) try{ c=JSON.parse(localStorage.getItem('lab:clip')||'null'); }catch(_){}
@@ -781,13 +846,14 @@ async function paste(data){ let c=data||clip; if(!c) try{ c=JSON.parse(localStor
   const ids=new Set(); c.items.forEach(it=>collectImgs(it.o,ids)); for(const id of ids) await getImg(id);
   const selFrame=S.sel.length===1&&isFrame(S.sel[0])?S.sel[0]:null, out=[];
   c.items.forEach(it=>{ const n=rebuild(it.o,true);
-    if(isFrame(n)){ main.add(n); n.x(n.x()+40); n.y(n.y()+40); out.push(n); return; }
+    if(isFrame(n)){ main.add(n); n.x(n.x()+40); n.y(n.y()+40); freeSpot(n); out.push(n); return; }
     const par=selFrame||(it.parent&&main.findOne('#'+it.parent))||targetFrame()||main;
     par.add(n);
     const sameSpot=par.id()===it.parent&&!selFrame;
-    if(sameSpot){ const m=new Konva.Transform(it.abs); const inv=par.getAbsoluteTransform().copy().invert(); inv.multiply(m); n.setAttrs(inv.decompose()); n.x(n.x()+24); n.y(n.y()+24); }
+    if(sameSpot){ const m=new Konva.Transform(it.abs); const inv=(it.world?par.getAbsoluteTransform(stage):par.getAbsoluteTransform()).copy().invert(); inv.multiply(m); const at=inv.point({x:n.offsetX(),y:n.offsetY()}); n.setAttrs(Object.assign(inv.decompose(),at)); n.x(n.x()+24); n.y(n.y()+24); }
     out.push(n); });
   if(selFrame&&out.length){ const r=unionRect(out), s=fsize(selFrame); out.forEach(n=>moveByWorld(n,selFrame.x()+s.w/2-(r.x+r.width/2),selFrame.y()+s.h/2-(r.y+r.height/2))); }
+  if(BD.safe) BD.safe.land(out);   // pasted where it can't be seen (other board, other frame): to the middle instead
   out.forEach(n=>{ (n.find?n.find('Image'):[]).concat(kind(n)==='image'||kind(n)==='asset'?[n]:[]).forEach(applyFx); });   // a text or sticker has no find()
   select(out); changed(); emit('doc'); }
 BD.copy=copy; BD.paste=paste;
@@ -797,45 +863,70 @@ const SKIP=new Set(['image','filters','sceneFunc','dragBoundFunc','container']);
 function toObj(n){ const a={}; Object.entries(n.attrs).forEach(([k,v])=>{ if(SKIP.has(k)||typeof v==='function'||v==null) return; if(typeof v==='object'&&!Array.isArray(v)&&v.constructor!==Object) return; a[k]=v; });
   const o={c:n.getClassName(),a}; if(n.getChildren) o.k=n.getChildren().map(toObj); return o; }
 function collectImgs(o,set){ if(o.a&&o.a.imgId){ set.add(o.a.imgId); if(o.a.path&&String(o.a.imgId).startsWith('team:')) TEAMP.set(o.a.imgId,o.a.path); } if(o.a&&o.a.fillTex) set.add(o.a.fillTex); (o.k||[]).forEach(k=>collectImgs(k,set)); return set; }
+/* the picture of a photo layer; one that isn't in memory any more is read again and shows as soon as it is there */
+function putPic(n){ const id=n.getAttr('imgId'), im=IMGS.get(id); if(im){ if(n.image()!==im.el) n.image(im.el); } else { if(n.image()) n.image(null); if(id) getImg(id).then(v=>{ if(!v||n.getAttr('imgId')!==id||n.image()) return; n.image(v.el); applyCrop(n); applyFx(n); main.batchDraw(); }); } applyCrop(n); prepPic(n); }
 function rebuild(o,fresh){ const a=Object.assign({},o.a); if(fresh&&a.id) a.id=uid();
   const n=new Konva[o.c](a); (o.k||[]).forEach(k=>n.add(rebuild(k,fresh)));
-  if(o.c==='Image'){ const im=IMGS.get(a.imgId); if(im) n.image(im.el); applyCrop(n); prepPic(n); }
+  if(o.c==='Image') putPic(n);
   if(o.c==='Text') prepText(n);
-  decorate(n); if(a.lblur) setTimeout(()=>{ applyFx(n); main.batchDraw(); },0);
-  if(o.c==='Image') setTimeout(()=>{ applyFx(n); main.batchDraw(); },0);
+  decorate(n); if(a.lblur||(o.c==='Image'&&hasFx(n))) setTimeout(()=>{ if(n.getStage()){ applyFx(n); main.batchDraw(); } },0);
   return n; }
 BD.toObj=toObj; BD.rebuild=rebuild; BD.collectImgs=collectImgs;
-function docJson(){ const en=edit&&edit.n; if(en) en.visible(true); try{ return JSON.stringify({v:1,name:S.name,bg:S.bg,unit:S.unit,dpi:S.dpi,rulers:S.rulers,styles:S.styles,nodes:main.getChildren().map(toObj)}); } finally{ if(en&&edit) en.visible(false); } }
-async function loadDoc(d){ tr.nodes([]); main.destroyChildren(); S.entered=null; const ids=new Set(); (d.nodes||[]).forEach(o=>collectImgs(o,ids));
-  await Promise.all([...ids].map(getImg).concat(BD.stickers?[BD.stickers.need(d.nodes)]:[])); (d.nodes||[]).forEach(o=>main.add(rebuild(o)));
-  await fontsInDoc(); main.find('Image').forEach(n=>applyFx(n)); main.batchDraw(); paintUI(); }
+function docObj(){ const en=edit&&edit.n; if(en) en.visible(true); try{ return {v:1,name:S.name,bg:S.bg,unit:S.unit,dpi:S.dpi,rulers:S.rulers,styles:S.styles,nodes:main.getChildren().map(toObj)}; } finally{ if(en&&edit) en.visible(false); } }
+function docJson(){ return JSON.stringify(docObj()); }
+/* bc-core: the new layers are put in one go once their photos are read (the board is never empty in between, so an autosave can't store an empty one, and two quick undos can't mix),
+   and with keep (undo, redo) every layer that didn't change stays as it is instead of being made again */
+let loadN=0, loading=0;
+async function loadDoc(d,keep){ const my=++loadN, nodes=d.nodes||[], ids=new Set(); nodes.forEach(o=>collectImgs(o,ids)); loading++;
+  try{ await Promise.all([...ids].map(getImg).concat(BD.stickers?[BD.stickers.need(nodes)]:[])); } finally{ loading--; }
+  if(my!==loadN) return false;
+  tr.nodes([]); hoverBox.visible(false); S.entered=null; const old=[...main.children], pool=new Map(); if(keep) main.find(n=>{ const id=n.id(); if(id&&!pool.has(id)) pool.set(id,n); return false; });
+  const kept=[], made=nodes.map(o=>keep?reuse(o,pool,kept):rebuild(o)); old.forEach(n=>{ if(!made.includes(n)) n.destroy(); }); made.forEach(n=>main.add(n)); kept.forEach(n=>decorate(n));
+  if(BD.safe) BD.safe.rescue({quiet:true});
+  main.find(n=>{ if(n.getAttr('lblur')||n.getClassName()==='Image') applyFx(n); return false; }); main.batchDraw(); paintUI();
+  await fontsInDoc(); return my===loadN; }
+/* the layer already on the board when nothing in it changed; a photo that only moved or got other settings is updated in place (its look isn't worked out again) */
+function reuse(o,pool,kept){ const id=o.a&&o.a.id, n=id&&pool.get(id);
+  if(n&&n.getClassName()===o.c){
+    if(JSON.stringify(toObj(n))===JSON.stringify(o)){ pool.delete(id); if(n.find) n.find(c=>{ if(pool.get(c.id())===c) pool.delete(c.id()); return false; }); kept.push(n); return n; }
+    if(o.c==='Image'){ pool.delete(id); Object.keys(n.attrs).forEach(k=>{ if(!SKIP.has(k)&&typeof n.attrs[k]!=='function'&&!(k in o.a)) n.setAttr(k,undefined); }); n.setAttrs(o.a); putPic(n); kept.push(n); return n; } }
+  if(!o.k||!id||!n) return rebuild(o);
+  const g=new Konva[o.c](Object.assign({},o.a)); o.k.forEach(k=>g.add(reuse(k,pool,kept))); kept.push(g); return g; }
 async function fontsInDoc(){ const fams=new Set(); main.find('Text').forEach(t=>fams.add(t.fontFamily()+'|'+t.fontStyle())); await Promise.all([...fams].map(s=>{ const [f,st]=s.split('|'); return BD.ensureFont(f,st); })); main.find('Text').forEach(t=>{ if(t._setTextData) t._setTextData(); }); main.batchDraw(); }
 BD.docJson=docJson;
 
 /* ---------- undo / redo ---------- */
 const H={stack:[],i:-1,t:0};
+/* undo keeps up to 120 steps and at most this many characters of them (big drawings and opened PDFs used to fill the memory) */
+const H_MAX=COARSE?12e6:40e6, H_MIN=12;
+function trimHist(){ let sum=H.stack.reduce((a,s)=>a+s.length,0); while(H.stack.length>120||(sum>H_MAX&&H.stack.length>H_MIN)) sum-=H.stack.shift().length; H.i=H.stack.length-1; }
+BD.histInfo=()=>({n:H.stack.length,i:H.i,chars:H.stack.reduce((a,s)=>a+s.length,0)});
 function snap(){ return docJson(); }
 function changed(){ if(BD.flex) BD.flex.reflow(); S.clean=false; clearTimeout(H.rc); H.rc=setTimeout(refreshCaches,120); clearTimeout(H.t); H.t=setTimeout(commit,250); scheduleSave(); emit('changed'); }
-function commit(){ H.t=0; if(edit){ H.t=setTimeout(commit,250); return; } if(BD.comps) BD.comps.sync(); if(BD.flex) BD.flex.reflow(); const s=snap(); if(H.stack[H.i]===s) return; H.stack=H.stack.slice(0,H.i+1); H.stack.push(s); if(H.stack.length>120) H.stack.shift(); H.i=H.stack.length-1; emit('history'); }
+function commit(){ H.t=0; if(edit||drag||transforming||loading){ H.t=setTimeout(commit,250); return; } if(BD.comps) BD.comps.sync(); if(BD.flex) BD.flex.reflow(); if(BD.safe) BD.safe.rescue(); const s=snap(); if(H.stack[H.i]===s) return; H.stack=H.stack.slice(0,H.i+1); H.stack.push(s); trimHist(); gcImgs(); emit('history'); }
 function flushHist(){ if(H.t){ clearTimeout(H.t); commit(); } }
-async function restore(s){ const ids=S.sel.map(n=>n.id()); await loadDoc(JSON.parse(s)); select(ids.map(id=>main.findOne('#'+id)).filter(Boolean)); scheduleSave(); emit('doc'); emit('history'); }
-async function undo(){ if(edit) commitEdit(); flushHist(); if(H.i>0){ H.i--; await restore(H.stack[H.i]); } }
-async function redo(){ flushHist(); if(H.i<H.stack.length-1){ H.i++; await restore(H.stack[H.i]); } }
-BD.changed=changed; BD.undo=undo; BD.redo=redo; BD.canUndo=()=>H.i>0||!!H.t; BD.canRedo=()=>H.i<H.stack.length-1;
+let selIds=null;
+async function restore(s){ if(!selIds) selIds=S.sel.map(n=>n.id()); if(!await loadDoc(JSON.parse(s),true)) return; const ids=selIds; selIds=null; H.stack[H.i]=snap(); select(ids.map(id=>main.findOne('#'+id)).filter(Boolean)); scheduleSave(); gcImgs(); emit('doc'); emit('history'); }
+async function undo(){ if(drag||transforming) return; if(edit) commitEdit(); flushHist(); if(H.i>0){ H.i--; await restore(H.stack[H.i]); } }
+async function redo(){ if(drag||transforming) return; if(edit) commitEdit(); flushHist(); if(H.i<H.stack.length-1){ H.i++; await restore(H.stack[H.i]); } }
+BD.changed=changed; BD.flushHist=flushHist; BD.undo=undo; BD.redo=redo; BD.canUndo=()=>H.i>0||!!H.t; BD.canRedo=()=>H.i<H.stack.length-1;
 
 /* ---------- boards on this device (IndexedDB), with a list in localStorage ---------- */
 const INDEX='lab:boards';
 function boards(){ return L.store(INDEX)||[]; }
 function saveIndex(list){ L.store(INDEX,list); }
 let saveT=0;
-function scheduleSave(){ if(!S.id) return; clearTimeout(saveT); emit('saving',true); saveT=setTimeout(saveNow,900); }
+/* viewOnly: only the zoom or place on the canvas changed (saved quietly) */
+function scheduleSave(viewOnly){ if(!S.id) return; clearTimeout(saveT); if(viewOnly!==true) emit('saving',true); saveT=setTimeout(saveNow,900); }
 async function saveNow(){ clearTimeout(saveT); if(!S.id) return; const view={x:stage.x(),y:stage.y(),k:sc()};
-  const d=JSON.parse(docJson()); d.view=view; d.imgs=[...S.imgs]; await L.idb.put('board:'+S.id,JSON.stringify(d));
+  const d=docObj(); d.view=view; d.imgs=[...S.imgs]; await L.idb.put('board:'+S.id,JSON.stringify(d));
   const list=boards(); let e=list.find(b=>b.id===S.id); if(!e){ e={id:S.id,created:Date.now()}; list.unshift(e); }
   e.name=S.name; e.updated=Date.now(); e.frames=frames().length; saveIndex(list);
   thumbSoon(); S.clean=true; emit('saving',false); }
-let thumbT=0;
-function thumbSoon(){ clearTimeout(thumbT); thumbT=setTimeout(async()=>{ const f=frames()[0]; if(!f) return; try{ const c=renderFrame(f,Math.min(1,360/Math.max(fsize(f).w,fsize(f).h))); await L.idb.put('bthumb:'+S.id,c.toDataURL('image/jpeg',.75)); c.width=c.height=0; }catch(_){} },1500); }
+let thumbT=0, thumbOf='';
+function thumbSoon(){ clearTimeout(thumbT); thumbT=setTimeout(async()=>{ if(document.hidden){ document.addEventListener('visibilitychange',thumbSoon,{once:true}); return; } if(drag||transforming||(BD.UI&&BD.UI.cropping&&BD.UI.cropping())){ thumbSoon(); return; }
+  const id=S.id, f=frames()[0], sig=id+(f?JSON.stringify(toObj(f)):S.bg+JSON.stringify(docObj().nodes)); if(sig===thumbOf) return;   // what the picture shows is the same: keep it
+  try{ const r=await BD.io.cover(360,{max:true,canvas:true}); if(!r) return; const u=r.canvas.toDataURL('image/jpeg',.75); r.canvas.width=r.canvas.height=0; if(u.length>400&&S.id===id){ await L.idb.put('bthumb:'+id,u); thumbOf=sig; } }catch(_){} },1500); }
 async function openBoard(id){ const raw=await L.idb.get('board:'+id); if(!raw) return false; const d=JSON.parse(raw);
   S.id=id; S.name=d.name||'Untitled board'; S.bg=d.bg||null; S.imgs=new Set(d.imgs||[]); S.unit=d.unit||'px'; S.dpi=d.dpi||300; S.rulers=d.rulers==null?innerWidth>=620:d.rulers!==false; S.styles=d.styles||{colors:[],text:[]};
   await loadDoc(d); if(d.view) setView(d.view.x,d.view.y,d.view.k); else fitAll();
@@ -848,41 +939,53 @@ async function newBoard(opt){ opt=opt||{}; S.id=uid(); S.name=opt.name||'Untitle
 BD.boards=boards; BD.saveIndex=saveIndex; BD.saveNow=saveNow; BD.openBoard=openBoard; BD.newBoard=newBoard; BD.scheduleSave=scheduleSave;
 
 /* ---------- exporting (same quality rules as the studio: lossless PNG at 2×, falling back to 1.5× then 1×) ---------- */
-const MAX_PX=16.7e6;
+/* phones and tablets give an empty picture above 16.7 MP (Safari's canvas limit); computers can make big print sheets */
+const MAX_PX=COARSE||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.userAgent))?16.7e6:40e6;
 /* big photos are shrunk in halves to the exact size they're drawn at, so exports stay sharp (never enlarged) */
 function sharpen(scale){ const undo=[];
   main.find('Image').forEach(n=>{ if(!n.isVisible()||n.isCached()) return; const im=IMGS.get(n.getAttr('imgId')); if(!im) return; const c=n.crop(), ak=n.getAbsoluteScale(), k=scale;
     const tw=Math.max(1,Math.round(n.width()*Math.abs(ak.x)*k)), th=Math.max(1,Math.round(n.height()*Math.abs(ak.y)*k));
     if(!c.width||c.width<=tw*2||c.height<=th*2) return;
-    let src=document.createElement('canvas'); src.width=Math.round(c.width); src.height=Math.round(c.height); src.getContext('2d').drawImage(im.el,c.x,c.y,c.width,c.height,0,0,src.width,src.height);
+    /* the first halving happens while cutting the window out: a 12 MP photo never needs a second 12 MP canvas (phones run out of picture memory) */
+    const src=document.createElement('canvas'); src.width=Math.round(c.width/2); src.height=Math.round(c.height/2); const x=src.getContext('2d'); x.imageSmoothingEnabled=true; x.imageSmoothingQuality='high'; x.drawImage(im.el,c.x,c.y,c.width,c.height,0,0,src.width,src.height);
     const out=L.stepDown(src,tw,th); src.width=src.height=0;
-    undo.push([n,n.image(),{...c}]); n.image(out); n.crop({x:0,y:0,width:out.width,height:out.height}); });
-  return ()=>undo.forEach(([n,img,c])=>{ n.image(img); n.crop(c); }); }
+    undo.push([n,n.image(),{...c},out]); n.image(out); n.crop({x:0,y:0,width:out.width,height:out.height}); });
+  return ()=>undo.forEach(([n,img,c,out])=>{ n.image(img); n.crop(c); out.width=out.height=0; }); }
+/* Konva leaves the helper canvases of toCanvas to the browser to clean up, which a phone does late or never: they are emptied here */
+function tidy(make){ const U_=Konva.Util, mk=U_.createCanvasElement, made=[]; let c; U_.createCanvasElement=function(){ const x=mk.call(U_); made.push(x); return x; };
+  try{ return c=make(); } finally{ U_.createCanvasElement=mk; made.forEach(x=>{ if(x!==c&&(!c||(x.width===c.width&&x.height===c.height))) x.width=x.height=0; }); } }
+BD.tidy=tidy;
 function renderRegion(rect,scale,keep){
   const view={x:stage.x(),y:stage.y(),k:sc()}, hidden=[];
-  ui.hide(); stage.scale({x:1,y:1}); stage.position({x:0,y:0});
+  ui.hide(); stage.scale({x:1,y:1}); stage.position({x:-rect.x,y:-rect.y});   // the area sits at 0,0: Konva's helper canvases grow with the distance from 0,0 (a tenth frame needed 10x the memory)
   if(keep) main.getChildren().forEach(n=>{ if(!keep.includes(n)&&n.visible()){ n.hide(); hidden.push(n); } });
-  const recache=[]; main.find('Image').forEach(n=>{ if(n.isCached()&&n.isVisible()){ applyFx(n,scale); recache.push(n); } });
+  const recache=[]; main.find(n=>n.isCached()&&!isFrame(n)&&n.isVisible()).forEach(n=>{ const k=n.getClassName()==='Image'?Math.min(scale,Math.sqrt(MAX_PX/Math.max(1,n.width()*n.height()))):scale; if(n._fxPr<k-.01){ applyFx(n,k); recache.push(n); } });   // small pictures use the look that is already there
   const restoreImgs=sharpen(scale);
   let c;
-  try{ c=stage.toCanvas({x:rect.x,y:rect.y,width:rect.width,height:rect.height,pixelRatio:scale}); }
-  finally{ restoreImgs(); hidden.forEach(n=>n.show()); recache.forEach(n=>applyFx(n)); stage.scale({x:view.k,y:view.k}); stage.position({x:view.x,y:view.y}); ui.show(); main.batchDraw(); ui.batchDraw(); }
+  fullPics=scale>=1;
+  try{ c=tidy(()=>main.toCanvas({x:0,y:0,width:rect.width,height:rect.height,pixelRatio:scale})); }
+  finally{ fullPics=false; restoreImgs(); hidden.forEach(n=>n.show()); recache.forEach(n=>applyFx(n)); stage.scale({x:view.k,y:view.k}); stage.position({x:view.x,y:view.y}); ui.show(); main.batchDraw(); ui.batchDraw(); }
   return c; }
-function renderFrame(f,scale,opt){ opt=opt||{}; const s=fsize(f), b=opt.bleed?bleedOf(f):0, bg=frameBg(f), hide=opt.transparent&&bg.visible(); if(hide) bg.hide();
-  try{ return renderRegion({x:f.x()-b,y:f.y()-b,width:s.w+2*b,height:s.h+2*b},scale,[f]); } finally{ if(hide) bg.show(); } }
-function scalesFor(w,h,want){ const list=[want,2,1.5,1].filter((v,i,a)=>v<=want&&a.indexOf(v)===i).sort((a,b)=>b-a); const ok=list.filter(s=>w*h*s*s<=MAX_PX&&w*s<=16384&&h*s<=16384); return ok.length?ok:[Math.sqrt(MAX_PX/(w*h))]; }
-async function exportFrame(f,opt){ opt=opt||{}; const b=opt.bleed?bleedOf(f):0, s0=fsize(f), s={w:s0.w+2*b,h:s0.h+2*b}, type=opt.type||'image/png';
-  if(opt.canvas){ for(const k of scalesFor(s.w,s.h,opt.scale||2)){ try{ return {canvas:renderFrame(f,k,opt),scale:k}; }catch(_){} } throw new Error('This frame is too big to make on this device.'); }
-  for(const k of scalesFor(s.w,s.h,opt.scale||2)){ let c=null; try{ c=renderFrame(f,k,opt); const blob=await L.canvasBlob(c,type,type==='image/png'?undefined:(opt.quality||.95)); c.width=c.height=0; if(blob) return {blob,scale:k}; }catch(_){ if(c){ c.width=c.height=0; } } }
-  throw new Error('This frame is too big to save on this device.'); }
-async function exportSelection(opt){ opt=opt||{}; const list=opt.nodes||(S.sel.length?S.sel:[]); if(!list.length) return null; const r=unionRect(list); const type=opt.type||'image/png';
-  const tops=list.map(n=>{ let p=n; while(p.getParent()!==main) p=p.getParent(); return p; });
-  /* only the picked things: hide their siblings for a moment */
-  const hid=[]; list.forEach(n=>{ const par=n.getParent(); par.getChildren().forEach(c=>{ if(!list.includes(c)&&c.visible()&&!c.isAncestorOf(n)){ c.hide(); hid.push(c); } }); });
-  try{ for(const k of scalesFor(r.width,r.height,opt.scale||2)){ let c=null; try{ c=renderRegion(r,k,[...new Set(tops)]); const blob=await L.canvasBlob(c,type,type==='image/jpeg'?.95:undefined); c.width=c.height=0; if(blob) return {blob,scale:k}; }catch(_){ if(c) c.width=c.height=0; } } }
-  finally{ hid.forEach(c=>c.show()); main.batchDraw(); }
-  throw new Error('Too big to save on this device.'); }
-BD.renderFrame=renderFrame; BD.exportFrame=exportFrame; BD.exportSelection=exportSelection;
+function renderFrame(f,scale,opt){ opt=opt||{}; const s=fsize(f), b=opt.bleed?bleedOf(f):0, bg=frameBg(f), hide=opt.transparent&&bg.visible(), off=!f.visible(); if(hide) bg.hide(); if(off) f.show();
+  try{ return renderRegion({x:f.x()-b,y:f.y()-b,width:s.w+2*b,height:s.h+2*b},scale,[f]); } finally{ if(hide) bg.show(); if(off) f.hide(); } }
+/* sizes to try, biggest first: the asked one, 2x, 1.5x, 1x, then smaller ones only when even 1x can't be made */
+function scalesFor(w,h,want){ const cap=Math.min(Math.sqrt(MAX_PX/(w*h)),16384/w,16384/h), out=[want,2,1.5,1].filter((v,i,a)=>v<=want&&v<=cap&&a.indexOf(v)===i).sort((a,b)=>b-a); if(!out.length) out.push(Math.min(want,cap));
+  for(let k=out[out.length-1]*.7;out.length<8&&(out.length<2||w*h*k*k>4e5);k*=.7) out.push(k); return out; }
+/* did the canvas really take the drawing? Safari hands back an empty one when it is too big or memory is short, without any error */
+function emptyCanvas(c,solid){ if(!c||!c.width||!c.height) return true;
+  try{ const t=document.createElement('canvas'); t.width=t.height=24; const x=t.getContext('2d'); x.drawImage(c,0,0,24,24); const d=x.getImageData(0,0,24,24).data; for(let i=3;i<d.length;i+=4) if(d[i]) return false; if(solid) return true;
+    const g=c.getContext('2d'); g.save(); g.setTransform(1,0,0,1,0,0); g.globalAlpha=1; g.globalCompositeOperation='source-over'; g.fillStyle='#000'; g.fillRect(0,0,1,1); const live=g.getImageData(0,0,1,1).data[3]>0; g.clearRect(0,0,1,1); g.restore(); return !live; }catch(_){ return true; } }
+/* the one way the Board makes a picture: draw(k) at each size until one really worked. opt: type, quality, scale, canvas (the canvas itself), under (colour behind) */
+async function makePicture(w,h,opt,draw,solid){ const type=opt.type||'image/png', under=opt.under||(type==='image/jpeg'?'#ffffff':null);
+  for(const k of scalesFor(w,h,opt.scale||2)){ let c=null; try{ c=draw(k); if(!emptyCanvas(c,solid)){
+        if(under){ const g=c.getContext('2d'); g.save(); g.setTransform(1,0,0,1,0,0); g.globalAlpha=1; g.globalCompositeOperation='destination-over'; g.fillStyle=under; g.fillRect(0,0,c.width,c.height); g.restore(); }
+        if(opt.canvas) return {canvas:c,scale:k};
+        const blob=await L.canvasBlob(c,type,type==='image/png'?undefined:(opt.quality||.95)); if(blob&&blob.size>60){ c.width=c.height=0; return {blob,scale:k}; } } }catch(err){ console.warn('Board picture',k,err); }
+    if(c) c.width=c.height=0; }
+  throw new Error('This device could not make the picture. Close other apps or tabs and try again.'); }
+const solidBg=f=>{ const bg=frameBg(f); if(!bg||!bg.visible()||f.opacity()<=0||bg.opacity()<=0) return false; if((bg.getAttr('fillType')||'solid')!=='solid') return false; const c=Konva.Util.colorToRGBA(bg.fill()); return !!c&&c.a>.02; };
+async function exportFrame(f,opt){ opt=opt||{}; const b=opt.bleed?bleedOf(f):0, s0=fsize(f); return makePicture(s0.w+2*b,s0.h+2*b,opt,k=>renderFrame(f,k,opt),!opt.transparent&&solidBg(f)); }
+BD.renderFrame=renderFrame; BD.exportFrame=exportFrame; BD.renderRegion=renderRegion; BD.makePicture=makePicture; BD.scalesFor=scalesFor;   /* a selection or the whole board: BD.io.area (board-io.js) */
 
 /* ---------- board files (.board): the whole board with its photos, to move it to another computer ---------- */
 /* 3.32.0 a team picture for a board file: its own file from the team, else the copy kept here, else the loaded picture drawn at full size */
@@ -928,7 +1031,7 @@ BD.start=async function(){
   B=await Studio.useBrand(); BD.B=B;
   await Promise.all([BD.ensureFont(displayFont(),''),BD.ensureFont(bodyFont(),'800'),BD.ensureFont(bodyFont(),'600')]);
   /* when a font finishes loading later, measure and draw the words again */
-  if(document.fonts) document.fonts.addEventListener('loadingdone',()=>{ main.find('Text').forEach(t=>{ if(t._setTextData) t._setTextData(); }); if(BD.flex) BD.flex.reflow(); main.batchDraw(); if(tr.nodes().length) tr.forceUpdate(); });
+  if(document.fonts) document.fonts.addEventListener('loadingdone',()=>{ main.find('Text').forEach(t=>{ if(t._setTextData) t._setTextData(); }); if(BD.flex) BD.flex.reflow(); main.find(n=>n.isCached()&&n.getClassName()!=='Image').forEach(n=>applyFx(n,0,true)); main.batchDraw(); if(tr.nodes().length) tr.forceUpdate(); });
   const q=new URLSearchParams(location.search);
   const id=q.get('id'), dsg=q.get('design');
   if(dsg&&BD.studio&&await BD.studio.openDesign(dsg,q.get('render')==='1')) return;   /* bsr-board: a board design from Saved */
@@ -936,7 +1039,7 @@ BD.start=async function(){
   await newBoard({template:q.get('template')||null,preset:q.get('preset')||null});
 };
 BD.obj=obj; BD.select_=select; BD.addPhotoFile=addPhotoFile;
-BD.loadDocJson=async raw=>{ await loadDoc(JSON.parse(raw)); select([]); changed(); emit('doc'); };
+BD.loadDocJson=async raw=>{ selIds=null; if(!await loadDoc(JSON.parse(raw))) return; select([]); changed(); emit('doc'); };
 BD.emitSelect=()=>emit('select',S.sel); BD.emitDoc=()=>emit('doc'); BD.toObjFn=toObj; BD.frameAt=frameAt;
 BD.setSpace=v=>{ spaceDown=v; wrap.classList.toggle('space',v); };
 BD.frameAt=frameAt; BD.wrap=wrap;
