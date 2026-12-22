@@ -410,7 +410,7 @@ function paintAdd(){ const q=addQ; $('addBack').hidden=!addCat||!!q;
   const ids=q?CATS.map(c=>c[0]):[addCat]; const out=ids.map(id=>{ const body=catBody(id,q); if(!body) return ''; const c=CATS.find(x=>x[0]===id); return `<section class="ps"><h3>${esc(c[1])}</h3>${body}</section>`; }).join('');
   addList.innerHTML=out||'<p class="ps-note">Nothing matches. Try another word.</p>';
   BD.stickers.paint(addList);
-  addList.querySelectorAll('canvas[data-thumb]').forEach(c=>{ const im=BD.IMGS.get(c.dataset.thumb); if(!im) return; const x=c.getContext('2d'), k=Math.max(80/im.w,80/im.h); x.drawImage(im.el,(80-im.w*k)/2,(80-im.h*k)/2,im.w*k,im.h*k); }); }
+  addList.querySelectorAll('canvas[data-thumb]').forEach(async c=>{ const im=BD.IMGS.get(c.dataset.thumb)||await BD.getImg(c.dataset.thumb); if(!im) return; const x=c.getContext('2d'), k=Math.max(80/im.w,80/im.h); x.drawImage(im.el,(80-im.w*k)/2,(80-im.h*k)/2,im.w*k,im.h*k); }); }
 UI.paintAdd=paintAdd;
 BD.on('photos',()=>{ if(!$('addPane').hidden) paintAdd(); });
 function addItem(el,at){ const d=el.dataset, c=BD.brandColors();
@@ -423,7 +423,7 @@ function addItem(el,at){ const d=el.dataset, c=BD.brandColors();
   if(d.tshared){ const t=BD.tools.tStyles().find(x=>x.id===d.tshared); if(t) BD.tools.applyShared(t.st).then(()=>UI.paintProps&&UI.paintProps()); return; }
   if(d.phrase){ const f=tf(), fw=f?fsize(f).w:1080; BD.place(BD.make.text(d.phrase,{fontSize:Math.round(fw*.09)}),{frame:f,at}); return; }
   if(d.asset){ const a=L.brandAssets().find(x=>x.id===d.asset); if(a) BD.addAsset(a,at); return; }
-  if(d.photo){ const im=BD.IMGS.get(d.photo); if(!im) return; const f=tf(), box=f?fsize(f):{w:1080,h:1080}, k=Math.min(1,box.w*.8/im.w,box.h*.8/im.h); BD.place(BD.make.image(d.photo,Math.round(im.w*k),Math.round(im.h*k)),{frame:f,at}); return; }
+  if(d.photo){ const im=BD.IMGS.get(d.photo); if(!im){ BD.getImg(d.photo).then(v=>{ if(v) addItem(el,at); }); return; } const f=tf(), box=f?fsize(f):{w:1080,h:1080}, k=Math.min(1,box.w*.8/im.w,box.h*.8/im.h); BD.place(BD.make.image(d.photo,Math.round(im.w*k),Math.round(im.h*k)),{frame:f,at}); return; }
   if(d.shape){ const s=BD.SHAPES.find(x=>x.id===d.shape), f=tf(); BD.place(BD.make.shape(s,f?Math.round(fsize(f).w*.4):300,c.accent),{frame:f,at}); return; }
   if(d.stroke){ const s=BD.STROKES.find(x=>x.id===d.stroke), f=tf(); BD.place(BD.make.shape(Object.assign({stroke:!s.make},s),f?Math.round(fsize(f).w*.4):300,c.ink),{frame:f,at}); return; }
   if(d.icon){ const s=BD.ICONS.find(x=>x.id===d.icon), f=tf(); BD.place(BD.make.icon(s,f?Math.round(fsize(f).w*.18):160,c.ink),{frame:f,at}); return; }

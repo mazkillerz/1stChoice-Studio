@@ -220,8 +220,9 @@ function stkScene(ctx,shape){ const o=shape.getAttr('stk'), sh=!!shape.getAttr('
   const c=shape.crop(); let src=img; if(c&&c.width&&(c.x||c.y||c.width<img.width-.5||c.height<img.height-.5)){ src=document.createElement('canvas'); src.width=Math.max(1,Math.round(c.width)); src.height=Math.max(1,Math.round(c.height)); src.getContext('2d').drawImage(img,c.x,c.y,c.width,c.height,0,0,src.width,src.height); }
   const nc=ctx._context, m=nc.getTransform(), px=Math.hypot(m.a,m.b)||1, r=o&&o.col?Math.max(0,Math.min(Studio.sticker.PAD,o.w||0)):0;
   nc.save(); nc.translate(-r,-r); Studio.sticker.draw(nc,{src,pic:src,w:shape.width(),hh:shape.height(),r,col:r>0?o.col:null,shadow:sh,px,preview:true}); nc.restore(); }
+let fullPics=false;   // an export: always the photo itself
 function picScene(ctx,shape){ const own=Konva.Image.prototype._sceneFunc, v=IMGS.get(shape.getAttr('imgId')), c=shape.crop();
-  if(!v||v.el!==shape.image()||v.w*v.h<=LO_PX||!c||!c.width){ own.call(shape,ctx); return; }
+  if(fullPics||!v||v.el!==shape.image()||v.w*v.h<=LO_PX||!c||!c.width){ own.call(shape,ctx); return; }
   const m=ctx._context.getTransform(), k0=LO_SIDE/Math.max(v.w,v.h); if(c.width*k0<shape.width()*Math.hypot(m.a,m.b)||c.height*k0<shape.height()*Math.hypot(m.c,m.d)){ own.call(shape,ctx); return; }
   const lo=loOf(v); if(!lo){ own.call(shape,ctx); return; }
   const p=Object.create(ctx); p.drawImage=(im,x,y,w,h,a,b,d,e)=>ctx.drawImage(lo.el,x*lo.k,y*lo.k,w*lo.k,h*lo.k,a,b,d,e); own.call(shape,p); }
@@ -952,8 +953,9 @@ function renderRegion(rect,scale,keep){
   let c;
   /* Konva leaves its helper canvases to the browser to clean up, which a phone does late or never: they are emptied here */
   const U_=Konva.Util, mk=U_.createCanvasElement, made=[]; U_.createCanvasElement=function(){ const x=mk.call(U_); made.push(x); return x; };
+  fullPics=scale>=1;
   try{ c=main.toCanvas({x:0,y:0,width:rect.width,height:rect.height,pixelRatio:scale}); }
-  finally{ U_.createCanvasElement=mk; made.forEach(x=>{ if(x!==c&&(!c||(x.width===c.width&&x.height===c.height))) x.width=x.height=0; }); restoreImgs(); hidden.forEach(n=>n.show()); recache.forEach(n=>applyFx(n)); stage.scale({x:view.k,y:view.k}); stage.position({x:view.x,y:view.y}); ui.show(); main.batchDraw(); ui.batchDraw(); }
+  finally{ fullPics=false; U_.createCanvasElement=mk; made.forEach(x=>{ if(x!==c&&(!c||(x.width===c.width&&x.height===c.height))) x.width=x.height=0; }); restoreImgs(); hidden.forEach(n=>n.show()); recache.forEach(n=>applyFx(n)); stage.scale({x:view.k,y:view.k}); stage.position({x:view.x,y:view.y}); ui.show(); main.batchDraw(); ui.batchDraw(); }
   return c; }
 function renderFrame(f,scale,opt){ opt=opt||{}; const s=fsize(f), b=opt.bleed?bleedOf(f):0, bg=frameBg(f), hide=opt.transparent&&bg.visible(); if(hide) bg.hide();
   try{ return renderRegion({x:f.x()-b,y:f.y()-b,width:s.w+2*b,height:s.h+2*b},scale,[f]); } finally{ if(hide) bg.show(); } }
