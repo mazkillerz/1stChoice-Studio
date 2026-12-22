@@ -4082,7 +4082,8 @@ async function home(){
   /* r6-nav: coming back to the hub (Back, or a reload): the view comes from the address; the rest from the memory kept in this history entry */
   NAV.hold();
   const snap0=(()=>{ let r=history.state&&history.state.hub;
-    if(!r){ try{ const nt=performance.getEntriesByType('navigation')[0]; if(nt&&(nt.type==='back_forward'||nt.type==='reload')) r=JSON.parse(sessionStorage.getItem(snapKey())||'null'); }catch(_){} }
+    /* bc-hub: after a reload the copy written as the page closed is the newest (a filter chosen without scrolling is not in history.state yet) */
+    try{ const nt=performance.getEntriesByType('navigation')[0], how=nt&&nt.type; if(how==='reload'||!r&&how==='back_forward') r=JSON.parse(sessionStorage.getItem(snapKey())||'null')||r; }catch(_){}
     return r&&typeof r==='object'&&r.v===hashView()?r:null; })();
   if(snap0){ const layer=!!(history.state&&history.state.nav>=1);   // the entry of an open collection is the one we are on
     if(snap0.hy) homeY=snap0.hy;
@@ -4549,7 +4550,7 @@ async function home(){
       sortBy=o.dataset.sort; store('studio:savedSort',sortBy); haptic('tick'); d.close(); paintPage(); });
     d.querySelector('.sort-opts').addEventListener('keydown',e=>{ if(!/^Arrow(Up|Down)$/.test(e.key)) return; e.preventDefault(); const o=[...d.querySelectorAll('.sort-opt')], i=o.indexOf(document.activeElement); o[(i+(e.key==='ArrowDown'?1:o.length-1))%o.length].focus(); });
     d.addEventListener('close',()=>{ btn.setAttribute('aria-expanded','false'); }); });
-  $('colChips').addEventListener('click',e=>{ const b=e.target.closest('[data-f]'); if(b){ setFilter(b.dataset.f==='all'||filter===b.dataset.f?'all':b.dataset.f); haptic('tick'); } });   // tap again: All
+  $('colChips').addEventListener('click',e=>{ const b=e.target.closest('[data-f]'); if(b){ if(b.dataset.f==='all'&&filter==='all') setFilter('all',[]); else setFilter(b.dataset.f==='all'||filter===b.dataset.f?'all':b.dataset.f); haptic('tick'); } });   // tap a folder again: All; All again: tags off too
   /* bc-hub: Filter opens the sheet of tags; the line under it opens it too, its ✕ clears */
   function openTags(){ haptic('tick'); const inF=savedOnly().filter(d=>filter==='all'||'f:'+pl(d).folder===filter), btn=$('tagBtn');
     tagSheet({lists:inF.map(d=>pl(d).tags),picked:tagF,noun:'design',count:p=>inF.filter(d=>tagMatch(pl(d).tags,p)&&findHit(d)).length,done:p=>{ NAV.idle(()=>setFilter(filter,p)); btn.focus({preventScroll:true}); },fail:()=>hubToast('The filter did not open. Check your connection.')}); }

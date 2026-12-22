@@ -193,7 +193,7 @@ function make(o){
   function navStep(wasAll){ if(!o.nav) return; if(wasAll&&filtered()&&!o.nav.has('tpl-cat')){ o.nav.push('tpl-cat',backToAll); } else if(!filtered()){ allY=0; o.nav.drop('tpl-cat'); } }
   function pick(id){
     if(!valid(id)) return;
-    if(id===curCat()){ toTop(); return; }
+    if(id===curCat()){ if(id==='all'&&tags.length) setTags([]); else toTop(); return; }   // All, tapped again: everything, tags off too
     const wasAll=!filtered(); if(wasAll) allY=place();
     cat=id; navStep(wasAll); wr(key()); markCat(); announce();
     const b=ui.body, swap=()=>{ drawBody(false); toTop(); };

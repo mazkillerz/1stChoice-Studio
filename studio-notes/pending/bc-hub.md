@@ -19,6 +19,8 @@
 - An element with `backdrop-filter` still blurs at `opacity:0` in Chrome. Add `visibility:hidden`.
 - The seam check reads pixels down the empty page edge and looks for one big jump (old headers 10 to 57, a veil at most 5). It finds lines nobody sees in the CSS.
 - A `#saved` link opened the page 6 px scrolled (the entrance animation moved the target), so the header was "scrolled" from the start. `scroll-margin-top` fixes it.
+- `history.state` is refreshed only by a scroll. After a reload, read the copy written at `pagehide` (sessionStorage), or a filter chosen without scrolling is lost.
+- In a test, a sheet's choice lands on the dialog's `close` event, after `dialog[open]` is gone: wait for `Studio.nav.idle`.
 
 ## Wording to approve
 English only, no new Arabic: "Filter", "Clear", "Past", "Show 12 designs" / "Show 12 templates", "Series" (button on Home).

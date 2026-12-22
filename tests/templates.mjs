@@ -254,7 +254,7 @@ for(const scheme of ['light','dark']){
   await pg.evaluate(()=>{ document.documentElement.dir='rtl'; }); await pg.waitForTimeout(200);
   const rt=await pg.evaluate(()=>{ const r=s=>{ const e=document.querySelector(s); return e?Math.round(e.getBoundingClientRect().right):null; }; const bd=document.querySelector('.tp-card[href$="t=r1"] .tp-badge'), fr=bd.closest('.tp-card').querySelector('.tp-frame').getBoundingClientRect();
     return {back:r('.tp-back svg'),h1:r('.tp-ttl'),chip:r('.tp-chip'),card:r('.tp-card'),vw:document.documentElement.scrollWidth<=document.documentElement.clientWidth,arrow:getComputedStyle(document.querySelector('.tp-back svg')).transform,badgeBelow:Math.round(bd.getBoundingClientRect().top-fr.bottom)}; });
-  ok('right-to-left page: back button, title, chips and grid share the right edge, arrow turned round, badge under the preview, no sideways scroll',rt.back===344&&rt.h1===344&&rt.chip===344&&rt.card===344&&rt.vw&&/matrix\(-1/.test(rt.arrow)&&rt.badgeBelow>=0,rt);
+  ok('right-to-left page: back arrow, chips and grid share the right edge, the title beside the arrow, arrow turned round, badge under the preview, no sideways scroll',rt.back===344&&rt.h1<rt.back&&rt.chip===344&&rt.card===344&&rt.vw&&/matrix\(-1/.test(rt.arrow)&&rt.badgeBelow>=0,rt);
   await pg.evaluate(()=>{ document.documentElement.dir='ltr'; });
   await pg.setViewportSize({width:700,height:800}); await pg.tap('.tp-chip[data-id="all"]').catch(()=>{}); await pg.waitForTimeout(500);
   const c3=await pg.evaluate(()=>getComputedStyle(document.querySelector('.tp-grid')).gridTemplateColumns.split(' ').length);

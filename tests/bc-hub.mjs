@@ -78,6 +78,8 @@ if(PART==='ui'){
   await pickTags(pg,SAVED,[NOW,'beta launch']); const W2=want([NOW],['beta launch']); ok('a month and a tag narrow each other',W2>0&&W2<want([NOW],[])&&await until(pg,W=>document.querySelectorAll('#savedGrid .sv-card').length===W,W2),[W2,await cards()]);
   await press(pg,'#tagLine .tf-x'); ok('× on the line clears it all',await until(pg,()=>!document.querySelector('#tagBtn .tf-n')&&document.getElementById('tagLine').hidden)&&await cards()===D.length,await cards());
   await openSheet(pg,SAVED); await press(pg,'dialog.tf-dlg [data-t="summer"]'); await pg.goBack(); ok('phone Back closes the sheet, stays on Saved and keeps the choice',await until(pg,()=>!document.querySelector('dialog[open]')&&location.hash==='#saved'&&document.querySelector('#tagBtn .tf-n')));
+  await pg.reload(); await pg.waitForSelector('#savedGrid .sv-card'); ok('a reload keeps the filter',await until(pg,()=>/summer/.test((document.querySelector('#tagLine .tf-what')||{textContent:''}).textContent)));
+  await press(pg,'#colChips [data-f="all"]'); ok('All, tapped again, takes the tags off',await until(pg,()=>document.getElementById('tagLine').hidden)); await pickTags(pg,SAVED,['summer']);
   await openSheet(pg,SAVED); await press(pg,'dialog.tf-dlg [data-clear]'); await closeSheet(pg); ok('Clear in the sheet',await until(pg,()=>document.getElementById('tagLine').hidden));
   await pg.context().close(); });
 
