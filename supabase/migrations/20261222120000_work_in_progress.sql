@@ -13,7 +13,8 @@ create table if not exists public.work_in_progress (
   tool text not null,
   name text not null default '',
   thumb text check (thumb is null or length(thumb) <= 60000),
-  link_design uuid references public.designs(id) on delete set null,  -- unsaved changes to this saved design
+  link_design uuid,                                     -- unsaved changes to this saved design. No foreign key on purpose: a draft may point at a design
+                                                        -- that is gone or still waiting to upload, and one bad link would refuse the phone's whole batch
   edited_at timestamptz not null default now(),
   seen_at timestamptz not null default now(),           -- the phone still had it then (rows of a phone gone for 30 days are not shown)
   archived_at timestamptz,
@@ -21,7 +22,6 @@ create table if not exists public.work_in_progress (
 );
 create index if not exists work_in_progress_brand_idx on public.work_in_progress (brand, edited_at desc) where archived_at is null;
 create index if not exists work_in_progress_device_idx on public.work_in_progress (device);
-create index if not exists work_in_progress_design_idx on public.work_in_progress (link_design) where link_design is not null;
 alter table public.work_in_progress enable row level security;
 drop policy if exists "members all work_in_progress" on public.work_in_progress;
 create policy "members all work_in_progress" on public.work_in_progress for all to authenticated

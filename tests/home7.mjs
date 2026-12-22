@@ -95,12 +95,12 @@ if(part('hub')) for(const vp of [PHONE,DESK]){
   ok(N+'no "See all N" card at the end (8 fit)',!(await pg.$('#savedRowList .sv-all')));
   ok(N+'row pictures load',await pg.$$eval('#savedRowList .sv-thumb img',l=>l.length===8&&l.every(i=>i.complete&&i.naturalWidth>0)));
   ok(N+'the Saved page is not shown yet',JSON.stringify(await homeShown(pg))==='{"home":true,"saved":false}');
-  await tap(pg,'a.see-all'); await pg.waitForTimeout(500);
+  await tap(pg,'a.see-all:not(#contAll)'); await pg.waitForTimeout(500);
   ok(N+'See all opens the Saved page',JSON.stringify(await homeShown(pg))==='{"home":false,"saved":true}'&&/#saved$/.test(pg.url()),pg.url());
   ok(N+'Saved page: the heading and count',(await pg.textContent('#savedH')).trim()==='Saved designs'&&(await pg.textContent('#spCount')).trim()==='8 designs',await pg.textContent('#spCount'));
   await pg.goBack(); await pg.waitForTimeout(500);
   ok(N+'the browser Back returns home',JSON.stringify(await homeShown(pg))==='{"home":true,"saved":false}'&&!/#saved/.test(pg.url()),pg.url());
-  await tap(pg,'a.see-all'); await pg.waitForTimeout(400); await tap(pg,'#savedBack'); await pg.waitForTimeout(500);
+  await tap(pg,'a.see-all:not(#contAll)'); await pg.waitForTimeout(400); await tap(pg,'#savedBack'); await pg.waitForTimeout(500);
   ok(N+'the back arrow on the page returns home too',JSON.stringify(await homeShown(pg))==='{"home":true,"saved":false}'&&!/#saved/.test(pg.url()),pg.url());
   await pg.goto(BASE+'index.html#saved'); await pg.waitForSelector('#savedGrid .sv-card[data-id]',{timeout:8000});
   ok(N+'index.html#saved opens the Saved page directly',JSON.stringify(await homeShown(pg))==='{"home":false,"saved":true}');
@@ -157,7 +157,7 @@ if(part('saved')) { const vp=PHONE, N='phone: ', ctx=await mk(vp); const pg=awai
   ok(N+'press and hold does not navigate (the release click is swallowed)',pg.url()===url0&&await pg.isVisible('dialog.design-dlg[open]'),pg.url());
   ok(N+'the page behind the sheet cannot scroll',await pg.evaluate(()=>getComputedStyle(document.documentElement).overflow)==='hidden');
   const sh=await pg.evaluate(()=>{ const d=document.querySelector('dialog.design-dlg[open]'); const rows=[...d.querySelectorAll('#dsMain .act-row')];   /* 3.51.0: Team workflow is always on; its rows sit in the hidden #dsTeam list */ const go=d.querySelector('a.ds-big.go'), again=[...d.querySelectorAll('a.ds-big')].find(a=>/Save picture/.test(a.textContent)); return {title:d.querySelector('h3').textContent,open:go.textContent.trim(),openHref:go.getAttribute('href'),bigs:[...d.querySelectorAll('.ds-big')].map(b=>b.textContent.trim()).join('|'),rows:rows.map(r=>r.textContent.trim()),again:(again&&again.getAttribute('href')||''),acts:rows.map(r=>r.dataset.act||'link'),minH:Math.min(...rows.map(r=>r.getBoundingClientRect().height))}; });
-  ok(N+'the sheet: name, four big actions (2.4.0), and the other rows (common first, repairs last: 2.85.0)',sh.title==='Restock – 24 Oct'&&sh.open==='Open'&&/restock\.html\?design=seed0$/.test(sh.openHref)&&sh.bigs==='Open|Save picture|Calendar|Folder'&&sh.rows.join('|')==='Rename|Duplicate|Select more|Team|Versions|Redraw cover|Delete',sh);
+  ok(N+'the sheet: name, four big actions (2.4.0), and the other rows (common first, repairs last: 2.85.0)',sh.title==='Restock – 24 Oct'&&sh.open==='Open'&&/restock\.html\?design=seed0$/.test(sh.openHref)&&sh.bigs==='Open|Save picture|Calendar|Move to'&&sh.rows.join('|')==='Rename|Tags|Duplicate|Select more|Team|Versions|Redraw cover|Delete',sh);
   ok(N+'"Save picture" links with go=1',/restock\.html\?design=seed0&go=1$/.test(sh.again),sh.again);
   ok(N+'the sheet rows are finger-sized',sh.minH>=48,sh.minH);
   await pg.tap('#dsClose'); await pg.waitForTimeout(400);
