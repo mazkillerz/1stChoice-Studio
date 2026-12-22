@@ -13,6 +13,45 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 3.61.0 · 22 Dec 2026
+Home, Templates and Saved are calmer.
+
+### A simple icon for every tool
+type: improve
+Its own icon and soft colour, the same on Home, in All tools, in the + menu and in search. Series is on Home now, next to your tools.
+
+### Templates, simpler
+type: improve
+The title, one row of folders, your recent ones, then the templates.
+
+### One Filter button for tags
+type: feature
+In Saved, Templates and Create. Months first, then A to Z, old ones under Past. Search finds templates by tag too.
+
+### No line under the header
+type: fix
+Headers blend into the page on Saved, Templates and What's New, and no folder hides under the Sort button on a phone.
+
+## 3.60.0 · 22 Dec 2026
+Boards are for the whole team now.
+
+### Share with team
+type: feature
+One switch at the top of every board. On, it's in the team's boards and in Saved, and it saves by itself. Off, your copy stays and the team's copy is put away, never deleted.
+
+### Two people, one board
+type: feature
+Someone is already working on it? They turn on Share with team, you open it from the board list. When you both change it, both changes stay.
+
+### Work on a board together (preview)
+type: feature
+See each other's changes, names and pointers as they happen. Off until you switch it on, on every device that joins.
+[flag:live] Work on a board together
+
+### Boards show who saved them
+type: fix
+Boards saved to the team had no name on them.
+
 ## 3.59.0 · 22 Dec 2026
 Find unfinished work, keep series together, and pull a photo apart into layers.
 
