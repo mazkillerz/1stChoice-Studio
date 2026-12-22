@@ -124,10 +124,11 @@ window.addEventListener('online',()=>{ if(SH.on) sync(); }); window.addEventList
 document.addEventListener('visibilitychange',()=>{ if(!SH.on||SH.state==='clash') return; if(!document.hidden||touched||SH.rec.pend) sync(); });
 
 /* ---------- on and off ---------- */
+const unlive=()=>{ try{ localStorage.removeItem('studio:live:at:'+lid); }catch(_){} };   /* from here on the board on this device is the newest, not the live document (board-live.js) */
 async function start(rec){ SH.rec=rec; SH.on=true; mark(rec.id); paint('saved'); poll();
   if(Studio.flags&&Studio.flags.on('live')){ try{ await new Promise((ok,no)=>{ if(BD.live) return ok(); const s=document.createElement('script'); s.src='board-live.js'; s.onload=ok; s.onerror=no; document.head.appendChild(s); }); if(SH.on&&SH.rec===rec){ await BD.live.start(lid); return; } }catch(e){ console.warn('Live',e); } }
-  return sync(); }
-function stop(){ clearTimeout(t); clearInterval(pollT); SH.on=false; SH.rec=null; touched=false; first=0; if(SH.live) SH.live.stop(); paint('off'); }
+  unlive(); return sync(); }
+function stop(){ clearTimeout(t); clearInterval(pollT); SH.on=false; SH.rec=null; touched=false; first=0; if(SH.live) SH.live.stop(); unlive(); paint('off'); }
 /* the switch is off now (here, or by a teammate): this copy goes on as a board of your own; the team's copy is remembered, so switching on again brings back the same one */
 async function letGo(){ const old={on:false,id:SH.rec.id,link:ST.link,doc:SH.rec.doc,sig:SH.rec.sig,at:SH.rec.at,name:SH.rec.name}; stop(); mark(null); await L.idb.put(BK(lid),old); await K.keepLink(null); }
 async function ended(st){ await letGo(); UI.toast(st?(st.archived_by||'A teammate')+' stopped sharing this board. Your copy stays here.':'The team’s copy is gone. Your copy stays here.',6000); }

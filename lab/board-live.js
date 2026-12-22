@@ -76,7 +76,7 @@ function waiting(r,cur){ const w=new Set(), pic=a=>[a.imgId,a.fillTex].filter(id
   need.forEach(id=>upload(r,id)); return w; }
 const occupied=()=>BD.busyMove()||BD.editing()||!!(UI.cropping&&UI.cropping());
 function push(origin){ const r=R; if(!r||!r.ready) return; if(occupied()){ clearTimeout(r.pt); r.pt=setTimeout(()=>push(origin),400); return; }
-  const cur=canvas(), w=waiting(r,cur), skip=k=>w.has(k); r.held=[...w].filter(k=>!r.sh.N.has(k)); write(r,cur,r.sh,skip,origin||MINE); keepShadow(r,cur,skip); r.pushes++; if(r.late.size) soonApply(); }
+  const cur=canvas(), w=waiting(r,cur), skip=k=>w.has(k); markLive(r,w); r.held=[...w].filter(k=>!r.sh.N.has(k)); write(r,cur,r.sh,skip,origin||MINE); keepShadow(r,cur,skip); r.pushes++; if(r.late.size) soonApply(); }
 
 /* photos: up first, then the layer goes to the others */
 async function upload(r,id){ if(r.ups.has(id)) return; r.ups.add(id); try{ const lk=ST.link, at=lk&&lk.paths&&lk.paths[id]; let path=at; if(!path){ if(navigator.onLine===false) throw Object.assign(new Error('offline'),{offline:true}); const b=await ST.kit.blobOf(id); if(!b){ r.nopic.add(id); } else { const png=b.type==='image/png', f=await r.C.prepareFile(b,{what:'photo',remake:()=>ST.kit.redraw(id,png)}); path=ST.kit.brandId()+'/'+r.id+'/live/'+id+(f.type==='image/png'?'.png':f.type==='image/webp'?'.webp':'.jpg'); await r.C.putFile(path,f); } }
@@ -134,7 +134,21 @@ function font(x){ const f=x.fontFamily(), st=x.fontStyle(); BD.ensureFont(f,st).
    ====================================================================== */
 function sendOut(r){ r.ot=0; if(!r.out.length) return; const u=r.out.length===1?r.out[0]:Y.mergeUpdates(r.out); r.out=[]; r.un=r.un?Y.mergeUpdates([r.un,u]):u; keepUn(r); const s=b64(u); if(s.length<=60000) cast(r,'u',{c:r.client,s:++r.seq,u:s}); else r.big=true; rowSoon(r,T.rows); }   // a big one (a pasted drawing) goes by its row only: messages have a size limit
 function cast(r,event,payload){ if(!r.joined||!r.ch) return; try{ r.ch.ch.send({type:'broadcast',event,payload}); }catch(_){} }
-function keepUn(r){ const u=r.sending&&r.un?Y.mergeUpdates([r.sending,r.un]):r.sending||r.un; L.idb.put('byq:'+r.lid,u?{id:r.id,u}:null).catch(()=>{}); }
+const unsent=r=>{ const l=[r.sending,r.un,...r.out].filter(Boolean); return l.length>1?Y.mergeUpdates(l):l[0]||null; };
+/* leaving the page: the browser's database may not finish in time, localStorage always does */
+const STASH='studio:live:';
+function stash(r){ const u=unsent(r); try{ if(u&&u.length<700000) localStorage.setItem(STASH+r.lid,JSON.stringify({id:r.id,u:b64(u)})); }catch(_){} }
+/* "this board was worked on live": then the document is the newest there is, and the board as kept on this device can be a second older (it saves a little later).
+   Read as a change it would take back the last things done, for everyone. w = layers that still wait for their photo: only the board has those */
+const AT='studio:live:at:', markLive=(r,w)=>{ const s=JSON.stringify({id:r.id,w:[...w]}); if(s!==r.mark) try{ localStorage.setItem(AT+r.lid,r.mark=s); }catch(_){} };
+LV.unmark=lid=>{ try{ localStorage.removeItem(AT+lid); }catch(_){} };
+async function newest(r,A){ let m=null; try{ m=JSON.parse(localStorage.getItem(AT+r.lid)||'null'); }catch(_){} if(!m||m.id!==r.id) return; names(true); const kept=FL.flat(JSON.parse(BD.docJson())), C=FL.copy(A);
+  for(const k of m.w||[]){ const n=kept.N.get(k); if(!n) continue; if(!C.N.has(k)){ const p=n.p&&C.N.has(n.p)?n.p:'', l=C.K.get(p)||C.K.set(p,[]).get(p), src=kept.K.get(n.p)||[]; let i=0; for(let j=src.indexOf(k)-1;j>=0;j--){ const q=l.indexOf(src[j]); if(q>=0){ i=q+1; break; } } l.splice(i,0,k); C.N.set(k,{...n,p}); if(kept.K.has(k)&&!C.K.has(k)) C.K.set(k,[]); } else C.N.set(k,{...C.N.get(k),a:n.a}); }
+  if(FL.delta(kept,C).real) await BD.takeDoc(raw(FL.unflat(C)),()=>null); await BD.saveNow(); LV.unmark(r.lid); }
+function unstash(r){ try{ const x=JSON.parse(localStorage.getItem(STASH+r.lid)||'null'); return x&&x.id===r.id?un64(x.u):null; }catch(_){ return null; } }
+/* what this device has and the table has not, whatever the lists say: everything local is put on a copy of the table; what that copy didn't know comes out */
+function missing(r,sn,rows){ const d=new Y.Doc(), out=[]; d.transact(()=>{ if(sn&&sn.data) Y.applyUpdate(d,un64(sn.data)); rows.forEach(x=>{ try{ Y.applyUpdate(d,un64(x.data)); }catch(_){} }); }); d.on('update',u=>out.push(u)); Y.applyUpdate(d,Y.encodeStateAsUpdate(r.doc)); d.destroy(); return out.length?Y.mergeUpdates(out):null; }
+function keepUn(r){ const u=r.sending&&r.un?Y.mergeUpdates([r.sending,r.un]):r.sending||r.un; if(!u) try{ localStorage.removeItem(STASH+r.lid); }catch(_){} L.idb.put('byq:'+r.lid,u?{id:r.id,u}:null).catch(()=>{}); }
 function keepState(r){ clearTimeout(r.kt); r.kt=0; return L.idb.put('by:'+r.lid,{id:r.id,u:Y.encodeStateAsUpdate(r.doc)}).catch(()=>{}); }
 function rowSoon(r,ms){ if(!r.rt) r.rt=setTimeout(()=>{ r.rt=0; row(r); },ms); }
 async function row(r){ if(r.sending||!r.un||R!==r) return; if(navigator.onLine===false){ state(r); return; } r.sending=r.un; r.un=null;
@@ -144,6 +158,7 @@ async function row(r){ if(r.sending||!r.un||R!==r) return; if(navigator.onLine==
 /* read what the table has and this board doesn't: rows first, then a newer snapshot (rows are only taken away after the snapshot that holds them is stored) */
 async function catchUp(r){ if(r.reading){ r.readAgain=true; return r.reading; } return r.reading=(async()=>{ try{ do{ r.readAgain=false;
     const rows=await r.C.boardRows(r.id,Math.max(0,r.last-20)); const sn=await r.C.boardSnap(r.id,r.snap); if(R!==r) return;
+    if(r.blind){ r.blind=false; if(!r.sending){ const m=missing(r,sn,rows); if(m){ r.un=m; keepUn(r); rowSoon(r,0); } } }
     const got=rows.filter(x=>!r.seen.has(x.id)); r.doc.transact(()=>{ if(sn&&sn.data) Y.applyUpdate(r.doc,un64(sn.data),NET); got.forEach(x=>{ try{ Y.applyUpdate(r.doc,un64(x.data),NET); }catch(e){ console.warn('Live row',x.id,e); } }); },NET);
     if(sn) r.snap=sn.rev; got.forEach(x=>{ r.seen.add(x.id); r.rows.add(x.id); r.last=Math.max(r.last,x.id); r.size+=x.data.length; }); if(r.seen.size>4000) r.seen=new Set([...r.seen].slice(-1000)); }while(r.readAgain&&R===r); }
   finally{ r.reading=null; } })(); }
@@ -213,11 +228,11 @@ async function seed(r){ const d=await r.C.getDesign(r.id), doc=named({nodes:[],.
 LV.start=async function(lid){ if(R) stop(); const rec=SH.rec, r=R={lid,id:rec.id,client:U.uid()+U.uid(),timers:new Set(),sh:null,todo:new Set(),late:new Set(),held:[],ups:new Set(),nopic:new Set(),out:[],un:null,seen:new Set(),rows:new Set(),heard:{},cur:{},met:new Set(),all:[],others:[],last:0,snap:null,size:0,seq:0,pushes:0,applies:0,absorbed:0,packed:0,dirty:0};
   r.timer=(f,ms)=>{ const t=setTimeout(()=>{ r.timers.delete(t); if(R===r) f(); },ms); r.timers.add(t); return t; };
   SH.live={idle:false,path:id=>r.pics&&r.pics.get(id),stop,last:async()=>{ push(MINE); if(r.ot){ clearTimeout(r.ot); sendOut(r); } await row(r); if(r.fresh) await r.fresh; r.dirty=r.dirty||1; await refresh(r,true); },say:(ev,p)=>cast(r,ev,p),people:()=>[{name:ST.kit.who()||'You',me:true,color:colorOf(ST.kit.who()||r.client),ini:initials(ST.kit.who()||'You')},...r.others]}; LV.run=r;
-  const giveUp=why=>{ if(why) console.warn('Live',why); if(R===r){ stop(); SH.live={idle:true,path:()=>null,stop(){},say(){},last(){}}; SH.sync(); } };   // the quiet saving goes on
+  const giveUp=why=>{ if(why) console.warn('Live',why); LV.unmark(lid); if(R===r){ stop(); SH.live={idle:true,path:()=>null,stop(){},say(){},last(){}}; SH.sync(); } };   // the quiet saving goes on
   try{ await lib(); r.C=await L.cloud(); parts(r,new Y.Doc()); const loc=await L.idb.get('by:'+lid), un=await L.idb.get('byq:'+lid); if(R!==r) return; let A=null;
-    if(loc&&loc.id===r.id){ Y.applyUpdate(r.doc,new Uint8Array(loc.u),'load'); if(un&&un.id===r.id){ r.un=new Uint8Array(un.u); Y.applyUpdate(r.doc,r.un,'load'); } A=flatY(r); }
+    if(loc&&loc.id===r.id){ Y.applyUpdate(r.doc,new Uint8Array(loc.u),'load'); const l=[un&&un.id===r.id&&new Uint8Array(un.u),unstash(r)].filter(Boolean); if(l.length){ r.un=Y.mergeUpdates(l); Y.applyUpdate(r.doc,r.un,'load'); } A=flatY(r); await newest(r,A); if(R!==r) return; }
     const on=navigator.onLine!==false; if(!on&&!A){ window.addEventListener('online',()=>{ if(SH.on&&S.id===lid&&(!R||R===r)) LV.start(lid); },{once:true}); return giveUp(); }
-    if(on){ const rows=await r.C.boardRows(r.id,0); let sn=await r.C.boardSnap(r.id); if(!sn){ if(A){ parts(r,new Y.Doc()); A=null; r.un=null; } const u=await seed(r); sn=u?{rev:1,data:b64(u)}:await r.C.boardSnap(r.id); } if(R!==r) return; r.doc.transact(()=>{ Y.applyUpdate(r.doc,un64(sn.data),'load'); rows.forEach(x=>Y.applyUpdate(r.doc,un64(x.data),'load')); },'load'); r.snap=sn.rev; rows.forEach(x=>{ r.seen.add(x.id); r.rows.add(x.id); r.last=Math.max(r.last,x.id); r.size+=x.data.length; }); }
+    if(on){ const rows=await r.C.boardRows(r.id,0); let sn=await r.C.boardSnap(r.id); if(!sn){ if(A){ parts(r,new Y.Doc()); A=null; r.un=null; } const u=await seed(r); sn=u?{rev:1,data:b64(u)}:await r.C.boardSnap(r.id); } if(R!==r) return; if(A){ r.un=missing(r,sn,rows); keepUn(r); } r.doc.transact(()=>{ Y.applyUpdate(r.doc,un64(sn.data),'load'); rows.forEach(x=>Y.applyUpdate(r.doc,un64(x.data),'load')); },'load'); r.snap=sn.rev; rows.forEach(x=>{ r.seen.add(x.id); r.rows.add(x.id); r.last=Math.max(r.last,x.id); r.size+=x.data.length; }); } else r.blind=true;   // opened offline: compared with the table on the first read
     /* what was changed on this device and never told anyone (closed too early, worked on without live) goes on top */
     const base=A||(rec.doc?FL.flat(named(raw(rec.doc))):null), Yf=flatY(r); names(true); const mine=()=>FL.flat(JSON.parse(BD.docJson())), D0=base&&FL.delta(base,mine()); const F=()=>D0&&D0.real?FL.apply(FL.delta(base,mine()),base,flatY(r)).F:flatY(r);
     await Promise.all([...BD.collectImgs({k:FL.unflat(Yf).nodes},new Set())].map(BD.getImg)); if(BD.editing()) BD.commitEdit(); for(let i=0;i<100&&occupied();i++) await new Promise(f=>setTimeout(f,100)); if(R!==r) return;
@@ -241,6 +256,6 @@ LV.stop=stop; LV.flat=()=>R&&flatY(R); LV.push=()=>push(MINE);
 $('bName').addEventListener('change',()=>{ if(R) push(MINE); });
 window.addEventListener('online',()=>{ const r=R; if(!r||!r.ready) return; r.back=0; r.polled=0; if(!r.ch) join(r).catch(()=>{}); catchUp(r).catch(()=>{}); if(r.un) rowSoon(r,0); state(r); });
 window.addEventListener('offline',()=>{ if(R) state(R); });
-document.addEventListener('visibilitychange',()=>{ const r=R; if(!r||!r.ready) return; here(r); if(document.hidden){ if(r.ot){ clearTimeout(r.ot); sendOut(r); } keepState(r); if(r.un){ clearTimeout(r.rt); r.rt=0; row(r); } if(r.dirty&&lead(r)) refresh(r,true); } else { r.polled=Date.now(); catchUp(r).catch(()=>{}); if(!r.ch) join(r).catch(()=>{}); } });
-window.addEventListener('pagehide',()=>{ const r=R; if(!r||!r.ready) return; if(r.out.length){ clearTimeout(r.ot); sendOut(r); } });
+document.addEventListener('visibilitychange',()=>{ const r=R; if(!r||!r.ready) return; here(r); if(document.hidden){ push(MINE); stash(r); if(r.ot){ clearTimeout(r.ot); sendOut(r); } keepState(r); if(r.un){ clearTimeout(r.rt); r.rt=0; row(r); } if(r.dirty&&lead(r)) refresh(r,true); } else { r.polled=Date.now(); catchUp(r).catch(()=>{}); if(!r.ch) join(r).catch(()=>{}); } });
+window.addEventListener('pagehide',()=>{ const r=R; if(!r||!r.ready) return; push(MINE); stash(r); if(r.out.length){ clearTimeout(r.ot); sendOut(r); } });
 })();
