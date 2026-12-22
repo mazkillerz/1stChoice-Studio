@@ -17,7 +17,7 @@ bc-hub and bc-calm wait until those are building or done, and bc-calm starts wit
 | Wave | Work | Version | Branch · port | Effort | Status |
 |---|---|---|---|---|---|
 | 1 | P1.1 lag, P1.5 lost elements | 3.58.1 | bc-core · 8081 | high | building |
-| 1 | P1.2 crop, P1.3 zoom ≠ crop, P1.4 print/export anything, P1.6 on the Board | 3.58.1 | bc-crop · 8082 | high | building |
+| 1 | P1.2 crop, P1.3 zoom ≠ crop, P1.4 print/export anything, P1.6 on the Board | 3.58.1 | bc-crop · 8082 | high | **merged** into lead (not on main yet) |
 | 1 | P3 See all, series on save, Move to, series page | 3.60.0 | bc-work · 8083 | medium | built (merge after P1); migration work_in_progress applied |
 | 1 | P2.1 font, P1.6 rest of Studio, series data move | 3.58.1 / 3.59.0 | lead | | building |
 | 2 | P2.2 Share with team, P2.3 live boards (Yjs + Realtime; preview `live`) | 3.59.0 | bc-live · 8081 | high | |
