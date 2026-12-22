@@ -12,12 +12,7 @@ const BASE=process.env.BASE||'http://127.0.0.1:8080/';
 const b=await chromium.launch(); let fails=0; const errs=[];
 const ok=(n,c,i)=>{ if(!c) fails++; console.log((c?'PASS ':'FAIL ')+n+(!c&&i!==undefined?' '+JSON.stringify(i):'')); };
 const near=(a,b,t)=>Math.abs(a-b)<=(t||1.5);
-async function board(o){ o=o||{}; const ctx=await b.newContext({viewport:o.vp||{width:1280,height:800},serviceWorkers:'block',hasTouch:!!o.touch,isMobile:!!o.touch,acceptDownloads:true});
-  await ctx.addInitScript(()=>{ window.__prints=[]; window.print=()=>{ __prints.push(1); }; try{ Object.defineProperty(navigator,'canShare',{value:undefined,configurable:true}); }catch(_){} });
-  if(o.init) await ctx.addInitScript(o.init);
-  const pg=await ctx.newPage(); pg.on('pageerror',e=>errs.push(String(e.stack||e)));
-  await pg.goto(BASE+'lab/board.html?preset=square'); await pg.waitForFunction(()=>window.BD&&BD.S&&BD.S.id&&BD.util.frames().length>0&&BD.UI&&!document.querySelector('#bSaved.busy'));
-  await pg.evaluate(()=>{ BD.S.snap=false;
+const HELP=()=>{ BD.S.snap=false;
     window.T={ n:null,
       async photo(attrs,opt){ opt=opt||{}; const W=opt.w||400,H=opt.h||300, c=document.createElement('canvas'); c.width=W; c.height=H; const x=c.getContext('2d'), im=x.createImageData(W,H); for(let j=0;j<H;j++) for(let i=0;i<W;i++){ const k=(j*W+i)*4; im.data[k]=Math.round(i/(W-1)*255); im.data[k+1]=Math.round(j/(H-1)*255); im.data[k+2]=60; im.data[k+3]=255; } x.putImageData(im,0,0);
         const blob=await new Promise(r=>c.toBlob(r,'image/png')); const id=await BD.addPhotoFile(new File([blob],'t.png',{type:'image/png'})); const n=BD.make.image(id,W,H,opt.kind); (opt.loose?BD.main:BD.util.frames()[0]).add(n); n.setAttrs(Object.assign({x:300,y:300},attrs||{})); BD.applyCrop(n); BD.applyFx(n); BD.select([n]); BD.changed(); BD.emitDoc(); T.n=n; await T.rest(); return n.id(); },
@@ -26,8 +21,13 @@ async function board(o){ o=o||{}; const ctx=await b.newContext({viewport:o.vp||{
       /* the photo's corners on the screen: tl, tr, br, bl of its own box */
       q(){ const n=T.n, m=n.getAbsoluteTransform(), w=n.width(), h=n.height(), r=BD.stage.container().getBoundingClientRect(); return [[0,0],[w,0],[w,h],[0,h]].map(([x,y])=>{ const p=m.point({x,y}); return {x:p.x+r.left,y:p.y+r.top}; }); },
       /* where a picture pixel is on the screen */
-      at(px,py){ const n=T.n, c=n.crop(), m=n.getAbsoluteTransform(), r=BD.stage.container().getBoundingClientRect(), p=m.point({x:(px-c.x)/c.width*n.width(),y:(py-c.y)/c.height*n.height()}); return {x:p.x+r.left,y:p.y+r.top}; } }; });
-  return {pg,ctx}; }
+      at(px,py){ const n=T.n, c=n.crop(), m=n.getAbsoluteTransform(), r=BD.stage.container().getBoundingClientRect(), p=m.point({x:(px-c.x)/c.width*n.width(),y:(py-c.y)/c.height*n.height()}); return {x:p.x+r.left,y:p.y+r.top}; } }; };
+async function board(o){ o=o||{}; const ctx=await b.newContext({viewport:o.vp||{width:1280,height:800},serviceWorkers:'block',hasTouch:!!o.touch,isMobile:!!o.touch,acceptDownloads:true});
+  await ctx.addInitScript(()=>{ window.__prints=[]; window.print=()=>{ __prints.push(1); }; try{ Object.defineProperty(navigator,'canShare',{value:undefined,configurable:true}); }catch(_){} });
+  if(o.init) await ctx.addInitScript(o.init);
+  const pg=await ctx.newPage(); pg.on('pageerror',e=>errs.push(String(e.stack||e)));
+  await pg.goto(BASE+'lab/board.html?preset=square'); await pg.waitForFunction(()=>window.BD&&BD.S&&BD.S.id&&BD.util.frames().length>0&&BD.UI&&!document.querySelector('#bSaved.busy'));
+  await pg.evaluate(HELP); return {pg,ctx}; }
 const mid=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
 const SIDE={left:q=>[q[0],q[3]],right:q=>[q[1],q[2]],top:q=>[q[0],q[1]],bottom:q=>[q[3],q[2]]};
 const drag=async(pg,a,d)=>{ await pg.mouse.move(a.x,a.y); await pg.mouse.down(); await pg.mouse.move(a.x+d.x/3,a.y+d.y/3); await pg.mouse.move(a.x+d.x*.7,a.y+d.y*.7); await pg.mouse.move(a.x+d.x,a.y+d.y); await pg.mouse.up(); };
@@ -153,6 +153,13 @@ const LIMIT=()=>{ window.__lim=1e12; const big=c=>c&&c.width*c.height>window.__l
   await pg.waitForFunction(()=>/smaller than asked/i.test(document.body.textContent)); ok('and says it is a bit smaller',true);
   const r=await pg.evaluate(async()=>{ const f=BD.util.frames()[0]; f.x(60000); window.__max=0; const o=await BD.exportFrame(f,{scale:1}); const mx=window.__max; const b0=await BD.io.cover(360); window.__lim=9e4; const b=await BD.io.cover(360); window.__lim=1e12; const none=[...BD.util.frames()].map(f=>f.remove()); const r0=await BD.io.cover(360); const n=BD.make.shape({make:'rect'},200); BD.main.add(n); const board=await BD.io.cover(360); return {o:o.blob.size,mx,b0:b0&&b0.blob.size,b:b&&b.blob.size,r0,board:board&&board.blob.size}; });
   ok('a frame far out on the board needs no giant canvas',r.mx<=1080*1080*1.05,r.mx); ok('the cover for Saved: tries smaller by itself, never an empty file',r.b0>500&&r.b>200,r); ok('a board with no frame has a cover too; an empty board has none',r.r0===null&&r.board>200,r); await ctx.close(); }
+
+/* ---------- Create: a photo's side handles cut their own side too ---------- */
+{ const fake=fs.readFileSync(new URL('fakecloud.js',import.meta.url),'utf8'), ctx=await b.newContext({viewport:{width:1280,height:800},serviceWorkers:'block'}); await ctx.route(/supabase\.co/,r=>r.abort()); await ctx.route(/assets\/cloud\.js/,r=>r.fulfill({contentType:'application/javascript',body:fake}));
+  const pg=await ctx.newPage(); pg.on('pageerror',e=>errs.push(String(e.stack||e))); await pg.goto(BASE+'tools/create.html?tpl=ice-cold'); await pg.waitForFunction(()=>window.CRUI&&BD.util.frames().length>0&&BD.main.find('Text').length); await pg.evaluate(HELP);
+  for(const rot of [0,25]){ await pg.evaluate(async r=>{ await T.photo({x:400,y:600,width:500,height:500,rotation:r}); },rot); const k=await pg.evaluate(()=>T.n.getAbsoluteScale().x*T.n.width()/T.n.crop().width);
+    for(const side of ['left','right','top','bottom']){ const a=await st(pg), [e1,e2]=SIDE[side](a.q), v=inward(a.q,side); await drag(pg,mid(e1,e2),{x:v.x*30*k,y:v.y*30*k}); const bad=sideCut(a,await st(pg),side,(side==='left'||side==='top'?1:-1)*30); ok(`Create${rot?', turned photo':''}: ${side} cuts ${side} only`,!bad.length,bad); } }
+  await ctx.close(); }
 
 ok('no page errors',!errs.length,errs.slice(0,3));
 await b.close(); console.log(fails?fails+' failed':'all passed'); process.exit(fails?1:0);
