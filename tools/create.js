@@ -439,7 +439,7 @@ function addRecent(r){ const key='studio:crAddRecent:'+B.id; let l=[]; try{ l=JS
   if(r){ l=[r].concat(l.filter(x=>!(x.k===r.k&&x.id===r.id))).slice(0,8); try{ localStorage.setItem(key,JSON.stringify(l)); }catch(_){} } return l; }
 /* bsr-series (3.57.0): the series this design is made for (?series, or the opened design's own): its asset kit shows first in Add
    (Show all assets for the rest, "+ Add to this series" on each), and the Save sheet starts in its folder with its name as a tag */
-let SER=null, serAll=false;
+let SER=null, serAll=false, serPick;   // bc-work: serPick = the Series picked in the Save sheet (undefined: not touched)
 async function serLoad(){ const SS=Studio.series; if(!SS) return null; const id=SS.pending()||(st.design&&st.design.series_id)||null; if(!id||(SER&&SER.id===id)) return SER;
   const s=await SS.get(id); if(s){ SER=s; if(st.fp&&st.placeReset) st.placeReset(); } return SER; }
 /* Add sheet: elements, brand pictures, shapes, lines, icons, emoji */
@@ -723,20 +723,22 @@ async function teamSave1(o){ o=o||{};
   /* 2.65.0: a new design keeps the id of a try that did not finish (never a copy); a save with no signal waits in the outbox */
   if(!target&&!crRetry) crRetry=L.newDesignId?L.newDesignId():null;
   /* 3.45.1: baseSig = the design's content when it was opened here: the save stops if someone else saved it since (asked below) */
-  const args={series_id:SER?SER.id:undefined,id:target,newId:target?undefined:crRetry||undefined,brand:B.id,tool:TOOL,name,kind:kindOut,recipe:Studio.campaignStamp(TOOL,{v:1,kind:'board',doc,imgs}),photos,thumb:await thumbBlob(),thumbRemake:()=>thumbBlob(240),collections:cols,tags,tagCols:sc.tagCols,author:whoNow(),format:docFormat(doc),baseSig:sameRow&&st.designSig||undefined,force:!!o.force,onProgress:o.onProgress};
+  const sid=o.series!==undefined?o.series:SER&&(asNew||Studio.series.pending())?SER.id:undefined;   // bc-work: null takes it out, undefined leaves it
+  const args={series_id:sid,id:target,newId:target?undefined:crRetry||undefined,brand:B.id,tool:TOOL,name,kind:kindOut,recipe:Studio.campaignStamp(TOOL,{v:1,kind:'board',doc,imgs}),photos,thumb:await thumbBlob(),thumbRemake:()=>thumbBlob(240),collections:cols,tags,tagCols:sc.tagCols,author:whoNow(),format:docFormat(doc),baseSig:sameRow&&st.designSig||undefined,force:!!o.force,onProgress:o.onProgress};
   let id; try{ id=await L.teamSend(C,args); }   // 2.66.0: write-ahead (a save cut off by leaving is finished next time)
   catch(err){ if(err&&err.queued){ crQueued=args.id||args.newId; st.designSig=null; }
     if(err&&err.code==='conflict'&&L.conflictAsk){ const pick=await L.conflictAsk({name:st.design&&st.design.name||name,who:err.who,at:err.at});
       if(pick==='force') return teamSave1({...o,force:true}); if(pick==='copy') return teamSave1({...o,force:false,asNew:true,name:name+' (copy)'}); throw new Error('Not saved.'); }
     throw err; }
   crRetry=null;
+  if(o.series===null){ SER=null; try{ sessionStorage.removeItem('studio:ser:'+location.pathname); }catch(_){} } serPick=undefined;
   if(tpl&&o.kind==='template'&&!st.design) return {id,name,kind:kindOut,folder,tags};   // a template saved from a draft: keep working on the draft
   /* the saved design read back; a read that fails does not make the save fail (it IS saved) */
   let fresh; try{ fresh=await C.getDesign(id); }catch(_){ fresh={recipe:{photoPaths:[]},updated_at:null,sig:null}; }
   (fresh.recipe.photoPaths||[]).forEach((p,i)=>{ if(p&&imgs[i]) st.paths.set(imgs[i],p); });
   for(const im of imgs){ if(!st.blobs.has(im)){ const b=await blobOf(im); if(b) st.blobs.set(im,b); } }
   { const dk=st.draftKey||(S.id?DKEY():null); if(dk) L.removeDraft(dk); st.draftKey=null; } S.id=null; st.dirty=false;   // the draft is gone even if it was never written yet (no copy left in Continue editing)
-  st.design={id,name,kind:kindOut,collections:cols,folder,tags,legacy:fresh.collectionList?fresh.collectionList.filter(c=>!F.folderFor(B,c.name)):[]}; st.designAt=fresh.updated_at||null; st.designSig=fresh.sig||null; altMode=null; markSaved(); history.replaceState(null,'',location.pathname+'?design='+id); syncSaved();
+  st.design={id,name,kind:kindOut,series_id:sid!==undefined?sid:fresh.series_id||(st.design&&st.design.series_id)||null,collections:cols,folder,tags,legacy:fresh.collectionList?fresh.collectionList.filter(c=>!F.folderFor(B,c.name)):[]}; st.designAt=fresh.updated_at||null; st.designSig=fresh.sig||null; altMode=null; markSaved(); history.replaceState(null,'',location.pathname+'?design='+id); syncSaved();
   if(kindOut!=='template') Studio.ideaBack(id,C,toast);   // 2.43.0: made from an idea
   /* bsr-series: a new episode starts with the series' caption style ({topic} = the name after “·”) */
   if(SER&&asNew&&kindOut!=='template'&&C.setCaption&&!fresh.caption){ const cp=Studio.series.caption(SER,name); if(cp) try{ await C.setCaption(id,cp.caption||null,cp.tags.length?cp.tags:null); }catch(_){} }
@@ -855,10 +857,11 @@ function openSave(){ reopen=null; const fs=frames(); if(!fs.length){ toast('Add 
   $('crTName').value=st.design?st.design.name:defaultName();
   /* bsr-saved (3.50.0): the shared folder + tags picker; an opened design starts with its own, a new one by its shape (story / post) */
   const FO=Studio.folders, fmtNow=()=>docFormat(JSON.parse(BD.docJson()))||'story';
-  const fp=FO.picker({B,ids:{cols:'crCols',hint:'crHint',tags:'crTags',tagIn:'crTagIn'},tool:TOOL,onChange:()=>{ if($('crGo')) syncT(); }});
+  const fp=FO.picker({B,ids:{cols:'crCols',hint:'crHint',tags:'crTags',tagIn:'crTagIn'},tool:TOOL,onChange:()=>{ if($('crGo')) syncT(); },
+    onSeries:async id=>{ serPick=id; if(!id){ SER=null; return; } const s=await Studio.series.get(id); if(s&&serPick===id) SER=s; }});
   const placeReset=()=>{ const p=FO.placeStart(B,{design:st.design,asNew:wantsNew(),tool:TOOL,format:fmtNow()});
     if(SER&&wantsNew()){ if(SER.folder&&FO.foldersOf(B).some(f=>f.name===SER.folder)) p.folder=SER.folder; p.tags=FO.cleanTags([...p.tags,SER.name]); }   // bsr-series
-    fp.set(p.folder,p.tags,st.design?st.design.tags:[]); }; st.placeReset=placeReset;
+    fp.set(p.folder,p.tags,st.design?st.design.tags:[]); fp.setSeries(serPick!==undefined?serPick:SER?SER.id:Studio.series.pending()||(st.design&&st.design.series_id)||null,serPick!==undefined); }; st.placeReset=placeReset;
   $('crPlace').innerHTML=fp.html(); st.fp=fp;
   const checked=()=>many?[...body.querySelectorAll('#crPP input:checked')].map(i=>BD.main.findOne('#'+i.dataset.f)).filter(Boolean):fs;
   const short=n=>{ n=String(n||''); return n.length>22?n.slice(0,21)+'…':n; };
@@ -880,7 +883,7 @@ function openSave(){ reopen=null; const fs=frames(); if(!fs.length){ toast('Add 
   $('crWhere').addEventListener('click',e=>{ const b=e.target.closest('[data-where]'); if(b&&b.dataset.where!==($('crTeamOn').checked?'team':'me')) setWhere(b.dataset.where); });
   $('crTeamOn').onchange=syncT; if($('crAsNew')) $('crAsNew').onchange=()=>{ altMode=$('crAsNew').checked?'new':'upd'; syncT(); }; body.querySelectorAll('#crPP input').forEach(i=>i.onchange=syncT);
   /* "Update the template" (an opened team template) saves over the template itself; everything else follows the New / Update choice */
-  const opts=()=>{ const o={name:$('crTName').value,keep:$('crKeep').disabled?undefined:$('crKeep').checked,asNew:!!st.design&&wantsNew(),folder:fp.folder(),tags:fp.tags()};
+  const opts=()=>{ const o={name:$('crTName').value,keep:$('crKeep').disabled?undefined:$('crKeep').checked,asNew:!!st.design&&wantsNew(),folder:fp.folder(),tags:fp.tags(),series:fp.series(!st.design||wantsNew())};
     if(isTplOpen()&&!wantsNew()){ o.kind='template'; o.asNew=false; } return o; };
   const seen=()=>{ const el=$('crSeeSaved'); if(el) el.hidden=!st.design; planShow(); };
   /* 2.4.0: Add to calendar once something is saved (the team design is linked; its frame decides Post / Story) */

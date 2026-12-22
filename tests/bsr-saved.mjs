@@ -65,22 +65,24 @@ for(const scheme of ['light','dark']){ const T=scheme+': ';
   if(scheme==='light'){
     /* 2. select: move to a folder, add a tag */
     await tap(pg,'#selBtn'); await pg.waitForTimeout(200); await tap(pg,'#savedGrid .sv-card[data-id="d"] .sv-open'); await pg.waitForTimeout(150);
-    ok(T+'select bar: Folder and Tag',/Folder/.test(await pg.textContent('#selCol'))&&/Tag/.test(await pg.textContent('#selOut'))&&await pg.isVisible('#selOut'));
-    await tap(pg,'#selCol'); await pg.waitForSelector('#scChips [data-n]');
-    ok(T+'Move to a folder offers the fixed folders as one choice',(await chips(pg,'#scChips .chip')).join('|')==='Stories|Posts|Restock|Occasions|Collabs|Games',await chips(pg,'#scChips .chip'));
-    await tap(pg,'#scChips [data-n="Occasions"]'); await tap(pg,'#scGo'); await pg.waitForTimeout(900);
+    ok(T+'select bar: Move to and Tag',/Move to/.test(await pg.textContent('#selCol'))&&/Tag/.test(await pg.textContent('#selOut'))&&await pg.isVisible('#selOut'));
+    await tap(pg,'#selCol'); await pg.waitForSelector('#mvFolders [data-v]');
+    ok(T+'Move to a folder offers the fixed folders as one choice',(await chips(pg,'#mvFolders .chip')).join('|')==='Stories|Posts|Restock|Occasions|Collabs|Games',await chips(pg,'#mvFolders .chip'));
+    await tap(pg,'#mvFolders [data-v="Occasions"]'); await pg.waitForTimeout(900);
     ok(T+'moved: the design is in exactly that folder',JSON.stringify((await fdb(pg)).designs.d.cols)==='["Occasions"]',(await fdb(pg)).designs.d.cols);
     await tap(pg,'#selBtn'); await pg.waitForTimeout(200); await tap(pg,'#savedGrid .sv-card[data-id="a"] .sv-open'); await tap(pg,'#savedGrid .sv-card[data-id="f"] .sv-open');
     await tap(pg,'#selOut'); await pg.waitForSelector('#stNew'); await pg.fill('#stNew','Al Khoud'); await tap(pg,'#stGo'); await pg.waitForTimeout(900);
     let db=await fdb(pg);
     ok(T+'Tag: both designs get it, folders stay',db.designs.a.tags.includes('Al Khoud')&&db.designs.f.tags.includes('Al Khoud')&&db.designs.f.cols.includes('Stories'),[db.designs.a,db.designs.f].map(x=>[x.cols,x.tags]));
     ok(T+'the old "Restock Photos" link becomes the Restock folder (one folder link)',JSON.stringify(db.designs.a.cols)==='["Restock"]',db.designs.a.cols);
-    /* design menu → Folder: take a tag off, change the folder */
+    /* design menu → Tags: take a tag off; Move to: change the folder (bc-work) */
     await pg.click('#savedGrid .sv-card[data-id="b"] .sv-more'); await pg.waitForSelector('.ds-sheet');
     ok(T+'the menu names the folder and tags',/Stories/.test(await pg.textContent('.ds-txt'))&&/Omani cat/.test(await pg.textContent('.ds-txt')),await pg.textContent('.ds-txt'));
-    await pg.click('.ds-big[data-act="cols"]'); await pg.waitForSelector('#dsCols [data-col]');
-    ok(T+'Folder opens the same picker with its tags on',(await pg.getAttribute('#dsCols [data-col="Stories"]','aria-checked'))==='true'&&(await pg.$$('#dsTags .fp-tag.on')).length===2);
-    await pg.click('#dsTags .fp-tag.on[data-tag="Omani cat"]'); await pg.click('#dsCols [data-col="Posts"]'); await pg.click('#colsGo'); await pg.waitForTimeout(900);
+    await pg.click('[data-act="tags"]'); await pg.waitForSelector('#dsTags .fp-tag');
+    ok(T+'Tags opens the picker with its tags on, no folders',!(await pg.isVisible('#dsCols'))&&(await pg.$$('#dsTags .fp-tag.on')).length===2);
+    await pg.click('#dsTags .fp-tag.on[data-tag="Omani cat"]'); await pg.click('#tagsGo'); await pg.waitForTimeout(900);
+    await pg.click('#savedGrid .sv-card[data-id="b"] .sv-more'); await pg.click('.ds-big[data-act="move"]'); await pg.waitForSelector('#mvFolders'); ok(T+'Move to shows where it is',(await pg.getAttribute('#mvFolders [data-v="Stories"]','aria-pressed'))==='true');
+    await pg.click('#mvFolders [data-v="Posts"]'); await pg.waitForTimeout(900);
     db=await fdb(pg);
     ok(T+'saved: Posts, the old month collection holds no more than the month tag now',db.designs.b.cols.includes('Posts')&&!db.designs.b.cols.includes('Stories')&&!db.designs.b.cols.includes(PREV+' · Omani cat')&&db.designs.b.tags.join()===PREV+' '+PREVY,[db.designs.b.cols,db.designs.b.tags]);
   }

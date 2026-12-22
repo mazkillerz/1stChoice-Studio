@@ -58,8 +58,8 @@ function init(ctx){
     if(my!==run) return; all=l; paintList(l,{});
     const ds=await designsNow(); if(my!==run) return; const urls=await coverUrls(C,l,ds); if(my!==run) return; paintList(l,urls,null,ds); }
   function paintList(l,urls,err,ds){ const body=root.querySelector('.ser-body'); if(!body) return; body.removeAttribute('aria-busy');
-    const live=l.filter(s=>!s.archived_at), arch=l.filter(s=>s.archived_at), n=id=>(ds||[]).filter(d=>d.series_id===id&&d.kind!=='template').length;
-    const card=s=>`<button type="button" class="ser-card${s.archived_at?' arch':''}" data-ser-open="${esc(s.id)}"><span class="ser-cov">${urls[s.id]?`<img alt="" loading="lazy" src="${esc(urls[s.id])}">`:IC.series}</span><span class="ser-ct"><b dir="auto">${esc(s.name)}</b><small>${ds?(n(s.id)===1?'1 episode':n(s.id)+' episodes'):''}${s.archived_at?' · archived':''}</small></span></button>`;
+    const live=l.filter(s=>!s.archived_at), arch=l.filter(s=>s.archived_at), n=id=>(ds||[]).filter(d=>d.series_id===id&&d.kind!=='template').length, nt=s=>(ds||[]).filter(d=>d.series_id===s.id&&d.kind==='template').length+kits(s).length;
+    const card=s=>`<button type="button" class="ser-card${s.archived_at?' arch':''}" data-ser-open="${esc(s.id)}"><span class="ser-cov">${urls[s.id]||(kits(s)[0]||{}).thumb?`<img alt="" loading="lazy" src="${esc(urls[s.id]||kits(s)[0].thumb)}">`:IC.series}</span><span class="ser-ct"><b dir="auto">${esc(s.name)}</b><small>${ds?(!n(s.id)&&nt(s)?nt(s)+(nt(s)===1?' template':' templates'):n(s.id)===1?'1 episode':n(s.id)+' episodes'):''}${s.archived_at?' · archived':''}</small></span></button>`;
     body.innerHTML=(err&&!l.length?`<p class="small ser-note">${esc(err.message||'Could not load the series. Check your connection.')}</p>`:'')
       +(live.length?`<div class="ser-list">${live.map(card).join('')}</div>`:(!err?`<div class="ser-empty">${IC.series}<p><b>No series yet</b><br>A series keeps a recurring post together: its templates, assets, past episodes and what is coming.</p><button type="button" class="btn" data-ser-new>New series</button></div>`:''))
       +(arch.length?`<button type="button" class="link ser-archl" data-ser-arch aria-expanded="${showArch}">Archived (${arch.length})</button>${showArch?`<div class="ser-list">${arch.map(card).join('')}</div>`:''}`:''); }
@@ -74,6 +74,7 @@ function init(ctx){
     list(B.id,{fresh:true}).then(l=>{ if(l&&l.length) all=l.concat(all.filter(x=>x.archived_at&&!l.some(y=>y.id===x.id))); });   // the cached list stays fresh (calendar + idea chips, search)
     try{ items=await C.seriesItems(B.id,id); }catch(err){ items={designs:[],calendar:[],ideas:[],err}; } if(my!==run) return; paintPage(); }
   const tpls=()=>(items&&items.designs||[]).filter(d=>d.kind==='template');
+  const kits=s=>{ try{ return ctx.kitTemplates?ctx.kitTemplates(s||cur)||[]:[]; }catch(_){ return []; } };   /* bc-work: the brand kit's own templates of this series (brand.js `series`) */
   const eps=()=>(items&&items.designs||[]).filter(d=>d.kind!=='template');
   /* when an episode went out: the day of a posted calendar item that holds it, else the day it was made */
   const postedDay=d=>{ const it=(items.calendar||[]).find(c=>(c.design_ids||[]).includes(d.id)&&c.status==='posted'); return it?it.day:null; };
@@ -86,17 +87,17 @@ function init(ctx){
     const ide=(items.ideas||[]).filter(i=>i.stage!=='posted'&&!i.calendar_id).map(i=>({kind:'idea',id:i.id,title:i.title||firstLine(i.note)||'Idea'}));
     return cal.concat(ide); }
   async function paintPage(){ const s=cur, box=root.querySelector('#serSecs'); if(!box||!s) return; root.querySelector('.ser-page').removeAttribute('aria-busy');
-    const T=tpls(), H=history(), K=coming(), groups=kitGroups(B), refs=s.asset_refs||[], secs=s.sections||[], cap=s.caption||{};
+    const T=tpls(), KT=kits(), H=history(), K=coming(), groups=kitGroups(B), refs=s.asset_refs||[], secs=s.sections||[], cap=s.caption||{};
     const secLabel=k=>(groups.find(g=>g.key===k)||{label:k.replace(/^team:/,'')}).label;
     const kitAssets=refs.filter(r=>!/^team:/.test(r)).map(r=>(B.assets||[]).find(a=>a.id===r)).filter(Boolean);
     box.innerHTML=(items.err?`<p class="small ser-note">${esc(items.err.message||'Some of this series could not load.')}</p>`:'')
       +`<section class="ser-sec" aria-labelledby="serTH"><div class="ser-sh"><h2 id="serTH">Templates</h2><button type="button" class="link" data-ser-addtpl>Add</button></div>
-        <div class="ser-row">${T.map(d=>`<button type="button" class="ser-tile" data-ser-tpl="${esc(d.id)}"><span class="ser-th" data-thumb="${esc(d.thumb_path||'')}"></span><span dir="auto">${esc(topicOf(d.name)||d.name)}</span></button>`).join('')||`<p class="small">No template yet. Add one, or make one from an episode below.</p>`}</div></section>
+        <div class="ser-row">${T.map(d=>`<button type="button" class="ser-tile" data-ser-tpl="${esc(d.id)}"><span class="ser-th" data-thumb="${esc(d.thumb_path||'')}"></span><span dir="auto">${esc(topicOf(d.name)||d.name)}</span></button>`).join('')+KT.map(k=>`<button type="button" class="ser-tile" data-ser-kt="${esc(k.id)}"><span class="ser-th"><img alt="" loading="lazy" src="${esc(k.thumb)}"></span><span dir="auto">${esc(k.title)}</span></button>`).join('')||`<p class="small">No template yet. Add one, or make one from an episode below.</p>`}</div></section>
       <section class="ser-sec" aria-labelledby="serKH"><div class="ser-sh"><h2 id="serKH">Asset kit</h2><button type="button" class="link" data-ser-kit>Edit</button></div>
         <div class="chips ser-kitc">${secs.map(k=>`<span class="chip on" dir="auto">${esc(secLabel(k))}</span>`).join('')}${kitAssets.map(a=>`<span class="chip on" dir="auto">${esc(a.label)}</span>`).join('')}${refs.filter(r=>/^team:/.test(r)).length?`<span class="chip on">${refs.filter(r=>/^team:/.test(r)).length} team pictures</span>`:''}</div>
         ${secs.length||refs.length?'':'<p class="small">Empty. Pick the asset sections this series needs, or add pictures from any editor with “Show all assets”.</p>'}</section>
-      <section class="ser-sec" aria-labelledby="serHH"><div class="ser-sh"><h2 id="serHH">History <small>${H.length}</small></h2>${H.length>1?`<button type="button" class="link ser-ord" data-ser-order aria-label="Order: ${order==='new'?'newest first':'oldest first'}">${IC.sort}<span>${order==='new'?'Newest first':'Oldest first'}</span></button>`:''}</div>
-        ${H.length?`<ol class="ser-hist">${H.map(h=>`<li><button type="button" class="ser-ep" ${h.kind==='design'?`data-ser-ep="${esc(h.id)}" data-tool="${esc(h.tool||'')}"`:`data-ser-post="${esc(h.id)}"`}><span class="ser-th" data-thumb="${esc(h.thumb||'')}"></span><span class="ser-et"><b dir="auto">${esc(h.topic||h.name)}</b><small>${esc(dayText(h.day))}${h.posted?' · posted':''}</small>${h.caption?`<span class="ser-cap" dir="auto">${esc(h.caption)}</span>`:''}</span></button></li>`).join('')}</ol>`:'<p class="small">No episodes yet. Make the first one above.</p>'}</section>
+      <section class="ser-sec" aria-labelledby="serHH"><div class="ser-sh"><h2 id="serHH">History <small>${H.length}</small></h2>${H.length>1?`<button type="button" class="link ser-ord" data-ser-order aria-label="Order: ${order==='new'?'newest first':'oldest first'}">${IC.sort}<span>${order==='new'?'Newest first':'Oldest first'}</span></button>`:''}<button type="button" class="link" data-ser-adddsg>Add</button></div>
+        ${H.length?`<ol class="ser-hist">${H.map(h=>`<li class="ser-li"><button type="button" class="ser-ep" ${h.kind==='design'?`data-ser-ep="${esc(h.id)}" data-tool="${esc(h.tool||'')}"`:`data-ser-post="${esc(h.id)}"`}><span class="ser-th" data-thumb="${esc(h.thumb||'')}"></span><span class="ser-et"><b dir="auto">${esc(h.topic||h.name)}</b><small>${esc(dayText(h.day))}${h.posted?' · posted':''}</small>${h.caption?`<span class="ser-cap" dir="auto">${esc(h.caption)}</span>`:''}</span></button>${h.kind==='design'&&ctx.more?`<button type="button" class="ser-epm" data-ser-more="${esc(h.id)}" aria-label="More for ${esc(h.topic||h.name)}">${IC.more}</button>`:''}</li>`).join('')}</ol>`:'<p class="small">No episodes yet. Make the first one above.</p>'}</section>
       <section class="ser-sec" aria-labelledby="serCH"><div class="ser-sh"><h2 id="serCH">Coming</h2><button type="button" class="link" data-ser-plan>Plan one</button></div>
         ${K.length?`<ul class="ser-coming">${K.map(k=>`<li><button type="button" class="ser-cm" data-ser-cm="${k.kind}" data-id="${esc(k.id)}" data-day="${esc(k.day||'')}">${k.kind==='cal'?IC.cal:IC.bulb}<span dir="auto">${esc(k.title)}</span><small>${k.kind==='cal'?esc(dayText(k.day)):'Idea'}</small></button></li>`).join('')}</ul>`:'<p class="small">Nothing planned. Plan one, or pick this series on a calendar post or an idea.</p>'}</section>
       <section class="ser-sec" aria-labelledby="serPH"><div class="ser-sh"><h2 id="serPH">Caption style</h2><button type="button" class="link" data-ser-cap>${cap.format||(cap.hashtags||[]).length?'Edit':'Add'}</button></div>
@@ -109,14 +110,17 @@ function init(ctx){
   /* Make an episode: the series' only template opens in its editor with ?series; several → a small pick; none → the newest episode as a start */
   function openDesign(d,asSeries){ const href=ctx.toolPage(d.tool)+'?design='+encodeURIComponent(d.id)+(asSeries?'&series='+encodeURIComponent(cur.id):'');
     if(S().nav&&S().nav.go) S().nav.go(href); else location.href=href; }
-  function make(){ const T=tpls(); hap('tick');
+  const openKit=k=>{ const href=k.href+(k.href.includes('?')?'&':'?')+'series='+encodeURIComponent(cur.id); if(S().nav&&S().nav.go) S().nav.go(href); else location.href=href; };
+  function make(){ const T=tpls(), KT=kits(); hap('tick');
+    if(KT.length){ if(!T.length&&KT.length===1) return openKit(KT[0]);
+      return pickSheet('Which template?','',T.map(d=>({id:d.id,name:topicOf(d.name)||d.name,thumb:d.thumb_path,tool:d.tool})).concat(KT.map(k=>({id:k.id,name:k.title,src:k.thumb,kit:k}))),x=>x.kit?openKit(x.kit):openDesign(x,true)); }
     if(T.length===1) return openDesign(T[0],true);
     if(!T.length){ const e=eps()[0]; if(!e) return addTemplate(true);
       return pickSheet('Make an episode','This series has no template yet. Start from the last episode (it opens as it is: tap Save as new), or add a template.',[{id:e.id,name:e.name,thumb:e.thumb_path,tool:e.tool}],d=>openDesign(d,true),{label:'Add a template',run:()=>addTemplate(true)}); }
     pickSheet('Which template?','',T.map(d=>({id:d.id,name:topicOf(d.name)||d.name,thumb:d.thumb_path,tool:d.tool})),d=>openDesign(d,true)); }
   /* a sheet of pictures to pick one from */
   function pickSheet(title,note,list,onPick,extra){ const dl=dialog(`<div class="dlg-body ser-dlg"><div class="ser-dh"><h3 dir="auto">${esc(title)}</h3><button type="button" class="cs-x" data-x aria-label="Close">×</button></div>${note?`<p class="small">${esc(note)}</p>`:''}
-      <div class="ser-pick">${list.map((x,i)=>`<button type="button" class="ser-tile" data-i="${i}"><span class="ser-th" data-thumb="${esc(x.thumb||'')}"></span><span dir="auto">${esc(x.name)}</span>${x.sub?`<small>${esc(x.sub)}</small>`:''}</button>`).join('')}</div>
+      <div class="ser-pick">${list.map((x,i)=>`<button type="button" class="ser-tile" data-i="${i}"><span class="ser-th" data-thumb="${esc(x.thumb||'')}">${x.src?`<img alt="" loading="lazy" src="${esc(x.src)}">`:''}</span><span dir="auto">${esc(x.name)}</span>${x.sub?`<small>${esc(x.sub)}</small>`:''}</button>`).join('')}</div>
       ${extra?`<button type="button" class="link" data-extra>${esc(extra.label)}</button>`:''}</div>`,'ser-dlgw');
     dl.addEventListener('click',e=>{ if(e.target.closest('[data-x]')){ dl.close(); return; } const b=e.target.closest('[data-i]'); if(b){ const x=list[+b.dataset.i]; closeThen(dl,()=>onPick(x)); return; } if(e.target.closest('[data-extra]')) closeThen(dl,()=>extra.run()); });
     thumbs(dl); return dl; }
@@ -129,6 +133,14 @@ function init(ctx){
         if(x.ep){ await C.seriesTemplateFrom(x.id,cur.id,cur.name+' · template'); toast('Template made from “'+x.name+'”.'); }
         else { await C.setSeries('design',x.id,cur.id); toast('“'+x.name+'” is a template of this series now.'); }
         items=await C.seriesItems(B.id,cur.id); paintPage(); if(thenMake&&tpls().length) make(); }catch(err){ toast(err.message||'Could not add it. Try again.'); } }); }
+  /* bc-work: add saved designs (boards too) to this series: tap many, Add. 120 at most are drawn; the search finds the rest */
+  async function addDesigns(){ if(!(await signedIn())) return; const s=cur, ds=(await designsNow()).filter(d=>d.kind!=='template'&&d.series_id!==s.id); if(!ds.length){ toast('Every saved design is in this series.'); return; }
+    const pick=new Set(); let term='';
+    const dl=dialog(`<div class="dlg-body ser-dlg"><div class="ser-dh"><h3>Add designs</h3><button type="button" class="cs-x" data-x aria-label="Close">×</button></div><input type="search" data-q dir="auto" autocomplete="off" placeholder="Search" aria-label="Search designs"><div class="ser-pick"></div><button type="button" class="btn" data-go disabled>Add</button></div>`,'ser-dlgw'), box=dl.querySelector('.ser-pick'), go=dl.querySelector('[data-go]');
+    const paint=()=>{ const l=ds.filter(d=>!term||nrm(d.name).includes(term)).slice(0,120); box.innerHTML=l.map(d=>`<button type="button" class="ser-tile" data-d="${esc(d.id)}" aria-pressed="${pick.has(d.id)}"><span class="ser-th" data-thumb="${esc(d.thumb_path||'')}"></span><span dir="auto">${esc(d.name)}</span></button>`).join('')||'<p class="small">No design with that name.</p>'; thumbs(box); };
+    paint(); dl.querySelector('[data-q]').addEventListener('input',e=>{ term=nrm(e.target.value); paint(); });
+    dl.addEventListener('click',e=>{ if(e.target.closest('[data-x]')) return dl.close(); const b=e.target.closest('[data-d]'); if(b){ const k=b.dataset.d; pick.has(k)?pick.delete(k):pick.add(k); b.setAttribute('aria-pressed',String(pick.has(k))); go.disabled=!pick.size; go.textContent=pick.size?'Add '+pick.size:'Add'; hap('tick'); return; }
+      if(e.target.closest('[data-go]')){ const l=ds.filter(d=>pick.has(d.id)); closeThen(dl,()=>ctx.addTo(l,s)); } }); }
   /* Asset kit: the brand kit's asset groups + the team's asset folders, as chips */
   async function editKit(){ if(!(await signedIn())) return; const s=cur; let picked=new Set(s.sections||[]); const groups=await kitGroupsAll(B,C);
     const dl=dialog(`<div class="dlg-body ser-dlg"><div class="ser-dh"><h3>Asset kit</h3><button type="button" class="cs-x" data-x aria-label="Close">×</button></div>
@@ -213,6 +225,9 @@ function init(ctx){
     if(t.closest('[data-ser-arch]')){ showArch=!showArch; paintList(all,{}); coverUrls(C,all,await designsNow()).then(u=>paintList(all,u,null,ctx.designs&&ctx.designs())); return; }
     if(!cur) return;
     if(t.closest('[data-ser-make]')){ make(); return; }
+    if(t.closest('[data-ser-adddsg]')){ addDesigns(); return; }
+    if((b=t.closest('[data-ser-more]'))){ ctx.more(b.dataset.serMore,(items.designs||[]).find(d=>d.id===b.dataset.serMore)); return; }
+    if((b=t.closest('[data-ser-kt]'))){ const k=kits().find(x=>x.id===b.dataset.serKt); if(k) openKit(k); return; }
     if(t.closest('[data-ser-menu]')){ menu(); return; }
     if((b=t.closest('[data-ser-tpl]'))){ const d=tpls().find(x=>x.id===b.dataset.serTpl); if(d) openDesign(d,true); return; }
     if((b=t.closest('[data-ser-ep]'))){ const d=eps().find(x=>x.id===b.dataset.serEp); if(d) openDesign(d,false); return; }
@@ -222,7 +237,7 @@ function init(ctx){
     if(t.closest('[data-ser-kit]')){ editKit(); return; }
     if(t.closest('[data-ser-cap]')){ editCaption(); return; }
     if(t.closest('[data-ser-plan]')){ plan(); return; } });
-  const api={ show(id){ if(id) showPage(id); else showList(); const h=root.querySelector('h1'); if(h) h.focus({preventScroll:true}); }, refresh(){ if(cur) showPage(cur.id); else showList(); }, get id(){ return cur&&cur.id; } };
+  const api={ show(id){ if(id) showPage(id); else showList(); const h=root.querySelector('h1'); if(h) h.focus({preventScroll:true}); }, refresh(){ if(cur) showPage(cur.id); else showList(); }, /* bc-work: read again without a flash */ reload(){ if(!cur||!C) return showList(); const my=++run, id=cur.id; C.seriesItems(B.id,id).then(x=>{ if(my===run&&cur&&cur.id===id){ items=x; paintPage(); } }).catch(()=>{}); }, get id(){ return cur&&cur.id; } };
   return api; }
 
 /* a photo for the cover: at most 720 px wide, JPEG */

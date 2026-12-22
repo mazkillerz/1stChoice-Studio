@@ -46,6 +46,8 @@ Studio.registerBrand({
     {id:'blob',name:'Blob',hex:'#E5D5C0'},{id:'gold',name:'Gold',hex:'#D6B078'},{id:'yellow',name:'Passion yellow',hex:'#F6C040'},
     {id:'berry',name:'Passion berry',hex:'#BE2C5C'}
   ],
+  /* bc-work: which of the kit's own templates belong to a series (matched by the series' name): shown on its page */
+  series:[{match:['Got Talent','1st Choice Got Talent'],packs:['gt']}],
   packs:['nd26','gt','nov26','gta6','dec26'],               // occasion packs (brands/PACKS.md): assets, templates, text fills and chips come from packs/<id>/pack.js
   /* Big System Round (3.50.0): the fixed main folders of Saved and Templates. A design sits in exactly one; month, style and the rest are tags.
      match: old collection names that map into the folder (case-insensitive). Order = the order of the chips; it is also the order

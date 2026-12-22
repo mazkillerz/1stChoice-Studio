@@ -67,15 +67,15 @@ ok('...and goes once the save is done (r6: Back goes to the page before, here an
 d=await byName('Leave early');
 ok('the story that left early is in its collection',d&&(d.cols||[]).includes('Collabs'),d&&d.cols);
 
-/* 5. Saved page: the design sheet's Folder picker keeps a typed tag without Add */
+/* 5. Saved page: the design sheet's Tags keeps a typed tag without Add */
 pg.on('dialog',dl=>dl.type()==='beforeunload'?dl.accept():dl.dismiss());   /* r6: Back above returned to an earlier test page that may hold unsaved edits */
 await pg.goto(BASE+'index.html#saved'); await pg.waitForSelector('#savedGrid .sv-card[data-id]',{timeout:8000}); await pg.waitForTimeout(400);
 const card=pg.locator('#savedGrid .sv-card',{hasText:'Typed only'}).first();
 await card.click({button:'right'}); await pg.waitForTimeout(400);
-await pg.locator('[data-act="cols"]').first().tap(); await pg.waitForSelector('#dsCols [data-col]');
-await pg.tap('#dsTags .fp-addtag'); await pg.fill('#dsTagIn','Eid'); await pg.tap('#colsGo'); await pg.waitForTimeout(800);
+await pg.locator('[data-act="tags"]').first().tap(); await pg.waitForSelector('#dsTags .fp-addtag');
+await pg.tap('#dsTags .fp-addtag'); await pg.fill('#dsTagIn','Eid'); await pg.tap('#tagsGo'); await pg.waitForTimeout(800);
 d=await byName('Typed only');
-ok('Saved → Folder keeps a typed tag without Add',d&&(d.tags||[]).includes('Eid')&&(d.tags||[]).includes('Offers')&&(d.cols||[]).includes('Collabs'),d&&[d.cols,d.tags]);
+ok('Saved → Tags keeps a typed tag without Add',d&&(d.tags||[]).includes('Eid')&&(d.tags||[]).includes('Offers')&&(d.cols||[]).includes('Collabs'),d&&[d.cols,d.tags]);
 
 ok('no page errors',!errs.length,errs.join(' | '));
 await b.close();

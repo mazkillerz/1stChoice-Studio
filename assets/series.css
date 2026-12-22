@@ -67,3 +67,9 @@
 .ser-stp .link[data-later]{min-height:44px;margin-top:4px}
 /* Templates page row */
 .ser-tplrow{margin:4px 0 14px}
+/* bc-work: ⋯ on an episode, Add designs */
+.ser-li{display:flex;align-items:center;gap:2px}.ser-li .ser-ep{flex:1;min-width:0}
+.ser-epm{flex:none;width:44px;height:48px;border:0;background:none;color:var(--muted);display:grid;place-items:center;cursor:pointer}
+.ser-sh .ser-ord{margin-inline-start:auto}
+.ser-dlg input[type=search]{width:100%;min-height:48px}
+.ser-head{position:static;background:none;backdrop-filter:none;-webkit-backdrop-filter:none}   /* no cut line under the header */

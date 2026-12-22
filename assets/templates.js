@@ -82,8 +82,9 @@ function make(o){
     const badge=e.badge?`<span class="tp-badge">${esc(e.badge)}</span>`:'';
     const fav=useFav&&e.id!=null, on=fav&&isFav(String(e.id));
     const star=fav?`<button type="button" class="tp-star" data-fav="${esc(e.id)}" aria-pressed="${on}" aria-label="${esc('Favourite: '+t)}" title="${on?'Remove from favourites':'Add to favourites'}">${STAR}</button>`:'';
+    const more=e.team&&o.more?`<button type="button" class="tp-more" data-more="${esc(e.id)}" aria-label="${esc('More for '+t)}"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>`:'';   // bc-work: a team template's menu (Move to, Rename…)
     /* dir="auto" on the text block: the title decides, so title and line below always start on the same side */
-    return `<li class="tp-li${fav?' tp-fav':''}" role="listitem"${fav?` style="--ar:${AR[e.shape]||AR.story}"`:''}><a class="tp-card" href="${esc(e.href||'#')}" data-i="${k}" style="--i:${Math.min(i,14)}"><span class="tp-frame tp-${e.shape} ${e.thumb?'tp-wait':'tp-none'}"><span class="tp-ph" aria-hidden="true">${ic('template')}</span>${img}${e.video?PLAY:''}</span><span class="tp-tx" dir="auto"><span class="tp-t">${esc(t)}</span>${s||badge||e.video?`<span class="tp-s">${badge}${e.video?'Video'+(s||secs(e)?' · ':''):''}${esc(s)}${secs(e)?(s?' · ':'')+'<bdi>'+secs(e)+' s</bdi>':''}</span>`:''}</span></a>${star}</li>`;
+    return `<li class="tp-li${fav?' tp-fav':''}" role="listitem"${fav?` style="--ar:${AR[e.shape]||AR.story}"`:''}><a class="tp-card" href="${esc(e.href||'#')}" data-i="${k}" style="--i:${Math.min(i,14)}"><span class="tp-frame tp-${e.shape} ${e.thumb?'tp-wait':'tp-none'}"><span class="tp-ph" aria-hidden="true">${ic('template')}</span>${img}${e.video?PLAY:''}</span><span class="tp-tx" dir="auto"><span class="tp-t">${esc(t)}</span>${s||badge||e.video?`<span class="tp-s">${badge}${e.video?'Video'+(s||secs(e)?' · ':''):''}${esc(s)}${secs(e)?(s?' · ':'')+'<bdi>'+secs(e)+' s</bdi>':''}</span>`:''}</span></a>${star}${more}</li>`;
   }
   const grid=list=>`<ul class="tp-grid" role="list">${list.map(card).join('')}</ul>`;
   /* Recently used: one calm row of small previews, title only */
@@ -222,6 +223,7 @@ function make(o){
     const chip=t.closest('.tp-chip'); if(chip){ hap('tick'); pick(chip.dataset.id); return; }
     const see=t.closest('.tp-see'); if(see){ hap('tick'); pick(see.dataset.see); return; }
     if(t.closest('.tp-na')){ if(noteAct){ hap('tick'); try{ noteAct.run(); }catch(err){ console.error(err); } } return; }
+    const mr=t.closest('.tp-more'); if(mr){ e.preventDefault(); o.more(mr.dataset.more); return; }
     const st=t.closest('.tp-star'); if(st){ e.preventDefault(); toggleFav(st.dataset.fav,st); return; }
     const a=t.closest('.tp-card'); if(!a) return;
     const en=shown[+a.dataset.i]; if(!en) return;

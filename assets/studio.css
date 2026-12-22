@@ -1872,3 +1872,14 @@ body.on-plan{padding-bottom:0;overflow:hidden;overscroll-behavior:none}
 .ser-chip{display:inline-block;max-width:12em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;font-size:11px;font-weight:600;line-height:1.6;padding:0 7px;border-radius:999px;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--fg)}
 .ser-pk .chips{display:flex;flex-wrap:wrap;gap:6px}
 /* /bsr-series */
+
+/* bc-work: the Series row of the Save sheets (one chip until tapped) and the Move to sheet */
+.fp-serbtn{gap:6px;min-height:44px}
+.fp-serbtn svg{width:15px;height:15px;flex:none}
+.fp-serbtn svg:last-child{transform:rotate(90deg);opacity:.6}
+.fp-sers .chip{min-height:44px;gap:6px}.fp-sers .chip svg{width:15px;height:15px;flex:none}
+.fp-ser[hidden],.tb-field[hidden]{display:none}
+.mv-dlg{display:flex;flex-direction:column;gap:14px}
+.mv-dlg h3{margin:0}
+.mv-dlg .chip{min-height:var(--tap);gap:6px}.mv-dlg .chip svg{width:16px;height:16px;flex:none}
+#continueSec [hidden]{display:none}

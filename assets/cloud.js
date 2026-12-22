@@ -472,12 +472,12 @@ async function saveDesign1(o){
       if(prev) verId=await keepAsVersion(prev,o.author); }
     const extra={}; if(o.author) extra.author=o.author; if(o.format) extra.format=o.format;   // format: a design's shape (2.4.0)
     if(Array.isArray(o.tags)) extra.tags=[...new Set(o.tags.map(x=>String(x||'').replace(/\s+/g,' ').trim()).filter(Boolean))];   // 3.50.0: tags
-    if(o.series_id) extra.series_id=o.series_id;   /* bsr-series: an episode or a series template (kept when the column is missing: dropped below) */
+    if(o.series_id!==undefined) extra.series_id=o.series_id||null;   // bc-work: null takes it out of its series   /* bsr-series: an episode or a series template (kept when the column is missing: dropped below) */
     /* the row: tried up to 3 times when the connection drops or the server is busy (an upsert by id: safe to repeat, never a copy) */
     rowSent=true; let error=null, renewed=false, tagsOff=false;
     for(let a=0;a<3;a++){ if(a){ tell({step:'design',retry:a+1}); await sleep(a===1?1000:3000); }
       let r=await c.from('designs').upsert({...row,...extra});
-      if(r.error&&extra.series_id&&missing(r.error)){ delete extra.series_id; r=await c.from('designs').upsert({...row,...extra}); }   /* bsr-series: no series_id column yet */
+      if(r.error&&'series_id' in extra&&missing(r.error)){ delete extra.series_id; r=await c.from('designs').upsert({...row,...extra}); }   /* bsr-series: no series_id column yet */
       if(r.error&&extra.tags&&missing(r.error)){ delete extra.tags; tagsOff=true; r=await c.from('designs').upsert({...row,...extra}); }   // 3.50.0: no tags column yet: the rest as before
       if(r.error&&Object.keys(extra).length&&missing(r.error)){ if(extra.tags) tagsOff=true; r=await c.from('designs').upsert(row); }   // a migration is not applied yet: save as before
       error=pgErr(r);
@@ -740,9 +740,17 @@ async function seriesCover(brand,sid,blob){ return upload(brand+'/series/'+sid+'
 async function seriesTemplateFrom(designId,sid,name){ const nid=await duplicateDesign(designId,name); const c=await client();
   const {error}=await c.from('designs').update({kind:'template',series_id:sid}).eq('id',nid); if(error){ seriesOff(error); fail(error,'Series template'); } return nid; }
 /* ---------- /bsr-series ---------- */
+/* bc-work: what is unfinished on the team's devices (table work_in_progress, written by assets/wip.js). Before the migration: the list is
+   null and every write answers false. Archived when finished, never deleted; rows of a device not seen for 30 days are left out. */
+async function wipList(brand){ const c=await client(); const {data,error}=await c.from('work_in_progress').select('id,device,device_name,author,tool,name,thumb,link_design,edited_at').eq('brand',brand).is('archived_at',null).gte('seen_at',new Date(Date.now()-30*864e5).toISOString()).order('edited_at',{ascending:false}).limit(200);
+  if(missing(error)) return null; fail(error,'Unfinished work'); return data||[]; }
+const wipOk=e=>{ if(missing(e)) return false; fail(e,'Unfinished work'); return true; };
+async function wipPut(l){ const c=await client(); return wipOk((await c.from('work_in_progress').upsert(l)).error); }
+async function wipDone(ids){ const c=await client(); return wipOk((await c.from('work_in_progress').update({archived_at:new Date().toISOString()}).in('id',ids)).error); }
+async function wipSeen(dev){ const c=await client(); return wipOk((await c.from('work_in_progress').update({seen_at:new Date().toISOString()}).eq('device',dev).is('archived_at',null)).error); }
 window.StudioCloud={_lockSkips:()=>lockSkips,_rawOnly:()=>rawOnly,checkUpload,prepareFile:prepare,prepareDesign,putFile,plainError:saveErr,errWords:words,recipeSig,sniff,client,designsNamed,session,sessionState,signedInHere,netErr,user,isMember,checkMember,sendCode,verifyCode,signInTeam,signOut,onAuth,get teamEmail(){ return CFG.teamEmail; },members,addMember,removeMember,
   collections,ensureCollections,renameCollection,deleteCollection,setDesignCollections,setDesignTags,
   designs,getDesign,saveDesign,renameDesign,touchUsed,deleteDesign,duplicateDesign,fileUrl,fileUrls,download,
   designWords,versions,restoreVersion,setThumb,setReview,setCaption,calendar,saveCalendarItem,deleteCalendarItem,comments,addComment,resolveComment,phrases,suggestPhrase,setPhraseStatus,campaigns,saveCampaign,deleteCampaign,setCampaign,teamAssetsReady,teamAssets,saveTeamAsset,updateTeamAsset,updateTeamAssetPicture,removeTeamAsset,restoreTeamAsset,ideas,saveIdea,updateIdea,linkIdea,linkPost,deleteIdea,ideaNotes,addIdeaNote,archiveIdeaNote,restoreIdeaNote,archivedIdeas,archiveIdea,restoreIdea,markIdeaSeen,archiveIdeaVoice,kpiMonths,saveKpiMonth,setFormat,
-  seriesList,getSeries,saveSeries,archiveSeries,seriesAddAsset,setSeries,seriesItems,seriesCover,seriesTemplateFrom/* bsr-series */};
+  seriesList,getSeries,saveSeries,archiveSeries,seriesAddAsset,setSeries,seriesItems,seriesCover,seriesTemplateFrom/* bsr-series */,wipList,wipPut,wipDone,wipSeen/* bc-work */};
 })();

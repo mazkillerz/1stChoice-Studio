@@ -175,11 +175,10 @@ if(part('saved')) { const vp=PHONE, N='phone: ', ctx=await mk(vp); const pg=awai
   ok(N+'Rename: a toast says so',/Renamed to .Renamed restock./.test(await pg.textContent('#hubToast')||''),await pg.textContent('#hubToast'));
   ok(N+'Rename is stored (team data)',(await fdb(pg)).designs.seed0.name==='Renamed restock');
   /* Folder (3.50.0): the design's own folder is picked; a typed tag is added */
-  await pg.tap(card0+' .sv-more'); await pg.waitForTimeout(500); await pg.tap('dialog.design-dlg [data-act="cols"]'); await pg.waitForSelector('#dsCols [data-col]');
-  ok(N+'Folder: the design\'s own folder is picked',await pg.getAttribute('#dsCols [data-col="Restock"]','aria-checked')==='true');
-  await pg.tap('#dsTags .fp-addtag'); await pg.fill('#dsTagIn','Offers'); await pg.tap('#colsGo'); await pg.waitForTimeout(900);
+  await pg.tap(card0+' .sv-more'); await pg.waitForTimeout(500); await pg.tap('dialog.design-dlg [data-act="tags"]'); await pg.waitForSelector('#dsTags .fp-addtag');
+  await pg.tap('#dsTags .fp-addtag'); await pg.fill('#dsTagIn','Offers'); await pg.tap('#tagsGo'); await pg.waitForTimeout(900);
   const oc=await pg.$eval('#tagChips .chip[data-t="Offers"] i',e=>+e.textContent).catch(()=>0), s0=(await fdb(pg)).designs.seed0;
-  ok(N+'Folder: the design now has the Offers tag too, folder kept',oc===2&&(s0.tags||[]).includes('Offers')&&s0.cols.some(c=>/^Restocks?$/.test(c)),{oc,cols:s0.cols,tags:s0.tags});
+  ok(N+'Tags: the design now has the Offers tag too, folder kept',oc===2&&(s0.tags||[]).includes('Offers')&&s0.cols.some(c=>/^Restocks?$/.test(c)),{oc,cols:s0.cols,tags:s0.tags});
   /* duplicate */
   await pg.tap(card0+' .sv-more'); await pg.waitForTimeout(500); await pg.tap('dialog.design-dlg [data-act="dup"]'); await pg.waitForTimeout(1000);
   const names2=await gridNames(pg);

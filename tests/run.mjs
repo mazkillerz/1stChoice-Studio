@@ -24,6 +24,8 @@ const sh0=c=>execSync(c,{encoding:'utf8',stdio:['ignore','pipe','ignore']});
 
 /* file pattern → suites (mirrors the test map in .claude/skills/studio-improver/SKILL.md) */
 const MAP=[
+  /* bc-work: unfinished work, Series on save, Move to, series page */
+  [/assets\/(studio|unfinished|wip|moveto|series|templates|cloud)\.(js|css)|lab\/board-studio\.js|tools\/(create|video)\.js|^index\.html|tests\/fakecloud\.js/,['bc-work']],
   /* Home start-up; r6: the New Home preview (home2) is archived */
   [/assets\/studio\.(js|css)|index\.html/,['faststart','r6-home','r6-nav','r6-align']],
   [/assets\/studio\.(js|css)|index\.html|assets\/back\.js|tools\/create\.js/,['bsr-settings','bsr-home']],   // bsr-settings: Settings groups + Home tool tiles

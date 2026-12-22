@@ -150,3 +150,8 @@
 .tp-recentbox:not(:empty)+.tp-series:empty+.tp-body,.tp-series:not(:empty)+.tp-body{padding-top:var(--sp-3)}
 .tp-series:not(:empty){padding-top:var(--sp-4)}
 .tp[data-filtered] .tp-series{display:none}
+
+/* bc-work: ⋯ on a team template (Move to, Rename…), over the picture's end corner */
+.tp-li:has(.tp-more){position:relative}
+.tp-more{position:absolute;top:2px;inset-inline-end:2px;width:44px;height:44px;display:grid;place-items:center;border:0;padding:0;background:none;color:#fff;cursor:pointer;filter:drop-shadow(0 0 3px rgba(0,0,0,.6))}
+.tp-more:focus-visible{outline:3px solid var(--focus);outline-offset:-2px}
