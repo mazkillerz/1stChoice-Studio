@@ -56,11 +56,9 @@ for(const vp of [PHONE,DESK]){
 
   /* Folder (3.50.0 folders + tags): Select → Folder moves the ticked designs to one folder; their tags stay */
   await tap(pg,card('seed1')); await tap(pg,card('seed2')); await tap(pg,'#selCol'); await pg.waitForTimeout(400);
-  const fl=await pg.$$eval('dialog[open] #scChips [data-n]',l=>l.map(x=>x.dataset.n));
-  ok(N+'Folder opens a dialog with the folders as chips',fl.includes('Collabs')&&fl.includes('Restock')&&fl.length>=5,fl);
-  await tap(pg,'dialog[open] [data-n="Collabs"]');
-  ok(N+'the Move button names the folder',(await pg.textContent('#scGo'))==='Move to “Collabs”');
-  await tap(pg,'#scGo'); await pg.waitForTimeout(800);
+  const fl=await pg.$$eval('dialog[open] #mvFolders [data-v]',l=>l.map(x=>x.dataset.v));   // bc-work: Move to…
+  ok(N+'Move to opens a sheet with the folders as chips',fl.includes('Collabs')&&fl.includes('Restock')&&fl.length>=5,fl);
+  await tap(pg,'dialog[open] #mvFolders [data-v="Collabs"]'); await pg.waitForTimeout(800);
   let db=await fdb(pg); s=await state(pg);
   ok(N+'both designs are in Collabs now; Offer keeps its Offers tag',db.designs.seed1.cols.includes('Collabs')&&db.designs.seed2.cols.includes('Collabs')&&(db.designs.seed2.tags||[]).includes('Offers'),[db.designs.seed1.cols,db.designs.seed2.cols,db.designs.seed2.tags]);
   ok(N+'selecting stops after Move, a toast says so',!s.selecting&&!s.bar&&/Moved 2 designs to “Collabs”/.test(await pg.textContent('#hubToast')),s);

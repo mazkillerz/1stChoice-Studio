@@ -9,6 +9,7 @@
    7. Computer 1280x800: 1 draft → a single PNG → "Remove it from Continue editing" → "Remove this story …?" → Remove →
       Continue editing hides.   8. Dark phone: offer contrast >= 4.5.   9. No page errors.
    Run: server on :8080 (or BASE=...), then node tests/continue-clear.mjs. Exit 1 on any FAIL. */
+import { openSave } from './_contsave.mjs';
 import { chromium } from 'playwright';
 import fs from 'fs';
 const BASE=process.env.BASE||'http://127.0.0.1:8080/';
@@ -47,7 +48,7 @@ tag='phone: ';
 { const ctx=await mk(PHONE); await makeDraft(ctx); await makeDraft(ctx);
   const pg=await newPage(ctx); await pg.goto(BASE+'index.html'); await addCreate(pg); await home(pg);
   const d0=await drafts(pg); ok('3 drafts, 3 cards',d0.length===3&&await cards(pg)===3,d0);
-  await pg.tap('#contSave'); await waitH(pg,/Saved!/);
+  await openSave(pg); await pg.tap('#contSave'); await waitH(pg,/Saved!/);
   await pg.waitForTimeout(500);
   ok('the offer is shown',await vis(pg,'#bsOffer'));
   ok('it counts only the 2 saved stories (the Create one was skipped)',await txt(pg,'#bsOffer')==='Remove these 2 from Continue editing',await txt(pg,'#bsOffer'));
@@ -68,7 +69,7 @@ tag='phone: ';
   ok('Keep them closes the dialog',!(await pg.$('dialog.bs[open]')));
   ok('Keep them removes nothing (3 drafts, 3 cards)',(await drafts(pg)).length===3&&await cards(pg)===3);
   /* 3: again, Remove */
-  await pg.tap('#contSave'); await waitH(pg,/Saved!/); await pg.waitForTimeout(400);
+  await openSave(pg); await pg.tap('#contSave'); await waitH(pg,/Saved!/); await pg.waitForTimeout(400);
   await pg.tap('#bsOffer'); await pg.waitForTimeout(250); await pg.tap('#bsGo'); await pg.waitForTimeout(600);
   const d1=await drafts(pg);
   ok('Remove deletes the 2 Restock drafts, keeps the Create one',d1.length===1&&/create:zz1$/.test(d1[0]),d1);
@@ -81,14 +82,14 @@ tag='phone: ';
 /* ===== 4: share closed → "Ready!", no offer ===== */
 tag='share closed: ';
 { const ctx=await mk(PHONE,{share:'cancel'}); await makeDraft(ctx); const pg=await newPage(ctx); await home(pg);
-  await pg.tap('#contSave'); await waitH(pg,/Ready!/); await pg.waitForTimeout(400);
+  await openSave(pg); await pg.tap('#contSave'); await waitH(pg,/Ready!/); await pg.waitForTimeout(400);
   ok('"Ready!" (not saved yet): no offer',!(await vis(pg,'#bsOffer')),await txt(pg,'#bsH'));
   await ctx.close(); }
 
 /* ===== 5: a draft edited after its picture was made is kept ===== */
 tag='edited since: ';
 { const ctx=await mk(PHONE); await makeDraft(ctx); const pg=await newPage(ctx); await home(pg);
-  await pg.tap('#contSave'); await waitH(pg,/Saved!/); await pg.waitForTimeout(400);
+  await openSave(pg); await pg.tap('#contSave'); await waitH(pg,/Saved!/); await pg.waitForTimeout(400);
   await pg.evaluate(()=>{ const k=Object.keys(localStorage).find(k=>k.startsWith('studio:draft:')); const v=JSON.parse(localStorage.getItem(k)); v.at=v.at+5000; localStorage.setItem(k,JSON.stringify(v)); });
   await pg.tap('#bsOffer'); await pg.waitForTimeout(250);
   ok('one story: "Remove this story …?" and Keep it',await txt(pg,'#bsH')==='Remove this story from Continue editing?'&&await txt(pg,'#bsCancel')==='Keep it',await txt(pg,'#bsH'));
@@ -100,7 +101,7 @@ tag='edited since: ';
 /* ===== 6: only a Create draft → nothing saved, no offer ===== */
 tag='only Create: ';
 { const ctx=await mk(PHONE); const pg=await newPage(ctx); await pg.goto(BASE+'index.html'); await addCreate(pg); await home(pg);
-  await pg.tap('#contSave'); await waitH(pg,/Nothing saved/,30000); await pg.waitForTimeout(300);
+  await openSave(pg); await pg.tap('#contSave'); await waitH(pg,/Nothing saved/,30000); await pg.waitForTimeout(300);
   ok('"Nothing saved", no offer',!(await vis(pg,'#bsOffer')));
   ok('the Create draft stays',(await drafts(pg)).length===1);
   await ctx.close(); }
@@ -108,7 +109,7 @@ tag='only Create: ';
 /* ===== 7: computer, one draft ===== */
 tag='desktop: ';
 { const ctx=await mk(DESK,{touch:false}); await makeDraft(ctx); const pg=await newPage(ctx); await home(pg);
-  const [dl]=await Promise.all([pg.waitForEvent('download',{timeout:120000}),pg.click('#contSave')]);
+  await openSave(pg); const [dl]=await Promise.all([pg.waitForEvent('download',{timeout:120000}),pg.click('#contSave')]);
   ok('a single PNG',/\.png$/i.test(dl.suggestedFilename()),dl.suggestedFilename());
   await waitH(pg,/Saved!/,20000); await pg.waitForTimeout(300);
   ok('"Remove it from Continue editing"',await txt(pg,'#bsOffer')==='Remove it from Continue editing',await txt(pg,'#bsOffer'));
@@ -121,7 +122,7 @@ tag='desktop: ';
 /* ===== 8: dark phone ===== */
 tag='phone dark: ';
 { const ctx=await mk(PHONE,{scheme:'dark'}); await makeDraft(ctx); const pg=await newPage(ctx); await home(pg);
-  await pg.tap('#contSave'); await waitH(pg,/Saved!/); await pg.waitForTimeout(400);
+  await openSave(pg); await pg.tap('#contSave'); await waitH(pg,/Saved!/); await pg.waitForTimeout(400);
   ok('offer visible, contrast >= 4.5',await vis(pg,'#bsOffer')&&await contrast(pg)>=4.5,await contrast(pg));
   ok('no sideways scroll',await pg.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await ctx.close(); }

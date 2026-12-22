@@ -6,6 +6,7 @@
    4. A seeded Video draft (localStorage + IndexedDB thumb + IndexedDB media): Continue editing shows its name + thumb, link ?draft=<id>,
       ✕ removes the draft and its thumb but NOT studio:vmedia:x
    5. Save pictures with a Video draft + a normal draft: the video is reported as skipped ("is a video: open it to save the MP4") */
+import { openSave } from './_contsave.mjs';
 import { chromium } from 'playwright';
 import fs from 'fs';
 const BASE=process.env.BASE||'http://127.0.0.1:8080/';
@@ -102,7 +103,7 @@ tag='save: ';
   await pg.evaluate(k=>localStorage.setItem(k,JSON.stringify({video:{v:2,kind:'video',clips:[]},name:'Eid reel',at:Date.now(),pfx:k})),DK);
   await hub(pg);
   ok('two cards in Continue editing',await pg.locator('#continueList .ccard[data-draft]').count()===2);
-  const [dl]=await Promise.all([pg.waitForEvent('download',{timeout:150000}).catch(()=>null),pg.click('#contSave')]);
+  await openSave(pg); const [dl]=await Promise.all([pg.waitForEvent('download',{timeout:150000}).catch(()=>null),pg.click('#contSave')]);
   await pg.waitForFunction(()=>/Saved!|Nothing/.test((document.getElementById('bsH')||{}).textContent||''),null,{timeout:150000}).catch(()=>{});
   const txt=await pg.evaluate(()=>(document.getElementById('bsNote')||document.body).textContent);
   ok('a picture of the normal draft was downloaded',!!dl&&/\.png$/i.test(dl.suggestedFilename()),dl&&dl.suggestedFilename());

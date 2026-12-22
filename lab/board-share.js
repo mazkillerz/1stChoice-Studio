@@ -76,9 +76,9 @@ async function send(C,o){ const doc=docNow(), name=o.name||S.name, imgs=[...BD.c
   const photos=await Promise.all(imgs.map(async id=>{ const p=paths[id]||(SH.live&&SH.live.path(id)); if(p) return {path:p}; const b=await K.blobOf(id), png=!!b&&b.type==='image/png'; return b?{blob:b,remake:()=>K.redraw(id,png)}:null; }));
   const rev=o.rev||U.uid()+U.uid();
   const id=await L.teamSend(C,{id:o.id,newId:o.newId,brand:K.brandId(),tool:'board',name,kind:'design',recipe:{v:1,kind:'board',doc,imgs,rev},photos,thumb:await K.thumb(),thumbRemake:()=>K.thumb(240),
-    collections:o.collections,tags:o.tags,author:me()||undefined,format:K.formatOf()||undefined,baseSig:o.sig||undefined,force:!!o.force,noQueue:true,versionGap:o.keepOld?0:GAP});
+    series_id:o.series,collections:o.collections,tags:o.tags,author:me()||undefined,format:K.formatOf()||undefined,baseSig:o.sig||undefined,force:!!o.force,noQueue:true,versionGap:o.keepOld?0:GAP});
   const d=await C.getDesign(id), mine=!!d.recipe&&d.recipe.rev===rev; const p={...paths}; ((d.recipe&&d.recipe.photoPaths)||[]).forEach((x,i)=>{ const im=mine&&imgs[i]; if(im&&x) p[im]=x; });
-  await K.keepLink({...(ST.link||{}),id,name,folder:o.folder!==undefined?o.folder:ST.link&&ST.link.folder||null,tags:o.tags||(ST.link&&ST.link.tags)||[],paths:p,sig:mine?d.sig:null,...(L.boardSig?{body:L.boardSig(doc)}:{})});
+  await K.keepLink({...(ST.link||{}),id,name,folder:o.folder!==undefined?o.folder:ST.link&&ST.link.folder||null,tags:o.tags||(ST.link&&ST.link.tags)||[],...(o.series?{series_id:o.series}:{}),paths:p,sig:mine?d.sig:null,...(L.boardSig?{body:L.boardSig(doc)}:{})});
   return {id,doc,rev,mine,sig:mine?d.sig:null,at:mine?d.updated_at:null}; }
 SH.send=send;
 
@@ -130,7 +130,7 @@ async function start(rec){ SH.rec=rec; SH.on=true; mark(rec.id); paint('saved');
   unlive(); return sync(); }
 function stop(){ clearTimeout(t); clearInterval(pollT); SH.on=false; SH.rec=null; touched=false; first=0; if(SH.live) SH.live.stop(); unlive(); paint('off'); }
 /* the switch is off now (here, or by a teammate): this copy goes on as a board of your own; the team's copy is remembered, so switching on again brings back the same one */
-async function letGo(){ const old={on:false,id:SH.rec.id,link:ST.link,doc:SH.rec.doc,sig:SH.rec.sig,at:SH.rec.at,name:SH.rec.name}; stop(); mark(null); await L.idb.put(BK(lid),old); await K.keepLink(null); }
+async function letGo(){ const old={on:false,body:L.boardSig?L.boardSig(docNow()):null,id:SH.rec.id,link:ST.link,doc:SH.rec.doc,sig:SH.rec.sig,at:SH.rec.at,name:SH.rec.name}; stop(); mark(null); await L.idb.put(BK(lid),old); await K.keepLink(null); }
 async function ended(st){ await letGo(); UI.toast(st?(st.archived_by||'A teammate')+' stopped sharing this board. Your copy stays here.':'The team’s copy is gone. Your copy stays here.',6000); }
 SH.ended=ended;
 SH.turnOn=async function(){ if(SH.on||SH.state==='turning') return; paint('turning');
@@ -139,8 +139,9 @@ SH.turnOn=async function(){ if(SH.on||SH.state==='turning') return; paint('turni
     if(!lk&&rec&&rec.id&&await C.designStamp(rec.id)){ lk={...(rec.link||{}),id:rec.id}; await K.keepLink(lk); }
     if(lk&&!(rec&&rec.id===lk.id)) rec=null;
     if(!lk){ let name=S.name&&S.name!=='Untitled board'?S.name:'Board '+new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short'}); const r=L.sameNameCheck&&await L.sameNameCheck(C,K.brandId(),'board',name,null,false,true); if(r&&r.name) name=r.name;
-      const f=K.guessFolder()||K.folderList()[0]||null, x=await send(C,{newId:L.newDesignId(),name,folder:f,collections:f?[f]:undefined}); S.name=name; adopt({...S,name}); rec={id:x.id,doc:x.doc,sig:x.sig,at:x.at,name}; }
-    await C.shareDesign((rec&&rec.id)||lk.id,true); rec={id:lk&&lk.id,doc:null,...(rec||{}),on:true,at:null,pend:true}; delete rec.link; await L.idb.put(BK(lid),rec); L.haptic&&L.haptic('success'); await start(rec); return true; }
+      const f=K.guessFolder()||K.folderList()[0]||null, x=await send(C,{newId:L.newDesignId(),name,folder:f,collections:f?[f]:undefined,series:Studio.series&&Studio.series.pending()||undefined});   /* started from a series page: it belongs to that series. A board that is saved already keeps its folder and series: nothing about them is sent */
+      S.name=name; adopt({...S,name}); rec={id:x.id,doc:x.doc,sig:x.sig,at:x.at,name}; }
+    await C.shareDesign((rec&&rec.id)||lk.id,true); rec={id:lk&&lk.id,doc:null,...(rec||{}),on:true,at:null,pend:true}; delete rec.link; delete rec.body; await L.idb.put(BK(lid),rec); L.haptic&&L.haptic('success'); await start(rec); return true; }
   catch(e){ paint('off'); throw e; } };
 SH.turnOff=async function(){ if(!SH.on) return; const C=await cloud(); if(!online()) throw new Error('No connection. Try again when you are back online.');
   if(SH.live&&!SH.live.idle) await SH.live.last(); else if(SH.state!=='clash') await sync(); if(!SH.on) return; const id=SH.rec.id; await C.shareDesign(id,false,me()); if(SH.live) SH.live.say('off',{by:me()}); await letGo(); };

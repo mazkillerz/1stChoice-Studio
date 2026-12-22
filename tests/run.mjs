@@ -24,6 +24,8 @@ const sh0=c=>execSync(c,{encoding:'utf8',stdio:['ignore','pipe','ignore']});
 
 /* file pattern → suites (mirrors the test map in .claude/skills/studio-improver/SKILL.md) */
 const MAP=[
+  /* bc-work: unfinished work, Series on save, Move to, series page */
+  [/assets\/(studio|unfinished|wip|moveto|series|templates|cloud)\.(js|css)|lab\/board-studio\.js|tools\/(create|video)\.js|^index\.html|tests\/fakecloud\.js/,['bc-work']],
   /* Home start-up; r6: the New Home preview (home2) is archived */
   [/assets\/studio\.(js|css)|index\.html/,['faststart','r6-home','r6-nav','r6-align']],
   [/assets\/studio\.(js|css)|index\.html|assets\/back\.js|tools\/create\.js/,['bsr-settings','bsr-home']],   // bsr-settings: Settings groups + Home tool tiles
@@ -82,6 +84,7 @@ const MAP=[
   [/^lab\//,['lab','lab-pro','board-penpot','board-flex','board-stickers','board-touch','board-assets','board-flexwrap','board-laysearch','bsr-board','bc-core','bc-crop','bc-live']],
   [/assets\/cloud\.js|assets\/vendor\/yjs|tests\/_supa\.mjs|tools\/board\.html|supabase\/migrations\/.*board/,['bc-live']],   /* bc-live: Share with team + live */
   [/assets\/(studio|whatsnew)\.js/,['flags']],
+  [/assets\/image-layers|assets\/vendor\/cutout\/layers\/|assets\/cutout-pro-worker|tests\/bc-layers/,['bc-layers']],   /* bc-layers */
   [/^tools\/board\.html$/,['bsr-board','lab']],   /* bsr-board */
   [/assets\/series\.|assets\/(studio|cloud|calendar|ideas)\.js|tools\/create\.js|tests\/fakecloud\.js|lab\/board\.html|supabase\/migrations\/.*series/,['bsr-series']],   /* bsr-series 3.57.0 */
   [/assets\/templates\.|brands\//,['templates','postpresets','tplfav','reels-hub','feedlayouts','tpl-peek','tpl-season','bsr-tpl']],

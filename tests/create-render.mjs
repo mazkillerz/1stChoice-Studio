@@ -12,6 +12,7 @@
       -> the row appears once loaded; signed out -> brand ones only, no empty row.
    6. No page errors.
    Run: server on :8080 (BASE=... to change), then node tests/create-render.mjs. Exit 1 on any FAIL. */
+import { openSave } from './_contsave.mjs';
 import { chromium } from 'playwright';
 import fs from 'fs';
 const BASE=process.env.BASE||'http://127.0.0.1:8080/';
@@ -66,7 +67,7 @@ await blk('one Create draft',async()=>{ const ctx=await mk(DESK,{touch:false}); 
   const pg=await newPage(ctx,'desk1'); await home(pg);
   ok('Continue editing lists the Create draft',await pg.$$eval('#continueList .ccard[data-draft]',c=>c.length)===1);
   const ls0=await lsDrafts(pg);
-  const [dl]=await Promise.all([pg.waitForEvent('download',{timeout:120000}),pg.click('#contSave')]);
+  await openSave(pg); const [dl]=await Promise.all([pg.waitForEvent('download',{timeout:120000}),pg.click('#contSave')]);
   const buf=fs.readFileSync(await dl.path());
   ok('a single .png download',/\.png$/i.test(dl.suggestedFilename())&&isPng(buf),dl.suggestedFilename());
   ok('PNG is 2160x3840 (2x of 1080x1920)',isPng(buf)&&pngWH(buf)==='2160x3840',isPng(buf)?pngWH(buf):'not png');
@@ -96,7 +97,7 @@ await blk('one Create draft',async()=>{ const ctx=await mk(DESK,{touch:false}); 
 await blk('multi-page + offer',async()=>{ const ctx=await mk(DESK,{touch:false}); await createDraft(ctx,'chat'); await restockDraft(ctx);
   const pg=await newPage(ctx,'desk2'); await home(pg);
   ok('Continue editing lists 2 drafts',await pg.$$eval('#continueList .ccard[data-draft]',c=>c.length)===2);
-  const [dl]=await Promise.all([pg.waitForEvent('download',{timeout:180000}),pg.click('#contSave')]);
+  await openSave(pg); const [dl]=await Promise.all([pg.waitForEvent('download',{timeout:180000}),pg.click('#contSave')]);
   ok('one ZIP',/\.zip$/i.test(dl.suggestedFilename()),dl.suggestedFilename());
   const z=readZip(fs.readFileSync(await dl.path())), sizes=z.map(e=>e.name+' '+pngWH(e.data));
   ok('ZIP holds 4 PNGs',z.length===4&&z.every(e=>isPng(e.data)),sizes);
@@ -148,7 +149,7 @@ await blk('render frame',async()=>{
 /* ===== 4: phone, one share sheet ===== */
 await blk('phone share',async()=>{ const ctx=await mk(PHONE,{share:true}); await createDraft(ctx,'ice-cold');
   const pg=await newPage(ctx,'phone'); await home(pg);
-  await pg.locator('#contSave').tap();
+  await openSave(pg); await pg.locator('#contSave').tap();
   const sh=await pg.waitForFunction(()=>window.__shared,null,{timeout:120000}).then(h=>h.jsonValue());
   ok('one share sheet with 1 PNG',sh.length===1&&sh[0].type==='image/png'&&/\.png$/.test(sh[0].name)&&sh[0].size>10000,sh);
   await waitH(pg,/Saved!/,20000).catch(()=>{});

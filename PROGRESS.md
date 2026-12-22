@@ -36,3 +36,4 @@ bc-hub and bc-calm wait until those are building or done, and bc-calm starts wit
 - 22 Dec: audit done, plan written, wave 1 started.
 - 22 Dec: series data moved (Got Talent 12 designs, 2 posts, 1 idea; «من الآخر؟» +1; backups `private.backup_series_*_20261222`); font added; owner: Board first → waves reordered.
 - 22 Dec: P1 (bc-core + bc-crop + font) released as 3.58.1 on the lead branch; main after the test run. Next features: bc-work 3.59.0, live 3.60.0, layers 3.61.0, hub 3.62.0, calm 3.62.1.
+- 22 Dec: 3.58.1 is live on main (178/180 suites; `lab` console-error check fails on the old version too, `sticker-look` passed 57/57 alone). 3.59.0 = bc-work + bc-layers, in testing. bc-live and bc-hub building.

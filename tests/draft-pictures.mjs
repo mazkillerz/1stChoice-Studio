@@ -9,6 +9,7 @@
    6. Footer #footDev: "phone" on a touch phone, "device" on the computer.
    7. No drafts: #continueSec hidden.   8. No iframe.render-frame left after saving.   9. No page errors.
    Run: server on :8080, then node tests/draft-pictures.mjs (BASE=... to change). Exit 1 on any FAIL. */
+import { openSave } from './_contsave.mjs';
 import { chromium } from 'playwright';
 import fs from 'fs';
 const BASE=process.env.BASE||'http://127.0.0.1:8080/';
@@ -46,13 +47,14 @@ let before;
   ok('Continue editing shows 2 cards',await pg.$$eval('#continueList .ccard[data-draft]',c=>c.length)===2);
   before=await draftsOf(pg); const order0=await pg.$$eval('#continueList .ccard[data-draft]',c=>c.map(x=>x.dataset.draft));
   ok('two drafts are stored',before.length===2,before.map(x=>x.k));
-  const bt=await pg.$eval('#contSave',e=>{ const r=e.getBoundingClientRect(), cs=getComputedStyle(e); return {t:e.textContent.trim(),h:r.height,w:r.width,u:cs.textDecorationLine,inHead:!!e.closest('#continueSec .sec-head'),tag:e.tagName}; });
+  await openSave(pg);
+  const bt=await pg.$eval('#contSave',e=>{ const r=e.getBoundingClientRect(), cs=getComputedStyle(e); return {t:e.textContent.trim(),h:r.height,w:r.width,u:cs.textDecorationLine,inBar:!!e.closest('.sel-bar'),tag:e.tagName}; });
   ok('#contSave visible',await pg.isVisible('#contSave'));
-  ok('inside #continueSec .sec-head',bt.inHead,bt);
+  ok('in the select bar of the Unfinished page',bt.inBar,bt);
   ok('height >= 44px',bt.h>=44,bt.h);
   ok('no underline',!/underline/.test(bt.u),bt.u);
   ok('text is "Save pictures"',bt.t==='Save pictures',bt.t);
-  const [dl]=await Promise.all([pg.waitForEvent('download',{timeout:150000}),pg.click('#contSave')]);
+  await openSave(pg); const [dl]=await Promise.all([pg.waitForEvent('download',{timeout:150000}),pg.click('#contSave')]);
   const name=dl.suggestedFilename(); ok('one ZIP download',/\.zip$/i.test(name),name);
   const z=readZip(fs.readFileSync(await dl.path()));
   ok('ZIP holds 2 PNGs',z.length===2&&z.every(e=>/\.png$/.test(e.name)&&isPng(e.data)),z.map(e=>e.name));
@@ -71,7 +73,7 @@ let before;
 
 /* ===== 3: one draft -> a single PNG ===== */
 { const ctx=await mk(DESK,{touch:false}); await makeDraft(ctx,{tap:false}); const pg=await newPage(ctx); await home(pg);
-  const [dl]=await Promise.all([pg.waitForEvent('download',{timeout:120000}),pg.click('#contSave')]);
+  await openSave(pg); const [dl]=await Promise.all([pg.waitForEvent('download',{timeout:120000}),pg.click('#contSave')]);
   const buf=fs.readFileSync(await dl.path()); const name=dl.suggestedFilename();
   ok('one draft -> a single .png (not zip)',/\.png$/i.test(name)&&isPng(buf),name);
   ok('single PNG is 2160x3840',isPng(buf)&&pngWH(buf)==='2160x3840',isPng(buf)?pngWH(buf):'not a png');
@@ -85,7 +87,7 @@ let before;
   await pg.evaluate(()=>localStorage.setItem('studio:draft:1stchoice:create:zz1',JSON.stringify({board:'x',at:Date.now()})));
   await home(pg);
   ok('Continue lists the Create draft and the real one',await pg.$$eval('#continueList .ccard[data-draft]',c=>c.length)===2);
-  const [dl]=await Promise.all([pg.waitForEvent('download',{timeout:120000}),pg.click('#contSave')]);
+  await openSave(pg); const [dl]=await Promise.all([pg.waitForEvent('download',{timeout:120000}),pg.click('#contSave')]);
   const buf=fs.readFileSync(await dl.path());
   ok('1 picture saved (single PNG)',/\.png$/i.test(dl.suggestedFilename())&&isPng(buf)&&pngWH(buf)==='2160x3840',dl.suggestedFilename());
   await waitH(pg,/Saved!/,20000).catch(()=>{});
@@ -103,12 +105,12 @@ let before;
 for(const scheme of ['light','dark']){
   tag='phone '+scheme+': ';
   const ctx=await mk(PHONE,{scheme}); await makeDraft(ctx); const pg=await newPage(ctx); await home(pg);
-  ok('#contSave visible',await pg.isVisible('#contSave'));
-  const g=await pg.evaluate(()=>{ const bt=document.getElementById('contSave').getBoundingClientRect(), h=document.getElementById('continueH').getBoundingClientRect();
+  ok('See all shows by the heading',await pg.isVisible('#contAll'));
+  const g=await pg.evaluate(()=>{ const bt=document.getElementById('contAll').getBoundingClientRect(), h=document.getElementById('continueH').getBoundingClientRect();
     const cv=document.createElement('canvas').getContext('2d'); const rgb=s=>{ cv.clearRect(0,0,1,1); cv.fillStyle='#000'; cv.fillStyle=s; cv.fillRect(0,0,1,1); const d=cv.getImageData(0,0,1,1).data; return [d[0],d[1],d[2],d[3]/255]; };
-    let el=document.getElementById('contSave'), bg=[0,0,0,0]; while(el){ bg=rgb(getComputedStyle(el).backgroundColor); if(bg[3]>0.9) break; el=el.parentElement; }
+    let el=document.getElementById('contAll'), bg=[0,0,0,0]; while(el){ bg=rgb(getComputedStyle(el).backgroundColor); if(bg[3]>0.9) break; el=el.parentElement; }
     if(!(bg[3]>0.9)) bg=rgb(getComputedStyle(document.body).backgroundColor);
-    const fg=rgb(getComputedStyle(document.getElementById('contSave')).color);
+    const fg=rgb(getComputedStyle(document.getElementById('contAll')).color);
     const L=a=>{ const f=v=>{ v/=255; return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4); }; return 0.2126*f(a[0])+0.7152*f(a[1])+0.0722*f(a[2]); };
     const l1=L(fg), l2=L(bg);
     return {btTop:bt.top,btBot:bt.bottom,hTop:h.top,hBot:h.bottom,h:bt.height,ratio:(Math.max(l1,l2)+0.05)/(Math.min(l1,l2)+0.05),fg,bg}; });
@@ -119,7 +121,7 @@ for(const scheme of ['light','dark']){
   await pg.setViewportSize({width:360,height:740}); await pg.waitForTimeout(300);
   const sc=await pg.evaluate(()=>({sw:document.documentElement.scrollWidth,cw:document.documentElement.clientWidth}));
   ok('360 wide: no horizontal page scroll',sc.sw<=sc.cw,sc);
-  ok('360 wide: button still visible and inside the screen',await pg.$eval('#contSave',e=>{ const r=e.getBoundingClientRect(); return r.width>0&&r.right<=360&&r.left>=0; }));
+  ok('360 wide: button still visible and inside the screen',await pg.$eval('#contAll',e=>{ const r=e.getBoundingClientRect(); return r.width>0&&r.right<=360&&r.left>=0; }));
   await ctx.close(); }
 tag='';
 ok('no page errors',!errs.length,errs.slice(0,3));

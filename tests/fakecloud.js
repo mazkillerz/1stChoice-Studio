@@ -204,10 +204,21 @@ C.seriesTemplateFrom=async(designId,sid,name)=>{ if(off()) throw SW(); const nid
 /* saveDesign keeps series_id (o.series_id, else the design's own); created_at for history order */
 const save=C.saveDesign;
 C.saveDesign=async o=>{ const before=o.id&&db().designs[o.id]; const id=await save(o); const d=db(), x=d.designs[id];
-  if(x){ x.created_at=before&&before.created_at||x.created_at||now(); const sid=off()?null:(o.series_id||before&&before.series_id||null); if(sid) x.series_id=sid; put(d); }
+  if(x){ x.created_at=before&&before.created_at||x.created_at||now(); const sid=off()?null:o.series_id!==undefined?o.series_id||null:before&&before.series_id||null; if(sid) x.series_id=sid; else delete x.series_id; put(d); }
   if(localStorage.getItem('fakecloud-savecalls')!==null){ const l=JSON.parse(localStorage.getItem('fakecloud-savecalls')||'[]'); l.push({id,name:o.name,tags:o.tags,collections:o.collections,series_id:o.series_id||null,kind:o.kind}); localStorage.setItem('fakecloud-savecalls',JSON.stringify(l)); }
   return id; };
 /* calendar items + ideas keep series_id (a database without the column drops it, like the real one) */
 const sci=C.saveCalendarItem; C.saveCalendarItem=async item=>{ if(off()&&item&&'series_id' in item){ item={...item}; delete item.series_id; } return sci(item); };
 const sid0=C.saveIdea; C.saveIdea=async o=>{ if(off()&&o&&'series_id' in o){ o={...o}; delete o.series_id; } return sid0(o); };
+})();
+/* bc-work: work_in_progress (table db.wip). localStorage fakecloud-nowip=1: the migration is not applied (list null, writes false).
+   signedInHere: true here unless fakecloud-out=1. */
+(function(){
+const C=window.StudioCloud, K='fakecloud', db=()=>JSON.parse(localStorage.getItem(K)||'{"designs":{},"files":{},"cols":{}}'), put=d=>localStorage.setItem(K,JSON.stringify(d));
+if(!C.signedInHere) C.signedInHere=()=>localStorage.getItem('fakecloud-out')!=='1';
+const off=()=>localStorage.getItem('fakecloud-nowip')==='1', now=()=>new Date().toISOString(), t=d=>(d.wip=d.wip||[]);
+C.wipList=async brand=>off()?null:t(db()).filter(x=>x.brand===brand&&!x.archived_at).sort((a,b)=>String(b.edited_at).localeCompare(String(a.edited_at)));
+C.wipPut=async l=>{ if(off()) return false; const d=db(), T=t(d); l.forEach(r=>{ const i=T.findIndex(x=>x.id===r.id); if(i>=0) T[i]={...T[i],...r}; else T.push({...r}); }); put(d); return true; };
+C.wipDone=async ids=>{ if(off()) return false; const d=db(); t(d).forEach(x=>{ if(ids.includes(x.id)) x.archived_at=now(); }); put(d); return true; };
+C.wipSeen=async dev=>{ if(off()) return false; const d=db(); t(d).forEach(x=>{ if(x.device===dev) x.seen_at=now(); }); put(d); return true; };
 })();
