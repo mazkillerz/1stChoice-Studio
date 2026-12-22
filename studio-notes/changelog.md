@@ -13,6 +13,29 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 3.59.0 · 22 Dec 2026
+Find unfinished work, keep series together, and pull a photo apart into layers.
+
+### See all your unfinished work
+type: feature
+Home, Continue editing, See all. Boards are there too. Mine and Team show whose it is; a teammate's opens on their own device until they save it.
+
+### Series when you save
+type: feature
+Every Save sheet, the Board's too, has an optional Series next to the folder.
+
+### Move to
+type: feature
+Moves one or many designs and boards to a folder or a series. Undo puts them back.
+
+### Series pages are full
+type: improve
+Got Talent and من الآخر show their past designs and posts. Add puts many saved designs in a series at once.
+
+### Image to layers (try it)
+type: feature
+On the Board, open a photo's … menu; in Create, More. Tap things to cut them out, and turn words into text boxes. The photo is only hidden, and one Undo brings it back. The first use downloads about 23 MB for things, 8 MB for words.
+
 ## 3.58.1 · 22 Dec 2026
 The Board: smooth for hours, crop that cuts the right side, and nothing gets lost.
 
