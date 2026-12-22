@@ -556,3 +556,13 @@
 .lv-cur.on{opacity:1}
 .lv-cur b{margin:14px 0 0 -4px;padding:2px 7px;border-radius:8px;background:var(--c);color:#fff;font:600 11px/16px var(--sans);max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* /bc-live */
+/* bc-calm: a small ? holds the words a section needs once in a while */
+.ps-q{flex:none;width:44px;height:36px;margin-inline-end:-12px;border:0;background:none;color:var(--muted);font:600 12px var(--sans);cursor:pointer;position:relative}
+.ps-q::before{content:"";position:absolute;inset:50% auto auto 50%;width:20px;height:20px;margin:-10px 0 0 -10px;border:1px solid var(--line);border-radius:50%}
+.ps-q[aria-expanded="true"]{color:var(--fg)}
+@media (pointer:coarse){.ps-q{height:44px}}
+/* one ring around a field, not two; icon rows and looks stay tidy; a button's words stay on one line */
+.board-app .f :is(input,textarea,select):focus,.board-app .f :is(input,textarea,select):focus-visible{outline:0;box-shadow:none}
+.look{display:grid;place-items:center;padding:0 4px}
+.board-app .dlg-actions button{white-space:nowrap}
+@media (pointer:coarse){.al{display:grid;grid-template-columns:repeat(3,1fr);justify-items:center}}
