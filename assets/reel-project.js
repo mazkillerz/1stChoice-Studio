@@ -121,7 +121,7 @@ const meas=document.createElement('canvas').getContext('2d');
 function fontOf(tx){
   let fam='sans-serif', wt='';
   try{ const B=Studio.lab.brand(), F=B.fonts, f=tx.font==='body'?F.body:tx.font==='display'||!tx.font?F.display:tx.font; fam='"'+f+'",sans-serif';
-    if(tx.font==='body') wt=/800/.test(F.google||'')?'800 ':'700 '; }catch(e){}
+    if(tx.font==='body') wt=/800/.test(F.google||'')?'800 ':'700 '; else if(tx.font&&tx.font!=='display'){ const i=Studio.lab.fontInfo&&Studio.lab.fontInfo(tx.font); wt=i&&i.wt?i.wt+' ':''; } }catch(e){}
   return wt+Math.round(tx.size||96)+'px '+fam;
 }
 const backOut=p=>{ const c1=1.2, c3=c1+1, x=p-1; return 1+c3*x*x*x+c1*x*x; };

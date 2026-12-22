@@ -62,6 +62,9 @@ ok('six rounds of work leave under 8 megapixels of unfreed canvases',g1.left-g0.
 ok('no listeners or page elements pile up',g1.lis-g0.lis<=4&&g1.nodes-g0.nodes<200,[g0.lis,g1.lis,g0.nodes,g1.nodes]);
 ok('memory does not grow',g1.heap-g0.heap<4,[g0.heap,g1.heap]);
 ok('undo and redo keep the layers that did not change (the photo and its look stay)',await pg.evaluate(()=>!!window.__a.getStage()&&window.__a===BD.main.findOne('#ph')));
+/* crop mode, again and again, on a photo with a look: its light copies are emptied each time */
+for(let i=0;i<8;i++) await pg.evaluate(i=>{ const n=BD.main.findOne('#ph'); BD.UI.startCrop(n); document.querySelector(`#cropBar [data-ratio="${i%2?'1':'4:5'}"]`).click(); document.getElementById(i%3?'cropDone':'cropCancel').click(); },i); await settled(pg);
+const g2=await gc(); ok('cropping eight times leaves under 4 megapixels of unfreed canvases, and no listeners',g2.left-g1.left<4e6&&g2.lis-g1.lis<=4,[(g2.left-g1.left)/1e6,g1.lis,g2.lis]);
 /* a frame far from the start costs the same as the first one */
 ok('a frame far to the right is drawn at its own size, not 12 000 px wide',await pg.evaluate(()=>{ const f=BD.makeFrame(12000,0,1080,1920); __cv.max=0; const c=BD.renderFrame(f,1), w=c.width, m=__cv.max; c.width=c.height=0; f.destroy(); return w===1080&&m<=1080*1920*1.05; }),await pg.evaluate(()=>__cv.max));
 /* two undos at once, and never an empty board in between */

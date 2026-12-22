@@ -67,9 +67,7 @@
 .ed-text{position:absolute;z-index:3;margin:0;border:0;outline:1.5px solid #2f7bff;background:transparent;resize:none;overflow:hidden;white-space:pre;min-width:8px;line-height:1.15;user-select:text}
 .b-badge{position:absolute;left:0;top:0;z-index:4;pointer-events:none;background:#2f7bff;color:#fff;font:600 11px system-ui,sans-serif;padding:3px 7px;border-radius:6px;white-space:nowrap;font-variant-numeric:tabular-nums;box-shadow:0 2px 8px rgba(0,0,0,.2)}
 .drop-hint{position:absolute;inset:12px;border:2px dashed #2f7bff;border-radius:16px;display:grid;place-items:center;font:600 18px var(--sans);color:var(--hi-fg);background:var(--hi-soft);pointer-events:none;z-index:6}
-.crop-pad{position:absolute;inset:0;z-index:4;cursor:move;touch-action:none}
-.crop-bar{position:absolute;left:50%;top:28px;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:10px;background:var(--ui);border:1px solid var(--line);box-shadow:var(--fl);border-radius:12px;padding:6px 6px 6px 14px;font-size:12px;color:var(--muted);max-width:calc(100% - 24px)}
-.crop-bar input{width:110px}
+/* crop mode: at the end (bc-crop) */
 
 /* bottom dock */
 .dock{position:absolute;left:50%;bottom:calc(16px + var(--safe-b));transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:2px;padding:5px;background:var(--ui);border:1px solid var(--line);border-radius:14px;box-shadow:var(--fl);max-width:calc(100% - 24px);overflow-x:auto;scrollbar-width:none}
@@ -344,7 +342,6 @@
   #zoomB,#rulerB,#findB{display:none}
   .bt-right{gap:0}
   .bt-export{padding:0 12px}
-  .crop-bar span{display:none}
   .dock{bottom:calc(10px + var(--safe-b));padding:4px}
   .dk{width:38px;height:38px}
   .b-corner{right:8px}
@@ -494,3 +491,40 @@
 /* bsr-board: three a row on a phone */
 @media (max-width:480px){ .bs-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px} .bs-grid.bs-assets{grid-template-columns:repeat(4,minmax(0,1fr))} }
 /* /bsr-board */
+
+/* bc-crop: crop mode, print */
+.crop-pad{position:absolute;inset:0;z-index:4;cursor:move;touch-action:none}
+.crop-bar{position:absolute;left:50%;bottom:calc(14px + var(--safe-b));transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:6px 14px;padding:6px;background:var(--ui);border:1px solid var(--line);border-radius:14px;box-shadow:var(--fl);max-width:calc(100% - 16px)}
+.crop-bar[hidden]{display:none}
+.cr-row{display:flex;align-items:center;gap:4px}
+.cr-b{min-width:44px;height:44px;padding:0 12px;border:0;border-radius:10px;background:transparent;color:var(--fg);font:500 13px var(--sans);cursor:pointer;white-space:nowrap}
+.cr-b:hover{background:var(--chip)}
+.cr-b[aria-pressed="true"]{background:var(--hi-soft);color:var(--hi-fg)}
+.cr-b:disabled{opacity:.4;cursor:default;background:transparent}
+.cr-b:focus:not(:focus-visible){outline:none}
+.cr-reset{color:var(--muted)}
+.cr-size{display:flex;align-items:center;gap:8px;font:500 12px var(--sans);color:var(--muted);white-space:nowrap}
+.cr-size input{width:130px;margin:0}
+.crop-bar .bt-export{height:44px;margin:0}
+.stage-wrap.cropping .dock,.stage-wrap.cropping .qbar{display:none}
+@media (max-width:760px){
+  .crop-bar{flex-direction:column;align-items:stretch;width:min(420px,calc(100% - 16px))}
+  .cr-row{justify-content:space-between}
+  .cr-size{flex:1;flex-direction:column;gap:0;min-width:0;line-height:16px}
+  .cr-size input{width:100%}
+  .board-app .cr-size input[type=range]{min-height:28px;height:28px}
+  .stage-wrap.cropping .b-corner{display:none}
+}
+#bPrint{display:none}
+@media print{
+  html:has(body.b-printing),body.b-printing{position:static!important;display:block!important;width:auto!important;height:auto!important;min-height:0!important;overflow:visible!important;margin:0!important;padding:0!important;background:#fff!important}
+  body.b-printing>*{display:none!important}
+  body.b-printing>#bPrint{display:block!important}
+  .bp-page{display:block;break-after:page;break-inside:avoid;text-align:center;line-height:0}
+  .bp-page:last-child{break-after:auto}
+  .bp-page img{display:inline-block;max-width:100%;max-height:100vh;object-fit:contain;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+/* /bc-crop */
+/* bc-core */
+.b-toast{width:max-content}
+/* /bc-core */

@@ -199,7 +199,7 @@ function guessFolder(){ const fs=(BD.B&&BD.B.folders)||[], fmt=formatOf(); const
 async function blobOf(id){ let b=null; try{ b=await L.idb.get('bimg:'+id); }catch(_){} if(b&&/^image\/(jpeg|png|webp)$/.test(b.type)) return b; return (await redraw(id,b&&b.type==='image/png'))||b||null; }
 async function redraw(id,png){ const im=BD.IMGS.get(id)||await BD.getImg(id); if(!im||!im.el) return null; const c=document.createElement('canvas'); c.width=im.w; c.height=im.h; c.getContext('2d').drawImage(im.el,0,0);
   const out=await L.canvasBlob(c,png?'image/png':'image/jpeg',.95); c.width=c.height=0; return out; }
-async function thumb(tw){ const f=firstFrame(); if(!f) return null; const s=U.fsize(f), c=BD.renderFrame(f,(tw||360)/s.w); try{ return await L.canvasBlob(c,'image/jpeg',.85); } finally{ c.width=c.height=0; } }
+async function thumb(tw){ const r=await BD.io.cover(tw||360); return r?r.blob:null; }   /* board-io.js: the first frame, or the whole board when there is none */
 const who=()=>{ try{ return window.StudioWho&&StudioWho.author?StudioWho.author():undefined; }catch(_){ return undefined; } };
 let retryId=null, saving=false;
 async function teamSave(o){ const C=await L.cloud();
@@ -245,7 +245,7 @@ ST.openSave=async function(){ if(saving) return; await loadLink(); const link=ST
   const fp=Studio.folders.picker({B:BD.B,ids:{cols:'bsFolder',hint:'bsHint',tags:'bsTags',tagIn:'bsTagIn'},tool:'board',folder,tags,own:link?link.tags||[]:recentTags()});
   $('#bsPlace').innerHTML=fp.html(); fp.mount($('#bsPlace'));
   $('#bsNo').onclick=()=>d.close();
-  $('#bsPng').onclick=()=>{ d.close(); setTimeout(()=>BD.UI.exportDialog&&BD.UI.exportDialog(),60); };
+  $('#bsPng').onclick=()=>{ d.close(); setTimeout(()=>BD.UI.exportDialog&&BD.UI.exportDialog(U.frames()),60); };
   const go=async asNew=>{ if(saving) return; const st=$('#bsSt'); const name=$('#bsName').value.trim()||(S.name&&S.name!=='Untitled board'?S.name:'Board '+new Date().getDate()+' '+new Date().toLocaleString('en',{month:'short'}));
     folder=fp.folder(); const tags=fp.tags();
     if(fs.length&&!folder){ st.textContent='Pick a folder first.'; st.className='status err'; return; }
@@ -274,8 +274,8 @@ ST.openDesign=async function(id,render){
     const ok=await BD.openBoard(local); history.replaceState(null,'','?id='+encodeURIComponent(local)); return ok; }
   catch(err){ console.warn(err); if(render){ Studio.renderer={ok:false,missing:[],pages:0,W:1080,H:1920,page:async()=>null}; return true; } toast('Could not open that saved design.'); return false; }
   finally{ busy(null); } };
-function renderer(lost){ const fs=U.frames(), s=fs[0]?U.fsize(fs[0]):{w:1080,h:1920};
+function renderer(lost){ const list=()=>{ const l=[...U.frames()]; if(l.length) return l; const a=BD.io.area('board'); return a?[a]:[]; }, fs=list(), s=fs[0]?BD.io.info(fs[0]):{w:1080,h:1920};
   Studio.renderer={ok:fs.length>0,missing:lost?['photo']:[],pages:fs.length,W:s.w,H:s.h,
-    async page(pg,max){ const f=U.frames()[pg]; if(!f) return null; if(document.fonts&&document.fonts.ready) await document.fonts.ready;
-      try{ const r=await BD.exportFrame(f,{scale:max&&max<2?max:2,type:'image/png'}); return {blob:r.blob,K:r.scale}; }catch(_){ return null; } }}; }
+    async page(pg,max){ const f=list()[pg]; if(!f) return null; if(document.fonts&&document.fonts.ready) await document.fonts.ready;
+      try{ const r=await BD.io.picture(f,{scale:max&&max<2?max:2,type:'image/png'}); return {blob:r.blob,K:r.scale}; }catch(_){ return null; } }}; }
 })();

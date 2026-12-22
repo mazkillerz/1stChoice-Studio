@@ -255,14 +255,23 @@ function snapDelta(r,T0){ const tol=(coarse()?10:6)/stage.scaleX(); let dx=0,dy=
   if(gx!=null) dx=bx; if(gy!=null) dy=by; return {dx,dy,gx,gy}; }
 
 /* ---------- handles: turn stretching into real sizes so text, corners and photos stay crisp ---------- */
-function bake(n){ const k=kind(n), sx=Math.abs(n.scaleX()), sy=Math.abs(n.scaleY()), a=tr.getActiveAnchor()||'';
+/* a side handle of a photo cuts that side: the other three and the picture itself stay where they are, never past the picture's edge
+   (the Board does the same in lab/board-crop.js) */
+let cut=null;
+const under=()=>{ const p=stage.getPointerPosition(); return p&&cut.M.copy().invert().point(p); };
+tr.on('transformstart',()=>{ cut=null; const n=tr.nodes()[0], m=/^middle-(left|right)$|^(top|bottom)-center$/.exec(tr.getActiveAnchor()||''); if(tr.nodes().length!==1||!m||kind(n)!=='image') return;
+  const im=IMGS.get(n.getAttr('imgId')), c=n.crop(); if(!im||!c||!(c.width>0)) return; const T=n.getTransform().copy(); cut={n,im,side:m[1]||m[2],T,M:n.getParent().getAbsoluteTransform().copy().multiply(T),c:{...c},k:n.width()/c.width,r:n.rotation()}; cut.q0=under(); });
+function cutSide(){ const {n,im,side,T,c,k,q0,r}=cut, q=under(); if(!q||!q0) return; const dx=(q.x-q0.x)/k, dy=(q.y-q0.y)/k, R=c.x+c.width, B=c.y+c.height, mw=Math.min(c.width,20/k), mh=Math.min(c.height,20/k); let x=c.x,y=c.y,w=c.width,h=c.height;
+  if(side==='right') w=clamp(R+dx,x+mw,im.w)-x; if(side==='left'){ x=clamp(x+dx,0,R-mw); w=R-x; } if(side==='bottom') h=clamp(B+dy,y+mh,im.h)-y; if(side==='top'){ y=clamp(y+dy,0,B-mh); h=B-y; }
+  const W=w*k, H=h*k, fx=im.w-w, fy=im.h-h; n.setAttrs({rotation:r,scaleX:1,scaleY:1,skewX:0,skewY:0,width:W,height:H,cropZ:Math.max(1,k/Math.max(W/im.w,H/im.h)),focX:fx>1e-6?x/fx:.5,focY:fy>1e-6?y/fy:.5}); n.position(T.point({x:(x-c.x)*k,y:(y-c.y)*k})); applyCrop(n); }
+function bake(n){ if(cut&&cut.n===n) return cutSide(); const k=kind(n), sx=Math.abs(n.scaleX()), sy=Math.abs(n.scaleY()), a=tr.getActiveAnchor()||'';
   if(k==='text'){ if(/middle-(left|right)/.test(a)){ n.width(Math.max(30,n.width()*sx)); n.setAttr('autoW',false); n.wrap('word'); } else { n.fontSize(Math.max(6,n.fontSize()*sy)); if(!n.getAttr('autoW')) n.width(Math.max(30,n.width()*sx)); } n.scale({x:1,y:1}); if(n.getAttr('autoW')) n.width(undefined); return; }
   if(k==='rect'||k==='image'){ n.width(Math.max(4,n.width()*sx)); n.height(Math.max(4,n.height()*sy)); n.scale({x:1,y:1}); if(k==='image') applyCrop(n); return; }
   if(n.getAttr('slot')&&/(top|bottom)-center|middle-(left|right)/.test(a)){ const bg=n.findOne(c=>c.getAttr('role')==='bg'), w=Math.max(20,n.getAttr('slotW')*sx), h=Math.max(20,n.getAttr('slotH')*sy);
     n.scale({x:1,y:1}); n.setAttrs({slotW:Math.round(w),slotH:Math.round(h)}); if(bg) bg.setAttrs({width:w,height:h}); const m=n.findOne(c=>c.getAttr('role')==='mark'); if(m){ const ms=m.scaleX()*24; m.position({x:(w-ms)/2,y:(h-ms)/2}); } return; }
   if(k==='line'){ n.points(n.points().map((v,i)=>i%2?v:v*sx)); n.scale({x:1,y:1}); } }
 tr.on('transform',()=>{ tr.nodes().forEach(bake); paintUI(); emit('geom'); });
-tr.on('transformend',()=>{ clearGuides(); changed(); emit('geom'); });
+tr.on('transformend',()=>{ cut=null; clearGuides(); changed(); emit('geom'); });
 
 /* ---------- pointer: tap, drag to move, box-select, long-press, two fingers ---------- */
 const ptrs=new Map(); let g=null, lastTap={t:0,x:0,y:0,n:null}, lpT=0;
@@ -372,7 +381,7 @@ act.nudge=(dx,dy)=>{ S.sel.filter(n=>!isLocked(n)).forEach(n=>{ n.x(n.x()+dx); n
 act.fillPage=n=>{ n=n||S.sel[0]; if(!n||kind(n)!=='image') return; const f=activeFrame(), s=fsize(f); n.setAttrs({x:0,y:0,rotation:0,scaleX:1,scaleY:1,width:s.w,height:s.h,cornerRadius:0}); applyCrop(n); n.moveToBottom(); frameBg(f).moveToBottom(); select([n]); changed(); emit('doc'); };
 BD.act=act;
 
-/* ---------- photo crop mode: drag the photo inside its box, pinch or slider to zoom ---------- */
+/* ---------- photo crop mode: drag the photo inside its box, pinch or slider for its size ---------- */
 let crop=null;
 BD.cropping=()=>!!crop;
 BD.startCrop=n=>{ if(!n||kind(n)!=='image') return; crop={n,z0:n.getAttr('cropZ')||1}; tr.nodes([]); paintUI(); emit('crop',n); };

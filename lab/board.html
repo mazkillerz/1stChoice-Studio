@@ -61,7 +61,9 @@
     <nav class="dock" id="dock" role="toolbar" aria-label="Tools"></nav>
     <div class="b-corner"><canvas id="mini" class="b-mini" width="180" height="120" aria-label="Map of the board" role="img"></canvas>
       <div class="b-zoom"><button type="button" id="zOut" aria-label="Zoom out">−</button><button type="button" id="zFit" aria-label="Fit everything" title="Fit everything (Shift+1)">Fit</button><button type="button" id="zIn" aria-label="Zoom in">+</button></div></div>
-    <div id="cropBar" class="crop-bar" hidden><span>Drag to move the photo inside its box · scroll to zoom</span><input type="range" id="cropZ" min="1" max="4" step="0.01" aria-label="Zoom photo"><button type="button" class="bt-export" id="cropDone">Done</button></div>
+    <div id="cropBar" class="crop-bar" role="toolbar" aria-label="Crop" hidden>
+      <div class="cr-row"><button type="button" class="cr-b" data-ratio="free" aria-pressed="true">Free</button><button type="button" class="cr-b" data-ratio="1" aria-pressed="false">1:1</button><button type="button" class="cr-b" data-ratio="4:5" aria-pressed="false">4:5</button><button type="button" class="cr-b" data-ratio="9:16" aria-pressed="false">9:16</button><button type="button" class="cr-b cr-reset" id="cropReset">Reset</button></div>
+      <div class="cr-row cr-main"><button type="button" class="cr-b" id="cropCancel">Cancel</button><label class="cr-size"><span>Picture size</span><input type="range" id="cropSize" min="1" max="5" step="0.01"></label><button type="button" class="bt-export" id="cropDone">Done</button></div></div>
     <div id="cropPad" class="crop-pad" hidden></div>
     <div id="dropHint" class="drop-hint" hidden>Drop photos, SVG or PDF files</div>
   </div>
@@ -94,6 +96,7 @@
 <script src="board-studio.js"></script>
 <script src="../assets/series.js" defer></script><!-- bsr-series: the Series tab of Add from Studio -->
 <script src="board-ui.js"></script>
+<script src="board-crop.js"></script>
 <script src="board-panel.js"></script>
 <script src="board-dialogs.js"></script>
 </body>

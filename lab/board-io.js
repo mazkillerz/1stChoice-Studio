@@ -280,11 +280,42 @@ IO.pdf=async function(pages){ /* pages: [{canvas, w (pt), h (pt), x, y, iw, ih, 
   const xref=pos; let x=`xref\n0 ${objs.length+1}\n0000000000 65535 f \n`; for(let i=1;i<=objs.length;i++) x+=String(offs[i]).padStart(10,'0')+' 00000 n \n';
   push(x+`trailer\n<< /Size ${objs.length+1} /Root ${catalog} 0 R /Producer (Studio Board) >>\nstartxref\n${xref}\n%%EOF`);
   return new Blob(chunks,{type:'application/pdf'}); };
+/* ---------- anything can be exported or printed: a frame, or an area = the selection or the whole board (no frame needed) ----------
+   An area: {area:'selection'|'board', name, rect (canvas units), dpi (when it all sits on print frames), draw(scale)}. */
+const inside=(n,up)=>{ for(let p=n.getParent();p&&p!==BD.main;p=p.getParent()) if(up(p)) return p; return null; };
+const seen=n=>n.visible()&&!inside(n,p=>!p.visible());
+const box=(l)=>{ l=l.filter(Boolean); if(!l.length) return null; const x=Math.min(...l.map(r=>r.x)), y=Math.min(...l.map(r=>r.y)); return {x,y,width:Math.max(...l.map(r=>r.x+r.width))-x,height:Math.max(...l.map(r=>r.y+r.height))-y}; };
+const meet=(a,b)=>{ const x=Math.max(a.x,b.x), y=Math.max(a.y,b.y), r=Math.min(a.x+a.width,b.x+b.width), t=Math.min(a.y+a.height,b.y+b.height); return r-x>.5&&t-y>.5?{x,y,width:r-x,height:t-y}:null; };
+const trim=f=>{ const s=fsize(f); return {x:f.x(),y:f.y(),width:s.w,height:s.h}; };
+/* what you see of a thing, shadows and blur included */
+function sight(n){ if(!n.visible()) return null; const k=kind(n);
+  if(isFrame(n)) return n.getAttr('noClip')?box([trim(n),...items(n).map(sight)]):trim(n);
+  if(k==='mask') return box(n.getChildren(x=>x.getAttr('isMask')).map(x=>x.getClientRect({relativeTo:BD.stage})));
+  if(k!=='bool'&&n.getClassName()==='Group') return box(n.getChildren().map(sight));
+  const r=n.getClientRect({relativeTo:BD.stage}), b=(+n.getAttr('lblur')||0)*1.5*Math.abs(n.getAbsoluteScale(BD.stage).x); return r.width>0||r.height>0?{x:r.x-b,y:r.y-b,width:Math.max(1,r.width+2*b),height:Math.max(1,r.height+2*b)}:null; }
+IO.area=function(what){ const sel=what==='selection'; let nodes=(sel?S.sel.map(n=>inside(n,p=>kind(p)==='bool')||n):[...BD.main.getChildren()]).filter(n=>n.getStage()&&seen(n)); nodes=nodes.filter((n,i)=>nodes.indexOf(n)===i&&!inside(n,p=>nodes.includes(p)));
+  /* things in a frame are cut by it, as on the screen; one that sits fully outside its frame is shown whole, so nothing exports empty */
+  const loose=new Set(), rs=nodes.map(n=>{ const r=sight(n), fr=!isFrame(n)&&frameOf(n); if(!r||!fr||fr.getAttr('noClip')) return r; const c=meet(r,trim(fr)); if(!c) loose.add(fr); return c||r; });
+  nodes=nodes.filter((n,i)=>rs[i]); const u=box(rs); if(!u) return null; const x=Math.floor(u.x+.01), y=Math.floor(u.y+.01), rect={x,y,width:Math.max(1,Math.ceil(u.x+u.width-.01)-x),height:Math.max(1,Math.ceil(u.y+u.height-.01)-y)};
+  const fr=nodes.map(n=>isFrame(n)?n:frameOf(n)), print=fr.every(f=>f&&f.getAttr('print'));
+  const a={area:sel?'selection':'board',nodes,rect,dpi:print?BD.units.dpiOf(fr[0]):0,name:sel?(nodes.length===1?nameOf(nodes[0]):'selection'):'board'};
+  a.draw=k=>{ const back=[]; if(sel){ const keep=new Set(nodes), way=new Set(); nodes.forEach(n=>inside(n,p=>{ way.add(p); return false; }));
+      const walk=c=>c.getChildren().forEach(n=>{ if(keep.has(n)) return; if(way.has(n)) walk(n); else if(n.visible()&&!n.getAttr('isMask')){ n.hide(); back.push(()=>n.show()); } }); walk(BD.main);
+      loose.forEach(f=>{ const o={clipX:f.clipX(),clipY:f.clipY(),clipWidth:f.clipWidth(),clipHeight:f.clipHeight()}; f.setAttrs({clipX:undefined,clipY:undefined,clipWidth:undefined,clipHeight:undefined}); back.push(()=>f.setAttrs(o)); }); }
+    try{ return BD.renderRegion(rect,k); } finally{ back.reverse().forEach(u=>u()); } };
+  a.loose=loose; return a; };
+/* size and kind of a frame or an area, for the dialog and the file */
+IO.info=function(x){ if(x.area) return {w:x.rect.width,h:x.rect.height,print:!!x.dpi,dpi:x.dpi||96,bleed:0,name:x.name}; const s=fsize(x), print=!!x.getAttr('print'); return {w:s.w,h:s.h,print,dpi:print?BD.units.dpiOf(x):96,bleed:U.bleedOf(x),name:nameOf(x)}; };
+/* the picture of a frame or an area. opt: scale, type, quality, canvas, bleed, transparent */
+IO.picture=function(x,opt){ return x.area?BD.makePicture(x.rect.width,x.rect.height,{...opt,under:opt.transparent&&opt.type!=='image/jpeg'?null:(x.area==='board'&&S.bg)||'#ffffff'},x.draw):BD.exportFrame(x,opt); };
+/* the picture that stands for a board: its first frame, or everything on it when there is no frame. Tries again smaller by itself; null when there is nothing */
+IO.cover=async function(size,opt){ const x=frames()[0]||IO.area('board'); if(!x) return null; const i=IO.info(x); try{ return await IO.picture(x,{type:'image/jpeg',quality:.85,...opt,scale:Math.min(2,(opt&&opt.max?size/Math.max(i.w,i.h):size/i.w))}); }catch(_){ return null; } };
+
 /* page size in points: print frames use their DPI (exact mm); screen frames count 96 px per inch */
-IO.pdfPage=async function(f,opt){ opt=opt||{}; const print=!!f.getAttr('print'), dpi=print?BD.units.dpiOf(f):96, s=fsize(f), b=opt.bleed?U.bleedOf(f):0, pt=v=>v/dpi*72;
-  const res=await BD.exportFrame(f,{canvas:true,scale:print?1:(opt.scale||2),bleed:!!b,transparent:opt.transparent});
+IO.pdfPage=async function(f,opt){ opt=opt||{}; const s=IO.info(f), print=s.print, b=opt.bleed?s.bleed:0, fit=print?1:Math.min(1,14400/(Math.max(s.w,s.h)/96*72)), pt=v=>v/s.dpi*72*fit;   /* a PDF page can't be bigger than 14400 points */
+  const res=await IO.picture(f,{canvas:true,scale:print?1:(opt.scale||2),bleed:!!b,transparent:opt.transparent});
   const mm=opt.marks?6/25.4*72*1.6:0, iw=pt(s.w+2*b), ih=pt(s.h+2*b);
-  return {canvas:res.canvas,w:iw+2*mm,h:ih+2*mm,x:mm,y:mm,iw,ih,marks:opt.marks?{trim:{x:mm+pt(b),y:mm+pt(b),w:pt(s.w),h:pt(s.h)},bleed:pt(b)}:null}; };
+  return {canvas:res.canvas,scale:res.scale,w:iw+2*mm,h:ih+2*mm,x:mm,y:mm,iw,ih,marks:opt.marks?{trim:{x:mm+pt(b),y:mm+pt(b),w:pt(s.w),h:pt(s.h)},bleed:pt(b)}:null}; };
 
 /* SVG: frames with their layers, so the file opens again in Board, Figma, Illustrator or a browser */
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -314,6 +345,7 @@ async function nodeSvg(n,defs,fontsUsed){ if(!n.visible()) return ''; const cls=
   if(k==='mask'){ const id='c'+uid(); const ms=n.getChildren(x=>x.getAttr('isMask')); let cp=''; for(const m of ms){ const mm=m.clone({opacity:1}); cp+=await nodeSvg(mm,defs,fontsUsed); } defs.push(`<clipPath id="${id}">${cp}</clipPath>`);
     let inner=''; for(const ch of n.getChildren(x=>!x.getAttr('isMask'))) inner+=await nodeSvg(ch,defs,fontsUsed); return `<g${c} clip-path="url(#${id})">${inner}</g>`; }
   if(k==='bool') return boolSvg(n,c,defs,fontsUsed);
+  if(isFrame(n)&&n.clipWidth()){ const id='c'+uid(); let inner=''; for(const ch of n.getChildren()) inner+=await nodeSvg(ch,defs,fontsUsed); defs.push(`<clipPath id="${id}"><rect x="${num(n.clipX())}" y="${num(n.clipY())}" width="${num(n.clipWidth())}" height="${num(n.clipHeight())}"/></clipPath>`); return `<g${c}><g clip-path="url(#${id})">${inner}</g></g>`; }
   if(cls==='Group'){ let inner=''; for(const ch of n.getChildren()) inner+=await nodeSvg(ch,defs,fontsUsed); return `<g${c}>${inner}</g>`; }
   if(cls==='Rect'){ const w=n.width(), h=n.height(), r=n.cornerRadius(); if(Array.isArray(r)&&r.some(Boolean)){ const [a,b,cc,d]=r.map(v=>Math.min(v||0,w/2,h/2)); return `<path${c} d="M${a} 0H${w-b}Q${w} 0 ${w} ${b}V${h-cc}Q${w} ${h} ${w-cc} ${h}H${d}Q0 ${h} 0 ${h-d}V${a}Q0 0 ${a} 0Z"${paintAttrs(n,defs)}/>`; }
     return `<rect${c} width="${num(w)}" height="${num(h)}"${r?` rx="${num(Math.min(r,w/2,h/2))}"`:''}${paintAttrs(n,defs)}/>`; }
@@ -342,8 +374,8 @@ async function nodeSvg(n,defs,fontsUsed){ if(!n.visible()) return ''; const cls=
     const pr=Math.max(1,Math.min(4,2048/Math.max(w,h))), cv=document.createElement('canvas'); cv.width=Math.ceil(w*pr); cv.height=Math.ceil(h*pr); const x=cv.getContext('2d'); x.scale(pr*w/s.w,pr*h/s.h); s.draw(x,col||(s.emoji?null:'#000'));
     let url=''; try{ url=cv.toDataURL('image/png'); }catch(_){} cv.width=cv.height=0; return `<image${c} width="${num(w)}" height="${num(h)}" preserveAspectRatio="none" href="${url}"/>`; }
   if(cls==='Image'){ /* the photo as it looks (crop, corners, looks) as a lossless picture */
-    const im=BD.IMGS.get(n.getAttr('imgId')), cw=n.crop().width||n.width(), pr=Math.max(1,Math.min(4,im?cw/n.width():2));
-    const cl=n.clone({x:0,y:0,rotation:0,scaleX:Math.sign(n.scaleX())||1,scaleY:Math.sign(n.scaleY())||1,skewX:0,skewY:0,opacity:1,shadowEnabled:false,globalCompositeOperation:'source-over'}); BD.applyFx(cl,pr);
+    const im=BD.IMGS.get(n.getAttr('imgId')), cw=n.crop().width||n.width(), pr=Math.min(Math.max(1,Math.min(4,im?cw/n.width():2)),Math.sqrt(16e6/Math.max(1,n.width()*n.height())));
+    const cl=n.clone({x:0,y:0,rotation:0,scaleX:Math.sign(n.scaleX())||1,scaleY:Math.sign(n.scaleY())||1,skewX:0,skewY:0,opacity:1,shadowEnabled:false,globalCompositeOperation:'source-over'}); BD.applyFx(cl,pr); if((cl.filters()||[]).length&&!cl.isCached()) cl.cache({pixelRatio:pr});   /* a copy that isn't on the board keeps its look only when it is cached here */
     const r=cl.getClientRect(); let url=''; try{ url=cl.toDataURL({pixelRatio:pr,x:r.x,y:r.y,width:r.width,height:r.height}); }catch(_){} cl.destroy();
     return `<image${c} x="${num(r.x)}" y="${num(r.y)}" width="${num(r.width)}" height="${num(r.height)}" preserveAspectRatio="none" href="${url}"/>`; }
   return ''; }
@@ -357,12 +389,17 @@ async function boolSvg(n,c,defs,fontsUsed){ const kids=n.getChildren(x=>x.visibl
   const cut=async list=>{ const id='m'+uid(); let m=`<rect ${BIG} fill="#ffffff"/>`; for(const x of list) m+=await ink(x,'#000000'); defs.push(`<mask id="${id}" maskUnits="userSpaceOnUse" ${BIG}>${m}</mask>`); return id; };
   if(op==='subtract'){ const id=await cut(others); return `<g${c}><g mask="url(#${id})">${await nodeSvg(base,defs,fontsUsed)}</g></g>`; }
   let o=''; for(const x of kids){ const id=await cut(kids.filter(y=>y!==x)); o+=`<g mask="url(#${id})">${await painted(x)}</g>`; } return `<g${c}>${o}</g>`; }
-IO.svg=async function(f,opt){ opt=opt||{}; const s=fsize(f), b=opt.bleed?U.bleedOf(f):0, defs=[], fonts=new Set(); let body='';
-  const bg=frameBg(f); if(!opt.transparent) body+=`<rect x="${-b}" y="${-b}" width="${num(s.w+2*b)}" height="${num(s.h+2*b)}"${paintAttrs(bg,defs)}/>`;
-  for(const ch of items(f)) body+=await nodeSvg(ch,defs,fonts);
+IO.svg=async function(f,opt){ opt=opt||{}; const s=IO.info(f), b=opt.bleed?s.bleed:0, defs=[], fonts=new Set(), X=f.area?f.rect.x:-b, Y=f.area?f.rect.y:-b; let body='';
+  if(f.area){ if(!opt.transparent) body+=`<rect x="${X}" y="${Y}" width="${s.w}" height="${s.h}"${fillA('fill',(f.area==='board'&&S.bg)||'#ffffff')}/>`;
+    const order=new Map(); BD.main.find(()=>true).forEach((n,i)=>order.set(n,i));   /* bottom to top, whatever order they were picked in */
+    for(const n of [...f.nodes].sort((a,c)=>order.get(a)-order.get(c))){ const p=n.getParent(), fr=!isFrame(n)&&frameOf(n); let g=await nodeSvg(n,defs,fonts); if(p!==BD.main){ const m=p.getAbsoluteTransform(BD.stage).getMatrix(), o=p.getAbsoluteOpacity(); g=`<g transform="matrix(${m.map(num).join(' ')})"${o<1?` opacity="${num(o)}"`:''}>${g}</g>`; }
+      if(fr&&!fr.getAttr('noClip')&&!f.loose.has(fr)){ const t=trim(fr), r=sight(n), id='c'+uid(); if(r.x<t.x-.5||r.y<t.y-.5||r.x+r.width>t.x+t.width+.5||r.y+r.height>t.y+t.height+.5){ defs.push(`<clipPath id="${id}"><rect x="${num(t.x)}" y="${num(t.y)}" width="${num(t.width)}" height="${num(t.height)}"/></clipPath>`); g=`<g clip-path="url(#${id})">${g}</g>`; } }
+      body+=g; } }
+  const bg=!f.area&&frameBg(f); if(bg&&!opt.transparent) body+=`<rect x="${-b}" y="${-b}" width="${num(s.w+2*b)}" height="${num(s.h+2*b)}"${paintAttrs(bg,defs)}/>`;
+  if(!f.area) for(const ch of items(f)) body+=await nodeSvg(ch,defs,fonts);
   const gf=BD.allFonts().filter(x=>fonts.has(x.family)&&x.tag!=='system').map(x=>'family='+encodeURIComponent(x.family).replace(/%20/g,'+')+(x.w?':wght@'+x.w:''));
   const brand=BD.B&&BD.B.fonts&&BD.B.fonts.google;
   const css=gf.length||brand?`<style><![CDATA[@import url('https://fonts.googleapis.com/css2?${[brand,...gf].filter(Boolean).join('&')}&display=swap');]]></style>`:'';
-  const print=!!f.getAttr('print'), dpi=BD.units.dpiOf(f), W=s.w+2*b, H=s.h+2*b, dim=print?`width="${num(W/dpi*25.4)}mm" height="${num(H/dpi*25.4)}mm"`:`width="${num(W)}" height="${num(H)}"`;
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" ${dim} viewBox="${-b} ${-b} ${num(W)} ${num(H)}" data-name="${esc(nameOf(f))}">${css}<defs>${defs.join('')}</defs><g clip-path="none">${body}</g></svg>`; };
+  const print=s.print, dpi=s.dpi, W=s.w+2*b, H=s.h+2*b, dim=print?`width="${num(W/dpi*25.4)}mm" height="${num(H/dpi*25.4)}mm"`:`width="${num(W)}" height="${num(H)}"`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" ${dim} viewBox="${X} ${Y} ${num(W)} ${num(H)}" data-name="${esc(s.name)}">${css}<defs>${defs.join('')}</defs><g clip-path="none">${body}</g></svg>`; };
 })();
