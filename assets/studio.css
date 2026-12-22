@@ -417,8 +417,6 @@ input[type=date]:disabled{opacity:.5}
 .tool-row:active{transform:scale(.98)}
 @media (hover:hover){.tool-row:hover{box-shadow:var(--shadow)}}
 .tool-row:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
-.tthumb{width:52px;aspect-ratio:9/16;flex:none;border-radius:10px;overflow:hidden;background:var(--chip);box-shadow:0 0 0 1px var(--line)}
-.tthumb img{width:100%;height:100%;object-fit:cover;display:block}
 .ttxt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
 .ttxt b{font:600 var(--fs-l) var(--sans);display:flex;align-items:center;gap:6px}
 .ttxt span{color:var(--muted);font-size:var(--fs-s);line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -441,7 +439,6 @@ input[type=date]:disabled{opacity:.5}
 }
 html{scroll-padding-top:8px}
 .tool-row{min-height:0;padding:6px 10px 6px 6px}
-.tthumb{width:42px;border-radius:8px}
 .ttxt span{-webkit-line-clamp:1}
 .seg.has-ic{gap:4px;padding:8px 6px;font-size:var(--fs-s)}
 .seg-ic{display:flex;color:var(--muted)}
@@ -790,7 +787,6 @@ body.swiping #savedGrid .sv-open{cursor:default}
 :root :is(.tool-row,.ccard,.lib-row,.all-tools,.empty){border-radius:var(--r-xl)}
 :root .tool-row,:root .ccard{background:var(--surface)}
 @media (hover:hover){:root :is(.tool-row,.ccard,.all-tools):hover{box-shadow:var(--shadow-2);transform:translateY(-2px)}}
-:root .tthumb{border-radius:10px;box-shadow:0 0 0 1px var(--line),0 4px 10px -4px rgba(28,22,16,.3)}
 :root .all-tools{border:1.5px dashed color-mix(in srgb,var(--accent) 45%,var(--line));background:color-mix(in srgb,var(--accent) 4%,transparent)}
 :root :is(.pin-btn,.us-star)[aria-pressed="true"]{color:var(--accent)}
 :root .us-tile{border-color:transparent;box-shadow:var(--shadow-1);border-radius:var(--r-l)}
@@ -1857,7 +1853,7 @@ body.hub::after{content:"";position:fixed;z-index:5;inset:0 0 auto;height:calc(v
 body.hub[data-scrolled]::after{opacity:1}
 /* one soft colour per tool: the same lightness for all, only the hue differs */
 .tl-ic{--h:264;flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:var(--r-m);background:oklch(.945 .035 var(--h));color:oklch(.47 .13 var(--h))}
-.tl-ic svg{width:56%;height:56%;display:block}
+.tl-ic svg{width:52%;height:52%;display:block}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .tl-ic{background:oklch(.32 .05 var(--h));color:oklch(.84 .09 var(--h))}}
 :root[data-theme="dark"] .tl-ic{background:oklch(.32 .05 var(--h));color:oklch(.84 .09 var(--h))}
 .tl-ic[data-tool="restock"]{--h:55}.tl-ic[data-tool="photo-story"]{--h:235}.tl-ic[data-tool="collage"]{--h:150}.tl-ic[data-tool="new-place"]{--h:20}

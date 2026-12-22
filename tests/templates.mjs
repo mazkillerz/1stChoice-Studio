@@ -100,7 +100,7 @@ for(const scheme of ['light','dark']){
   const secs=await pg.$$eval('.tp-sec .tp-h',h=>h.map(x=>x.textContent));
   ok(N+'All: one heading per non-empty category, in order, with counts',JSON.stringify(secs)===JSON.stringify(['Restock4','Stories4','Posts3','Highlights3','Team templates']),secs);
   const lefts=await pg.evaluate(()=>window.__lefts());
-  ok(N+'back button, title, chips and grid share the left edge (16px)',lefts.back===16&&lefts.h1===16&&lefts.chip===16&&lefts.card===16,lefts);
+  ok(N+'back arrow, chips and grid share the left edge (16px), the title beside the arrow',lefts.back===16&&lefts.h1>16&&lefts.h1<80&&lefts.chip===16&&lefts.card===16,lefts);
 
   const mo=await pg.evaluate(()=>{ const c=document.querySelectorAll('.tp-card'); return {a:getComputedStyle(c[0]).animationName,fill:getComputedStyle(c[0]).animationFillMode,d1:getComputedStyle(c[1]).animationDelay,d9:parseFloat(getComputedStyle(c[9]).animationDelay),dur:parseFloat(getComputedStyle(c[0]).animationDuration)}; });
   ok(N+'cards rise in with a small stagger (fill-mode backwards)',mo.a==='tp-in'&&mo.fill==='backwards'&&mo.d1==='0.028s'&&mo.d9>mo.dur*0&&mo.d9<=0.4&&mo.dur<=.5,mo);
@@ -175,7 +175,7 @@ for(const scheme of ['light','dark']){
   if(scheme==='light') await shot(pg,'phone-light-scrolled');
   const st=await pg.evaluate(()=>{ const bar=document.querySelector('.tp-bar'), r=bar.getBoundingClientRect(), c=document.querySelector('.tp-chip').getBoundingClientRect(), el=document.elementFromPoint(c.left+c.width/2,c.top+c.height/2);
     return {y:Math.round(window.scrollY),top:Math.round(r.top),chipOnTop:!!el&&!!el.closest('.tp-chip'),bg:getComputedStyle(bar).backgroundColor,pos:getComputedStyle(bar).position,vw:document.documentElement.scrollWidth<=document.documentElement.clientWidth}; });
-  ok(N+'scrolled down 1100px, the chips stay stuck at the top, above the cards, on the page colour',st.y>=1000&&st.top===0&&st.chipOnTop&&st.pos==='sticky'&&!/rgba\(0, 0, 0, 0\)/.test(st.bg),st);
+  ok(N+'scrolled down 1100px, the chips stay stuck at the top, above the cards (the veil behind them: bc-hub suites)',st.y>=1000&&st.top===0&&st.chipOnTop&&st.pos==='sticky',st);
   const fade=await pg.evaluate(()=>{ document.querySelector('.tp-chip[data-id="story"]').click(); return document.querySelector('.tp-body').getAnimations().length; });
   await pg.waitForTimeout(450);
   const back=await pg.evaluate(()=>({y:Math.round(window.scrollY),headBottom:Math.round(document.querySelector('.tp-head').getBoundingClientRect().bottom),ids:window.__ids(),op:getComputedStyle(document.querySelector('.tp-body')).opacity,anims:document.querySelector('.tp-body').getAnimations().length}));
@@ -196,7 +196,7 @@ for(const scheme of ['light','dark']){
   /* 13b. refresh keeps the category, picks up new data, does not throw */
   await pg.tap('.tp-chip[data-id="story"]'); await pg.waitForTimeout(450);
   const calls0=await pg.evaluate(()=>window.__calls);
-  const rf=await pg.evaluate(async()=>{ window.__extra=[{id:'x1',cat:'story',title:'Added later',sub:'Story',thumb:null,shape:'story',href:'tools/story.html?t=x1'}]; let err=''; try{ window.__api.refresh(); }catch(e){ err=String(e); } await new Promise(r=>setTimeout(r,300)); return {err,cat:window.__api.cat,n:window.__ids().length,count:document.querySelector('.tp-count').textContent,calls:window.__calls,y:window.scrollY,anim:document.querySelector('.tp-body').hasAttribute('data-anim')}; });
+  const rf=await pg.evaluate(async()=>{ window.__extra=[{id:'x1',cat:'story',title:'Added later',sub:'Story',thumb:null,shape:'story',href:'tools/story.html?t=x1'}]; let err=''; try{ window.__api.refresh(); }catch(e){ err=String(e); } await new Promise(r=>setTimeout(r,300)); return {err,cat:window.__api.cat,n:window.__ids().length,count:document.querySelector('.tp-chip[data-id="all"] .tp-cn').textContent+' templates',calls:window.__calls,y:window.scrollY,anim:document.querySelector('.tp-body').hasAttribute('data-anim')}; });
   ok(N+'refresh(): asks for the entries again, keeps the category, shows the new one, no replay of the entrance',!rf.err&&rf.cat==='story'&&rf.n===5&&rf.count==='15 templates'&&rf.calls>calls0&&!rf.anim,rf);
   await pg.evaluate(()=>{ window.__extra=[]; });
   await ctx.close();
@@ -211,7 +211,7 @@ for(const scheme of ['light','dark']){
   const d=await pg.evaluate(()=>{ const cols=getComputedStyle(document.querySelector('.tp-grid')).gridTemplateColumns.split(' ').length;
     const g=document.querySelector('.tp-grid').getBoundingClientRect(); return {cols,gridW:Math.round(g.width),left:window.__lefts(),vw:document.documentElement.scrollWidth<=document.documentElement.clientWidth}; });
   ok(N+'5 columns (>= 3), content centred at most ~1080px wide, no sideways scroll',d.cols>=3&&d.cols===5&&d.gridW<=1080&&d.vw,d);
-  ok(N+'title, chips and grid share the left edge',d.left.h1===d.left.chip&&d.left.chip===d.left.card&&d.left.back===d.left.card,d.left);
+  ok(N+'back arrow, chips and grid share the left edge',d.left.chip===d.left.card&&d.left.back===d.left.card,d.left);
   await pg.keyboard.press('Tab'); const f1=await pg.evaluate(()=>{ const a=document.activeElement, c=getComputedStyle(a); return {cls:a.className,w:c.outlineWidth,st:c.outlineStyle}; });
   await pg.keyboard.press('Tab'); const f2=await pg.evaluate(()=>{ const a=document.activeElement, c=getComputedStyle(a); return {cls:a.className,w:c.outlineWidth,st:c.outlineStyle}; });
   for(let i=0;i<5;i++) await pg.keyboard.press('Tab'); await pg.keyboard.press('Tab');

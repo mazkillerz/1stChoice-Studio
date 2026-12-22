@@ -40,7 +40,7 @@ for(const scheme of ['light','dark']){
   const tb=await pg.evaluate(()=>{ const q=s=>document.querySelector(s); const bk=q('.tp-back'), cs=getComputedStyle(bk), sv=bk.querySelector('svg').getBoundingClientRect(); const h=q('.tp-ttl').getBoundingClientRect(), c=q('.tp-chip').getBoundingClientRect(), g=q('.tp-grid .tp-frame, .tp-frame').getBoundingClientRect();
     return {bg:cs.backgroundColor,sh:cs.boxShadow,bd:cs.borderTopWidth,ic:Math.round(sv.width),ttl:h.left,chip:c.left,card:g.left,arrow:sv.left}; });
   ok(N+'Templates: the back button is bare like Saved (no circle, 22px arrow)',tb.bd==='0px'&&tb.sh==='none'&&tb.ic===22&&/rgba\(0, 0, 0, 0\)|transparent/.test(tb.bg),tb);
-  ok(N+'Templates: title, first chip and first card share the gutter',Math.abs(tb.ttl-tb.chip)<=1&&Math.abs(tb.card-tb.chip)<=1,tb);
+  ok(N+'Templates: back arrow, first chip and first card share the gutter',Math.abs(tb.arrow-tb.chip)<=1&&Math.abs(tb.card-tb.chip)<=1,tb);
   /* Home: Ideas / Goals match the Calendar row */
   await go(pg,'');
   await pg.waitForSelector('.plan-chip'); await pg.waitForSelector('.cal-home-row:not(.hs-skel)');

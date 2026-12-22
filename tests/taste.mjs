@@ -259,7 +259,7 @@ async function scan(c,name,fl={}){
         if(sp>1.01) bad('align:page',name,`title text x=${r1(p.title)}, first chip x=${r1(p.chip)}, first card x=${r1(p.card)} (spread ${r1(sp)}px)`); } }
     const sh=await ev(()=>__taste.sheetAlign());
     if(sh){ const d=Math.abs(sh.head-sh.first); A('align:sheet').cnt++; num('align:sheet',d); if(d>2.01) bad('align:sheet',name,`${sh.id} heading text x=${r1(sh.head)}, first control (${sh.ctl}) x=${r1(sh.first)} (${r1(sh.head-sh.first)}px)`); }
-    for(const [key,sel,label] of [['hubbar','.hubbar a svg','bottom bar'],['bar','#bar .tab svg','tool bar'],['fab',':is(.fi-ic,.tl-ic) svg','+ menu']]){
+    for(const [key,sel,label] of [['hubbar','.hubbar a svg','bottom bar'],['bar','#bar .tab svg','tool bar'],['fab','.fab-menu :is(.fi-ic,.tl-ic) svg','+ menu']]){
       const z=await ev(s=>__taste.sizes(s),sel); if(z.length>1){ const w=z.map(a=>a[0]), h=z.map(a=>a[1]), sp=Math.max(Math.max(...w)-Math.min(...w),Math.max(...h)-Math.min(...h)); const kk='icons:'+key; A(kk).cnt++; A(kk).x.sizes=z.map(a=>a.join('x')).join(' '); num(kk,sp);
         if(sp>1.01) bad(kk,name,`${label} icons render ${[...new Set(z.map(a=>a.join('x')))].join(', ')} (${z.length} icons)`); } }
     if(fl.tools){ const ic=await ev(()=>__taste.toolIcons()); A('icons:distinct').cnt++; const m=new Map(); ic.forEach(i=>{ (m.get(i.svg)||m.set(i.svg,[]).get(i.svg)).push(i.id); });

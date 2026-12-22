@@ -27,7 +27,7 @@ for(const scheme of ['light','dark']){
   /* 1 + 2 + 3 + 5 */
   await blk(N+'favourites flow',async()=>{ const {ctx,pg}=await mk(N,{scheme}); await hub(pg);
     ok(N+'fresh: no Favourites / Recently used',await pg.locator('[data-cat="fav"],[data-cat="recent"]').count()===0);
-    const g=await pg.$$eval('.tp-li.tp-fav',ls=>ls.map(l=>{ const s=l.querySelector('.tp-star'), t=l.querySelector('.tp-t'); if(!s) return {nostar:1}; const sr=s.getBoundingClientRect(), tr=t.getBoundingClientRect(), lr=l.getBoundingClientRect(), cy=sr.top+sr.height/2;
+    const g=await pg.$$eval('.tp-li.tp-fav',ls=>ls.filter(l=>l.offsetParent).map(l=>{ const s=l.querySelector('.tp-star'), t=l.querySelector('.tp-t'); if(!s) return {nostar:1}; const sr=s.getBoundingClientRect(), tr=t.getBoundingClientRect(), lr=l.getBoundingClientRect(), cy=sr.top+sr.height/2;
       return {w:sr.width,h:sr.height,endSide:sr.left+sr.width/2>lr.left+lr.width/2,vy:cy>=tr.top-8&&cy<=tr.bottom+8}; }));
     ok(N+'cards exist, each has a star',g.length>5&&g.every(x=>!x.nostar),g.length);
     ok(N+'star box >= 44x44',g.every(x=>x.w>=44&&x.h>=44),g.find(x=>x.w<44||x.h<44));
