@@ -39,7 +39,7 @@ function open(o){
   const steps=[['net','Connection'],['sign','Signed in to the team'],['team','On the team list'],['read','Reading the team’s designs'],['send','Sending a test picture'],['kept','Sending a photo kept on this '+dev],['wait','Waiting on this '+dev]];
   const log=readLog();
   const d=dialog(`<div class="dlg-body sc"><div class="lib-head"><h3 id="scH">Check team saving</h3><button type="button" class="mini" data-x>Done</button></div>
-    <p class="small">Tries each step a team save needs. It sends a tiny test picture and removes it again; your designs are not touched.</p>
+    <p class="small">Sends a tiny test picture and removes it again.</p>
     <ul class="sc-list">${steps.map(([k,t])=>`<li data-k="${k}"><span class="sc-ic" aria-hidden="true"><span class="spin"></span></span><span class="sc-t" dir="auto"><b>${esc(t)}</b><small>Checking…</small></span></li>`).join('')}</ul>
     <p class="small sc-sum" id="scSum" role="status"></p>
     <details class="sc-log" id="scLog"><summary>Save log${log.length?' ('+log.length+')':''}</summary>

@@ -68,7 +68,7 @@ UI.exportDialog=function(list,fmt0,print){ const IO=BD.io; if(BD.editing()) BD.c
     ${fs.length>1?'<div class="row"><button type="button" class="link" id="exAll">All</button><button type="button" class="link" id="exNone">None</button></div>':''}</div>
     ${print?'':`<span class="lbl">Format</span>${seg('fmt',fmt,[['png','PNG'],['jpg','JPG'],['webp','WebP'],['pdf','PDF'],['svg','SVG']])}<p class="small fmt-note" id="exFmtNote"></p>`}
     <div id="exOpts"></div><p class="small" id="exInfo"></p><div class="status" id="exSt" role="status"></div>
-    <div class="dlg-actions"><button type="button" class="mini" id="exNo">Cancel</button>${!print&&navigator.clipboard&&window.ClipboardItem?'<button type="button" class="mini" id="exCopy">Copy image</button>':''}<button type="button" class="btn" id="exGo">${print?'Print':'Export'}</button></div></div>`,'wide');
+    <div class="dlg-actions"><button type="button" class="mini" id="exNo">Cancel</button>${!print&&navigator.clipboard&&window.ClipboardItem?'<button type="button" class="mini" id="exCopy" aria-label="Copy image">Copy</button>':''}<button type="button" class="btn" id="exGo">${print?'Print':'Export'}</button></div></div>`,'wide');
   const chosen=()=>what==='selection'?[t0.sel]:what==='board'?[all]:[...d.querySelectorAll('.exp-list input:checked')].map(i=>BD.main.findOne('#'+i.value)).filter(Boolean);
   const NOTES={png:'Sharpest.',jpg:'Smaller file.',webp:'Small, for the web.',pdf:'Print frames keep their real size.',svg:'Keeps layers, for Board, Figma, Illustrator or Canva.'};
   function opts(){ const xs=chosen(), is=xs.map(IO.info), anyPrint=is.some(i=>i.print), anyBleed=is.some(i=>i.bleed>0); let h=''; d.querySelector('#exFrames').hidden=what!=='frames'; if(print){ info(); return; }
@@ -136,7 +136,7 @@ UI.printFrameDialog=function(){ const last=L.store('lab:printLast')||{w:205,h:85
     <span class="lbl">Common sizes</span><div class="chips">${BD.PRINT.map(p=>`<button type="button" class="chip sm" data-pp="${p.id}">${esc(p.label)}</button>`).join('')}</div>
     <div class="dlg-actions"><button type="button" class="mini" id="pfNo">Cancel</button><button type="submit" class="btn">Make frame</button></div></form>`,'wide');
   let unit=last.unit, dpi=last.dpi; const $d=id=>d.querySelector('#'+id);
-  const info=()=>{ const w=+$d('pfW').value, h=+$d('pfH').value; if(!(w>0&&h>0)){ $d('pfInfo').textContent=''; return; } const px=v=>Math.round(BD.units.fromUnit(v,dpi,unit)); $d('pfInfo').textContent=`${px(w)} × ${px(h)} px at ${dpi} dpi${+$d('pfB').value?' · plus '+$d('pfB').value+' '+unit+' bleed on every side':''}.`; };
+  const info=()=>{ const w=+$d('pfW').value, h=+$d('pfH').value; if(!(w>0&&h>0)){ $d('pfInfo').textContent=''; return; } const px=v=>Math.round(BD.units.fromUnit(v,dpi,unit)); $d('pfInfo').textContent=`${px(w)} × ${px(h)} px at ${dpi} dpi${+$d('pfB').value?' + '+$d('pfB').value+' '+unit+' bleed':''}`; };
   segs(d,(k,v)=>{ if(k==='pfU') unit=v; if(k==='pfD') dpi=+v; info(); }); d.addEventListener('input',info); info();
   d.addEventListener('click',e=>{ const pp=e.target.closest('[data-pp]'); if(!pp) return; const p=BD.PRINT.find(x=>x.id===pp.dataset.pp); unit='mm'; d.querySelectorAll('[data-seg="pfU"]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v==='mm'))); $d('pfW').value=p.w; $d('pfH').value=p.h; if(!$d('pfName').value) $d('pfName').value=p.label; info(); });
   $d('pfNo').onclick=()=>d.close();
@@ -162,7 +162,7 @@ UI.repeatDialog=function(){ const list=S.sel.filter(n=>!isFrame(n)); if(!list.le
 UI.findDialog=function(){ const d=L.dialog(`<form method="dialog" class="dlg-body" action="#"><h3>Find and replace</h3>
     <label class="f wide"><span>Find</span><input type="text" id="frQ" dir="auto"></label><label class="f wide"><span>Replace</span><input type="text" id="frW" dir="auto"></label>
     <label class="tg"><input type="checkbox" id="frCs"><span>Match capital letters</span></label><p class="small" id="frInfo">Looks in every frame.</p>
-    <div class="dlg-actions"><button type="button" class="mini" id="frNo">Close</button><button type="button" class="mini" id="frSel">Select matches</button><button type="submit" class="btn">Replace all</button></div></form>`);
+    <div class="dlg-actions"><button type="button" class="mini" id="frNo">Close</button><button type="button" class="mini" id="frSel" aria-label="Select matches">Select</button><button type="submit" class="btn">Replace all</button></div></form>`);
   const $d=id=>d.querySelector('#'+id); setTimeout(()=>$d('frQ').focus(),30);
   const info=()=>{ const c=BD.tools.findCount($d('frQ').value,$d('frCs').checked); $d('frInfo').textContent=$d('frQ').value?(c?c+' found.':'Not found.'):'Looks in every frame.'; };
   d.addEventListener('input',info); d.addEventListener('change',info); $d('frNo').onclick=()=>d.close();

@@ -19,6 +19,7 @@
 import { chromium } from 'playwright';
 import fs from 'fs';
 import { seedDesigns, seedScript } from './seed.js';
+import { walk, BUDGET } from './_words.mjs';
 process.env.PLAYWRIGHT_DISABLE_FORCED_CHROMIUM_PROXIED_LOOPBACK='1';   // local pages skip the sandbox proxy (Google Fonts still use it)
 const BASE=process.env.BASE||'http://127.0.0.1:8080/';
 const S=new URL('../brands/1stchoice/samples/',import.meta.url).pathname;
@@ -412,6 +413,7 @@ jobs.push((async()=>{   // 1280x800: dialogs fit and the page stays put
 const flows={};
 jobs.push((async()=>{ flows.restock=await budget('flow-restock','restock'); })());
 jobs.push((async()=>{ flows['photo-story']=await budget('flow-photo-story','photo-story'); flows.cans=await cans(); })());
+let WORDS={res:[],errs:[]}; jobs.push((async()=>{ WORDS=await walk(b,{BASE}); })());   // bc-calm: words on every main screen
 await Promise.all(jobs.map(j=>j.catch(e=>{ errs.push('JOB CRASH: '+String(e&&e.stack||e).split('\n').slice(0,3).join(' / ')); })));
 await b.close();
 
@@ -456,6 +458,9 @@ line('clutter:accent','light: first view of Home and each tool has at most 2 acc
 line('clutter:dups','light: no two visible controls share a name on the first view of Home and each tool',a=>({screens:a.cnt}));
 line('clutter:states','light: every state (open sheets too) has at most 2 accent-filled buttons (not counting + or chosen chips)',a=>({states:a.cnt,most:a.max}));
 line('links:underline','light: no button or link is underlined (secondary actions are text buttons)',a=>({states:a.cnt}));
+/* words */
+{ const over=WORDS.res.filter(r=>r.n<0||(BUDGET[r.name]!=null&&r.n>BUDGET[r.name])).map(r=>r.name+': '+(r.n<0?r.text:r.n+' words, at most '+BUDGET[r.name])), n=Object.keys(BUDGET).length;
+  ok('light: few words: every main screen stays inside its word budget (tests/_words.mjs)',!over.length&&!WORDS.errs.length&&WORDS.res.length>=n,over.length||WORDS.errs.length?short([...over,...WORDS.errs]):{screens:WORDS.res.length}); }
 /* tap targets */
 line('tap','light: every visible control is >= 44x44 (or has a hit area that reaches it)',a=>({controls:a.cnt}));
 /* small phones */

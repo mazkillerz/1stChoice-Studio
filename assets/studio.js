@@ -216,7 +216,7 @@ function folderPicker(o){
       +`<button type="button" class="chip add fp-addtag" aria-expanded="${typing}">${ICON.plus}<span>Tag</span></button>`;
     const row=root.querySelector('.fp-newrow'); if(row) row.hidden=!typing;
     const t=tagsNow(), h=root.querySelector('#'+I.hint);
-    if(h) h.textContent='It goes in “'+folder+'”'+(t.length?' · tagged '+t.map(x=>'“'+x+'”').join(', '):'')+'.';
+    if(h){ h.textContent='It goes in “'+folder+'”'+(t.length?' · tagged '+t.map(x=>'“'+x+'”').join(', '):'')+'.'; h.classList.toggle('sr-only',!typing); }   /* bc-calm: the picked chips say it already; read out always, shown while a new tag is typed (it counts without Add) */
     if(o.onChange) o.onChange(); }
   function mount(r){ root=r; if(r._fpOff) r._fpOff(); const ac=new AbortController(), on={signal:ac.signal}; r._fpOff=()=>ac.abort();   // a picker made again on the same box takes over its taps
     if(!o.only&&!Array.isArray(store('studio:series:'+B.id))) cloud().then(C=>C.signedInHere&&C.signedInHere()?seriesFresh(B.id):null).then(l=>{ if(l) paintSer(); }).catch(()=>{});   // a device that never opened Home yet
@@ -288,18 +288,18 @@ Object.assign(FOLD,{tagMatch,tagsIn,tagUI,tagSheet,tplPlace,tplUse,tplRecent});
 const TOOL_GROUPS={story:'Stories',post:'Posts and covers',free:'Make anything'};
 /* what a tool makes, for the Saved page's quick filters (an Offer is a story-sized picture) */
 const TOOLS={
-  'restock':{title:'Restock',blurb:'The cans, back in stock',quick:'Photos of the cans: a story each',queue:true,qi:1,group:'story',type:'story',keys:'available again stock flavours button'},
-  'photo-story':{title:'Photo story',blurb:'One tall photo, full screen',quick:'Tall photos: a story each',queue:true,qi:2,group:'story',type:'story',keys:'picture single headline logo'},
+  'restock':{title:'Restock',blurb:'The cans, back in stock',quick:'Photos of the cans',queue:true,qi:1,group:'story',type:'story',keys:'available again stock flavours button'},
+  'photo-story':{title:'Photo story',blurb:'One tall photo, full screen',quick:'Tall photos',queue:true,qi:2,group:'story',type:'story',keys:'picture single headline logo'},
   'collage':{title:'Collage',blurb:'2 to 9 photos in a grid',quick:'2 to 9 photos',multi:true,qi:3,group:'story',type:'story',keys:'grid mosaic several pictures scattered prints'},
   'new-place':{title:'New place',blurb:'A new sale point',quick:'A photo of the new place',group:'story',type:'story',keys:'shop store location map opening place name pin'},
   'split':{title:'Two-photo split',blurb:'Close-up on top, wide below',group:'story',type:'story',keys:'two pictures half words cut'},
   'cinematic':{title:'Cinematic bars',blurb:'Wide photo, black bars',quick:'A wide photo, shown whole',group:'story',type:'story',keys:'film movie wide letterbox whole text'},
   'offer':{title:'Offer',blurb:'Discount tiles and dates',quick:'A product photo for the offer',group:'post',type:'story',keys:'sale deal promo price percent product photo button'},
-  'carousel':{title:'Carousel',blurb:'Slides with page dots',quick:'Up to 10 photos, a slide each',multi:true,max:10,qi:4,group:'post',type:'post',keys:'slides swipe feed post 1080×1350 several'},
-  'highlight':{title:'Highlight covers',blurb:'Round highlight covers',quick:'Up to 12 photos, a cover each',multi:true,max:12,qi:5,group:'post',type:'highlight',keys:'circle icons profile story icon word photo'},
-  'create':{title:'Create',blurb:'Make anything, from a template',group:'free',type:'free',keys:'design blank free templates canvas element pages'},
+  'carousel':{title:'Carousel',blurb:'Slides with page dots',quick:'Up to 10 photos',multi:true,max:10,qi:4,group:'post',type:'post',keys:'slides swipe feed post 1080×1350 several'},
+  'highlight':{title:'Highlight covers',blurb:'Round, for your profile',quick:'Up to 12 photos',multi:true,max:12,qi:5,group:'post',type:'highlight',keys:'circle icons profile story icon word photo'},
+  'create':{title:'Create',blurb:'From a template or blank',group:'free',type:'free',keys:'design blank free templates canvas element pages'},
   'video':{title:'Video editor',blurb:'Reels: words, sound, MP4',group:'free',type:'video',keys:'reel reels video coded change save mp4 movie animation motion sound music audio mixer edit'},
-  'board':{title:'Board',blurb:'A free canvas, like Figma or Canva',group:'free',type:'free',keys:'canvas figma canva free frames artboard layers print mm pdf svg whiteboard moodboard'}   /* bsr-board */
+  'board':{title:'Board',blurb:'A free canvas',group:'free',type:'free',keys:'canvas figma canva free frames artboard layers print mm pdf svg whiteboard moodboard'}   /* bsr-board */
 };
 /* bc-hub: one line icon per tool, the one source for every list of tools (Home, All tools, +, search, unfinished work): a 24 box, one
    stroke width. The soft accent behind it comes from the CSS (.tl-ic[data-tool]). */
@@ -1691,8 +1691,8 @@ async function tool(cfg){
       </div>
     </section>
     <section class="sheet" id="sh-assets" data-sheet="assets" aria-labelledby="h-assets">${sheetHead('assets','Add an asset')}<div class="sheet-body" id="assetList"></div></section>
-    <section class="sheet" id="sh-comps" data-sheet="comps" aria-labelledby="h-comps">${sheetHead('comps','Add an element')}<div class="sheet-body"><div class="comp-grid" id="compList"></div><p class="small">Each one is a normal layer: move, size, turn, recolour, change the font, hide or delete it.</p></div></section>
-    ${hasStickers?`<section class="sheet" id="sh-stickers" data-sheet="stickers" aria-labelledby="h-stickers">${sheetHead('stickers','Add a sticker')}<div class="sheet-body"><div class="sticker-grid" id="stickerList"></div><p class="small">Stickers stay sharp at any size. Move, size, turn or recolour them like any layer; an emoji keeps its own colours until you pick one.</p></div></section>`:''}
+    <section class="sheet" id="sh-comps" data-sheet="comps" aria-labelledby="h-comps">${sheetHead('comps','Add an element')}<div class="sheet-body"><div class="comp-grid" id="compList"></div></div></section>
+    ${hasStickers?`<section class="sheet" id="sh-stickers" data-sheet="stickers" aria-labelledby="h-stickers">${sheetHead('stickers','Add a sticker')}<div class="sheet-body"><div class="sticker-grid" id="stickerList"></div><p class="small">An emoji keeps its own colours until you pick one.</p></div></section>`:''}
   </div>
   <form class="panel" id="form" autocomplete="off">
   <div class="banner" id="designBar" hidden></div>
@@ -1702,7 +1702,7 @@ async function tool(cfg){
     for(let k=cfg.photos.min;k<=cfg.photos.max;k++) html+=`<button type="button" class="seg" data-count="${k}" aria-pressed="false">${k}</button>`;
     html+=`</div>`;
   }
-  html+=`<div class="slots" id="slots"></div><div class="swap-row" id="swapRow" hidden><button type="button" class="mini" id="swapBtn" aria-pressed="false">${ICON.swap}<span>Swap two</span></button><button type="button" class="mini" id="shuffleBtn">${ICON.shuffle}<span>Shuffle</span></button></div><div class="small">Drag a photo in the preview to move it; pinch or use Zoom to resize.</div>
+  html+=`<div class="slots" id="slots"></div><div class="swap-row" id="swapRow" hidden><button type="button" class="mini" id="swapBtn" aria-pressed="false">${ICON.swap}<span>Swap two</span></button><button type="button" class="mini" id="shuffleBtn">${ICON.shuffle}<span>Shuffle</span></button></div><div class="small" id="photoTip" hidden>Drag the photo in the preview to move it.</div>
   ${`<div class="photo-flip cut-row" id="cutRow" hidden><button type="button" class="mini" id="photoCut">${CUT_ICON}<span>Remove background</span></button><span class="small cut-note" id="cutNote" role="status" aria-live="polite"></span></div>`}
   <div class="field" id="zoomRow" hidden><label class="lbl" for="zoom">Zoom</label><input type="range" id="zoom" min="1" max="3" step="0.01" value="1"><button type="button" class="link" id="fitBtn">Reset photo</button></div>
   <div class="photo-flip" id="flipRow" hidden><button type="button" class="mini" id="photoFlip" aria-pressed="false">${ICON.flip}<span>Flip</span></button></div>
@@ -1710,7 +1710,7 @@ async function tool(cfg){
     <div class="insp-row light-row"><label class="lbl" for="light">Light</label><input type="range" id="light" min="-1" max="1" step="0.05" value="0"><output id="lightOut" for="light">0</output><button type="button" class="mini light-auto" id="lightAuto" title="Set the light for this photo">Auto</button></div>
     <button type="button" class="link" id="lookAll" hidden>Use this look on every photo</button></div>`}</div></section>`;
   if(hasStyle) html+=`<section class="sheet" id="sh-style" data-sheet="style" aria-labelledby="h-style">${sheetHead('style','Style',step++)}<div class="sheet-body">${styleFields.some(f=>f.lead)?'<div data-fields="lead" class="field fields"></div>':''}${cfg.stylesTitle?`<h3 class="fgroup">${esc(cfg.stylesTitle)}</h3>`:''}${cfg.styles?`<div class="row seg-grid${segOdd(cfg.styles)}" style="--c:${segCols(cfg.styles.map(x=>({ic:x.swatch})))}" role="group" aria-label="Style" id="styles">${cfg.styles.map(s=>`<button type="button" class="seg" data-style="${s.id}" aria-pressed="false">${s.swatch||''}${esc(s.label)}</button>`).join('')}</div>`:''}<div data-fields="style" class="field fields"></div></div></section>`;
-  if(hasWords) html+=`<section class="sheet" id="sh-words" data-sheet="words" aria-labelledby="h-words">${sheetHead('words','Words',step++)}<div class="sheet-body"><div data-fields="words" class="field fields"></div><div class="small">Tip: tap any text in the preview to edit, move or resize it.</div></div></section>`;
+  if(hasWords) html+=`<section class="sheet" id="sh-words" data-sheet="words" aria-labelledby="h-words">${sheetHead('words','Words',step++)}<div class="sheet-body"><div data-fields="words" class="field fields"></div><div class="small">Tap any text in the preview to edit it.</div></div></section>`;
   html+=`<section class="sheet" id="sh-layers" data-sheet="layers" aria-labelledby="h-layers">${sheetHead('layers','Layers')}<div class="sheet-body">
     <div class="add-row"><button type="button" class="mini" id="addText">${ICON.text} Text</button><button type="button" class="mini" id="addComp" aria-controls="sh-comps">${ICON.plus} Element</button><button type="button" class="mini" id="addAsset" aria-controls="sh-assets">${ICON.shapes} Asset</button>${hasStickers?`<button type="button" class="mini" id="addSticker" aria-controls="sh-stickers">${ICON.sparkle} Sticker</button>`:''}</div>
     <ul id="layerList" class="layer-list" role="list" aria-label="Layers, top first"></ul>
@@ -1725,8 +1725,8 @@ async function tool(cfg){
     <div class="save-opts" id="saveOpts">
       <!-- r3-save --><div class="save-where" id="saveWhereBox"><span class="lbl" id="saveWhereLbl">Save to</span>
         <div class="sw-seg" id="saveWhere" role="radiogroup" aria-labelledby="saveWhereLbl">
-          <button type="button" class="sw-opt" role="radio" data-where="me" aria-checked="true"><span class="sw-ic">${ICON.device}</span><span class="sw-txt"><b>${devWord()==='phone'?'My phone':'This device'}</b><small>${devWord()==='phone'?'A picture in your Photos':'A picture in your downloads'}</small></span></button>
-          <button type="button" class="sw-opt" role="radio" data-where="team" aria-checked="false"><span class="sw-ic">${ICON.users}</span><span class="sw-txt"><b>Phone + Team</b><small>Also in Saved, for everyone</small></span></button>
+          <button type="button" class="sw-opt" role="radio" data-where="me" aria-checked="true"><span class="sw-ic">${ICON.device}</span><span class="sw-txt"><b>${devWord()==='phone'?'My phone':'This device'}</b><small>${devWord()==='phone'?'In your Photos':'In your downloads'}</small></span></button>
+          <button type="button" class="sw-opt" role="radio" data-where="team" aria-checked="false"><span class="sw-ic">${ICON.users}</span><span class="sw-txt"><b>Phone + Team</b><small>Also in Saved</small></span></button>
         </div>
         <input type="checkbox" id="teamOn" hidden></div>
       <div class="team-box" id="teamBox" hidden>
@@ -1734,7 +1734,7 @@ async function tool(cfg){
         <div class="fp-host" id="teamPlace"></div><!-- bsr-saved: one folder + optional tags (folderPicker) -->
         <button type="button" class="link team-more" id="teamMore" aria-expanded="false" aria-controls="teamMoreBox">More options</button>
         <div class="team-more-box" id="teamMoreBox" hidden>
-          <label class="check"><input type="checkbox" id="teamKeep"><span class="check-txt">Keep the photos<span class="small">Off: a template, layout and words only</span></span></label>
+          <label class="check"><input type="checkbox" id="teamKeep"><span class="check-txt">Keep the photos<span class="small">Off: layout and words only</span></span></label>
           <label class="check" id="teamAsNewRow" hidden><input type="checkbox" id="teamAsNew"> Save as a copy instead of updating</label>
         </div>
       </div>
@@ -1742,7 +1742,7 @@ async function tool(cfg){
     <div id="rulesHost" hidden></div><!-- rules (mega): the brand check lines; hidden = no height -->
     <div class="save-foot"><button type="button" class="btn" id="save">${ICON.download}<span id="saveTxt">Save</span></button></div>
     <label class="check q-auto" id="qAutoRow" hidden><input type="checkbox" id="qAuto"><span class="check-txt" id="qAutoTxt">Then open the next photo</span></label><!-- 2.96.0 -->
-    <p class="small save-note" id="photosRow">Always a full-quality picture to your Photos${cfg.pages?', one per '+PN.one:''}.</p>
+    <p class="small save-note" id="photosRow">Full quality${cfg.pages?', one picture per '+PN.one:''}.</p>
     <button type="button" class="link" id="saveAlt" hidden></button>
     <button type="button" class="link" id="alsoTeam" hidden>Also save to the team…</button>
     <button type="button" class="link" id="teamOnly">Only save to the team (no picture)</button>
@@ -2061,7 +2061,7 @@ async function tool(cfg){
   /* whole photos (contain) can't zoom, so the slider hides for them */
   function syncZoom(){ const p=S.photos[S.active], real=p&&p.img&&!p.sample, box=reg.find(r=>r.photo===S.active); $('zoomRow').hidden=!real||cfg.noZoom||!!(box&&box.mode==='contain'); if(p) $('zoom').value=p.zoom; document.querySelectorAll('.slot').forEach(l=>l.classList.toggle('active',+l.dataset.slot===S.active&&slotCount()>1)); syncFlip(); syncLook(); }
   /* Flip (1.33.0): mirrors the chosen photo left to right in its box; p.flip is kept in the recipe only when on */
-  function syncFlip(){ const p=S.photos[S.active], real=!!(p&&p.img&&!p.sample&&photoUsed(S.active)); if($('cutRow')) syncCut(real); $('flipRow').hidden=!real; $('photoFlip').setAttribute('aria-pressed',String(real&&!!p.flip)); $('looks')?.classList.toggle('flip',real&&!!p.flip); }
+  function syncFlip(){ const p=S.photos[S.active], real=!!(p&&p.img&&!p.sample&&photoUsed(S.active)); if($('cutRow')) syncCut(real); $('photoTip').hidden=!real; $('flipRow').hidden=!real; $('photoFlip').setAttribute('aria-pressed',String(real&&!!p.flip)); $('looks')?.classList.toggle('flip',real&&!!p.flip); }
   /* remove background (BSR Part 7): the shared sheet (assets/cutout-ui.js, the same as Create, the Board and Team assets); it runs Auto at
      once, so Done is one tap. The photo before the cut-out is kept (p.cutPrev) with the sheet's settings (p.cutEdit), so the button turns
      into Edit cut-out and reopens the sheet where it was left; Original + Done puts the photo back. Undo works as for any photo change. */
@@ -2306,7 +2306,7 @@ async function tool(cfg){
     if(!folder) throw new Error('Pick a folder first.');
     const C=await cloud();
     /* 2.62.0: no signal on a device that is signed in to the team: go on, the save is kept in the outbox and sent (after a fresh team check) later */
-    let mem; try{ mem=await ensureMember('Saved designs go to the team, so anyone on the team can find and reuse them.'); }catch(e){ if(e&&e.offline&&C.signedInHere&&C.signedInHere()) mem=true; else throw e; }
+    let mem; try{ mem=await ensureMember('Saved designs are shared with your team.'); }catch(e){ if(e&&e.offline&&C.signedInHere&&C.signedInHere()) mem=true; else throw e; }
     if(!mem) throw new Error('Not saved to the team: sign in first.');
     await whoOnce();
     if(!design&&designLost&&!o.asNew) throw new Error('That saved design did not open, so saving now would make a copy. Reload the page to open it first.');
@@ -2405,7 +2405,7 @@ async function tool(cfg){
     const m=await checkTeam();
     if(m===null){ try{ const C=await cloud(); if(C.signedInHere&&C.signedInHere()){ syncSaveOpts(); return; } }catch(_){} }   // offline but signed in here: keep it on; the team save says if it fails
     if(!m){ sw.checked=false; syncSaveOpts();   // signed out: sign in first; cancel = back to My phone
-      const ok=await ensureMember('Saved designs go to the team, so anyone on the team can find and reuse them.'); teamMember=ok;
+      const ok=await ensureMember('Saved designs are shared with your team.'); teamMember=ok;
       if(ok){ sw.checked=true; } }
     syncSaveOpts(); }
   $('teamOn').addEventListener('change',()=>{ whereP=teamChanged(); });
@@ -3057,7 +3057,7 @@ async function tool(cfg){
   function saveAllLabel(){ return !PG?'Save to '+(devWord()==='phone'?'my phone':'this device'):pageCount()>1?'Save all '+pageCount()+' '+PN.many:'Save '+PN.one; }
   function syncSaveAll(){ if(!PG) return; if(!saving) $('saveThis').hidden=pageCount()<2||$('save').hidden; if(!imgDone&&!$('teamOn').checked) $('saveTxt').textContent=saveAllLabel();
     const zipped=!inClaude&&!matchMedia('(pointer:coarse)').matches&&!isPhone();   // a computer gets one ZIP (see save())
-    $('photosRow').textContent=pageCount()>1?(zipped?'All '+pageCount()+' '+PN.many+' download at full quality in one ZIP, numbered in order.':'All '+pageCount()+' '+PN.many+' go to your Photos at full quality, one picture each.'):'Always a full-quality picture to your Photos.'; }
+    $('photosRow').textContent=pageCount()>1?(zipped?'All '+pageCount()+' '+PN.many+', full quality, in one ZIP.':'All '+pageCount()+' '+PN.many+', full quality, one picture each.'):'Full quality.'; }
   function batchBase(stamp){ const n=(design?design.name:($('teamName').dataset.touched?$('teamName').value:'')).trim().normalize('NFC').replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-+|-+$/g,'').slice(0,60);
     return n||fname('x',null,0,stamp).replace(/\.x$/,''); }
   /* one page at size K → PNG blob, or null when the phone ran out of room. Save and Save pictures from Saved (render mode) both use it */
@@ -3549,7 +3549,7 @@ async function home(){
   const toolRow=(id,t,i)=>`<div class="tool-item${t.quick?' has-cam':''}" data-id="${id}" style="--i:${i}"><a class="tool-row tool-tile" href="${rowHref(id)}"${t.quick?` aria-describedby="tileTipSr"`:''}><span class="tile-ic">${toolIc(id)}${waitTag(id)}</span><span class="tile-name">${esc(t.title)}</span></a>${t.quick?`<label class="row-cam tile-cam" title="${esc(t.title)} from a photo"><span class="sr-only">${esc(t.title)} from a photo</span>${ICON.camera}${quickInput(id,t)}</label>`:''}</div>`;
   function paintTools(){
     const pins=homePins(), n=Object.keys(TOOLS).length;
-    $('toolGrid').innerHTML=(pins.length?pins.map((id,i)=>toolRow(id,TOOLS[id],i)).join(''):'<p class="pin-empty">No tools pinned yet. Open <b>All tools</b> and tap the star on the ones you use most.</p>')+'<span class="sr-only" id="tileTipSr">Press and hold to start from a photo</span>';
+    $('toolGrid').innerHTML=(pins.length?pins.map((id,i)=>toolRow(id,TOOLS[id],i)).join(''):'<p class="pin-empty">No tools pinned yet. Tap the star on one in <b>All tools</b>.</p>')+'<span class="sr-only" id="tileTipSr">Press and hold to start from a photo</span>';
     $('allToolsSub').textContent=pins.length>=n?'All '+n+' tools are pinned':n+' tools · tap a star to pin one here';
     const tip=$('tileTip'); if(tip) tip.hidden=!!store('studio:tileTip')||!pins.some(id=>TOOLS[id].quick);
   }
@@ -3592,7 +3592,7 @@ async function home(){
   const libCam=(id,t)=>`<label class="row-cam lib-cam" title="${esc(t.title)} from ${t.multi||t.queue?'photos':'a photo'}"><span class="sr-only">${esc(t.title)} from ${t.multi||t.queue?'photos':'a photo'}</span>${ICON.camera}${quickInput(id,t)}</label>`;
   const libRow=(id,t,pinned,i,n)=>`<div class="lib-row${pinned?' pinned':''}" data-id="${id}"><a class="lib-open" href="${rowHref(id)}">${toolIc(id)}<span class="ttxt"><b>${esc(t.title)}${waitTag(id)}</b><span>${esc(t.blurb)}</span></span></a>${t.quick&&!pinned?libCam(id,t):''}${pinBtn(id)}${pinned?`<button type="button" class="drag-h" data-drag="${id}" aria-label="Move ${esc(t.title)}: place ${i+1} of ${n}. Drag, or use the arrow keys." aria-describedby="libPinHint">${ICON.grip}</button>`:''}</div>`;
   function libHtml(){ const pins=getPins(); let last=null, h='';
-    if(pins.length) h+=`<h4 class="tgroup" id="libPinH">On your home</h4>${pins.length>1?'<p class="lib-hint" id="libPinHint">Press and drag the dots on the right to change the order.</p>':''}<div class="lib-pins" role="group" aria-labelledby="libPinH">${pins.map((id,i)=>libRow(id,TOOLS[id],true,i,pins.length)).join('')}</div>`;
+    if(pins.length) h+=`<h4 class="tgroup" id="libPinH">On your home</h4>${pins.length>1?'<p class="lib-hint" id="libPinHint">Drag the dots to change the order.</p>':''}<div class="lib-pins" role="group" aria-labelledby="libPinH">${pins.map((id,i)=>libRow(id,TOOLS[id],true,i,pins.length)).join('')}</div>`;
     Object.entries(TOOLS).filter(([id])=>!pins.includes(id)).forEach(([id,t])=>{ if(t.group!==last&&TOOL_GROUPS[last=t.group]) h+=`<h4 class="tgroup">${esc(TOOL_GROUPS[t.group])}</h4>`; h+=libRow(id,t,false); });
     return h; }
   /* redraw the open sheet; the star you tapped (or the handle you moved) keeps focus, the star does its little pop */
@@ -3603,7 +3603,7 @@ async function home(){
     if(focusSel) box.querySelector(focusSel)?.focus({preventScroll:true}); }
   function pinsChanged(){ haptic('tick'); paintTools(); if(window.StudioSearch) StudioSearch.refresh(); }
   function openLibrary(){
-    const d=dialog(`<div class="dlg-body lib"><div class="lib-head"><h3>All tools</h3><button type="button" class="mini" id="libDone">Done</button></div><p class="small">Tap a star to pin a tool to your home on this ${devWord()}.</p><div class="lib-list">${libHtml()}</div></div>`,'lib-dlg');
+    const d=dialog(`<div class="dlg-body lib"><div class="lib-head"><h3>All tools</h3><button type="button" class="mini" id="libDone">Done</button></div><p class="small">Tap a star to pin a tool to Home.</p><div class="lib-list">${libHtml()}</div></div>`,'lib-dlg');
     const list=d.querySelector('.lib-list');
     d.querySelector('#libDone').onclick=()=>d.close();
     list.addEventListener('click',e=>{ const b=e.target.closest('[data-pin]'); if(b) togglePin(b.dataset.pin); const o=e.target.closest('a.lib-open'); if(o) useTool(o.closest('.lib-row').dataset.id); });
@@ -3647,7 +3647,7 @@ async function home(){
     if(PLAN_ON&&!planView.hidden&&curView()==='ideas'){ haptic('tick'); newIdea('text'); return; }   /* r6-ideas: on the Ideas tab the + opens New idea directly */
     if(PLAN_ON&&!planView.hidden&&curView()==='calendar'&&calApi&&calApi.newPost){ haptic('tick'); if(calApi.newPost()) return; }   /* r6: on the Calendar tab the + plans a post */
     const q=quickTools().filter(([,t])=>(t.qi||9)<=3), fab=$('fab');   // the three photo tools; Carousel and Highlight covers are in All tools
-    const d=dialog(`<div class="fab-menu"><p class="fab-h" id="fabH">Start from a photo</p>${q.map(([id,t],i)=>`<label class="fab-item" style="--i:${q.length-i+1}">${toolIc(id)}<span class="fi-txt"><b>${esc(t.title)}${lastTag(id)}</b><span>${esc(t.quick)}</span></span>${quickInput(id,t)}</label>`).join('')}<span class="fab-sep" aria-hidden="true"></span>${PLAN_ON?`<button type="button" class="fab-item" data-new-idea style="--i:2"><span class="fi-ic new">${IDEA_SVG}</span><span class="fi-txt"><b>New idea</b><span>Type it, paste a link, add a picture or a voice note</span></span></button>`:''}${TOOLS.create?`<a class="fab-item" href="${toolPage('create')}" style="--i:1"><span class="fi-ic new">${ICON.plus}</span><span class="fi-txt"><b>New design</b><span>Start from a blank page</span></span></a>`:''}<button type="button" class="fab-more" data-fab-more style="--i:0">More tools ›</button></div><button type="button" class="fab fab-x" aria-label="Close">${ICON.plus}</button>`,'fab-dlg');
+    const d=dialog(`<div class="fab-menu"><p class="fab-h" id="fabH">Start from a photo</p>${q.map(([id,t],i)=>`<label class="fab-item" style="--i:${q.length-i+1}">${toolIc(id)}<span class="fi-txt"><b>${esc(t.title)}${lastTag(id)}</b><span>${esc(t.quick)}</span></span>${quickInput(id,t)}</label>`).join('')}<span class="fab-sep" aria-hidden="true"></span>${PLAN_ON?`<button type="button" class="fab-item" data-new-idea style="--i:2"><span class="fi-ic new">${IDEA_SVG}</span><span class="fi-txt"><b>New idea</b><span>Text, link, picture or voice</span></span></button>`:''}${TOOLS.create?`<a class="fab-item" href="${toolPage('create')}" style="--i:1"><span class="fi-ic new">${ICON.plus}</span><span class="fi-txt"><b>New design</b><span>Blank page</span></span></a>`:''}<button type="button" class="fab-more" data-fab-more style="--i:0">More tools ›</button></div><button type="button" class="fab fab-x" aria-label="Close">${ICON.plus}</button>`,'fab-dlg');
     d.setAttribute('aria-labelledby','fabH'); fab.setAttribute('aria-expanded','true'); haptic('tick');
     d.querySelector('.fab-x').onclick=()=>d.close();
     d.querySelector('[data-fab-more]').onclick=()=>{ d.close(); openLibrary(); };
@@ -3926,7 +3926,7 @@ async function home(){
     if(old) old.replaceWith(el); else parent.insertAdjacentElement(where,el);
     if(fade&&old){ el.classList.add('hs-in'); el.addEventListener('animationend',()=>el.classList.remove('hs-in'),{once:true}); } };
   function paintCalRow(row,list){ const t=list&&list[0], more=list&&list.length>1?' +'+(list.length-1)+' more':'';
-    swapIn(row.querySelector('.cal-home-row'),`<button type="button" class="cal-home-row${t?' today':''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 10h18"/><path d="M8 2.5v4"/><path d="M16 2.5v4"/></svg><span class="ch-txt"><b dir="auto">${t?'Posting today: '+esc(t.title||'Untitled')+esc(more):'Calendar'}</b><small>${t?(t.at?'<bdi>'+esc(nxTime(t.at))+'</bdi> · ':'')+'Open the calendar':'Plan and see your team’s posts'}</small></span></button>`,'afterbegin',row);
+    swapIn(row.querySelector('.cal-home-row'),`<button type="button" class="cal-home-row${t?' today':''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 10h18"/><path d="M8 2.5v4"/><path d="M16 2.5v4"/></svg><span class="ch-txt"><b dir="auto">${t?'Posting today: '+esc(t.title||'Untitled')+esc(more):'Calendar'}</b>${t&&t.at?'<small><bdi>'+esc(nxTime(t.at))+'</bdi></small>':''}</span></button>`,'afterbegin',row);
     /* 2.8.0: Post now, when today's next item has a design: a quiet outlined pill at the row's end (the row itself still opens the calendar) */
     const rb=row.querySelector('.cal-home-row'), pill=row.querySelector('.cal-home-post'), want=t&&t.id&&(t.dz||t.status!=='posted'), mk=want&&!t.dz;   // 2.84.0: no design yet → Make
     if(rb&&rb.parentElement===row){ const ln=document.createElement('div'); ln.className='cal-home-line'; rb.before(ln); ln.appendChild(rb); }   // the row button and its pill share one box, so the pill sits inside the button's edges
@@ -3949,7 +3949,7 @@ async function home(){
   let remindToday=null;
   async function remindSync(today){ if(today) remindToday=today; if(!remindOn()||!remindToday) return;
     try{ (await lazy('remind')).sync({items:remindToday,brand:B.id,brandName:B.name||'Studio',esc,time:nxTime,url:location.href.split('#')[0].split('?')[0],post:postNowHome}); }catch(_){} }
-  const remindSub=()=>{ let blocked=false; try{ blocked='Notification' in window&&Notification.permission==='denied'; }catch(_){} return remindOn()&&blocked?'Notifications are blocked in the browser. You still get the badge and notes in Studio.':'A badge and a note before today’s planned posts'; };
+  const remindSub=()=>{ let blocked=false; try{ blocked='Notification' in window&&Notification.permission==='denied'; }catch(_){} return remindOn()&&blocked?'Notifications are blocked in the browser. You still get the badge and notes in Studio.':'A note before today’s planned posts'; };
   async function remindSet(on){ try{ if(on) localStorage.setItem('studio:remind','1'); else localStorage.removeItem('studio:remind'); }catch(_){}
     if(on){ try{ if(!navigator.webdriver&&'Notification' in window&&Notification.permission==='default') await Notification.requestPermission(); }catch(_){} remindSync(); }
     else{ try{ if(window.StudioRemind) window.StudioRemind.off(); else if(navigator.clearAppBadge) navigator.clearAppBadge().catch(()=>{}); }catch(_){} } }
@@ -4043,7 +4043,7 @@ async function home(){
     /* favourites + recently used, per device and brand; Create's template picker reads and writes the same two lists ('t:'+template id) */
     if(!tplApi) tplApi=StudioTemplates.init({root:$('templatesView'),folders:foldersOf(B).map(f=>f.name),isPast:tplIsPast,tags:FOLD,recent:()=>tplRecent(10,B.id),used:id=>tplUse(id,B.id),entries:tplEntries,more:tplMore,esc,haptic,store,icons:ICON,favKey:'studio:tplFav:'+B.id,
       onBack:()=>{ if(NAV.has('tpl-cat')) NAV.back(); else goHome(); },nav:NAV,   /* r6-nav: from a category, Back is the full list first */
-      teamNote:()=>member?{text:'No team templates yet. Save a design with “Keep the photos” off, and it shows here for everyone.'}
+      teamNote:()=>member?{text:'No team templates yet. Save a design with “Keep the photos” off to make one.'}
                         :{text:'Templates your team saves show here.',action:{label:'Sign in',run:()=>$('acct').click()}}});
     const want=tplWant; tplWant=null; if(want&&typeof want==='object'){ tplApi.restore(want.cat,want.y,want.layer); tplApi.show(); } else if(want) tplApi.show(want); else tplApi.show(); const h=$('templatesView').querySelector('h1'); if(h){ h.setAttribute('tabindex','-1'); h.focus({preventScroll:true}); } }
   /* ---------- bsr-series (3.57.0): the Series pages. openSeries(id) opens one (its own Back step); null = every series ---------- */
@@ -4218,43 +4218,43 @@ async function home(){
   async function bkOpen(aid){ try{ (await lazy('brandkit',{css:1})).open({asset:typeof aid==='string'?aid:null/* bsr-search */,brand:B,dialog,esc,toast:hubToast,fontsReady,normText,season:p=>packSeason(p),openPack:cat=>tplGo(tplCatWant(cat))});   /* 3.18.0: season + open a pack's chip */ }catch(_){ hubToast('The brand kit did not open. Check your connection.'); } }   /* brandpage 2.17 */
   /* bsr-settings (3.51.0): Settings is four groups, one tap deep (Brand · Team · App · About) and the account line on top. Each group
      opens its own sheet over Settings; "‹ Settings" (or the phone's Back) goes back to it. Previews shows only while FLAGS has one. */
-  const setRow=(act,ic,title,sub,end)=>`<button type="button" class="act-row set-row" data-set="${act}">${ic}<span class="set-txt"><b>${title}</b><small>${sub}</small></span>${end?`<span class="set-end">${end}</span>`:''}</button>`;
+  const setRow=(act,ic,title,sub,end)=>`<button type="button" class="act-row set-row" data-set="${act}">${ic}<span class="set-txt"><b>${title}</b>${sub?`<small>${sub}</small>`:''}</span>${end?`<span class="set-end">${end}</span>`:''}</button>`;
   const setSwitch=(act,ic,title,sub,on)=>`<button type="button" class="act-row set-row" data-set="${act}" role="switch" aria-checked="${!!on}">${ic}<span class="set-txt"><b>${title}</b><small>${sub}</small></span><span class="set-switch" aria-hidden="true"></span></button>`;
   const wnNew=()=>store('studio:seenVersion')!==VERSION?'<b class="set-new">New</b>':'';
   const SET_GROUPS={
-    brand:{title:'Brand',ic:()=>ICON.paint,sub:'Brand kit, assets, brand check, phrasebook'},
-    team:{title:'Team',ic:()=>ICON.users,sub:'Who’s using Studio, team login, members'},
-    app:{title:'App',ic:()=>ICON.device,sub:'Look, reminders, haptics, saving check, storage'},
-    about:{title:'About',ic:()=>ICON.sparkle,sub:'What’s new, tour, feedback, version'}};
+    brand:{title:'Brand',ic:()=>ICON.paint,sub:'Kit, assets, check, phrasebook'},
+    team:{title:'Team',ic:()=>ICON.users,sub:'Your name, login, members'},
+    app:{title:'App',ic:()=>ICON.device,sub:'Look, reminders, storage'},
+    about:{title:'About',ic:()=>ICON.sparkle,sub:'What’s new, tour, feedback'}};
   function setGroupHtml(g){ const who=whoRead();
     if(g==='brand') return setRow('brandkit',ICON.paint,'Brand kit','Logo, colours, fonts and approved words')
-      +setRow('teamassets',ICON.photo,'Team assets','Logos and cut-outs everyone on the team can use')
+      +setRow('teamassets',ICON.photo,'Team assets','Logos and cut-outs')
       +setSwitch('rules',ICON.check,'Brand check','Quiet warnings before you save',rulesOn())
       +setRow('phrases',ICON.text||ICON.sparkle,'Phrasebook','Approved lines, suggest a new one');
-    if(g==='team') return (me?setRow('account',ICON.user,'Account',esc((C&&me.email===C.teamEmail?'Team login':me.email||'Signed in')+' · sign out')):setRow('account',ICON.user,'Sign in','See and save your team’s designs'))
+    if(g==='team') return (me?setRow('account',ICON.user,'Account',esc((C&&me.email===C.teamEmail?'Team login':me.email||'Signed in')+' · sign out')):setRow('account',ICON.user,'Sign in','Your team’s designs'))
       +setRow('who',ICON.idcard,'Who’s using Studio',who.name?esc(who.name):'Not set yet · goes on saved designs','Change')
-      +setSwitch('owner',ICON.crown,'I’m the owner','Shows the owner-only buttons on this '+devWord(),who.owner)
+      +setSwitch('owner',ICON.crown,'I’m the owner','Shows the owner’s buttons',who.owner)
       +(member?'<div class="set-members" id="setMembers" aria-live="polite"></div>':'');
-    if(g==='app') return `<div class="act-row set-row set-theme" role="group" aria-labelledby="setThemeL">${ICON.look||ICON.paint}<span class="set-txt"><b id="setThemeL">Look</b><small>Light, dark, or follow this ${devWord()}</small></span></div>
+    if(g==='app') return `<div class="act-row set-row set-theme" role="group" aria-labelledby="setThemeL">${ICON.look||ICON.paint}<span class="set-txt"><b id="setThemeL">Look</b></span></div>
       <div class="seg-row set-seg" role="radiogroup" aria-labelledby="setThemeL">${[['auto','Auto'],['light','Light'],['dark','Dark']].map(([v,l])=>`<button type="button" class="seg" role="radio" data-theme-pick="${v}" aria-checked="${themeGet()===v}">${l}</button>`).join('')}</div>`
       +setSwitch('remind',ICON.bell,'Remind me about planned posts',esc(remindSub()),remindOn())
-      +setSwitch('haptics',ICON.device,'Haptics','A small buzz when you tap and save',hapticsOn())
-      +setRow('savecheck',ICON.cloudok,'Check team saving','Test the sign-in and a tiny upload; see the save log; copy a report')
-      +(standalone()?'':setRow('install',ICON.install,'Install Studio','Open it from your home screen like an app'))
-      +`<div class="act-row set-row set-info" id="setStore">${ICON.folder||ICON.device}<span class="set-txt"><b>Storage on this ${devWord()}</b><small id="setStoreSub">Unfinished stories, pins and recent searches stay here</small></span></div>`;
-    if(g==='about') return setRow('new',ICON.sparkle,'What’s new','Every update, newest first',wnNew())
-      +setRow('welcome',ICON.play,'Welcome tour','The quick intro: tools, pins, search and saving')
+      +setSwitch('haptics',ICON.device,'Haptics','A small buzz on taps',hapticsOn())
+      +setRow('savecheck',ICON.cloudok,'Check team saving','Tests the sign-in and an upload')
+      +(standalone()?'':setRow('install',ICON.install,'Install Studio','Opens like an app'))
+      +`<div class="act-row set-row set-info" id="setStore">${ICON.folder||ICON.device}<span class="set-txt"><b>Storage on this ${devWord()}</b><small id="setStoreSub">Unfinished stories and pins stay here</small></span></div>`;
+    if(g==='about') return setRow('new',ICON.sparkle,'What’s new','',wnNew())
+      +setRow('welcome',ICON.play,'Welcome tour','A quick intro')
       +(PLAN_ON?setRow('feedback',IDEA_SVG,'Send feedback','A note for the team, in Ideas'):'')
-      +(FLAGS.length?setRow('previews',ICON.flag,'Previews','New features waiting for the owner’s OK',flags.list().filter(f=>f.on).length?flags.list().filter(f=>f.on).length+' on':'Off'):'')
-      +setRow('lab',ICON.lab,'Experimental','New things being tested (passcode)')
+      +(FLAGS.length?setRow('previews',ICON.flag,'Previews','New features to try',flags.list().filter(f=>f.on).length?flags.list().filter(f=>f.on).length+' on':'Off'):'')
+      +setRow('lab',ICON.lab,'Experimental','For testing (passcode)')
       +`<p class="small set-foot">Studio ${esc(VERSION)}</p>`;
     return ''; }
   function openSettings(){
-    const acc=me?setRow('account',ICON.user,'Account',esc((C&&me.email===C.teamEmail?'Team login':me.email||'Signed in')+' · sign out')):setRow('account',ICON.user,'Sign in','See and save your team’s designs');
+    const acc=me?setRow('account',ICON.user,'Account',esc((C&&me.email===C.teamEmail?'Team login':me.email||'Signed in')+' · sign out')):setRow('account',ICON.user,'Sign in','Your team’s designs');
     const d=dialog(`<div class="dlg-body set"><div class="lib-head"><h3 id="setH">Settings</h3><button type="button" class="mini" data-x>Done</button></div>
       <div class="act-list set-list">${acc}</div>
       <div class="act-list set-list set-groups">${Object.entries(SET_GROUPS).map(([k,g])=>setRow('g:'+k,g.ic(),g.title,g.sub,k==='about'?wnNew():'')).join('')}</div>
-      <p class="small set-foot">Studio ${esc(VERSION)} · Pins, recent searches and unfinished stories stay on this ${devWord()}.</p></div>`,'set-dlg');
+      <p class="small set-foot">Studio ${esc(VERSION)}</p></div>`,'set-dlg');
     d.setAttribute('aria-labelledby','setH'); d.tabIndex=-1; d.focus();
     d.querySelector('[data-x]').onclick=()=>d.close();
     d.querySelector('.set').addEventListener('click',e=>{ const b=e.target.closest('[data-set]'); if(!b) return; const a=b.dataset.set; haptic('tick');
@@ -4270,7 +4270,7 @@ async function home(){
     /* "‹ Settings": back to the Settings list (opened from the search there was none: it opens now) */
     d.querySelector('[data-back]').onclick=()=>{ haptic('tick'); d.close(); if(!(from&&from.isConnected&&from.open)) NAV.idle(()=>openSettings()); };
     const all=()=>{ d.close(); if(from&&from.isConnected&&from.open) from.close(); };   // an action that opens its own page or sheet: both sheets go
-    if(g==='app'&&navigator.storage&&navigator.storage.estimate) navigator.storage.estimate().then(s=>{ const el=d.querySelector('#setStoreSub'); if(!el||!s||!s.usage) return; const mb=s.usage/1048576; el.textContent=(mb<1?'Under 1 MB':Math.round(mb)+' MB')+' used · unfinished stories, pins and recent searches stay here'; },()=>{});
+    if(g==='app'&&navigator.storage&&navigator.storage.estimate) navigator.storage.estimate().then(s=>{ const el=d.querySelector('#setStoreSub'); if(!el||!s||!s.usage) return; const mb=s.usage/1048576; el.textContent=(mb<1?'Under 1 MB':Math.round(mb)+' MB')+' used · unfinished stories and pins stay here'; },()=>{});
     if(g==='team'&&member&&C&&C.members) C.members().then(m=>{ const box=d.querySelector('#setMembers'); if(!box||!m||!m.length) return;
       box.innerHTML=`<h4 class="set-gl">On the team (${m.length})</h4><ul class="set-team">${m.map(x=>`<li><span dir="auto">${esc(x.name||x.email.split('@')[0])}</span><small>${x.role==='owner'?'Owner':'Member'}</small></li>`).join('')}</ul>${owner?'<p class="small">Add or remove people in Account.</p>':''}`; },()=>{});
     d.querySelector('.set-list').addEventListener('click',e=>{
@@ -4375,7 +4375,7 @@ async function home(){
     a.push({kind:'setting',id:'act:team-assets',title:'Team assets',sub:'Logos and cut-outs shared with the team',keys:'team assets logo asset library cut out cutout remove background partner shared add picture',icon:ICON.photo,run:taOpen});   /* r3-assets */
     a.push({kind:'action',id:'act:saved',title:'Saved designs',sub:member?'Your team’s saved designs':'Sign in to see your team’s designs',keys:'saved team designs library',icon:ICON.bookmark,run:goSaved});
     a.push(me?{kind:'setting',id:'act:account',title:'Account',sub:(C&&me.email===C.teamEmail?'Team login':me.email||'Signed in')+' · sign out',keys:'account sign out log out logout team members',icon:ICON.user,run:()=>$('acct').click()}
-             :{kind:'setting',id:'act:signin',title:'Sign in',sub:'See and save your team’s designs',keys:'sign in log in login account team password saved designs',icon:ICON.user,run:()=>$('acct').click()});
+             :{kind:'setting',id:'act:signin',title:'Sign in',sub:'Your team’s designs',keys:'sign in log in login account team password saved designs',icon:ICON.user,run:()=>$('acct').click()});
     a.push({kind:'setting',id:'act:new',title:'What’s new',sub:'Studio '+VERSION+' · every update',keys:"what's new whats news update updates changelog version release notes",icon:ICON.sparkle,href:ROOT+'whats-new.html'});
     if(!standalone()) a.push({kind:'setting',id:'act:install',title:'Install Studio',sub:'Open it from your home screen like an app',keys:'install app home screen add shortcut',icon:ICON.install,run:()=>{ if(installEvt){ installEvt.prompt(); return; }
       const d=dialog(`<div class="dlg-body"><h3>Install Studio</h3><p class="small">${isIOS()?'Tap the Share button, then <b>Add to Home Screen</b>.':'Open the browser menu (⋮) and choose <b>Install app</b> or <b>Add to Home screen</b>.'}</p><div class="dlg-actions"><button type="button" class="btn" data-x>OK</button></div></div>`); d.querySelector('[data-x]').onclick=()=>d.close(); }});
@@ -4456,7 +4456,7 @@ async function home(){
   }
   addEventListener('online',()=>{ if(cloudNote) loadSaved(true); });   // back online: load again without a tap
   function signedOut(){
-    const h=me?note(ICON.user,'Not on the team yet','Ask the owner to add this email to the team.'):note(ICON.bookmark,'Your team’s designs live here','Sign in to see and open the designs your team saved.','<button type="button" class="link" data-signin>Sign in</button>');
+    const h=me?note(ICON.user,'Not on the team yet','Ask the owner to add this email to the team.'):note(ICON.bookmark,'Your team’s designs live here','Sign in to see them.','<button type="button" class="link" data-signin>Sign in</button>');
     showNote(h); cloudNote=''; keptClear();
   }
   document.addEventListener('click',async e=>{ if(e.target.closest('[data-signin]')){ if(await ensureMember()) loadSaved(true); } else if(e.target.closest('[data-reload]')) loadSaved(true); });
@@ -4486,7 +4486,7 @@ async function home(){
   const svCard=(d,i,page)=>svCardOld(d,i,page);   /* page: the Saved page's cards also name their first collection (2.4.0) */
   const svCardOld=(d,i,page)=>{ const tpl=d.kind==='template';
     return `<div class="sv-card${sel&&sel.has(d.id)?' picked':''}" data-id="${esc(d.id)}" style="--i:${Math.min(i,12)}"><a class="sv-open" href="${toolPage(d.tool)}?design=${encodeURIComponent(d.id)}" draggable="false" aria-label="${esc(d.name)}, ${esc(toolName(d.tool))}${tpl?', template':''}. Press and hold for more."><span class="sv-thumb">${thumbImg(d)}${tpl?'<em class="sv-badge">Template</em>':''}${rvChip(d)}<span class="sv-check" aria-hidden="true">${ICON.check}</span></span><span class="sv-txt" dir="auto"><b class="nm2" title="${esc(d.name)}">${esc(cardName(d))}</b>${page?findSnip(d):''}<span><bdi>${esc(ago(lastUse(d)))}</bdi>${(()=>{ if(!page) return ''; const p=pl(d), c=filter==='all'?p.folder:p.tags.find(t=>!isMonthTag(t)&&(!tagF||normText(t)!==normText(tagF))); return c?`<span class="sv-colw"> · <bdi class="sv-col">${esc(c)}</bdi></span>`:''; })()}</span></span></a><button type="button" class="sv-more" data-dmore="${esc(d.id)}" aria-label="More for ${esc(d.name)}">${ICON.more}</button></div>`; };
-  const emptyNote=note(ICON.bookmark,'Nothing saved yet','Tap Save in any tool and your design lands here, for the whole team.','<button type="button" class="btn slim" data-new>Make a design</button>');
+  const emptyNote=note(ICON.bookmark,'Nothing saved yet','Save in any tool and it shows here, for the whole team.','<button type="button" class="btn slim" data-new>Make a design</button>');
   function paint(){ if(window.StudioSearch) StudioSearch.refresh(); paintRow(); paintPage(); paintJump(); rvHome();   /* review (mega) hook */ if(tplApi&&curView()==='templates') tplApi.refresh(); }
   /* home: the latest designs in one row, and See all */
   function paintRow(){
@@ -4525,7 +4525,7 @@ async function home(){
     if(sel){ const ids=new Set(list.map(d=>d.id)); [...sel].forEach(id=>{ if(!ids.has(id)) sel.delete(id); }); }   // only what you can see stays ticked
     if(!has){ endSelect(true); $('savedGrid').innerHTML=''; $('savedEmpty').hidden=false; $('savedEmpty').innerHTML=emptyNote; return; }
     $('savedEmpty').hidden=!!list.length; if(!list.length) $('savedEmpty').innerHTML=findQ
-      ?note(ICON.search,'No saved design matches “'+esc(findQ.trim())+'”','Try part of the name, words on the design, a tool such as Restock, a folder, a tag, or a time: today, this week, last month, October.','<button type="button" class="btn slim ghost" data-clearfind>Clear search</button>')
+      ?note(ICON.search,'No saved design matches “'+esc(findQ.trim())+'”','Try part of the name, a folder, a tag, or a time such as last month.','<button type="button" class="btn slim ghost" data-clearfind>Clear search</button>')
       :note(ICON.search,'No saved design matches that','Try another folder or tag.','<button type="button" class="btn slim ghost" data-showall>Show all</button>');
     /* 2.78.0: sections by time (This week, Earlier this month, then each month) when sorted by time and there are
        6+ designs in 2+ sections; a small heading across the grid, the cards keep their order and their index */
@@ -4796,12 +4796,12 @@ async function home(){
     }catch(err){ st('The caption editor did not open. Check your connection.'); }
   }
   async function versionsSheet(dsg){
-    const d=dialog(`<div class="dlg-body design-sheet"><h3 dir="auto">Versions of “${esc(dsg.name)}”</h3><p class="small">Each update keeps the one before. Restore puts one back; nothing is lost.</p>
+    const d=dialog(`<div class="dlg-body design-sheet"><h3 dir="auto">Versions of “${esc(dsg.name)}”</h3><p class="small">Restoring one keeps the current one too.</p>
       <div class="act-list ver-list" id="vList" aria-busy="true"><p class="small">Loading…</p></div><div class="status" id="vSt" role="status"></div><button type="button" class="link" id="vClose">Close</button></div>`,'design-dlg ver-dlg');
     d.querySelector('#vClose').onclick=()=>d.close(); const L2=d.querySelector('#vList'), st=t=>{ d.querySelector('#vSt').textContent=t; };
     let list=[]; try{ list=await C.versions(dsg.id)||[]; }catch(err){ L2.removeAttribute('aria-busy'); L2.innerHTML=''; st(err.message||'Could not load the versions.'); return; }
     L2.removeAttribute('aria-busy');
-    if(!list.length){ L2.innerHTML='<p class="small">No earlier versions yet. They appear after the next update.</p>'; return; }
+    if(!list.length){ L2.innerHTML='<p class="small">No earlier versions yet.</p>'; return; }
     const urls2=await (C.fileUrls?C.fileUrls(list.map(v=>v.thumb_path).filter(Boolean)).catch(()=>({})):{});
     L2.innerHTML=list.map(v=>`<div class="act-row ver-row" data-v="${esc(v.id)}"><span class="ver-pic">${urls2[v.thumb_path]?`<img src="${urls2[v.thumb_path]}" alt="">`:''}</span><span class="ver-txt" dir="auto"><b>${esc(v.name||dsg.name)}</b><span class="small">${v.author?esc(v.author)+' · ':''}<bdi>${esc(relTime(v.created_at))}</bdi></span></span><button type="button" class="mini" data-restore="${esc(v.id)}">Restore</button></div>`).join('');
     L2.onclick=ev=>{ const b=ev.target.closest('[data-restore]'); if(!b) return; const v=list.find(x=>x.id===b.dataset.restore); if(!v) return;
@@ -4822,7 +4822,7 @@ async function home(){
       /* 2.4.0 (from the archived preview): a big picture, the name and one line, four big actions; the other rows follow */
       const d=dialog(`<div class="dlg-body design-sheet ds-sheet">
       <button type="button" class="ds-peek ds-hero" aria-label="See it big">${url?`<img src="${url}" alt="">`:'<span class="ds-ph"></span>'}</button>
-      <div class="ds-txt" dir="auto"><h3>${esc(dsg.name)}</h3><p class="small"><bdi>${esc(toolName(dsg.tool))}${tpl?' · template':''}</bdi> · <bdi>${esc(place0.folder)}</bdi>${serName(dsg.series_id)?' · <bdi>'+esc(serName(dsg.series_id))+'</bdi>':''}${place0.tags.length?' · '+esc(place0.tags.join(', ')):''} · <bdi>${esc(ago(dsg.updated_at))}</bdi></p></div>
+      <div class="ds-txt" dir="auto"><h3>${esc(dsg.name)}</h3><p class="small"><bdi>${esc(toolName(dsg.tool))}${tpl?' · template':''}</bdi>${place0.folder&&place0.folder!==toolName(dsg.tool)?' · <bdi>'+esc(place0.folder)+'</bdi>':''}${serName(dsg.series_id)?' · <bdi>'+esc(serName(dsg.series_id))+'</bdi>':''}${place0.tags.length?' · '+esc(place0.tags.join(', ')):''} · <bdi>${esc(ago(dsg.updated_at))}</bdi></p></div>
       <div id="dsLists"><div class="ds-bigs" role="group" aria-label="Actions"><a class="ds-big go" href="${open}" autofocus><span>${ICON.pencil}</span>${tpl?'Use':'Open'}</a>${tpl?'':`<a class="ds-big" href="${open}&go=1"><span>${ICON.download}</span>Save picture</a><button type="button" class="ds-big" data-act="plan"><span>${CAL_SVG}</span>Calendar</button>`}<button type="button" class="ds-big" data-act="move"><span>${ICON.folder}</span>Move to</button>${tpl?`<button type="button" class="ds-big" data-act="dup"><span>${ICON.copy}</span>Duplicate</button>`:''}</div>
       <div class="act-list" id="dsMain">${row('rename',ICON.pencil,'Rename')}${row('tags',TAG_ICON,'Tags')}${tpl?'':row('dup',ICON.copy,'Duplicate')}${onSaved()?row('sel',ICON.check,'Select more'):''}${teamRows?row('team',ICON.user,'Team'):''}${C.versions?row('ver',ICON.clock,'Versions'):''}${!tpl&&C.setThumb?row('cover',ICON.rotate,'Redraw cover'):''}${row('del',ICON.trash,'Delete','danger')}</div>
       ${teamRows?`<div class="act-list" id="dsTeam" hidden>${row('teamback',ICON.back,'Back')}${teamRows}</div>`:''}</div>
@@ -4861,7 +4861,7 @@ async function home(){
           try{ const t=fp2.tags(); await applyPlace(dsg,place0.folder,t); d.close(); hubToast(t.length?'Tagged '+t.map(x=>'“'+x+'”').join(', ')+'.':'No tags now.'); placeChanged(); }catch(err){ st(err.message); go.disabled=false; } }; }
       if(act==='del'){
         const cf=dialog(`<div class="dlg-body"><h3 dir="auto">Delete “${esc(dsg.name)}”?</h3>
-          <p class="small">This removes the design and all its images from Studio for the whole team. It can't be undone.</p>
+          <p class="small">It is removed for the whole team, with its pictures. It can't be undone.</p>
           <div class="status" id="cfSt" role="status"></div>
           <div class="dlg-actions"><button type="button" class="mini" id="cfNo">Cancel</button><button type="button" class="btn danger" id="cfYes">Delete</button></div></div>`);
         cf.querySelector('#cfNo').onclick=()=>cf.close();

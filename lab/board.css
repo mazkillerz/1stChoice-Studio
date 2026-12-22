@@ -564,5 +564,5 @@
 /* one ring around a field, not two; icon rows and looks stay tidy; a button's words stay on one line */
 .board-app .f :is(input,textarea,select):focus,.board-app .f :is(input,textarea,select):focus-visible{outline:0;box-shadow:none}
 .look{display:grid;place-items:center;padding:0 4px}
-.board-app .dlg-actions button{white-space:nowrap}
+.board-app .dlg-actions{flex-wrap:wrap}.board-app .dlg-actions button{white-space:nowrap}
 @media (pointer:coarse){.al{display:grid;grid-template-columns:repeat(3,1fr);justify-items:center}}

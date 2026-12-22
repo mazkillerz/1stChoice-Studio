@@ -189,7 +189,7 @@ for(const scheme of ['light','dark']){ const T=scheme+': ';
 { const {ctx,pg}=await page('light',{width:390,height:844},"localStorage.setItem('fakecloud-noseries','1');");
   await pg.goto(BASE+'index.html?o='+Math.random()+'#series'); await pg.waitForSelector('#seriesView .ser-body:not([aria-busy])',{timeout:8000});
   ok('before the migration: #series says there are none (no error)',await pg.isVisible('#seriesView .ser-empty'));
-  await tap(pg,'#seriesView .ser-empty [data-ser-new]'); await pg.waitForSelector('#serName'); await pg.fill('#serName','Test');
+  await tap(pg,'#seriesView .ser-head [data-ser-new]'); await pg.waitForSelector('#serName'); await pg.fill('#serName','Test');
   for(let i=0;i<3;i++){ await tap(pg,'.ser-new [data-next]'); await pg.waitForTimeout(150); }
   await tap(pg,'[data-later]'); await pg.waitForTimeout(400);
   ok('before the migration: saving a series says so in plain words',/owner updates the database/.test(await pg.$eval('.ser-new .status',e=>e.textContent)));

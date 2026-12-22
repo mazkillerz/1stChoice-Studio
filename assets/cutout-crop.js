@@ -49,7 +49,7 @@ function open(o){
       <div class="cc-box" tabindex="0" role="group" aria-label="Crop frame. Arrow keys move it; Shift and an arrow key change its size."><span class="cc-grid" aria-hidden="true"></span>${HANDLES.map(h=>`<i class="cc-h cc-${h}" data-h="${h}" aria-hidden="true"></i>`).join('')}</div></div>
     <div class="cc-tools">
       <div class="cc-acts"><button type="button" class="cc-act" data-cc="turn">${TURN}<span>Rotate</span></button><button type="button" class="link cc-reset" data-cc="reset">Reset</button></div>
-      <p class="small cc-tip">Drag the corners, or drag across the picture for a new frame.</p>
+      <p class="small cc-tip">Drag the corners.</p>
     </div></div>`;
   const $=s=>host.querySelector(s), stage=$('.cc-stage'), view=$('.cc-view'), pic=$('.cc-pic'), box=$('.cc-box'), vx=view.getContext('2d');
   const PAD=24, MIN=48, ROOM=96; let cw=0, ch=0, dpr=1, ox=0, oy=0, dw=1, dh=1;

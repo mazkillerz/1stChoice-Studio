@@ -200,8 +200,7 @@ function openSticker(){ const n=sel()[0]; if(!n||!BD.hasAlpha(n)) return; const 
   const tog=(id,v)=>`<div class="cr-seg" id="${id}" role="group">${[[false,'Off'],[true,'On']].map(([k,l])=>`<button type="button" data-v="${k}" aria-pressed="${v===k}">${l}</button>`).join('')}</div>`;
   const body=selSheet('sticker','Sticker',`<div class="cr-row"><span class="lbl" id="skOL">Outline</span>${tog('skO',on)}</div>
     ${on?`<span class="lbl">Outline colour</span>${swatches('o',o.col)}<div class="cr-row"><span class="lbl" id="skWL">Width</span><input type="range" id="skW" min="2" max="${PAD}" step="1" value="${Math.round(o.w||14)}" aria-labelledby="skWL"><output id="skWO">${Math.round(o.w||14)}</output></div>`:''}
-    <div class="cr-row"><span class="lbl" id="skSL">Soft shadow</span>${tog('skS',sh)}</div>
-    <p class="small">The outline follows the shape of the picture.</p>`,openSticker);
+    <div class="cr-row"><span class="lbl" id="skSL">Soft shadow</span>${tog('skS',sh)}</div>`,openSticker);
   const set=(a)=>{ if('stk' in a) n.setAttr('stk',a.stk); if('stkShadow' in a) n.setAttr('stkShadow',a.stkShadow); BD.prepPic(n); n.getLayer()&&n.getLayer().batchDraw(); BD.tr.forceUpdate(); };
   body.querySelector('#skO').onclick=e=>{ const b=e.target.closest('[data-v]'); if(!b) return; const v=b.dataset.v==='true'; if(v===on) return;
     set({stk:v?{col:(o&&o.col)||'#ffffff',w:(o&&o.w)||14}:undefined}); BD.changed(); openSticker(); };
@@ -455,7 +454,6 @@ function openAdd(){ reopen=null; const SS=Studio.series, kit=!!(SER&&!serAll), a
   const body=openSheet('add','Add',`<div class="cr-jump">${[['els','Elements'],['assets','Assets'],['shapes','Shapes'],['lines','Lines'],['icons','Icons'],['stickers','Stickers'],['emoji','Emoji']].map(([i,l])=>`<button type="button" data-j="${i}">${l}</button>`).join('')}</div>
     <div class="cr-rec" id="crRec" hidden><span class="lbl">Recent</span><div class="cr-rec-row" id="crRecRow"></div></div>
     <span class="lbl" id="j-els">Elements</span><div class="comp-grid cr-els" data-fold="4" data-noun="elements">${els.map(e=>`<button type="button" class="comp-tile cr-el" data-el="${e.id}"><span class="im" data-prev="${e.id}"></span><span dir="auto">${esc(e.label)}</span></button>`).join('')}</div>
-    <p class="small">Each element is ordinary layers: move, size, recolour, change the words (double-tap), or ungroup it.</p>
     ${SER?SS.kitBar(SER,serAll):''}<span class="lbl" id="j-assets">Team</span><div class="asset-grid"><button type="button" class="asset-tile" data-team="1">${I.plus}<span>Add or browse</span></button></div>
     ${Object.entries(groups).map(([g,list],gi)=>{ const open=gi<2;   /* 2.90.0: the first two groups open, the rest fold to one row each (tap to open) */
       return `<button type="button" class="cr-grp" data-grp aria-expanded="${open}"><span class="cr-grp-t" dir="auto">${esc(g)}</span><span class="cr-grp-p" aria-hidden="true">${list.slice(0,3).map(a=>`<img alt="" loading="lazy" src="${L.assetPrevUrl(a)}"${a.tint?' data-logo':''}>`).join('')}</span><span class="cr-grp-n"><bdi>${list.length}</bdi></span><span class="cr-grp-c" aria-hidden="true"></span></button><div class="asset-grid"${open?'':' hidden'}>${list.map(a=>{ const t=tile(`data-asset="${a.id}"`,`<img alt="" loading="lazy" src="${L.assetPrevUrl(a)}"${a.tint?' data-logo':''}>`,a.label); return SER&&serAll&&!SS.inKit(SER,a)?SS.wrap(t,a.id,a.label):t; }).join('')}</div>`; }).join('')}${kit&&!asShown.length?'<p class="small">This series has no assets yet. Tap Show all assets and add the ones it needs.</p>':''}
@@ -465,7 +463,7 @@ function openAdd(){ reopen=null; const SS=Studio.series, kit=!!(SER&&!serAll), a
     <span class="lbl" id="j-stickers">Drawn</span><div class="sticker-grid cr-stk" id="crStk" data-fold="8" data-noun="drawn stickers">${CR.stickerTiles()}</div>
     <span class="lbl" id="j-emoji">Emoji</span><div class="sticker-grid cr-emo" id="crEmo" data-fold="8" data-noun="emoji">${CR.emojiTiles()}</div>
     <span class="lbl">Phone emoji</span><div class="cr-icons cr-kbd" data-fold="12" data-noun="phone emoji">${(Array.isArray(BD.EMOJI)?BD.EMOJI:String(BD.EMOJI||'').split(/\s+/)).filter(Boolean).map(e=>`<button type="button" data-emoji="${e}" aria-label="${e}">${e}</button>`).join('')}</div>
-    <p class="small">Phone emoji look like your phone's own; the emoji above look the same everywhere.</p>`,{tool:true,dock:true});
+    <p class="small">These can look different on other phones.</p>`,{tool:true,dock:true});
   CR.stickersReady().then(()=>{ const a=body.querySelector('#crStk'), b=body.querySelector('#crEmo'); if(a&&!a.children.length) a.innerHTML=CR.stickerTiles(); if(b&&!b.children.length) b.innerHTML=CR.emojiTiles(); [a,b].forEach(fold); paintRecent(); });
   /* 2.90.0: long sections show their first rows and a "Show all N" button; Recent (per device) repeats the last things added, one tap */
   function fold(g){ if(!g||g.dataset.open) return; const cap=+g.dataset.fold, kids=[...g.children], n=kids.length; let m=g.nextElementSibling; if(m&&m.classList.contains('cr-more')) m.remove();
@@ -506,7 +504,7 @@ function openSwap(){ const n=sel()[0]; if(!CR.canSwap(n)) return; const cur=n.ge
 
 /* Layers: what's on this page, top first */
 const kindIcon=n=>{ const k=kind(n); return k==='text'?I.text:k==='image'||k==='asset'?I.img:k==='group'?I.grp:k==='line'||k==='icon'?I.line:I.shape; };
-function openLayers(){ reopen=null; openSheet('layers','Layers',`<div class="cr-layers" id="crLy"></div><p class="small">Tap to select; the chosen one can be renamed and moved up or down. The eye hides a thing; the lock stops it moving or being picked by a tap.</p>`,{tool:true,dock:true}); paintLayerList(); }
+function openLayers(){ reopen=null; openSheet('layers','Layers',`<div class="cr-layers" id="crLy"></div><p class="small">Tap one to rename or move it.</p>`,{tool:true,dock:true}); paintLayerList(); }
 /* the name box: kept on Enter, leaving it, or closing the sheet; an empty name goes back to the automatic one */
 const lyKeep=inp=>{ const n=BD.main.findOne('#'+inp.closest('[data-id]').dataset.id); if(!n) return; const v=inp.value.trim();
   if(v===U.nameOf(n)||(!v&&!n.getAttr('label'))){ if(!v) inp.value=U.nameOf(n); return; } n.setAttr('label',v||undefined); BD.changed(); if(!v) inp.value=U.nameOf(n); };
@@ -591,8 +589,7 @@ async function openTemplates(opt){ opt=opt||{}; reopen=null; const start=!!opt.s
     `<span class="lbl">${start?'Start blank':'Add a blank page'}</span>${sizeRow()}
      ${recent.length?recentHtml(recent.map(d=>tplCard(d,{recent:true})).join('')):'<span id="crRecentAt" hidden></span>'}
      <span class="lbl">Templates</span><div class="cr-tfind">${list.length>=6?TPL_SEARCH:''}${TPL_TAGS}</div>${tplFolderHtml(list)}${TPL_LINE}${list.length?`<div class="cr-tpls">${list.map(d=>tplCard(d,{favs,focus:opt.focus})).join('')}</div><div class="cr-empty" id="crTplNone" hidden>No templates match</div>`:'<div class="cr-empty">This brand kit has no templates yet.</div>'}
-     <span class="lbl">Team templates</span><div id="crTeamT"><div class="cr-empty">Looking…</div></div>
-     <p class="small">Templates are starting points: every word, picture and shape can be changed.</p>`);
+     <span class="lbl">Team templates</span><div id="crTeamT"><div class="cr-empty">Looking…</div></div>`);
   body.addEventListener('click',async e=>{
     const sz=e.target.closest('[data-size]'), tp=e.target.closest('[data-tpl],[data-rtpl]'), tt=e.target.closest('[data-team],[data-rteam]'), si=e.target.closest('#crTeamSign'), rt=e.target.closest('#crTeamRetry'), sr=e.target.closest('[data-star],[data-tstar]');
     if(sr){ const id=sr.dataset.tstar?'team:'+sr.dataset.tstar:'t:'+sr.dataset.star, on=sr.getAttribute('aria-pressed')!=='true'; idMark(favKey(),id,on); sr.setAttribute('aria-pressed',String(on)); sr.title=on?'Remove from favourites':'Add to favourites'; return; }   // order changes the next time the sheet opens, nothing jumps now
@@ -637,7 +634,7 @@ async function paintTeamList(byId,box){
   } }
 const isBlank=()=>frames().length<=1&&frames().every(f=>items(f).filter(n=>!n.hasName('frame-bg')).length===0);
 function chooseMode(run){ if(isBlank()){ closeSheet(true); run('replace'); return; }
-  const d=L.dialog(`<div class="dlg-body"><h3>Use this template</h3><p class="small">Add it as new pages after what you have, or start over with it.</p>
+  const d=L.dialog(`<div class="dlg-body"><h3>Use this template</h3><p class="small">Add it after your pages, or start over with it.</p>
     <div class="dlg-actions col"><button type="button" class="btn" id="tmAdd">Add as new pages</button><button type="button" class="btn ghost" id="tmRep">Replace everything</button><button type="button" class="link" id="tmNo">Cancel</button></div></div>`);
   d.querySelector('#tmNo').onclick=()=>d.close(); d.querySelector('#tmAdd').onclick=()=>{ d.close(); closeSheet(true); run('add'); }; d.querySelector('#tmRep').onclick=()=>{ d.close(); closeSheet(true); run('replace'); }; }
 function clearAll(){ BD.select([]); BD.main.destroyChildren(); BD.main.batchDraw(); }
@@ -708,7 +705,7 @@ async function teamSave1(o){ o=o||{};
   if(!folder) throw new Error('Pick a folder first.');
   const C=await L.cloud();
   /* 2.65.0 (save round): no signal on a device signed in to the team: go on, the save waits in the outbox */
-  let mem; try{ mem=await L.ensureMember('Saved designs go to the team, so anyone on the team can find and reuse them.'); }catch(e){ if(e&&e.offline&&C.signedInHere&&C.signedInHere()) mem=true; else throw e; }
+  let mem; try{ mem=await L.ensureMember('Saved designs are shared with your team.'); }catch(e){ if(e&&e.offline&&C.signedInHere&&C.signedInHere()) mem=true; else throw e; }
   if(!mem) throw new Error('Not saved to the team: sign in first.');
   let doc=JSON.parse(BD.docJson()); const imgs0=usedImgs(doc);
   /* an opened design whose photos were all removed is still that design: update it, not a new template */
@@ -836,8 +833,8 @@ function openSave(){ reopen=null; const fs=frames(); if(!fs.length){ toast('Add 
     ${many?`<div><span class="lbl">Pages</span><div class="cr-pagepick" id="crPP">${fs.map((f,i)=>`<label><input type="checkbox" data-f="${f.id()}" checked><img alt="" data-pth="${f.id()}">${i+1}</label>`).join('')}</div></div>`:''}
     <!-- r3-save --><div class="save-where"><span class="lbl" id="crWhereLbl">Save to</span>
       <div class="sw-seg" id="crWhere" role="radiogroup" aria-labelledby="crWhereLbl">
-        <button type="button" class="sw-opt" role="radio" data-where="me" aria-checked="true"><span class="sw-ic">${I.device}</span><span class="sw-txt"><b>${matchMedia('(pointer:coarse)').matches?'My phone':'This device'}</b><small>${matchMedia('(pointer:coarse)').matches?'A picture in your Photos':'A picture in your downloads'}</small></span></button>
-        <button type="button" class="sw-opt" role="radio" data-where="team" aria-checked="false"><span class="sw-ic">${I.users}</span><span class="sw-txt"><b>Phone + Team</b><small>Also in Saved, for everyone</small></span></button>
+        <button type="button" class="sw-opt" role="radio" data-where="me" aria-checked="true"><span class="sw-ic">${I.device}</span><span class="sw-txt"><b>${matchMedia('(pointer:coarse)').matches?'My phone':'This device'}</b><small>${matchMedia('(pointer:coarse)').matches?'In your Photos':'In your downloads'}</small></span></button>
+        <button type="button" class="sw-opt" role="radio" data-where="team" aria-checked="false"><span class="sw-ic">${I.users}</span><span class="sw-txt"><b>Phone + Team</b><small>Also in Saved</small></span></button>
       </div><input type="checkbox" id="crTeamOn" hidden></div>
     <div id="crTeamBox" class="team-box" hidden style="display:flex;flex-direction:column;gap:10px">
       <div class="tb-field"><label class="lbl" for="crTName">Name</label><input type="text" id="crTName" dir="auto" maxlength="80"></div>
@@ -853,7 +850,7 @@ function openSave(){ reopen=null; const fs=frames(); if(!fs.length){ toast('Add 
     <div class="cr-result" id="crRes" hidden></div>
     <div class="cr-team">
       ${st.design?'<button type="button" class="link" id="crAlt"></button>':''}
-      <button type="button" class="link" id="crAsTpl">Save as a team template (words and layout, no personal photos)</button>
+      <button type="button" class="link" id="crAsTpl">Save as a team template (no photos)</button>
       <button type="button" class="link" id="crPlan" hidden>Add to calendar</button>
       <a class="link" id="crSeeSaved" href="../index.html#saved" hidden>See it in Saved</a>
     </div></div>`);
@@ -884,7 +881,7 @@ function openSave(){ reopen=null; const fs=frames(); if(!fs.length){ toast('Add 
     try{ $('crHint').scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}); }catch(_){} };
   /* choosing the team while signed out runs the sign-in; cancel = back to My phone */
   const setWhere=async w=>{ const sw=$('crTeamOn'); if(w!=='team'){ sw.checked=false; syncT(); return false; }
-    sw.checked=false; if(!(await L.ensureMember('Saved designs go to the team, so anyone on the team can find and reuse them.'))){ syncT(); return false; }
+    sw.checked=false; if(!(await L.ensureMember('Saved designs are shared with your team.'))){ syncT(); return false; }
     sw.checked=true; syncT(); return true; };
   $('crWhere').addEventListener('click',e=>{ const b=e.target.closest('[data-where]'); if(b&&b.dataset.where!==($('crTeamOn').checked?'team':'me')) setWhere(b.dataset.where); });
   $('crTeamOn').onchange=syncT; if($('crAsNew')) $('crAsNew').onchange=()=>{ altMode=$('crAsNew').checked?'new':'upd'; syncT(); }; body.querySelectorAll('#crPP input').forEach(i=>i.onchange=syncT);

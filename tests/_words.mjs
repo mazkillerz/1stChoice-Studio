@@ -6,7 +6,58 @@ import { seedDesigns, seedScript } from './seed.js';
 const fake=fs.readFileSync(new URL('fakecloud.js',import.meta.url),'utf8');
 const S=new URL('../brands/1stchoice/samples/',import.meta.url).pathname;
 /* most words allowed: what each screen had when it was made calm, plus a little room for a longer name. Raise one only for words that help someone decide or prevent a mistake. */
-export const BUDGET={};
+export const BUDGET={   // after-count of the bc-calm round + 10% (at least 2 words) of room
+  'Board: list':32,
+  'Board: canvas':7,
+  'Board: panel, nothing picked':42,
+  'Board: panel, frame':59,
+  'Board: panel, photo':47,
+  'Board: Effects':65,
+  'Board: Export tab':21,
+  'Board: panel, text':68,
+  'Board: Layers':18,
+  'Board: Assets':20,
+  'Board: file menu':37,
+  'Board: photo menu':55,
+  'Board: Image to layers':35,
+  'Board: crop':14,
+  'Board: Export':25,
+  'Board: Print':10,
+  'Board: Share':17,
+  'Board: Save':30,
+  'Board: Add from Studio':47,
+  'Board: new board':65,
+  'Board: print frame':66,
+  'Board: versions':16,
+  'Board: QR code':12,
+  'Board: barcode':23,
+  'Board: find and replace':18,
+  'Board: replace a colour':18,
+  'Board: shortcuts':187,
+  'Board: repeat':26,
+  'Studio: Home':56,
+  'Studio: + menu':34,
+  'Studio: All tools':102,
+  'Studio: Settings':32,
+  'Studio: Templates':32,
+  'Studio: Saved':59,
+  'Studio: design sheet':26,
+  'Studio: filter':8,
+  'Studio: Series':18,
+  'Studio: restock':12,
+  'Studio: collage':11,
+  'Studio: create':40,
+  'Studio: highlight':14,
+  'Studio: carousel':16,
+  'Studio: video':12,
+  'Studio: photo sheet':6,
+  'Studio: save sheet':22,
+  'Studio: save sheet, team':55,
+  'Studio: Settings, Brand':32,
+  'Studio: Settings, Team':34,
+  'Studio: Settings, App':57,
+  'Studio: Settings, About':34
+};
 const COUNT=(sel)=>{ const vis=e=>{ const r=e.getBoundingClientRect(); if(!r.width||!r.height) return false; for(let x=e;x;x=x.parentElement){ const c=getComputedStyle(x); if(c.display==='none'||c.visibility==='hidden'||+c.opacity<.3) return false; } return true; };
   const dl=[...document.querySelectorAll('dialog[open]')].pop(), root=sel?[...document.querySelectorAll(sel)].filter(vis):dl?[dl]:null, page=!root, out=[];
   for(const r of root||[document.body]) for(const e of r.querySelectorAll('*')){ if(e.closest('svg,script,style,option,.sr-only,template,noscript')||e.classList.contains('konvajs-content')) continue;
@@ -53,9 +104,10 @@ export async function walk(b,{BASE,shots='',only='',scheme='light',vp={width:390
     const page=(name,u,s)=>step(name,async()=>{ if(!want(name)) return; await go(u,s); await see(pg,name); });
     await page('Studio: Home','index.html','#tools'); await pop('Studio: + menu','index.html','#tools','#fab'); await pop('Studio: All tools','index.html','#tools','#allTools'); await pop('Studio: Settings','index.html','#tools','#setBtn');
     await page('Studio: Templates','index.html#templates','#templatesView .tp-card'); await page('Studio: Saved','index.html#saved','#savedGrid .sv-card'); await pop('Studio: design sheet','index.html#saved','#savedGrid .sv-card','#savedGrid [data-dmore]'); await pop('Studio: filter','index.html#saved','#savedGrid .sv-card','#tagBtn');
-    await page('Studio: Series','index.html#series','.sr-new,.sr-empty,[data-srnew]');
+    await page('Studio: Series','index.html#series','#seriesView :is(h1,h2,button)');
     for(const t of ['restock','collage','create','highlight','carousel','video']) await page('Studio: '+t,'tools/'+t+'.html',t==='create'||t==='video'?'button':'#bar');
     await step('Studio: photo sheet',async()=>{ if(!want('Studio: photo sheet')) return; await go('tools/restock.html','#bar'); await pg.click('#bar [data-open="photo"]'); await pg.waitForSelector('#sh-photo.open'); await see(pg,'Studio: photo sheet','#sh-photo'); });
-    await step('Studio: save sheet',async()=>{ if(!want('Studio: save sheet')) return; await go('tools/restock.html','#bar'); await pg.evaluate(()=>document.querySelector('#save,#saveBtn,[data-save]').click()); await dlg(pg); await see(pg,'Studio: save sheet'); });
+    await step('Studio: save sheet',async()=>{ if(!want('Studio: save sheet')) return; await go('tools/restock.html','#bar'); await pg.evaluate(()=>document.querySelector('#barSave').click()); await pg.waitForSelector('#sh-save.open'); await see(pg,'Studio: save sheet','#sh-save'); await pg.evaluate(()=>document.querySelector('#saveWhere [data-where="team"]').click()); await pg.waitForSelector('#teamCols [data-col]'); await see(pg,'Studio: save sheet, team','#sh-save'); });
+    for(const [n,k] of [['Brand','brand'],['Team','team'],['App','app'],['About','about']]) await step('Studio: Settings, '+n,async()=>{ if(!want('Studio: Settings, '+n)) return; await go('index.html','#tools'); await pg.evaluate(()=>document.querySelector('#setBtn').click()); await dlg(pg); await pg.evaluate(k=>document.querySelector('[data-set="g:'+k+'"]').click(),k); await pg.waitForSelector('.set-sub[open]'); await see(pg,'Studio: Settings, '+n); }).then(()=>shut(pg));
     await ctx.close(); }
   return {res,errs}; }

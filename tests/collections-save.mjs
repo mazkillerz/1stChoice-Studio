@@ -23,9 +23,9 @@ await pg.goto(BASE+'index.html'); await pg.evaluate(()=>localStorage.clear());
 
 /* 1. (3.50.0 folders + tags) a folder is picked, and a typed tag counts without tapping Add */
 await start('Typed only');
-ok('the picker shows the folders with Restock picked, and a hint line',await pg.getAttribute('#teamCols [data-col="Restock"]','aria-checked')==='true'&&await pg.isVisible('#teamColsHint'));
+ok('the picker shows the folders with Restock picked; the line under them waits until a tag is typed (bc-calm)',await pg.getAttribute('#teamCols [data-col="Restock"]','aria-checked')==='true'&&await pg.evaluate(()=>document.getElementById('teamColsHint').classList.contains('sr-only')));
 await pg.tap('#teamCols [data-col="Collabs"]'); await pg.tap('#teamTags .fp-addtag'); await pg.fill('#teamTagIn','Offers');
-ok('typing says the tag goes on with the save',/“Collabs”.*tagged.*“Offers”/.test(await pg.textContent('#teamColsHint')),await pg.textContent('#teamColsHint'));
+ok('typing says the tag goes on with the save',await pg.evaluate(()=>!document.getElementById('teamColsHint').classList.contains('sr-only')&&document.getElementById('teamColsHint').getClientRects().length>0)&&/“Collabs”.*tagged.*“Offers”/.test(await pg.textContent('#teamColsHint')),await pg.textContent('#teamColsHint'));
 await pg.tap('#save'); await teamDone();
 let d=await byName('Typed only');
 ok('the story is saved in the folder with the typed tag',d&&(d.cols||[]).includes('Collabs')&&(d.tags||[]).includes('Offers'),d&&[d.cols,d.tags]);

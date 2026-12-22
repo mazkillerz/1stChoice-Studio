@@ -156,7 +156,7 @@ V.closeSheet=function(quiet){
   requestAnimationFrame(()=>{ V.stageLayout(); if(V.renderTl) V.renderTl(); if(V.scrollTo) V.scrollTo(st.t); });
 };
 function idle(){ sheetEl.hidden=false; sheetEl.classList.add('idle'); shT.textContent='Edit'; $('vdShX').hidden=true; cur=null;
-  shB.innerHTML='<p class="small vd-idle">Tap a clip, text or sound on the timeline to edit it. Use Add, Text and Sound below the timeline to put something new in.</p>'; }
+  shB.innerHTML='<p class="small vd-idle">Tap a clip, text or sound to edit it.</p>'; }
 $('vdShX').addEventListener('click',()=>{ V.closeSheet(); });
 
 /* phone: drag the sheet's top edge (or its title row) up for more room, down for a bigger preview; the height is remembered on this device.
@@ -224,7 +224,7 @@ function slotsHTML(c,r){
 function updateSlot(body,c,r,id){
   const el=body.querySelector(`.vd-slot[data-id="${CSS.escape(id)}"]`); if(!el) return;
   const slot=r.M.texts.find(s=>s.id===id), v=c.texts[id]!=null?c.texts[id]:slot.value, info=(r.reel.textInfo(c.texts)||{})[id]||{};
-  el.querySelector('[data-warn]').innerHTML=info.warn?I.warn+'<span>Too long for its spot: the words get smaller to fit. Shorten them to keep them big.</span>':'';
+  el.querySelector('[data-warn]').innerHTML=info.warn?I.warn+'<span>Too long: the words get smaller to fit.</span>':'';
   const inp=el.querySelector('input'); inp.parentElement.dataset.d=inp.matches(':dir(rtl)')?'rtl':'ltr';
   el.querySelector('[data-clear]').hidden=!v; el.querySelector('[data-orig]').hidden=v===slot.value;
   el.querySelector('[data-hint]').textContent=v?'':'Nothing shows here while this is empty.';
@@ -344,7 +344,7 @@ function logoTiles(sel){
   const list=logoAssets();
   return `<div class="vd-logos">${list.map(a=>`<button type="button" class="vd-logo" data-asset="${esc(a.id)}" aria-pressed="${sel===a.id}"><span class="tile"><img src="${esc(L.assetPrevUrl(a))}" alt="" draggable="false"></span><b dir="auto">${esc(a.label||a.id)}</b></button>`).join('')}</div>`;
 }
-SHEETS.logos=()=>({title:'Logo',html:`<p class="small vd-hint">Pick a logo. It starts at the playhead, bottom left; drag it anywhere.</p>${logoTiles(null)}`,
+SHEETS.logos=()=>({title:'Logo',html:`<p class="small vd-hint">Pick a logo, then drag it anywhere.</p>${logoTiles(null)}`,
   click(e){ const b=e.target.closest('[data-asset]'); if(b) addLogo(b.dataset.asset); }});
 const logoSel=()=>st.sel&&st.sel.kind==='logo'?V.byId(st.R.logos,st.sel.id):null;
 SHEETS.lswap=()=>{ const g=logoSel(); if(!g) return {title:'Logo',html:''};
@@ -352,7 +352,7 @@ SHEETS.lswap=()=>{ const g=logoSel(); if(!g) return {title:'Logo',html:''};
     g.asset=b.dataset.asset; shB.querySelectorAll('[data-asset]').forEach(x=>x.setAttribute('aria-pressed',String(x===b))); V.touch({tl:true,restart:false}); }}; };
 const PLACES=[['bl','Bottom left'],['br','Bottom right'],['tl','Top left'],['tr','Top right'],['c','Centre']];
 SHEETS.lplace=()=>{ const g=logoSel(); if(!g) return {title:'Place',html:''};
-  return {title:'Place',html:`<div class="vd-list">${PLACES.map(([k,n])=>`<button type="button" class="vd-item sm" data-place="${k}"><span class="tx"><b>${n}</b></span></button>`).join('')}</div><p class="small vd-hint">Kept clear of Instagram's buttons and caption. Or drag the logo on the picture.</p>`,
+  return {title:'Place',html:`<div class="vd-list">${PLACES.map(([k,n])=>`<button type="button" class="vd-item sm" data-place="${k}"><span class="tx"><b>${n}</b></span></button>`).join('')}</div><p class="small vd-hint">Or drag the logo on the picture.</p>`,
     click(e){ const b=e.target.closest('[data-place]'); if(!b) return; logoPos(g,b.dataset.place); V.touch({tl:false,restart:false}); }}; };
 SHEETS.lsize=()=>{ const g=logoSel(); if(!g) return {title:'Size',html:''}; const tx=v=>Math.round(v)+' px';
   return {title:'Size',html:range('Width','lw',120,720,10,Math.round(g.w),tx(g.w),'Logo width'),

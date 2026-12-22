@@ -118,7 +118,7 @@ function mount(host,c,o){
       <div class="ta-swrow" id="taSw">${c.picks.map((q,i)=>`<span class="ta-swatch"><i style="background:rgb(${q.rgb.join(',')})"></i><button type="button" data-unpick="${i}" aria-label="Remove this colour">${ic('close')}</button></span>`).join('')}${c.picks.length?'<button type="button" class="link" id="taPickReset">Reset</button>':''}</div>
       <label class="ta-row ta-sw" id="taShRow" hidden><span>Keep the soft shadow<small class="small">It stays see-through under the picture</small></span><input type="checkbox" class="switch" id="taShadow" role="switch" ${c.shadow?'checked':''}></label>`
       :c.mode==='photo'?`<div class="ta-inrow" id="taIn" hidden></div>${strength()}
-      <p class="small">For people, products and busy backgrounds. More strength trims the edge closer.</p>${toolsRow(false)}`
+      <p class="small">For people, products and busy backgrounds.</p>${toolsRow(false)}`
       :`<p class="small">${o.keepNote||'The picture stays exactly as it is.'}</p>${toolsRow(false)}`;
     const cmp=$('#cuCmp'); if(cmp) cmp.hidden=c.mode==='keep'&&!c.strokes.length;
     syncInfo(); }

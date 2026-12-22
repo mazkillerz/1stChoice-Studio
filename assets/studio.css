@@ -1906,3 +1906,5 @@ body.hub[data-scrolled]::after{opacity:1}
 .tf-past summary:focus-visible{outline:3px solid var(--focus);border-radius:var(--r-s)}
 @media (prefers-reduced-motion:reduce){:is(.sp-head,.tp-bar,.wn-filters)::before{transition:none}}
 /* /bc-hub */
+/* bc-calm: a sheet or its title takes the focus when it opens; the ring belongs on controls */
+dialog:focus-visible,.sheet-head h2:focus-visible{outline:0}
