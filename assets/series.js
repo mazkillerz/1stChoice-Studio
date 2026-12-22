@@ -242,7 +242,7 @@ function init(ctx){
 
 /* a photo for the cover: at most 720 px wide, JPEG */
 async function shrink(blob){ try{ const bm=await createImageBitmap(blob), k=Math.min(1,720/bm.width), c=document.createElement('canvas'); c.width=Math.round(bm.width*k); c.height=Math.round(bm.height*k);
-  c.getContext('2d').drawImage(bm,0,0,c.width,c.height); return await new Promise(r=>c.toBlob(b=>r(b||blob),'image/jpeg',.86)); }catch(_){ return blob; } }
+  c.getContext('2d').drawImage(bm,0,0,c.width,c.height); return await new Promise(r=>c.toBlob(b=>r(b&&b.size?b:blob),'image/jpeg',.86)); }catch(_){ return blob; } }
 /* the asset sections a series can pick: the brand kit's asset groups (listed ones) + the team's asset folders ('team:<folder>') */
 function kitGroups(B){ const seen=new Set(), out=[]; ((B&&B.assets)||[]).filter(a=>!a.hidden).forEach(a=>{ const g=a.group||'Brand'; if(!seen.has(g)){ seen.add(g); out.push({key:g,label:g}); } }); return out; }
 async function kitGroupsAll(B,C){ const out=kitGroups(B); try{ if(C&&C.teamAssetsReady&&await C.teamAssetsReady()){ const rows=await C.teamAssets(B.id); const f=[...new Set(rows.map(r=>r.folder||''))];

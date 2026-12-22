@@ -13,6 +13,21 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 3.61.1 · 22 Dec 2026
+Less to read, on every screen.
+
+### A calmer Board
+type: improve
+Panels, dialogs and menus say less. Longer explanations sit behind a small ? next to a section's name.
+
+### Shorter words everywhere
+type: improve
+Home, Settings, Series, the Save sheets and the tools too. Nothing was taken away.
+
+### Series pictures on big photos
+type: fix
+A photo too big for the phone can't come out empty in a series any more.
+
 ## 3.61.0 · 22 Dec 2026
 Home, Templates and Saved are calmer.
 
