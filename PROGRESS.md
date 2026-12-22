@@ -16,11 +16,11 @@ bc-hub and bc-calm wait until those are building or done, and bc-calm starts wit
 ## Plan
 | Wave | Work | Version | Branch · port | Effort | Status |
 |---|---|---|---|---|---|
-| 1 | P1.1 lag, P1.5 lost elements | 3.58.1 | bc-core · 8081 | high | building |
+| 1 | P1.1 lag, P1.5 lost elements | 3.58.1 | bc-core · 8081 | high | **merged** into lead |
 | 1 | P1.2 crop, P1.3 zoom ≠ crop, P1.4 print/export anything, P1.6 on the Board | 3.58.1 | bc-crop · 8082 | high | **merged** into lead (not on main yet) |
 | 1 | P3 See all, series on save, Move to, series page | 3.60.0 | bc-work · 8083 | medium | built (merge after P1); migration work_in_progress applied |
 | 1 | P2.1 font, P1.6 rest of Studio, series data move | 3.58.1 / 3.59.0 | lead | | building |
-| 2 | P2.2 Share with team, P2.3 live boards (Yjs + Realtime; preview `live`) | 3.59.0 | bc-live · 8081 | high | |
+| 2 | P2.2 Share with team, P2.3 live boards (Yjs + Realtime; preview `live`) | 3.59.0 | bc-live · 8081 | high | building |
 | 3 | P4 Home icons, Series button, Templates, Filter sheet, headers | 3.61.0 | bc-hub · 8082 | medium | |
 | 2 | P2.4 Image to layers (try it) | 3.62.0 | bc-layers · 8083 | medium | building |
 | 3 | P5 less text, calmer screens | 3.62.1 | bc-calm · 8082 | medium | |
@@ -35,3 +35,4 @@ bc-hub and bc-calm wait until those are building or done, and bc-calm starts wit
 ## Log
 - 22 Dec: audit done, plan written, wave 1 started.
 - 22 Dec: series data moved (Got Talent 12 designs, 2 posts, 1 idea; «من الآخر؟» +1; backups `private.backup_series_*_20261222`); font added; owner: Board first → waves reordered.
+- 22 Dec: P1 (bc-core + bc-crop + font) released as 3.58.1 on the lead branch; main after the test run. Next features: bc-work 3.59.0, live 3.60.0, layers 3.61.0, hub 3.62.0, calm 3.62.1.
