@@ -546,28 +546,33 @@ function tplThumb(def){ if(TH.has(def.id)) return Promise.resolve(TH.get(def.id)
 /* template search: label, id, layout, size and words; Arabic is normalised (marks, alef/yaa/taa forms) so spellings match */
 const TPL_SEARCH=`<div class="cr-tsearch"><input type="search" id="crTplQ" dir="auto" enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder="Search templates" aria-label="Search templates"><button type="button" class="cr-tclear" id="crTplClear" aria-label="Clear search" title="Clear" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`;
 const normQ=t=>Studio.normText(String(t||'').replace(/[-_]+/g,' '));   // the hub search's matching, plus - and _ as spaces
-/* bsr-tpl (3.55.0): Create's picker uses the same folders + tags as the Templates page (Studio.folders.tplPlace / tagRow). A folder chip,
-   a tag chip and the search words all narrow the list together. */
+/* bsr-tpl (3.55.0): Create's picker uses the same folders + tags as the Templates page (Studio.folders.tplPlace, tagSheet). A folder chip,
+   the tags in Filter and the search words all narrow the list together. */
 const tplPlaceOf=d=>Studio.folders.tplPlace(B,{cat:d.cat||(d.layout==='highlight'?'highlight':d.size==='post'?'post':'story'),catLabel:d.layout==='highlight'||d.cat==='highlight'?'Highlights':'',folder:d.folder,tags:d.tags,tool:'create',format:d.layout==='highlight'?'cover':d.size||'story'});
 const tplPastTag=t=>{ const F=Studio.folders; if(F.pastMonthTag(t)) return true; const c=((B&&B.templateCats)||[]).find(x=>x&&x.label&&Studio.normText(x.label)===Studio.normText(t)), p=c&&(B.packList||[]).find(x=>x.templateCat&&x.templateCat.id===c.id);
   return !!(p&&[].concat(p.dates||[]).length&&!Studio.packSeason(p)); };
 const tplFolderHtml=list=>{ const F=Studio.folders, n=new Map(); list.forEach(d=>{ const f=tplPlaceOf(d).folder; n.set(f,(n.get(f)||0)+1); });
   const fs=F.foldersOf(B).filter(f=>n.get(f.name)); if(fs.length<2) return '';
-  return `<div class="chips sp-chips cr-folds" id="crFolds" role="group" aria-label="Folders"><button type="button" class="chip" data-fold="" aria-pressed="true">All <i>${list.length}</i></button>${fs.map(f=>`<button type="button" class="chip col" dir="auto" data-fold="${esc(f.name)}" aria-pressed="false"><span>${esc(f.name)}</span> <i>${n.get(f.name)}</i></button>`).join('')}</div><div class="chips sp-chips sp-tags cr-tags" id="crTags" role="group" aria-label="Tags" hidden></div>`; };
+  return `<div class="chips sp-chips cr-folds" id="crFolds" role="group" aria-label="Folders"><button type="button" class="chip" data-fold="" aria-pressed="true">All <i>${list.length}</i></button>${fs.map(f=>`<button type="button" class="chip col" dir="auto" data-fold="${esc(f.name)}" aria-pressed="false"><span>${esc(f.name)}</span> <i>${n.get(f.name)}</i></button>`).join('')}</div>`; };
+/* bc-hub: Filter (tags) and what is filtered */
+const TPL_TAGS='<button type="button" class="tf-btn" id="crTags" aria-haspopup="dialog" hidden></button>', TPL_LINE='<div class="tf-line" id="crTagLine" hidden></div>';
 function tplSearch(body,list){ const q=body.querySelector('#crTplQ'), clr=body.querySelector('#crTplClear'), none=body.querySelector('#crTplNone');
   const pl=new Map(list.map(d=>[d.id,tplPlaceOf(d)]));
   const hay=new Map(list.map(d=>[d.id,normQ([d.label,d.id,d.layout,d.size,pl.get(d.id).folder].concat(pl.get(d.id).tags,Object.values(d.words||{})).join(' '))]));
-  let fold='', tag=null, pastOpen=false; const fb=body.querySelector('#crFolds'), tb=body.querySelector('#crTags');
-  const tags=()=>{ if(!tb) return; const r=Studio.folders.tagRow(list.filter(d=>!fold||pl.get(d.id).folder===fold).map(d=>pl.get(d.id).tags),{active:tag,pastOpen,isPast:tplPastTag}); tag=r.active; pastOpen=r.pastOpen; tb.hidden=!r.n; tb.innerHTML=r.html; };
-  const run=()=>{ const toks=q?normQ(q.value).split(/\s+/).filter(Boolean):[]; let n=0, nt=Studio.normText(tag||'');
+  let fold='', tags=[]; const fb=body.querySelector('#crFolds'), tb=body.querySelector('#crTags'), tl=body.querySelector('#crTagLine'), F=Studio.folders;
+  const inF=()=>list.filter(d=>!fold||pl.get(d.id).folder===fold), tagsOf=l=>l.map(d=>pl.get(d.id).tags);
+  const paintTags=()=>{ const l=tagsOf(inF()); tags=F.tagsIn(l,tags); F.tagUI(tb,tl,tags,l.some(t=>t.length)); };
+  const openTags=()=>F.tagSheet({lists:tagsOf(inF()),picked:tags,isPast:tplPastTag,noun:'template',count:p=>inF().filter(d=>F.tagMatch(pl.get(d.id).tags,p)&&hit(d.id)).length,done:p=>{ tags=p; paintTags(); run(); tb.focus({preventScroll:true}); }});
+  const toksOf=()=>q?normQ(q.value).split(/\s+/).filter(Boolean):[], hit=id=>toksOf().every(t=>(hay.get(id)||'').includes(t));
+  const run=()=>{ const toks=toksOf(); let n=0;
     body.querySelectorAll('.cr-tw').forEach(w=>{ const b=w.querySelector('[data-tpl]'); if(!b) return; const id=b.dataset.tpl, p=pl.get(id)||{tags:[]}, h=hay.get(id)||'';
-      const show=toks.every(t=>h.includes(t))&&(!fold||p.folder===fold)&&(!tag||p.tags.some(x=>Studio.normText(x)===nt)); w.hidden=!show; if(show) n++; });
-    if(none) none.hidden=n>0; if(clr) clr.hidden=!(q&&q.value); const rec=body.querySelector('#crRecent'); if(rec) rec.hidden=!!toks.length||!!fold||!!tag||!rec.querySelector('.cr-rec'); };
+      const show=toks.every(t=>h.includes(t))&&(!fold||p.folder===fold)&&F.tagMatch(p.tags,tags); w.hidden=!show; if(show) n++; });
+    if(none) none.hidden=n>0; if(clr) clr.hidden=!(q&&q.value); const rec=body.querySelector('#crRecent'); if(rec) rec.hidden=!!toks.length||!!fold||!!tags.length||!rec.querySelector('.cr-rec'); };
   if(fb) fb.addEventListener('click',e=>{ const c=e.target.closest('[data-fold]'); if(!c) return; e.stopPropagation(); fold=c.dataset.fold===fold?'':c.dataset.fold;
-    fb.querySelectorAll('[data-fold]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.fold===fold))); tags(); run(); });
-  if(tb) tb.addEventListener('click',e=>{ if(e.target.closest('[data-past]')){ e.stopPropagation(); pastOpen=!pastOpen; tags(); return; }
-    const c=e.target.closest('[data-t]'); if(!c) return; e.stopPropagation(); tag=tag&&Studio.normText(tag)===Studio.normText(c.dataset.t)?null:c.dataset.t; tags(); run(); });
-  tags();
+    fb.querySelectorAll('[data-fold]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.fold===fold))); paintTags(); run(); });
+  tb.addEventListener('click',e=>{ e.stopPropagation(); openTags(); });
+  tl.addEventListener('click',e=>{ e.stopPropagation(); if(e.target.closest('[data-tf-clear]')){ tags=[]; paintTags(); run(); } else if(e.target.closest('[data-tf-open]')) openTags(); });
+  paintTags();
   if(q){ q.addEventListener('input',run); clr.addEventListener('click',e=>{ e.stopPropagation(); q.value=''; run(); q.focus(); }); } }
 /* favourites + recently used: the same per-device lists as the hub's Templates page (ids 't:'+template id; assets/templates.js) */
 const favKey=()=>'studio:tplFav:'+(B&&B.id), recKey=()=>'studio:tplRecent:'+(B&&B.id), RECENT_MAX=8;
@@ -585,7 +590,7 @@ async function openTemplates(opt){ opt=opt||{}; reopen=null; const start=!!opt.s
   const body=openSheet('templates',start?'What are you making?':'Templates',
     `<span class="lbl">${start?'Start blank':'Add a blank page'}</span>${sizeRow()}
      ${recent.length?recentHtml(recent.map(d=>tplCard(d,{recent:true})).join('')):'<span id="crRecentAt" hidden></span>'}
-     <span class="lbl">Templates</span>${list.length>=6?TPL_SEARCH:''}${tplFolderHtml(list)}${list.length?`<div class="cr-tpls">${list.map(d=>tplCard(d,{favs,focus:opt.focus})).join('')}</div><div class="cr-empty" id="crTplNone" hidden>No templates match</div>`:'<div class="cr-empty">This brand kit has no templates yet.</div>'}
+     <span class="lbl">Templates</span><div class="cr-tfind">${list.length>=6?TPL_SEARCH:''}${TPL_TAGS}</div>${tplFolderHtml(list)}${TPL_LINE}${list.length?`<div class="cr-tpls">${list.map(d=>tplCard(d,{favs,focus:opt.focus})).join('')}</div><div class="cr-empty" id="crTplNone" hidden>No templates match</div>`:'<div class="cr-empty">This brand kit has no templates yet.</div>'}
      <span class="lbl">Team templates</span><div id="crTeamT"><div class="cr-empty">Looking…</div></div>
      <p class="small">Templates are starting points: every word, picture and shape can be changed.</p>`);
   body.addEventListener('click',async e=>{

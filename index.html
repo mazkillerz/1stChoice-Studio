@@ -55,9 +55,9 @@
 </section>
 
 <section class="hub-sec" id="tools" aria-labelledby="toolsH">
-  <div class="sec-head"><h2 id="toolsH">Your tools</h2></div>
+  <div class="sec-head"><h2 id="toolsH">Your tools</h2><a class="ser-btn" id="serBtn" href="#series"></a></div>
   <!-- bsr-home (3.54.0): the tools are small tiles in one row you swipe sideways (regulars first, All tools last); press and hold a tile to start from a photo -->
-  <div class="tile-row scroller" id="toolTiles"><div class="tile-pins" id="toolGrid"><div class="tool-skel tile-skel hs-skel" aria-hidden="true"><i class="hs-thumb"></i><i class="hs-l short"></i></div><div class="tool-skel tile-skel hs-skel" aria-hidden="true"><i class="hs-thumb"></i><i class="hs-l short"></i></div><div class="tool-skel tile-skel hs-skel" aria-hidden="true"><i class="hs-thumb"></i><i class="hs-l short"></i></div><div class="tool-skel tile-skel hs-skel" aria-hidden="true"><i class="hs-thumb"></i><i class="hs-l short"></i></div></div><button type="button" class="all-tools tool-tile" id="allTools"><span class="tile-ic at-ic" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span><span class="tile-name">All tools</span><span class="sr-only" id="allToolsSub">Tap a star to pin a tool here</span></button></div>
+  <div class="tile-row scroller" id="toolTiles"><div class="tile-pins" id="toolGrid"><div class="tool-skel tile-skel hs-skel" aria-hidden="true"><i class="hs-thumb"></i><i class="hs-l short"></i></div><div class="tool-skel tile-skel hs-skel" aria-hidden="true"><i class="hs-thumb"></i><i class="hs-l short"></i></div><div class="tool-skel tile-skel hs-skel" aria-hidden="true"><i class="hs-thumb"></i><i class="hs-l short"></i></div><div class="tool-skel tile-skel hs-skel" aria-hidden="true"><i class="hs-thumb"></i><i class="hs-l short"></i></div></div><button type="button" class="all-tools tool-tile" id="allTools"><span class="tile-ic"></span><span class="tile-name">All tools</span><span class="sr-only" id="allToolsSub">Tap a star to pin a tool here</span></button></div>
   <p class="tile-tip small" id="tileTip" hidden>Tip: press and hold a tool to start from a photo.</p>
 </section>
 
@@ -72,7 +72,7 @@
 <section class="saved-page" id="saved" role="main" aria-labelledby="savedH" hidden>
   <div class="sp-head">
     <button type="button" class="sp-back" id="savedBack" aria-label="Back to home"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
-    <div class="sp-title"><h1 id="savedH">Saved designs</h1><span class="sp-count" id="spCount"></span></div>
+    <div class="sp-title"><h1 id="savedH">Saved designs</h1></div>
     <button type="button" class="sp-find" id="findBtn" aria-label="Search saved designs" title="Search saved designs (/)" aria-expanded="false" aria-controls="findRow" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
     <button type="button" class="sp-sel" id="selBtn" hidden>Select</button>
   </div>
@@ -82,9 +82,10 @@
   </div>
   <div class="sp-bar">
     <div class="chips sp-chips" id="colChips" role="group" aria-label="Folders" hidden></div>
-    <button type="button" class="sort-btn" id="sortBtn" aria-haspopup="dialog" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 16-4 4-4-4"/><path d="M17 20V4"/><path d="m3 8 4-4 4 4"/><path d="M7 4v16"/></svg><span id="sortLbl">Recent</span></button>
   </div>
-  <div class="chips sp-chips sp-tags" id="tagChips" role="group" aria-label="Tags" hidden></div><!-- bsr-saved: tags of the designs in view -->
+  <!-- bc-hub: how many, Filter (tags) and Sort on one quiet line; the line under it says what is filtered -->
+  <div class="sp-tools"><span class="sp-count" id="spCount"></span><button type="button" class="tf-btn" id="tagBtn" aria-haspopup="dialog" hidden></button><button type="button" class="sort-btn" id="sortBtn" aria-haspopup="dialog" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 16-4 4-4-4"/><path d="M17 20V4"/><path d="m3 8 4-4 4 4"/><path d="M7 4v16"/></svg><span id="sortLbl">Recent</span></button></div>
+  <div class="tf-line" id="tagLine" hidden></div>
   <div class="sv-wait" id="svWait" hidden><h3 class="sv-wait-h" id="svWaitH">Not sent yet</h3><div class="sv-grid" id="svWaitGrid"></div></div>   <!-- 2.68.0: team saves still on this device -->
   <div class="sv-grid" id="savedGrid" aria-live="polite"></div>
   <div class="empty" id="savedEmpty" hidden></div>

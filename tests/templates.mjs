@@ -76,7 +76,7 @@ const sizes=(pg,sel)=>pg.$$eval(sel,l=>l.map(e=>{ const r=e.getBoundingClientRec
 const shot=async(pg,name,full)=>{ if(SHOTS) await pg.screenshot({path:SHOTS+'/'+name+'.png',fullPage:!!full}); };
 const ratio=(pg,sel)=>pg.$eval(sel,e=>{ const r=e.getBoundingClientRect(); return r.height/r.width; });
 const near=(a,b,t)=>Math.abs(a-b)<=b*t;
-const CONTRAST=['.tp-ttl','.tp-count','.tp-lead','.tp-chip .tp-cl','.tp-chip .tp-cn','.tp-chip[aria-pressed="true"]','.tp-h span','.tp-t','.tp-s','.tp-badge','.tp-nt','.tp-na'];
+const CONTRAST=['.tp-ttl','.tp-chip .tp-cl','.tp-chip .tp-cn','.tp-chip[aria-pressed="true"]','.tp-h span','.tp-t','.tp-s','.tp-badge','.tp-nt','.tp-na'];
 
 /* ================= phone: 390x844, touch, light and dark ================= */
 for(const scheme of ['light','dark']){
@@ -87,10 +87,10 @@ for(const scheme of ['light','dark']){
   const url0=pg.url();
 
   /* 1. header, back button, chips with counts */
-  const head=await pg.evaluate(()=>({h1:document.querySelector('h1.tp-ttl')&&document.querySelector('h1.tp-ttl').textContent,count:document.querySelector('.tp-count').textContent,lead:document.querySelector('.tp-lead').textContent,
+  const head=await pg.evaluate(()=>({h1:document.querySelector('h1.tp-ttl')&&document.querySelector('h1.tp-ttl').textContent,extra:!!document.querySelector('.tp-count,.tp-lead,.tp-tags'),
     back:document.querySelector('.tp-back').getAttribute('aria-label'),chips:[...document.querySelectorAll('.tp-chip')].map(c=>c.querySelector('.tp-cl').textContent+(c.querySelector('.tp-cn')?' '+c.querySelector('.tp-cn').textContent:'')),
     pressed:[...document.querySelectorAll('.tp-chip')].filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.id),fw:getComputedStyle(document.querySelector('.tp-ttl')).fontWeight}));
-  ok(N+'header: title, count, one short line, labelled back button',head.h1==='Templates'&&head.count==='14 templates'&&/^Tap one to start\. Every word and photo can be changed\.$/.test(head.lead)&&head.back==='Back to home'&&head.fw==='600',head);
+  ok(N+'header: only the title and a labelled back button (bc-hub: no count line, no intro)',head.h1==='Templates'&&!head.extra&&head.back==='Back to home'&&head.fw==='600',head);
   ok(N+'chips show label + count; the empty Seasonal chip is hidden (bsr-tpl: no Team chip, team templates sit in their folders)',JSON.stringify(head.chips)===JSON.stringify(['All 14','Restock 4','Stories 4','Posts 3','Highlights 3'])&&JSON.stringify(head.pressed)==='["all"]',head.chips);
   const bk=(await sizes(pg,'.tp-back'))[0];
   await pg.tap('.tp-back'); await pg.waitForTimeout(100);
@@ -100,7 +100,7 @@ for(const scheme of ['light','dark']){
   const secs=await pg.$$eval('.tp-sec .tp-h',h=>h.map(x=>x.textContent));
   ok(N+'All: one heading per non-empty category, in order, with counts',JSON.stringify(secs)===JSON.stringify(['Restock4','Stories4','Posts3','Highlights3','Team templates']),secs);
   const lefts=await pg.evaluate(()=>window.__lefts());
-  ok(N+'back button, title, chips and grid share the left edge (16px)',lefts.back===16&&lefts.h1===16&&lefts.chip===16&&lefts.card===16,lefts);
+  ok(N+'back arrow, chips and grid share the left edge (16px), the title beside the arrow',lefts.back===16&&lefts.h1>16&&lefts.h1<80&&lefts.chip===16&&lefts.card===16,lefts);
 
   const mo=await pg.evaluate(()=>{ const c=document.querySelectorAll('.tp-card'); return {a:getComputedStyle(c[0]).animationName,fill:getComputedStyle(c[0]).animationFillMode,d1:getComputedStyle(c[1]).animationDelay,d9:parseFloat(getComputedStyle(c[9]).animationDelay),dur:parseFloat(getComputedStyle(c[0]).animationDuration)}; });
   ok(N+'cards rise in with a small stagger (fill-mode backwards)',mo.a==='tp-in'&&mo.fill==='backwards'&&mo.d1==='0.028s'&&mo.d9>mo.dur*0&&mo.d9<=0.4&&mo.dur<=.5,mo);
@@ -175,7 +175,7 @@ for(const scheme of ['light','dark']){
   if(scheme==='light') await shot(pg,'phone-light-scrolled');
   const st=await pg.evaluate(()=>{ const bar=document.querySelector('.tp-bar'), r=bar.getBoundingClientRect(), c=document.querySelector('.tp-chip').getBoundingClientRect(), el=document.elementFromPoint(c.left+c.width/2,c.top+c.height/2);
     return {y:Math.round(window.scrollY),top:Math.round(r.top),chipOnTop:!!el&&!!el.closest('.tp-chip'),bg:getComputedStyle(bar).backgroundColor,pos:getComputedStyle(bar).position,vw:document.documentElement.scrollWidth<=document.documentElement.clientWidth}; });
-  ok(N+'scrolled down 1100px, the chips stay stuck at the top, above the cards, on the page colour',st.y>=1000&&st.top===0&&st.chipOnTop&&st.pos==='sticky'&&!/rgba\(0, 0, 0, 0\)/.test(st.bg),st);
+  ok(N+'scrolled down 1100px, the chips stay stuck at the top, above the cards (the veil behind them: bc-hub suites)',st.y>=1000&&st.top===0&&st.chipOnTop&&st.pos==='sticky',st);
   const fade=await pg.evaluate(()=>{ document.querySelector('.tp-chip[data-id="story"]').click(); return document.querySelector('.tp-body').getAnimations().length; });
   await pg.waitForTimeout(450);
   const back=await pg.evaluate(()=>({y:Math.round(window.scrollY),headBottom:Math.round(document.querySelector('.tp-head').getBoundingClientRect().bottom),ids:window.__ids(),op:getComputedStyle(document.querySelector('.tp-body')).opacity,anims:document.querySelector('.tp-body').getAnimations().length}));
@@ -196,7 +196,7 @@ for(const scheme of ['light','dark']){
   /* 13b. refresh keeps the category, picks up new data, does not throw */
   await pg.tap('.tp-chip[data-id="story"]'); await pg.waitForTimeout(450);
   const calls0=await pg.evaluate(()=>window.__calls);
-  const rf=await pg.evaluate(async()=>{ window.__extra=[{id:'x1',cat:'story',title:'Added later',sub:'Story',thumb:null,shape:'story',href:'tools/story.html?t=x1'}]; let err=''; try{ window.__api.refresh(); }catch(e){ err=String(e); } await new Promise(r=>setTimeout(r,300)); return {err,cat:window.__api.cat,n:window.__ids().length,count:document.querySelector('.tp-count').textContent,calls:window.__calls,y:window.scrollY,anim:document.querySelector('.tp-body').hasAttribute('data-anim')}; });
+  const rf=await pg.evaluate(async()=>{ window.__extra=[{id:'x1',cat:'story',title:'Added later',sub:'Story',thumb:null,shape:'story',href:'tools/story.html?t=x1'}]; let err=''; try{ window.__api.refresh(); }catch(e){ err=String(e); } await new Promise(r=>setTimeout(r,300)); return {err,cat:window.__api.cat,n:window.__ids().length,count:document.querySelector('.tp-chip[data-id="all"] .tp-cn').textContent+' templates',calls:window.__calls,y:window.scrollY,anim:document.querySelector('.tp-body').hasAttribute('data-anim')}; });
   ok(N+'refresh(): asks for the entries again, keeps the category, shows the new one, no replay of the entrance',!rf.err&&rf.cat==='story'&&rf.n===5&&rf.count==='15 templates'&&rf.calls>calls0&&!rf.anim,rf);
   await pg.evaluate(()=>{ window.__extra=[]; });
   await ctx.close();
@@ -211,7 +211,7 @@ for(const scheme of ['light','dark']){
   const d=await pg.evaluate(()=>{ const cols=getComputedStyle(document.querySelector('.tp-grid')).gridTemplateColumns.split(' ').length;
     const g=document.querySelector('.tp-grid').getBoundingClientRect(); return {cols,gridW:Math.round(g.width),left:window.__lefts(),vw:document.documentElement.scrollWidth<=document.documentElement.clientWidth}; });
   ok(N+'5 columns (>= 3), content centred at most ~1080px wide, no sideways scroll',d.cols>=3&&d.cols===5&&d.gridW<=1080&&d.vw,d);
-  ok(N+'title, chips and grid share the left edge',d.left.h1===d.left.chip&&d.left.chip===d.left.card&&d.left.back===d.left.card,d.left);
+  ok(N+'back arrow, chips and grid share the left edge',d.left.chip===d.left.card&&d.left.back===d.left.card,d.left);
   await pg.keyboard.press('Tab'); const f1=await pg.evaluate(()=>{ const a=document.activeElement, c=getComputedStyle(a); return {cls:a.className,w:c.outlineWidth,st:c.outlineStyle}; });
   await pg.keyboard.press('Tab'); const f2=await pg.evaluate(()=>{ const a=document.activeElement, c=getComputedStyle(a); return {cls:a.className,w:c.outlineWidth,st:c.outlineStyle}; });
   for(let i=0;i<5;i++) await pg.keyboard.press('Tab'); await pg.keyboard.press('Tab');
@@ -254,7 +254,7 @@ for(const scheme of ['light','dark']){
   await pg.evaluate(()=>{ document.documentElement.dir='rtl'; }); await pg.waitForTimeout(200);
   const rt=await pg.evaluate(()=>{ const r=s=>{ const e=document.querySelector(s); return e?Math.round(e.getBoundingClientRect().right):null; }; const bd=document.querySelector('.tp-card[href$="t=r1"] .tp-badge'), fr=bd.closest('.tp-card').querySelector('.tp-frame').getBoundingClientRect();
     return {back:r('.tp-back svg'),h1:r('.tp-ttl'),chip:r('.tp-chip'),card:r('.tp-card'),vw:document.documentElement.scrollWidth<=document.documentElement.clientWidth,arrow:getComputedStyle(document.querySelector('.tp-back svg')).transform,badgeBelow:Math.round(bd.getBoundingClientRect().top-fr.bottom)}; });
-  ok('right-to-left page: back button, title, chips and grid share the right edge, arrow turned round, badge under the preview, no sideways scroll',rt.back===344&&rt.h1===344&&rt.chip===344&&rt.card===344&&rt.vw&&/matrix\(-1/.test(rt.arrow)&&rt.badgeBelow>=0,rt);
+  ok('right-to-left page: back arrow, chips and grid share the right edge, the title beside the arrow, arrow turned round, badge under the preview, no sideways scroll',rt.back===344&&rt.h1<rt.back&&rt.chip===344&&rt.card===344&&rt.vw&&/matrix\(-1/.test(rt.arrow)&&rt.badgeBelow>=0,rt);
   await pg.evaluate(()=>{ document.documentElement.dir='ltr'; });
   await pg.setViewportSize({width:700,height:800}); await pg.tap('.tp-chip[data-id="all"]').catch(()=>{}); await pg.waitForTimeout(500);
   const c3=await pg.evaluate(()=>getComputedStyle(document.querySelector('.tp-grid')).gridTemplateColumns.split(' ').length);
@@ -282,13 +282,13 @@ for(const scheme of ['light','dark']){
   const pg=await BOOT(ctx,'slow',{mode:'async',delay:700});
   await pg.evaluate(()=>window.__init()); await pg.waitForTimeout(250);
   await shot(pg,'phone-light-loading');
-  const sk=await pg.evaluate(()=>({shimmer:getComputedStyle(document.querySelector('.tp-wait'),'::before').animationName,busy:document.querySelector('.tp-body').getAttribute('aria-busy'),cards:document.querySelectorAll('.tp-card').length,bones:document.querySelectorAll('.tp-wait').length,pills:document.querySelectorAll('.tp-pill').length,count:document.querySelector('.tp-count').textContent}));
+  const sk=await pg.evaluate(()=>({shimmer:getComputedStyle(document.querySelector('.tp-wait'),'::before').animationName,busy:document.querySelector('.tp-body').getAttribute('aria-busy'),cards:document.querySelectorAll('.tp-card').length,bones:document.querySelectorAll('.tp-wait').length,pills:document.querySelectorAll('.tp-pill').length}));
   await pg.waitForTimeout(1100);
-  const sk2=await pg.evaluate(()=>({busy:document.querySelector('.tp-body').getAttribute('aria-busy'),cards:document.querySelectorAll('.tp-card').length,chips:document.querySelectorAll('.tp-chip').length,count:document.querySelector('.tp-count').textContent}));
-  ok('a slow list: shimmer cards while waiting, then the real ones (a promise from entries() works)',sk.busy==='true'&&sk.shimmer==='tp-sh'&&sk.cards===0&&sk.bones>=4&&sk.pills>=3&&sk.count===''&&!sk2.busy&&sk2.cards===14&&sk2.chips===5&&sk2.count==='14 templates',{sk,sk2});
+  const sk2=await pg.evaluate(()=>({busy:document.querySelector('.tp-body').getAttribute('aria-busy'),cards:document.querySelectorAll('.tp-card').length,chips:document.querySelectorAll('.tp-chip').length}));
+  ok('a slow list: shimmer cards while waiting, then the real ones (a promise from entries() works)',sk.busy==='true'&&sk.shimmer==='tp-sh'&&sk.cards===0&&sk.bones>=4&&sk.pills>=3&&!sk2.busy&&sk2.cards===14&&sk2.chips===5,{sk,sk2});
   await pg.evaluate(()=>{ window.__mode='empty'; window.__api.refresh(); }); await pg.waitForTimeout(400);
-  const em=await pg.evaluate(()=>({text:document.querySelector('.tp-empty')&&document.querySelector('.tp-empty').textContent.trim(),chips:[...document.querySelectorAll('.tp-chip')].map(c=>c.dataset.id),cat:window.__api.cat,count:document.querySelector('.tp-count').textContent}));
-  ok('an empty library: the friendly note, only the All chip',em.text==='No templates here yet.'&&JSON.stringify(em.chips)==='["all"]'&&em.cat==='all'&&em.count==='0 templates',em);
+  const em=await pg.evaluate(()=>({text:document.querySelector('.tp-empty')&&document.querySelector('.tp-empty').textContent.trim(),chips:[...document.querySelectorAll('.tp-chip')].map(c=>c.dataset.id),cat:window.__api.cat}));
+  ok('an empty library: the friendly note, only the All chip',em.text==='No templates here yet.'&&JSON.stringify(em.chips)==='["all"]'&&em.cat==='all',em);
   ok('an empty library: the team note with its button under it',await pg.evaluate(()=>!!document.querySelector('.tp-note .tp-na')));
   /* a saved category that no longer exists falls back to All and is not lost */
   await pg.evaluate(()=>{ window.__store['studio:tplCat2']='seasonal'; window.__mode='sync'; window.__init(); }); await pg.waitForTimeout(500);

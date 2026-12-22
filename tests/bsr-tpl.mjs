@@ -1,13 +1,14 @@
-/* bsr-tpl (3.55.0): Templates = Saved's folders + tags, one Recent row, a #tplSeries slot, straight into the editor.
+/* bsr-tpl (3.55.0): Templates = Saved's folders + tags, one Recent row, straight into the editor.
    1. Chips are All + the brand's folders that hold templates (Stories, Posts, Restock, Occasions…), no duplicates, no pack/Highlights chips.
    2. A tag row under them: packs, Highlights, Reels, team template tags; a pack out of season (National Day in December) and ended
       months sit under Past. Tapping a tag filters; tap again clears; Back returns to All.
    3. Recent: hidden when empty; after opening templates it shows them, the most used first; favourites are in it too.
-   4. #tplSeries is an empty slot under Recent, hidden while a folder or tag is chosen.
+   4. No Series row and one chip row; tags live in the Filter sheet (bc-hub).
    5. A card tap goes straight to the editor (no sheet in between). Team templates sit in their folder with their tags.
    6. Create's picker: the same folder chips; a folder narrows the list; Recent uses the same order.
    Phone 390x844 touch, light + dark; 1280 once. Run: BASE=http://127.0.0.1:8080/ node tests/bsr-tpl.mjs */
 import { chromium } from 'playwright';
+import { TPL, listTags, pickTags } from './_tagsheet.mjs';
 import fs from 'fs';
 const BASE=process.env.BASE||'http://127.0.0.1:8080/';
 const fake=fs.readFileSync(new URL('fakecloud.js',import.meta.url),'utf8');
@@ -30,7 +31,7 @@ async function mk(tag,{scheme='light',vp={width:390,height:844},team=false,seed=
 const tap=(m,sel)=>m.phone?m.pg.tap(sel):m.pg.click(sel);
 const openTpl=async pg=>{ await pg.goto(BASE+'index.html?o='+Math.random()+'#templates'); await pg.waitForSelector('.tp-sec .tp-card',{timeout:15000}); await pg.waitForTimeout(600); };
 const chips=pg=>pg.$$eval('.tp-chip',l=>l.map(x=>x.dataset.id));
-const tags=pg=>pg.$$eval('.tp-tags .chip',l=>l.map(x=>x.dataset.t||(x.hasAttribute('data-past')?'Past':'')));
+const tags=async pg=>{ const l=await listTags(pg,TPL); return [...l.filter(x=>!x.past).map(x=>x.t),...(l.some(x=>x.past)?['Past']:[])]; };
 
 for(const [scheme,vp] of [['light',{width:390,height:844}],['dark',{width:390,height:844}],['light',{width:1280,height:800}]]){
   const T=scheme+' '+vp.width+': ';
@@ -39,19 +40,17 @@ for(const [scheme,vp] of [['light',{width:390,height:844}],['dark',{width:390,he
     ok(T+'chips are All + folders only',c[0]==='all'&&c.slice(1).every(x=>['Stories','Posts','Restock','Occasions','Collabs','Games'].includes(x))&&c.includes('Stories')&&c.includes('Posts'),c);
     ok(T+'no duplicate chips',new Set(c).size===c.length,c);
     const t=await tags(pg);
-    ok(T+'tag row has packs and Highlights, Past at the end',t.includes('Highlights')&&t.includes('Got Talent')&&t[t.length-1]==='Past',t);
-    ok(T+'tag chips are >= 44px',await pg.$$eval('.tp-tags .chip',l=>l.every(x=>x.getBoundingClientRect().height>=44)));
+    ok(T+'the Filter sheet has packs and Highlights, Past at the end',t.includes('Highlights')&&t.includes('Got Talent')&&t[t.length-1]==='Past',t);
+    ok(T+'tag chips are >= 44px',(await listTags(pg,TPL)).filter(x=>!x.past).every(x=>x.h>=44));
     ok(T+'no Recent row before any use',!(await pg.$('.tp-recentbox .tp-sec')));
-    ok(T+'#tplSeries slot is there and empty',await pg.$eval('#tplSeries',e=>e.children.length===0&&e.textContent===''));
+    ok(T+'one chip row, no intro, no Series row (bc-hub)',!(await pg.$('#tplSeries,.tp-tags,.tp-lead,.tp-count'))&&(await pg.$$('#templatesView .tp-chips')).length===1);
     const occ=await pg.$$eval('.tp-sec[data-cat="Occasions"] .tp-card',l=>l.length);
     ok(T+'National Day templates sit in Occasions',occ>0,occ);
     /* Past opens the out-of-season pack's tag; tapping it filters */
-    await tap(m,'.tp-tags [data-past]'); await pg.waitForTimeout(250);
-    ok(T+'Past shows National Day',(await tags(pg)).includes('National Day'));
-    await tap(m,'.tp-tags [data-t="National Day"]'); await pg.waitForTimeout(500);
-    const st=await pg.evaluate(()=>({pressed:(document.querySelector('.tp-tags [aria-pressed="true"]')||{}).dataset?.t,n:document.querySelectorAll('.tp-body .tp-card').length,secs:document.querySelectorAll('.tp-body .tp-sec').length,filtered:document.querySelector('.tp').hasAttribute('data-filtered'),series:getComputedStyle(document.getElementById('tplSeries')).display}));
+    ok(T+'Past shows National Day',(await listTags(pg,TPL)).some(x=>x.t==='National Day'&&x.past));
+    await pickTags(pg,TPL,['National Day']); await pg.waitForTimeout(500);
+    const st=await pg.evaluate(()=>({pressed:(document.querySelector('.tp .tf-what')||{textContent:''}).textContent.trim(),n:document.querySelectorAll('.tp-body .tp-card').length,secs:document.querySelectorAll('.tp-body .tp-sec').length,filtered:document.querySelector('.tp').hasAttribute('data-filtered')}));
     ok(T+'tag filters to a flat grid of its templates',st.pressed==='National Day'&&st.n===29&&st.secs===0&&st.filtered,st);
-    ok(T+'series slot hidden while filtered',st.series==='none',st.series);
     await pg.goBack(); await pg.waitForTimeout(600);
     ok(T+'Back returns to All, still on Templates',await pg.evaluate(()=>location.hash==='#templates'&&!document.querySelector('.tp').hasAttribute('data-filtered')&&document.querySelectorAll('.tp-sec').length>2));
     /* a folder chip */

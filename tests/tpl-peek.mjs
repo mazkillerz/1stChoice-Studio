@@ -16,11 +16,11 @@ for(const [scheme,vp] of [['light',{width:390,height:844}],['dark',{width:390,he
   const pg=await ctx.newPage(); pg.on('pageerror',e=>errs.push(T+e.message));
   await pg.goto(BASE+'index.html?o='+Math.random()+'#templates'); await pg.waitForSelector('.tp-sec .tp-card',{timeout:15000}); await pg.waitForTimeout(800);
   const secs=await pg.$$eval('.tp-sec',l=>l.filter(s=>!['fav','recent'].includes(s.dataset.cat)).map(s=>{ const n=+((s.querySelector('.tp-n')||{}).textContent||0), see=s.querySelector('.tp-see'), r=see&&see.getBoundingClientRect(), gg=s.querySelector('.tp-grid'), g=gg?gg.getBoundingClientRect():{width:0};
-    return {cat:s.dataset.cat,n,cards:s.querySelectorAll('.tp-card').length,see:see?see.textContent.replace(/\s+/g,' ').trim():null,h:r?r.height:0,full:r?r.width>=g.width-2:false}; }));
+    return {cat:s.dataset.cat,n,cards:[...s.querySelectorAll('.tp-card')].filter(c=>c.offsetParent).length,see:see?see.textContent.replace(/\s+/g,' ').trim():null,h:r?r.height:0,full:r?r.width>=g.width-2:false}; }));
   const big=secs.filter(s=>s.n>5), small=secs.filter(s=>s.n&&s.n<=5);
-  ok(T+'big categories show 4 cards and See all N',big.length>=1&&big.every(s=>s.cards===4&&s.see&&s.see.startsWith('See all '+s.n)),secs);
+  ok(T+'big folders show whole rows (4 on a phone, 5 on a computer) and See all',big.length>=1&&big.every(s=>s.cards===(phone?4:5)&&s.see==='See all'),secs);
   ok(T+'small categories show every card, no See all',small.every(s=>s.cards===s.n&&!s.see),small);
-  ok(T+'See all is >= 44px tall and full width',big.every(s=>s.h>=44&&s.full),big.map(s=>[s.h,s.full]));
+  ok(T+'See all is >= 44px tall, a quiet link in the heading row (bc-hub)',big.every(s=>s.h>=44&&!s.full),big.map(s=>[s.h,s.full]));
   if(phone&&scheme==='light'){ const H=await pg.evaluate(()=>document.documentElement.scrollHeight); ok('the All page is much shorter (< 9000 px)',H<9000,H); }
   const first=big[0];
   if(first){

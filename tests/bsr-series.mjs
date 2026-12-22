@@ -6,7 +6,7 @@
       "+ Add to this series" adds an asset to the kit; the Save sheet pre-picks the series folder + tag + caption from the style;
       the save links series_id; the episode shows in History.
    4. Plan one from the series page → the calendar item has series_id and shows in Coming; the calendar sheet + idea form have a series row.
-   5. Templates row (fillTemplatesRow), Board items (boardItems), Archive keeps data; before the migration (fakecloud-noseries=1) nothing breaks.
+   5. No Series row on Templates (bc-hub: Series opens from Home), Board items (boardItems), Archive keeps data; before the migration (fakecloud-noseries=1) nothing breaks.
    6. Light + dark at 390, desktop 1280, no page errors.
    Run: BASE=http://127.0.0.1:8080/ node tests/bsr-series.mjs */
 import { chromium } from 'playwright';
@@ -180,8 +180,7 @@ for(const scheme of ['light','dark']){ const T=scheme+': ';
 /* 5. Templates row, Board items, before the migration */
 { const {ctx,pg}=await page('dark',{width:1280,height:800});
   await pg.goto(BASE+'index.html?o='+Math.random()+'#series/s1'); await pg.waitForSelector('#serSecs .ser-sec');
-  const row=await pg.evaluate(async()=>{ const el=document.createElement('div'); document.body.appendChild(el); await StudioSeries.fillTemplatesRow(el,{B:Studio.folders.brand()}); return [el.hidden,el.querySelectorAll('[data-ser-open]').length]; });
-  ok('fillTemplatesRow: one tile per series',row[0]===false&&row[1]===1,row);
+  ok('Series opens from one button on Home, not from Templates',await pg.evaluate(()=>!!document.querySelector('#homeView #serBtn[href="#series"]')&&!document.querySelector('#templatesView [data-ser-open]')));
   const bi=await pg.evaluate(async()=>(await StudioSeries.boardItems('1stchoice','')).map(x=>[x.name,x.series,!!x.design]));
   ok('boardItems: the series designs with the series name',bi.length===4&&bi.every(x=>x[1]==='من الآخر؟'&&x[2]),bi);
   ok('the list is cached for search (studio:series:<brand>)',await pg.evaluate(()=>JSON.parse(localStorage.getItem('studio:series:1stchoice')||'[]').length===1));

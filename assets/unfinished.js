@@ -2,7 +2,7 @@
    Team (what teammates' devices report, plus designs in review). Lazy (Studio.lazy('unfinished',{css:1})).
    StudioUnfinished.init(ctx) → {show(), refresh()}. ctx = {root, esc, icons, dialog, toast, haptic, nav, ago, onBack,
    mine():[draft items], thumb(x):Promise, title(x), sub(x) (html), href(x), toolName(t), remove(list) → Promise<bool>, savePictures(list),
-   canSave(x), team():Promise<{rows,signedOut}>, reviews():[designs], designUrls(paths):Promise, designHref(d), me(), device(), signIn()} */
+   canSave(x), toolIc(tool) (html), team():Promise<{rows,signedOut}>, reviews():[designs], designUrls(paths):Promise, designHref(d), me(), device(), signIn()} */
 (function(){
 'use strict';
 function init(c){
@@ -14,12 +14,12 @@ function init(c){
     <div class="sel-bar uf-bar" role="toolbar" aria-label="Selected work" hidden><button type="button" class="sel-act" id="contSave">${I.download}<span>Save pictures</span></button><button type="button" class="sel-act danger" id="contRm">${I.trash}<span>Remove</span></button></div>`;
   const q=s=>root.querySelector(s), box=q('.uf-list'), bar=q('.uf-bar');
   const me=()=>String(c.me()||'').trim().toLowerCase(), isMe=n=>!!me()&&String(n||'').trim().toLowerCase()===me();
-  const row=(id,href,title,who,sub,opt)=>`<div class="uf-row${sel&&sel.has(id)?' picked':''}" role="listitem" data-id="${esc(id)}">${href?`<a class="uf-open" href="${esc(href)}" draggable="false">`:'<button type="button" class="uf-open">'}<span class="uf-pic${opt&&opt.wide?' wide':''}" data-pic="${esc(id)}">${pics[id]?`<img alt="" src="${esc(pics[id])}">`:''}<span class="uf-tick" aria-hidden="true">${I.check}</span></span><span class="uf-tx"><b dir="auto">${esc(title)}</b><span class="uf-sub"><em class="uf-who${who==='Mine'?' me':''}" dir="auto">${esc(who)}</em> <bdi>${sub}</bdi></span></span>${href?'</a>':'</button>'}${opt&&opt.more?`<button type="button" class="uf-more" data-more="${esc(id)}" aria-label="More for ${esc(title)}">${I.more}</button>`:''}</div>`;
+  const row=(id,href,title,who,sub,opt)=>`<div class="uf-row${sel&&sel.has(id)?' picked':''}" role="listitem" data-id="${esc(id)}">${href?`<a class="uf-open" href="${esc(href)}" draggable="false">`:'<button type="button" class="uf-open">'}<span class="uf-pic${opt&&opt.wide?' wide':''}" data-pic="${esc(id)}">${c.toolIc&&opt&&opt.tool?c.toolIc(opt.tool):''}${pics[id]?`<img alt="" src="${esc(pics[id])}">`:''}<span class="uf-tick" aria-hidden="true">${I.check}</span></span><span class="uf-tx"><b dir="auto">${esc(title)}</b><span class="uf-sub"><em class="uf-who${who==='Mine'?' me':''}" dir="auto">${esc(who)}</em> <bdi>${sub}</bdi></span></span>${href?'</a>':'</button>'}${opt&&opt.more?`<button type="button" class="uf-more" data-more="${esc(id)}" aria-label="More for ${esc(title)}">${I.more}</button>`:''}</div>`;
   /* both lists as one kind of item */
-  function items(){ const M=mine.map(x=>({id:x.key,at:x.d.at||0,x,html:()=>row(x.key,c.href(x),c.title(x),'Mine',esc(c.toolName(x.tool))+' · '+c.sub(x),{more:1,wide:x.tool==='board'})})), T=[];
+  function items(){ const M=mine.map(x=>({id:x.key,at:x.d.at||0,x,html:()=>row(x.key,c.href(x),c.title(x),'Mine',esc(c.toolName(x.tool))+' · '+c.sub(x),{more:1,wide:x.tool==='board',tool:x.tool})})), T=[];
     rows.forEach(r=>{ if(r.device===c.device()) return; const my=isMe(r.author), who=my?'Mine · '+(r.device_name||'another device'):r.author||r.device_name||'Team';
-      (my?M:T).push({id:'w:'+r.id,at:+new Date(r.edited_at)||0,r,who,html:()=>{ if(r.thumb) pics['w:'+r.id]=r.thumb; return row('w:'+r.id,null,r.name||c.toolName(r.tool),who,esc(c.toolName(r.tool))+' · '+esc(c.ago(r.edited_at)),{wide:r.tool==='board'}); }}); });
-    c.reviews().forEach(d=>{ const my=isMe(d.author); (my?M:T).push({id:'d:'+d.id,at:+new Date(d.updated_at)||0,d,html:()=>row('d:'+d.id,c.designHref(d),d.name,my?'Mine':d.author||'Team',(d.review==='changes'?'Changes asked':'In review')+' · '+esc(c.ago(d.updated_at)))}); });
+      (my?M:T).push({id:'w:'+r.id,at:+new Date(r.edited_at)||0,r,who,html:()=>{ if(r.thumb) pics['w:'+r.id]=r.thumb; return row('w:'+r.id,null,r.name||c.toolName(r.tool),who,esc(c.toolName(r.tool))+' · '+esc(c.ago(r.edited_at)),{wide:r.tool==='board',tool:r.tool}); }}); });
+    c.reviews().forEach(d=>{ const my=isMe(d.author); (my?M:T).push({id:'d:'+d.id,at:+new Date(d.updated_at)||0,d,html:()=>row('d:'+d.id,c.designHref(d),d.name,my?'Mine':d.author||'Team',(d.review==='changes'?'Changes asked':'In review')+' · '+esc(c.ago(d.updated_at)),{tool:d.tool})}); });
     const by=(a,b)=>b.at-a.at; return {mine:M.sort(by),team:T.sort(by)}; }
   let shown=[];
   function paint(){ const L=items(); shown=L[tab]; root.querySelectorAll('[data-uf-tab]').forEach(b=>{ const k=b.dataset.ufTab; b.setAttribute('aria-pressed',String(k===tab)); b.querySelector('i').textContent=k==='team'&&!loaded&&!L.team.length?'':L[k].length; });
@@ -31,7 +31,7 @@ function init(c){
     const bk=q('[data-uf-back]'); bk.innerHTML=on?I.close:I.back; bk.setAttribute('aria-label',on?'Stop selecting':'Back');
     box.querySelectorAll('.uf-row').forEach(r=>{ const p=on&&sel.has(r.dataset.id), a=r.querySelector('.uf-open'); r.classList.toggle('picked',p); if(on){ a.setAttribute('aria-pressed',String(p)); a.setAttribute('role','button'); } else{ a.removeAttribute('aria-pressed'); a.removeAttribute('role'); } });
     bar.querySelectorAll('button').forEach(b=>{ b.disabled=!n; }); }
-  async function fill(){ const put=(id,u)=>{ if(!u) return; pics[id]=u; const el=[...box.querySelectorAll('[data-pic]')].find(e=>e.dataset.pic===id); if(el&&!el.querySelector('img')) el.insertAdjacentHTML('afterbegin',`<img alt="" src="${esc(u)}">`); };
+  async function fill(){ const put=(id,u)=>{ if(!u) return; pics[id]=u; const el=[...box.querySelectorAll('[data-pic]')].find(e=>e.dataset.pic===id); if(el&&!el.querySelector('img')) el.insertAdjacentHTML('beforeend',`<img alt="" src="${esc(u)}">`); };
     shown.filter(i=>i.x&&!pics[i.id]).forEach(i=>c.thumb(i.x).then(u=>put(i.id,u)).catch(()=>{}));
     const ds=shown.filter(i=>i.d&&!pics[i.id]&&i.d.thumb_path); if(ds.length) try{ const u=await c.designUrls(ds.map(i=>i.d.thumb_path)); ds.forEach(i=>put(i.id,u[i.d.thumb_path])); }catch(_){} }
   const picked=()=>shown.filter(i=>i.x&&sel&&sel.has(i.id)).map(i=>i.x);

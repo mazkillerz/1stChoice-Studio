@@ -10,6 +10,7 @@
    6. Light + dark at 390, desktop 1280, no page errors.
    Run: BASE=http://127.0.0.1:8080/ node tests/bsr-saved.mjs */
 import { chromium } from 'playwright';
+import { SAVED, listTags, pickTags } from './_tagsheet.mjs';
 import fs from 'fs';
 const BASE=process.env.BASE||'http://127.0.0.1:8080/';
 const fake=fs.readFileSync(new URL('fakecloud.js',import.meta.url),'utf8');
@@ -45,19 +46,17 @@ for(const scheme of ['light','dark']){ const T=scheme+': ';
   /* 1. chips */
   const fc=await chips(pg,'#colChips .chip');
   ok(T+'folder chips: All + the folders that hold designs, with counts (old collections are not chips)',fc.join('|')==='All 6|Stories 2|Posts 2|Restock 1|Occasions 1',fc);
-  const tc=await chips(pg,'#tagChips .chip');
-  ok(T+'tag row: "Omani cat" (2: a tag and an old collection) and Past for the ended month',tc.join('|')==='Omani cat 2|Past 1',tc);
-  ok(T+'the tag row sits under the folders and is not hidden',await pg.isVisible('#tagChips'));
-  await tap(pg,'#tagChips [data-past]'); await pg.waitForTimeout(200);
-  ok(T+'Past opens the ended month tags',(await chips(pg,'#tagChips .chip')).includes(PREV+' '+PREVY+' 1'),await chips(pg,'#tagChips .chip'));
-  await tap(pg,`#tagChips [data-t="${PREV} ${PREVY}"]`); await pg.waitForTimeout(200);
+  const tl=await listTags(pg,SAVED), tc=tl.map(x=>(x.past?'Past: ':'')+x.t+' '+x.n);
+  ok(T+'Filter sheet: "Omani cat" (2: a tag and an old collection), the ended month under Past',tc.join('|')==='Omani cat 2|Past: '+PREV+' '+PREVY+' 1',tc);
+  ok(T+'the Filter button sits next to Sort, no tag row',await pg.isVisible('#tagBtn')&&await pg.isVisible('#sortBtn')&&!(await pg.$('#tagChips')));
+  await pickTags(pg,SAVED,[PREV+' '+PREVY]);
   ok(T+'a month tag filters: only the cat story',await cards(pg)==='b',await cards(pg));
-  await tap(pg,`#tagChips [data-t="${PREV} ${PREVY}"]`); await pg.waitForTimeout(200);
+  await tap(pg,'#tagLine .tf-x'); await pg.waitForTimeout(200);
   await tap(pg,'#colChips [data-f="f:Restock"]'); await pg.waitForTimeout(200);
   ok(T+'the Restock folder holds the old "Restock Photos" design',await cards(pg)==='a',await cards(pg));
   await tap(pg,'#colChips [data-f="f:Posts"]'); await pg.waitForTimeout(200);
   ok(T+'Posts: a design with no collection (by its shape) and a Posts design; Occasions wins over Posts',await cards(pg)==='de',await cards(pg));
-  await tap(pg,'#tagChips [data-t="Omani cat"]'); await pg.waitForTimeout(200);
+  await pickTags(pg,SAVED,['Omani cat']);
   ok(T+'folder + tag together',await cards(pg)==='e',await cards(pg));
   await pg.goBack(); await pg.waitForTimeout(400);
   ok(T+'Back goes to the full list',(await cards(pg))==='abcdef'&&(await pg.getAttribute('#colChips [data-f="all"]','aria-pressed'))==='true',await cards(pg));
@@ -122,7 +121,7 @@ for(const scheme of ['light','dark']){ const T=scheme+': ';
   const d=Object.values((await fdb(pg)).designs).find(x=>x.name==='Old db');
   ok('no tags column yet: the folder + the month kept as a collection',d&&d.cols.join('|')==='Restock|'+MONTH,d&&d.cols);
   await pg.goto(BASE+'index.html#saved'); await pg.waitForSelector('#savedGrid .sv-card'); await pg.waitForTimeout(600);
-  ok('…and Saved shows it in Restock with the month as a tag (no "'+MONTH+'" folder chip)',(await chips(pg,'#colChips .chip')).every(c=>!c.startsWith(MONTH))&&(await chips(pg,'#tagChips .chip')).some(c=>c.startsWith(MONTH)),[await chips(pg,'#colChips .chip'),await chips(pg,'#tagChips .chip')]);
+  ok('…and Saved shows it in Restock with the month as a tag (no "'+MONTH+'" folder chip)',(await chips(pg,'#colChips .chip')).every(c=>!c.startsWith(MONTH))&&(await listTags(pg,SAVED)).some(x=>x.t===MONTH),await chips(pg,'#colChips .chip'));
   await ctx.close(); }
 
 /* 5. Create + Video */
@@ -150,7 +149,7 @@ for(const scheme of ['light','dark']){ const T=scheme+': ';
 /* 6. desktop + overflow */
 for(const scheme of ['light','dark']){ const {ctx,pg}=await page(scheme,{width:1280,height:800});
   await pg.goto(BASE+'index.html#saved'); await pg.waitForSelector('#savedGrid .sv-card'); await pg.waitForTimeout(600);
-  ok(scheme+' 1280: folder and tag rows show, nothing overflows the page',(await pg.isVisible('#colChips'))&&(await pg.isVisible('#tagChips'))&&await pg.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  ok(scheme+' 1280: folder row and Filter show, nothing overflows the page',(await pg.isVisible('#colChips'))&&(await pg.isVisible('#tagBtn'))&&await pg.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   if(process.env.SHOTS){ fs.mkdirSync(process.env.SHOTS,{recursive:true}); await pg.screenshot({path:process.env.SHOTS+'/saved-'+scheme+'-1280.png'}); }
   await ctx.close(); }
 

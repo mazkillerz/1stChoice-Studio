@@ -164,19 +164,19 @@ const LIB=()=>{
   const left=el=>el.getBoundingClientRect().left;
   T.lists=()=>{ const out=[]; document.querySelectorAll('.fab-menu,.set-list,.act-list,.lib-list,.pop-menu').forEach(c=>{ if(!T.vis(c)) return;
       const rows=[...c.children].filter(r=>!/^(H[1-6]|P)$/.test(r.tagName)&&!r.classList.contains('fab-sep')&&r.getBoundingClientRect().height>0);
-      const icons=rows.map(r=>r.querySelector('.fi-ic')||r.querySelector('.tthumb')||r.querySelector(':scope > svg')||r.querySelector('svg')).filter(Boolean).map(i=>left(i));
+      const icons=rows.map(r=>r.querySelector('.tl-ic')||r.querySelector('.fi-ic')||r.querySelector(':scope > svg')||r.querySelector('svg')).filter(Boolean).map(i=>left(i));
       const heads=[...c.querySelectorAll('.fab-h,.tgroup')].filter(T.vis).map(h=>({kind:h.classList.contains('fab-h')?'fab-h':'tgroup',text:h.textContent.trim().slice(0,22),x:textLeft(h)}));
       out.push({list:desc(c),icons,heads}); }); return out; };
   T.pageAlign=kind=>{ const q=s=>[...document.querySelectorAll(s)].find(T.vis);
-    const t=q(kind==='templates'?'.tp-ttl':'#savedBack'), c=q(kind==='templates'?'.tp-chip':'#colChips .chip'), k=q(kind==='templates'?'.tp-card':'.sv-card');   // Saved: Back + title share one row; the row starts at Back
+    const t=q(kind==='templates'?'.tp-back':'#savedBack'), c=q(kind==='templates'?'.tp-chip':'#colChips .chip'), k=q(kind==='templates'?'.tp-card':'.sv-card');   // Back + title share one row; the row starts at Back
     if(!t||!c||!k) return null; const ic=t.querySelector('svg'), bare=getComputedStyle(t).backgroundColor==='rgba(0, 0, 0, 0)';   // a back arrow with no background: its icon box is the edge
-    return {title:kind==='templates'?textLeft(t):bare&&ic?left(ic):left(t),chip:left(c),card:left(k)}; };
+    return {title:bare&&ic?left(ic):left(t),chip:left(c),card:left(k)}; };
   T.sheetAlign=()=>{ const s=document.querySelector('.sheet.open:not(.insp)'); if(!s) return null; const h=s.querySelector('.sheet-head h2'); if(!h) return null;
     const f=[...s.querySelectorAll('.sheet-body button,.sheet-body select,.sheet-body textarea,.sheet-body a[href],.sheet-body label.slot,.sheet-body input:not([type=file]):not([type=hidden])')].find(e=>{ const r=e.getBoundingClientRect(); return r.width>0&&r.height>0&&T.shown(e); });
     if(!f) return null; return {id:s.id,head:textLeft(h),first:left(f),ctl:desc(f)}; };
   T.sizes=sel=>[...document.querySelectorAll(sel)].filter(e=>{ const r=e.getBoundingClientRect(); return r.width>0&&r.height>0&&T.shown(e); }).map(e=>{ const r=e.getBoundingClientRect(); return [r1(r.width),r1(r.height)]; });
   const r1=x=>Math.round(x*10)/10;
-  T.toolIcons=()=>[...document.querySelectorAll('.fab-item:has([data-quick])')].map(r=>({id:r.querySelector('[data-quick]').dataset.quick,svg:r.querySelector('.fi-ic').innerHTML}));
+  T.toolIcons=()=>[...document.querySelectorAll('.fab-item:has([data-quick])')].map(r=>({id:r.querySelector('[data-quick]').dataset.quick,svg:r.querySelector('.tl-ic').innerHTML}));
   /* 8. small phones */
   T.clip=()=>{ const out=[];
     for(const {el,text,field} of T.texts(document.body)){ if(field||el.tagName==='BODY'||el.tagName==='HTML') continue; const cs=getComputedStyle(el);
@@ -259,7 +259,7 @@ async function scan(c,name,fl={}){
         if(sp>1.01) bad('align:page',name,`title text x=${r1(p.title)}, first chip x=${r1(p.chip)}, first card x=${r1(p.card)} (spread ${r1(sp)}px)`); } }
     const sh=await ev(()=>__taste.sheetAlign());
     if(sh){ const d=Math.abs(sh.head-sh.first); A('align:sheet').cnt++; num('align:sheet',d); if(d>2.01) bad('align:sheet',name,`${sh.id} heading text x=${r1(sh.head)}, first control (${sh.ctl}) x=${r1(sh.first)} (${r1(sh.head-sh.first)}px)`); }
-    for(const [key,sel,label] of [['hubbar','.hubbar a svg','bottom bar'],['bar','#bar .tab svg','tool bar'],['fab','.fi-ic svg','+ menu']]){
+    for(const [key,sel,label] of [['hubbar','.hubbar a svg','bottom bar'],['bar','#bar .tab svg','tool bar'],['fab','.fab-menu :is(.fi-ic,.tl-ic) svg','+ menu']]){
       const z=await ev(s=>__taste.sizes(s),sel); if(z.length>1){ const w=z.map(a=>a[0]), h=z.map(a=>a[1]), sp=Math.max(Math.max(...w)-Math.min(...w),Math.max(...h)-Math.min(...h)); const kk='icons:'+key; A(kk).cnt++; A(kk).x.sizes=z.map(a=>a.join('x')).join(' '); num(kk,sp);
         if(sp>1.01) bad(kk,name,`${label} icons render ${[...new Set(z.map(a=>a.join('x')))].join(', ')} (${z.length} icons)`); } }
     if(fl.tools){ const ic=await ev(()=>__taste.toolIcons()); A('icons:distinct').cnt++; const m=new Map(); ic.forEach(i=>{ (m.get(i.svg)||m.set(i.svg,[]).get(i.svg)).push(i.id); });
@@ -309,7 +309,8 @@ async function hub(c){
   await c.scan('saved',{page:true,last:true,align:'saved'});
   await modal(c,'sort sheet','#sortBtn');
   if(await c.press('#colChips .chip.col')){ await c.wait(600); await c.scan('saved (collection chip on)',{page:true});
-    if(await c.press('#tagChips .chip[data-t]')){ await c.wait(500); await c.scan('saved (folder + tag chip on)',{page:true}); } }   /* 3.50.0: folders are fixed (no ⋯ menu); a tag chip instead */
+    await modal(c,'filter sheet','#tagBtn');
+    if(await c.press('#tagBtn')){ await c.wait(500); await c.press('.tf-chip'); await c.press('.tf-dlg [data-ok]'); await c.wait(500); await c.scan('saved (folder + tag chip on)',{page:true}); } }   /* 3.50.0: folders are fixed (no ⋯ menu); a tag chip instead */
   await modal(c,'design sheet','#savedGrid [data-dmore]');
   await c.go('whats-new.html'); await c.wait(1000); await c.scan("What's New",{page:true,last:false});
 }

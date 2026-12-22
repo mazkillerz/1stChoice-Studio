@@ -2,6 +2,7 @@
    each one opens at its size with its locked background picture and editable words (Arabic right-to-left), the Templates hub has the
    National Day filter, hidden assets (the backgrounds) never show in Add, and Save gives a 2× PNG. Phone 390×844 touch + 1280×800. */
 import { chromium } from 'playwright';
+import { TPL, pickTags } from './_tagsheet.mjs';
 import fs from 'fs';
 const BASE=process.env.BASE||'http://127.0.0.1:8080/';
 const ROOT=new URL('../',import.meta.url).pathname;
@@ -63,8 +64,7 @@ for(const [tag,o] of Object.entries(ctxOpts)){
   await pg.goto(BASE+'index.html#templates'); await pg.waitForSelector('#templatesView .tp-chip',{timeout:15000}); await pg.waitForTimeout(500);
   /* bsr-tpl (3.55.0): National Day templates sit in the Occasions folder, tagged National Day (under Past out of season) */
   const occ=await pg.evaluate(()=>{ const c=document.querySelector('#templatesView .tp-chip[data-id="Occasions"]'); return c?+(c.querySelector('.tp-cn')||{}).textContent:0; });
-  await pg.evaluate(()=>{ const p=document.querySelector('.tp-tags [data-past]'); if(p&&p.getAttribute('aria-expanded')!=='true') p.click(); }); await pg.waitForTimeout(250);
-  await pg.evaluate(()=>document.querySelector('.tp-tags [data-t="National Day"]').click()); await pg.waitForTimeout(500);
+  await pickTags(pg,TPL,['National Day']); await pg.waitForTimeout(500);
   const ndN=await pg.$$eval('#templatesView .tp-body a.tp-card',l=>l.length);
   ok(tag+': hub: Occasions folder holds the 29, the National Day tag lists them',occ===29&&ndN===29,{occ,ndN});
   await pg.click('#templatesView .tp-chip[data-id="Occasions"]'); await pg.waitForTimeout(500);

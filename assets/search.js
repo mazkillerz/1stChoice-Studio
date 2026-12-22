@@ -99,6 +99,7 @@ function make(cfg){
   const status=document.createElement('div'); status.className='sr-only'; status.setAttribute('role','status'); status.setAttribute('aria-live','polite'); root.appendChild(status);
   let isOpen=false, pushed=false, popRes=null, popT=0, closing=null, kb=-1, shown=[], view='', raf=0, stT=0, spacer=null, going=false;
   const expanded=new Set();
+  panel.addEventListener('error',e=>{ if(e.target.tagName==='IMG') e.target.remove(); },true);   // bc-hub: a picture that is not there leaves a plain box, not the broken-picture mark
   input.setAttribute('role','combobox'); input.setAttribute('aria-autocomplete','list'); input.setAttribute('aria-controls',panel.id||(panel.id='usPanel')); input.setAttribute('aria-expanded','false');
   /* clear button: inside the field, right after the input; shown only while there is text */
   if(input.parentNode) input.parentNode.querySelectorAll(':scope>.us-x').forEach(x=>x.remove());
