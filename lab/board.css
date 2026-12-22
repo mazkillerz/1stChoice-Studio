@@ -537,9 +537,9 @@
 .bt-share:is([data-state="saving"],[data-state="wait"],[data-state="turning"],[data-state="offline"]) .sh-dot{background:#f0a020}
 .bt-share:is([data-state="signin"],[data-state="clash"],[data-state="error"]) .sh-dot{background:#e5484d}
 .b-shared #teamB,.b-shared .bt-saved{display:none}
-.sh-av{display:inline-flex}.sh-av[hidden]{display:none}
-.sh-av i{width:24px;height:24px;border-radius:50%;color:#fff;font:600 11px/24px var(--sans);text-align:center;box-shadow:0 0 0 2px var(--ui);margin-inline-start:-6px;flex:none}
-.sh-av i:first-child{margin-inline-start:0}
+.sh-av{display:inline-flex;flex:none;overflow:visible;max-width:none}.sh-av[hidden]{display:none}
+.sh-av i{width:24px;height:24px;border-radius:50%;color:#fff;font:600 10px/24px var(--sans);text-align:center;box-shadow:0 0 0 2px var(--ui);margin-inline-start:-4px;flex:none}
+.sh-av i:first-child{margin-inline-start:0}.sh-av .sh-n{background:var(--chip);color:var(--fg);letter-spacing:0}
 .sh-av:not([hidden]) + .sh-ic{display:none}
 .sh-people{display:flex;flex-wrap:wrap;gap:8px 16px}.sh-people[hidden]{display:none}
 .sh-p{display:inline-flex;align-items:center;gap:8px;font:500 var(--fs-s) var(--sans)}
@@ -552,4 +552,7 @@
   body:has(.stage-wrap.cropping) .bt-share{display:none}
 }
 @media (pointer:coarse){ .bt-share{height:44px} }
+.lv-cur{position:absolute;left:0;top:0;z-index:3;pointer-events:none;opacity:0;transition:opacity .25s;display:flex;align-items:flex-start;will-change:transform}
+.lv-cur.on{opacity:1}
+.lv-cur b{margin:14px 0 0 -4px;padding:2px 7px;border-radius:8px;background:var(--c);color:#fff;font:600 11px/16px var(--sans);max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* /bc-live */

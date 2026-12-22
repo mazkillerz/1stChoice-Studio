@@ -126,7 +126,7 @@ function apply(){ const r=R; if(!r||!r.ready||(!r.todo.size&&!r.late.size&&!r.me
   if(S.entered&&!S.entered.getStage()) S.entered=null;
   if(gone&&S.sel.some(x=>!x.getStage())) BD.select(S.sel.filter(x=>x.getStage())); else if(touchedSel){ BD.tr.forceUpdate(); if(!$('right').contains(document.activeElement)&&UI.paintProps) UI.paintProps(); }
   if(list){ clearTimeout(r.lt); r.lt=setTimeout(()=>{ if(R===r) BD.emitDoc(); },r.lt0&&Date.now()-r.lt0<250?250:0); r.lt0=Date.now(); }
-  if(frames||shape) BD.paintUI(); main.batchDraw(); BD.scheduleSave(); r.applies++; }
+  if(frames||shape) BD.paintUI(); main.batchDraw(); if(Object.values(r.cur).some(c=>c.ids.length)) BD.ui.batchDraw(); BD.scheduleSave(); r.applies++; }
 function font(x){ const f=x.fontFamily(), st=x.fontStyle(); BD.ensureFont(f,st).then(()=>{ if(x.getStage()&&x._setTextData){ x._setTextData(); main.batchDraw(); } }); }
 
 /* ======================================================================
@@ -159,7 +159,7 @@ const initials=s=>{ const w=String(s).trim().split(/\s+/).filter(Boolean), f=x=>
 function here(r){ if(r.joined) r.ch.ch.track({id:r.client,name:ST.kit.who()||'',color:colorOf(ST.kit.who()||r.client),v:!document.hidden}).catch(()=>{}); }
 /* who is on this board: a face per person (the same name on two devices is one) */
 function people(r){ const st=r.joined&&r.ch?r.ch.ch.presenceState():{}; r.all=Object.values(st).map(l=>l[l.length-1]).filter(x=>x&&x.id); const seen=new Set([ST.kit.who()||r.client]), out=[]; r.all.forEach(x=>{ if(x.id===r.client) return; const k=x.name||x.id; if(seen.has(k)) return; seen.add(k); out.push({id:x.id,name:x.name||'Teammate',color:COL.includes(x.color)?x.color:COL[0],ini:initials(x.name||'?')}); }); r.others=out;
-  const el=$('shAv'), esc=L.esc; el.hidden=!out.length; el.innerHTML=out.slice(0,4).map(p=>`<i style="background:${p.color}">${esc(p.ini)}</i>`).join('')+(out.length>4?`<i class="sh-n">+${out.length-4}</i>`:''); const ids=new Set(r.all.map(x=>x.id)); for(const c in r.cur) if(!ids.has(c)) dropCursor(r,c); if(SH.redraw) SH.redraw(); state(r); }
+  const el=$('shAv'), esc=L.esc; el.hidden=!out.length; el.innerHTML=out.slice(0,4).map(p=>`<i style="background:${p.color}">${esc(p.ini)}</i>`).join('')+(out.length>4?`<i class="sh-n">+${out.length-4}</i>`:''); const ids=new Set(r.all.map(x=>x.id)); if([...ids].some(i=>!r.met.has(i))) sayPick(); r.met=ids; for(const c in r.cur) if(!ids.has(c)) dropCursor(r,c); if(SH.redraw) SH.redraw(); state(r); }
 const lead=r=>{ if(!r.joined||!r.all.length) return true; const v=r.all.filter(x=>x.v), l=(v.length?v:r.all).map(x=>x.id).sort(); return l[0]===r.client; };
 function state(r){ if(R!==r) return; SH.paint(navigator.onLine===false?'offline':r.wait>4000?'error':r.joined?'live':'saved'); }
 
@@ -183,9 +183,24 @@ async function absorb(r,d,id){ const map=await SH.pictures(r.C,d.recipe), b=awai
 async function compact(r){ if(r.packing||!lead(r)||r.rows.size<T.compact&&r.size<1e6) return; r.packing=true; try{ await catchUp(r); if(R!==r||r.doc.store.pendingStructs) return; const ids=[...r.rows], was=r.snap; if(!await r.C.boardSnapPut(r.id,was,b64(Y.encodeStateAsUpdate(r.doc)),ST.kit.who())) return; r.snap=was+1; await r.C.boardRowsDone(ids); ids.forEach(i=>r.rows.delete(i)); r.size=0; r.packed++; }catch(e){ if(!(e&&e.offline)) console.warn('Live pack',e); } finally{ r.packing=false; } }
 
 /* ======================================================================
-   cursors
+   where the others are: a pointer with a name (gone after a few still seconds), and a thin line in their colour around what they have picked
    ====================================================================== */
-function cursor(){} function dropCursor(){}
+const IDLE=4000;
+function cursor(r,p){ if(!p||p.c===r.client||!p.c) return; let c=r.cur[p.c]; const who=r.all.find(x=>x.id===p.c); if(!who) return; if(!c) c=r.cur[p.c]={ids:[],color:COL.includes(who.color)?who.color:COL[0]};
+  if(Array.isArray(p.ids)){ c.ids=p.ids.slice(0,20).map(String); BD.ui.batchDraw(); } if(p.out){ c.at=0; frame(r); return; }
+  if(Number.isFinite(p.x)&&Number.isFinite(p.y)){ if(!c.el){ c.el=document.createElement('div'); c.el.className='lv-cur'; c.el.style.setProperty('--c',c.color); c.el.setAttribute('aria-hidden','true'); c.el.innerHTML='<svg width="18" height="20" viewBox="0 0 18 20"><path d="M2 2l13 7-5.8 1.5L6.5 16z" fill="var(--c)" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/></svg><b dir="auto"></b>'; c.el.querySelector('b').textContent=who.name||'Teammate'; BD.wrap.appendChild(c.el); }
+    if(!c.at){ c.x=p.x; c.y=p.y; } c.tx=p.x; c.ty=p.y; c.at=Date.now(); frame(r); } }
+/* one loop for all of them, only while someone's pointer is showing: each glides to its last place, and follows zoom and pan */
+function frame(r){ if(r.cf) return; const still=matchMedia('(prefers-reduced-motion: reduce)').matches; const step=()=>{ r.cf=0; if(R!==r) return; let on=false; for(const k in r.cur){ const c=r.cur[k]; if(!c.el) continue; const live=c.at&&Date.now()-c.at<IDLE; c.el.classList.toggle('on',!!live); if(!live){ c.at=0; continue; } on=true; const g=still?1:.35; c.x+=(c.tx-c.x)*g; c.y+=(c.ty-c.y)*g; const s=U.toScreen({x:c.x,y:c.y}); c.el.style.transform='translate('+Math.round(s.x)+'px,'+Math.round(s.y)+'px)'; } if(on) r.cf=requestAnimationFrame(step); }; r.cf=requestAnimationFrame(step); }
+function dropCursor(r,k){ const c=r.cur[k]; delete r.cur[k]; if(c&&c.el) c.el.remove(); BD.ui.batchDraw(); }
+const lines=new Konva.Shape({listening:false,sceneFunc(ctx){ const r=R; if(!r) return; const c=ctx._context, pr=BD.ui.getCanvas().getPixelRatio(); c.save(); c.setTransform(pr,0,0,pr,0,0); c.lineWidth=1.5; for(const k in r.cur){ const o=r.cur[k]; c.strokeStyle=o.color; o.ids.forEach(id=>{ const s=r.sh&&r.sh.N.get(id), x=s&&s.node; if(!x||!x.getStage()||!x.isVisible()) return; const b=x.getClientRect({skipShadow:true}); c.strokeRect(b.x-2,b.y-2,b.width+4,b.height+4); }); } c.restore(); }});
+BD.ui.add(lines);
+let mt=0, mp=null;
+const gap=r=>r.others.length>3?120:50;   // about 20 a second; fewer when many are here (the plan counts messages)
+BD.wrap.addEventListener('pointermove',e=>{ const r=R; if(!r||!r.joined||!r.others.length) return; const b=BD.stage.container().getBoundingClientRect(); mp=U.toWorld({x:e.clientX-b.left,y:e.clientY-b.top}); if(!mt) mt=setTimeout(()=>{ mt=0; if(R===r&&mp) cast(r,'c',{c:r.client,x:Math.round(mp.x*10)/10,y:Math.round(mp.y*10)/10}); },gap(r)); },{passive:true});
+BD.wrap.addEventListener('pointerleave',()=>{ const r=R; clearTimeout(mt); mt=0; if(r&&r.others.length) cast(r,'c',{c:r.client,out:1}); });
+let st=0; const sayPick=()=>{ clearTimeout(st); st=setTimeout(()=>{ const r=R; if(!r||!r.others.length) return; const ids=S.sel.map(x=>x.id()).filter(Boolean).slice(0,20); cast(r,'c',{c:r.client,ids}); },120); };
+BD.on('select',sayPick);
 
 /* ======================================================================
    start and stop
@@ -195,7 +210,7 @@ function parts(r,doc){ r.doc=doc; r.n=doc.getMap('n'); r.m=doc.getMap('m'); r.pi
 async function seed(r){ const d=await r.C.getDesign(r.id), doc=named({nodes:[],...raw((d.recipe&&d.recipe.doc)||{}),name:d.name}), x={}; parts(x,new Y.Doc()); const F=FL.flat(doc);
   x.doc.transact(()=>{ let i=Math.floor(N4/4); const walk=p=>(F.K.get(p)||[]).forEach(k=>{ const c=F.N.get(k); x.n.set(k,makeNode(c.c,c.p,num4(i+=3)+tail(),c.a)); walk(k); }); walk(''); META.forEach(m=>{ if(F.meta[m]!==undefined) x.m.set(m,raw(F.meta[m])); }); ((d.recipe&&d.recipe.imgs)||[]).forEach((im,j)=>{ const p=(d.recipe.photoPaths||[])[j]; if(p) x.pics.set(im,p); }); x.sys.set('rev',recId(d)); });
   const u=Y.encodeStateAsUpdate(x.doc); x.doc.destroy(); return await r.C.boardSnapPut(r.id,0,b64(u),ST.kit.who(),{doc,rev:recId(d)})?u:null; }   // two people opening it at the same moment: one makes it, the other reads that one
-LV.start=async function(lid){ if(R) stop(); const rec=SH.rec, r=R={lid,id:rec.id,client:U.uid()+U.uid(),timers:new Set(),sh:null,todo:new Set(),late:new Set(),held:[],ups:new Set(),nopic:new Set(),out:[],un:null,seen:new Set(),rows:new Set(),heard:{},cur:{},all:[],others:[],last:0,snap:null,size:0,seq:0,pushes:0,applies:0,absorbed:0,packed:0,dirty:0};
+LV.start=async function(lid){ if(R) stop(); const rec=SH.rec, r=R={lid,id:rec.id,client:U.uid()+U.uid(),timers:new Set(),sh:null,todo:new Set(),late:new Set(),held:[],ups:new Set(),nopic:new Set(),out:[],un:null,seen:new Set(),rows:new Set(),heard:{},cur:{},met:new Set(),all:[],others:[],last:0,snap:null,size:0,seq:0,pushes:0,applies:0,absorbed:0,packed:0,dirty:0};
   r.timer=(f,ms)=>{ const t=setTimeout(()=>{ r.timers.delete(t); if(R===r) f(); },ms); r.timers.add(t); return t; };
   SH.live={idle:false,path:id=>r.pics&&r.pics.get(id),stop,last:async()=>{ push(MINE); if(r.ot){ clearTimeout(r.ot); sendOut(r); } await row(r); if(r.fresh) await r.fresh; r.dirty=r.dirty||1; await refresh(r,true); },say:(ev,p)=>cast(r,ev,p),people:()=>[{name:ST.kit.who()||'You',me:true,color:colorOf(ST.kit.who()||r.client),ini:initials(ST.kit.who()||'You')},...r.others]}; LV.run=r;
   const giveUp=why=>{ if(why) console.warn('Live',why); if(R===r){ stop(); SH.live={idle:true,path:()=>null,stop(){},say(){},last(){}}; SH.sync(); } };   // the quiet saving goes on
@@ -221,7 +236,7 @@ let polled=0;
 function tick(r){ if(R!==r) return; const now=Date.now(); if(document.hidden&&!r.un) return; if(r.todo.size||r.late.size) soonApply(); if(r.un&&!r.rt) rowSoon(r,0); if(navigator.onLine===false) return;
   const every=r.joined?r.others.length?T.poll*.6:T.poll*1.2:5000; if(now-(r.polled||0)>every){ r.polled=now; catchUp(r).then(()=>compact(r)).catch(()=>{}); refresh(r); return; }
   if(r.dirty&&lead(r)&&(now-r.moved>T.quiet||now-r.dirty>T.quiet*10)) refresh(r); }
-function stop(){ const r=R; R=null; LV.run=null; if(!r) return; clearInterval(r.tick); [r.pt,r.rt,r.kt,r.jt,r.lt,r.raf,r.ot].forEach(clearTimeout); r.timers.forEach(clearTimeout); if(r.ready){ if(r.ot&&r.out.length){ const u=Y.mergeUpdates(r.out); r.un=r.un?Y.mergeUpdates([r.un,u]):u; keepUn(r); } keepState(r); } if(r.ch) try{ r.ch.close(); }catch(_){} for(const c in r.cur) dropCursor(r,c); if(r.um) r.um.destroy(); if(r.doc) r.doc.destroy(); $('shAv').hidden=true; $('shAv').innerHTML=''; SH.live=null; if(BD.hist){ BD.hist=null; BD.resetHist(); } }
+function stop(){ const r=R; R=null; LV.run=null; if(!r) return; clearInterval(r.tick); [r.pt,r.rt,r.kt,r.jt,r.lt,r.raf,r.ot].forEach(clearTimeout); r.timers.forEach(clearTimeout); if(r.ready){ if(r.ot&&r.out.length){ const u=Y.mergeUpdates(r.out); r.un=r.un?Y.mergeUpdates([r.un,u]):u; keepUn(r); } keepState(r); } if(r.ch) try{ r.ch.close(); }catch(_){} for(const c in r.cur) dropCursor(r,c); cancelAnimationFrame(r.cf); if(r.um) r.um.destroy(); if(r.doc) r.doc.destroy(); $('shAv').hidden=true; $('shAv').innerHTML=''; SH.live=null; if(BD.hist){ BD.hist=null; BD.resetHist(); } }
 LV.stop=stop; LV.flat=()=>R&&flatY(R); LV.push=()=>push(MINE);
 $('bName').addEventListener('change',()=>{ if(R) push(MINE); });
 window.addEventListener('online',()=>{ const r=R; if(!r||!r.ready) return; r.back=0; r.polled=0; if(!r.ch) join(r).catch(()=>{}); catchUp(r).catch(()=>{}); if(r.un) rowSoon(r,0); state(r); });
