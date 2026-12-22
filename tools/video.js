@@ -441,7 +441,7 @@ async function teamSave(o){
   const tags=F.cleanTags(o.tags||(st.design&&st.design.tags)||[]), sc=F.saveCols(st.B,folder,tags,st.design&&st.design.legacy||[]), cols=sc.collections;
   const C=await L.cloud();
   /* 2.65.0 (save round): no signal on a device signed in to the team: the save waits in the outbox; a new video keeps its id between tries */
-  let mem; try{ mem=await L.ensureMember('Saved designs go to the team, so anyone on the team can find and reuse them.'); }catch(e){ if(e&&e.offline&&C.signedInHere&&C.signedInHere()) mem=true; else throw e; }
+  let mem; try{ mem=await L.ensureMember('Saved designs are shared with your team.'); }catch(e){ if(e&&e.offline&&C.signedInHere&&C.signedInHere()) mem=true; else throw e; }
   if(!mem) throw new Error('Not saved to the team: sign in first.');
   const name=nameNow(), recipe=clone(st.R); recipe.v=2; recipe.kind='video'; recipe.brand=st.B.id;
   const target=st.design?st.design.id:null; if(!target&&!st.retryId&&L.newDesignId) st.retryId=L.newDesignId();
@@ -534,7 +534,7 @@ async function openSave(){
       go.setAttribute('aria-disabled',String(needCol())); go.classList.toggle('is-need',needCol()); };
     const nudge=()=>{ sync(); const c=body.querySelector('#vsCols'); if(!c) return; c.classList.remove('nudge'); void c.offsetWidth; c.classList.add('nudge'); setTimeout(()=>c.classList.remove('nudge'),1200); L.haptic&&L.haptic('warn'); };
     const setWhere=async w=>{ if(w!=='team'){ ctl.team=false; sync(); return false; }
-      ctl.team=false; sync(); if(!(await L.ensureMember('Saved designs go to the team, so anyone on the team can find and reuse them.'))){ return false; } ctl.team=true; sync(); return true; };
+      ctl.team=false; sync(); if(!(await L.ensureMember('Saved designs are shared with your team.'))){ return false; } ctl.team=true; sync(); return true; };
     const teamNow=async()=>{ const o={folder:fp.folder(),tags:fp.tags(),series:fp.series(!st.design),onProgress:x=>{ const s=body.querySelector('#vsSt'); if(s&&L.saveWord) s.textContent=L.saveWord(x); }}; await teamSave(o); fp.remember(); ctl.teamNote='Saved to the team in “'+o.folder+'”'; return o; };
     bind('vsClose',()=>d.close());
     body.querySelector('#vsWhere').addEventListener('click',e=>{ const x=e.target.closest('[data-where]'); if(x&&x.dataset.where!==(ctl.team?'team':'me')){ L.haptic&&L.haptic('tick'); setWhere(x.dataset.where); } });

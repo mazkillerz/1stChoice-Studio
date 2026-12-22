@@ -57,7 +57,7 @@ function open(o){
       <label class="ct-row"><span class="lbl">Size</span><input type="range" class="ct-size" min="${MIN}" max="${MAX}" step="1" value="${size}" aria-label="Brush size"></label>
       <div class="ct-acts"><button type="button" class="ct-act" data-ct="undo" aria-label="Undo" disabled>${ic('undo')}</button><button type="button" class="ct-act" data-ct="redo" aria-label="Redo" disabled>${ic('redo')}</button>
         <button type="button" class="ct-act" data-ct="orig" aria-label="Hold to see the original" aria-pressed="false">${I.eye}</button><button type="button" class="ct-act" data-ct="fit" aria-label="Fit to screen">${I.fit}</button></div>
-      <p class="small ct-tip">Paint with one finger. Pinch to zoom, two fingers to move.</p>
+      <p class="small ct-tip">Paint with one finger, move and zoom with two.</p>
     </div></div>`;
   const $=s=>host.querySelector(s), stage=$('.ct-stage'), view=$('.ct-view'), ring=$('.ct-ring'), vx=view.getContext('2d');
   /* the working picture = src + strokes; a stroke paints straight into it (a snapshot undoes a stroke a pinch interrupts) */

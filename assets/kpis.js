@@ -122,7 +122,7 @@ function init(o){
       else if(e) ch=`<span class="kp-ch muted">No ${esc(shortM(prev))} number to compare</span>`;
       const src=!e?'':e.src==='instagram'?(igOn()?'':'From Instagram'):'Entered by hand';   /* connected: one "From Instagram" line for all, only hand-typed ones say so */
       return `<div class="kp-eng" data-kp-eng="${k}"><span class="kp-lbl">${l}</span><b class="kp-val">${e?`<bdi>${fmtN(e.v)}</bdi>`:'–'}</b>${ch}${spark(k,l)}<small class="kp-src">${src}</small></div>`; }).join('');
-    return `<section class="kp-sec" aria-labelledby="kpEH"><div class="kp-sh"><h2 id="kpEH">Your numbers</h2><button type="button" class="link" data-kp-nums>${any?(igOn()?'Type a number':'Update numbers'):'Add numbers'}</button></div>${igOn()?'':igLine()}${any?`<div class="kp-engrid">${cells}</div>`:`<p class="kp-none">No numbers for ${esc(Lm(month,{month:'long'}))} yet. ${igOn()?'They fill in from Instagram after the next update.':'Add reach, likes, saves, comments and followers to see how they change.'}</p>`}</section>`;   /* 3.5.0: one line instead of four empty tiles */
+    return `<section class="kp-sec" aria-labelledby="kpEH"><div class="kp-sh"><h2 id="kpEH">Your numbers</h2><button type="button" class="link" data-kp-nums>${any?(igOn()?'Type a number':'Update numbers'):'Add numbers'}</button></div>${igOn()?'':igLine()}${any?`<div class="kp-engrid">${cells}</div>`:`<p class="kp-none">No numbers for ${esc(Lm(month,{month:'long'}))} yet. ${igOn()?'They fill in from Instagram after the next update.':'Add them to see how they change.'}</p>`}</section>`;   /* 3.5.0: one line instead of four empty tiles */
   }
   /* bsr-insta: a tiny 6-month trend in each number tile (one series, one hue; this month darker; a title per bar, a full label for screen readers) */
   function spark(key,label){
@@ -142,7 +142,7 @@ function init(o){
         ${warn&&owner?'<button type="button" class="btn slim ghost" data-kp-igconnect>Connect again</button>':`<button type="button" class="btn slim ghost" data-kp-igsync${igBusy?' disabled':''}>${igBusy?'Updating…':'Sync now'}</button>`}</div>`;
     }
     if(!isOwner()) return '';
-    return `<div class="kp-ig"><span class="kp-igic" aria-hidden="true">${ic('igframe')||ic('sparkle')}</span><p><b>Get these from Instagram</b><span>Reach, likes, saves, comments and followers fill in by themselves every day.</span></p><button type="button" class="btn slim" data-kp-igconnect>Connect</button></div>`;
+    return `<div class="kp-ig"><span class="kp-igic" aria-hidden="true">${ic('igframe')||ic('sparkle')}</span><p><b>Get these from Instagram</b><span>Your numbers fill in by themselves every day.</span></p><button type="button" class="btn slim" data-kp-igconnect>Connect</button></div>`;
   }
   function chartSvg(){
     const keys=Array.from({length:6},(_,i)=>shift(month,i-5)), vals=keys.map(k=>metric(k,chartKey));
@@ -201,7 +201,7 @@ function init(o){
   function editGoals(){
     const cur={}; KINDS.forEach(([k])=>{ cur[k]=target(month,k); });
     const d=o.dialog(`<form class="dlg-body cal-sheet kp-sheet" action="#" novalidate>${sheetHead('kpGH','Goals for '+esc(Lm(month,{month:'long'})))}
-      <p class="small kp-hint">How many do you want to post this month? Leave 0 for no goal.</p>
+      <p class="small kp-hint">0 = no goal.</p>
       ${KINDS.map(([k,l])=>`<div class="kp-step" data-k="${k}"><label for="kpS-${k}">${l}</label><div class="kp-stepper"><button type="button" class="kp-sb" data-d="-1" aria-label="Fewer ${l.toLowerCase()}">−</button><input id="kpS-${k}" type="text" inputmode="numeric" pattern="[0-9]*" value="${cur[k]}" aria-label="${l} goal"><button type="button" class="kp-sb" data-d="1" aria-label="More ${l.toLowerCase()}">+</button></div></div>`).join('')}
       <button type="button" class="link" id="kpSame">Same as last month</button>
       <div class="status" id="kpSt" role="status"></div>
@@ -222,7 +222,7 @@ function init(o){
   function editNumbers(){
     const prev=shift(month,-1);
     const d=o.dialog(`<form class="dlg-body cal-sheet kp-sheet" action="#" novalidate>${sheetHead('kpNH','Your numbers for '+esc(Lm(month,{month:'long'})))}
-      <p class="small kp-hint">${igOn()?'Instagram fills these in by itself. A number you type is kept until the next Instagram update.':'Type the numbers from Instagram. They are saved as entered by hand.'}</p>
+      <p class="small kp-hint">${igOn()?'Instagram fills these in by itself. A number you type is kept until the next Instagram update.':'Type the numbers from Instagram.'}</p>
       ${ENG.map(([k,l])=>{ const e=eng(month,k), p=eng(prev,k); return `<div class="kp-step field"><label for="kpN-${k}">${l}</label><input id="kpN-${k}" class="kp-num" type="text" inputmode="numeric" pattern="[0-9,]*" autocomplete="off" value="${e?e.v:''}" placeholder="0"><small class="kp-src">${p?`${esc(shortM(prev))}: <bdi>${fmtN(p.v)}</bdi>`:'&nbsp;'}</small></div>`; }).join('')}
       <div class="status" id="kpSt" role="status"></div>
       <div class="cal-foot"><button type="submit" class="btn" id="kpSave">Save</button></div></form>`,'cal-dlg kp-dlg');

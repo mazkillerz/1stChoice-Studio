@@ -133,8 +133,7 @@ ST.open=function(tab){ const series=!!(window.StudioSeries&&StudioSeries.boardIt
     <div class="bs-tabs" role="tablist" aria-label="What to add">${tabs.map(([id,l])=>`<button type="button" role="tab" data-bst="${id}" aria-selected="false">${l}</button>`).join('')}</div>
     <label class="add-search bs-q"><span class="sr-only">Search</span><input type="search" id="bsQ" placeholder="Search" autocomplete="off" dir="auto" enterkeyhint="search"></label>
     <div class="bs-chips chips" id="bsChips" hidden></div>
-    <div class="bs-list" id="bsList" role="tabpanel"></div>
-    <p class="small muted bs-note">Everything you add stays editable: words stay words, photos stay photos.</p></div>`,'wide bs-dlg');
+    <div class="bs-list" id="bsList" role="tabpanel"></div></div>`,'wide bs-dlg');
   d.tabIndex=-1; d.focus();   // not the first button (a ring on Done) and not the search box (the phone keyboard)
   const $=s=>d.querySelector(s); let cur=null, q='', folder='', more=false, rows=null, urls={};
   $('#bsClose').onclick=()=>d.close();
@@ -143,7 +142,7 @@ ST.open=function(tab){ const series=!!(window.StudioSeries&&StudioSeries.boardIt
     rows=(await C.designs(brandId())).filter(x=>x.tool!=='video'); rows.sort((a,b)=>String(b.updated_at||'').localeCompare(String(a.updated_at||'')));
     try{ urls=await C.fileUrls(rows.map(x=>x.thumb_path).filter(Boolean)); }catch(_){ urls={}; } return rows; }
   const card=(attr,name,sub,src)=>`<button type="button" class="bs-card" ${attr}><span class="bs-th">${src?thumbOk(src):''}</span><span class="bs-nm" dir="auto">${esc(name)}</span>${sub?`<small>${esc(sub)}</small>`:''}</button>`;
-  const signIn=`<div class="b-empty">Sign in to the team to see saved designs and team templates. <button type="button" class="link" id="bsSign">Sign in</button></div>`;
+  const signIn=`<div class="b-empty">Sign in to see the team’s designs. <button type="button" class="link" id="bsSign">Sign in</button></div>`;
   const folders=()=>((BD.B&&BD.B.folders)||[]).map(f=>f.name);
   const hit=x=>!q||norm([x.name,(x.collections||[]).join(' '),(x.tags||[]).join(' '),x.words||'',x.label||'',x.sub||''].join(' ')).includes(q);
   const fold=(list,html)=>{ const show=more?list:list.slice(0,FOLD); return html(show)+(list.length>show.length?`<button type="button" class="link bs-more" id="bsMore">Show ${list.length-show.length} more</button>`:''); };
@@ -160,7 +159,7 @@ ST.open=function(tab){ const series=!!(window.StudioSeries&&StudioSeries.boardIt
         +(!bt.length&&!(tt&&tt.length)?`<div class="b-empty">${q?'Nothing matches.':'No templates yet.'}</div>`:'')+(tt===null&&!q?signIn:''); }
     else if(cur==='assets'){ const as=L.listedAssets().filter(a=>hit({name:a.label,label:a.group||''}));
       const ph=(BD.B&&BD.B.phrases)||{}, words=[...(ph.headlines||[]),...(ph.buttons||[])].filter((v,i,a)=>v&&a.indexOf(v)===i&&hit({name:v})).slice(0,more?60:14);
-      box.innerHTML=`<button type="button" class="btn ghost bs-teamA" id="bsTeamA">Team assets (the team’s own pictures)…</button>`
+      box.innerHTML=`<button type="button" class="btn ghost bs-teamA" id="bsTeamA">Team assets…</button>`
         +(words.length?`<span class="lbl">Approved wording</span><div class="chips bs-words" dir="auto">${words.map(p=>`<button type="button" class="chip" data-bsw="${esc(p)}" dir="auto">${esc(p)}</button>`).join('')}</div>`:'')
         +(as.length?`<span class="lbl">Brand kit</span>`+fold(as,l=>`<div class="bs-grid bs-assets">${l.map(a=>card(`data-bsa="${esc(a.id)}"`,a.label,'',L.assetUrl(a))).join('')}</div>`):`<div class="b-empty">Nothing matches.</div>`); }
     else if(cur==='series'){ box.innerHTML='<div class="bs-wait">Loading…</div>'; let items=[]; try{ items=await StudioSeries.boardItems(brandId(),q)||[]; }catch(_){ items=[]; } if(cur!=='series') return;
@@ -234,13 +233,13 @@ ST.openSave=async function(){ if(saving) return; await loadLink(); const link=ST
   const tags=link?[...(link.tags||[])]:[monthTag()]; let folder=link&&link.folder&&fs.includes(link.folder)?link.folder:guessFolder();
   const nm=link?link.name:(S.name&&S.name!=='Untitled board'?S.name:'');
   const d=L.dialog(`<form method="dialog" class="dlg-body bs-save" action="#"><h3>${link?'Update in Saved designs':'Save to Saved designs'}</h3>
-    <p class="small">${link?'Saves your changes over “'+esc(link.name)+'”. The last version stays in Versions.':'The team can find it in Saved and open it back here.'}</p>
+    ${link?'<p class="small">Saves over “'+esc(link.name)+'”. The last version stays in Versions.</p>':''}
     <div class="field"><label class="lbl" for="bsName">Name</label><input type="text" id="bsName" maxlength="80" dir="auto" autocomplete="off" placeholder="Name this design"></div>
     <div class="fp-host bs-place" id="bsPlace"></div><!-- bsr-fixup: the shared folder + tags picker (Studio.folders.picker) -->
     <div class="status" id="bsSt" role="status"></div>
     <div class="dlg-actions"><button type="button" class="mini" id="bsNo">Cancel</button><button type="submit" class="btn" id="bsGo">${link?'Update':'Save'}</button></div>
-    ${link?'<button type="button" class="link" id="bsCopy">Save as a new design instead</button>':''}
-    <button type="button" class="link" id="bsPng">Save the picture to this ${esc(L.devWord?L.devWord():'phone')} (full quality PNG)</button></form>`,'bs-dlg');
+    ${link?'<button type="button" class="link" id="bsCopy">Save as new instead</button>':''}
+    <button type="button" class="link" id="bsPng">Save picture to this ${esc(L.devWord?L.devWord():'phone')}</button></form>`,'bs-dlg');
   d.tabIndex=-1; d.focus();
   const $=s=>d.querySelector(s); $('#bsName').value=nm;
   /* bsr-fixup: the same picker as every other Save sheet: one folder (guessed from the size), optional tags (this month suggested) */

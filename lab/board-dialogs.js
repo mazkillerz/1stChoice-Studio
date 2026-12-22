@@ -68,9 +68,9 @@ UI.exportDialog=function(list,fmt0,print){ const IO=BD.io; if(BD.editing()) BD.c
     ${fs.length>1?'<div class="row"><button type="button" class="link" id="exAll">All</button><button type="button" class="link" id="exNone">None</button></div>':''}</div>
     ${print?'':`<span class="lbl">Format</span>${seg('fmt',fmt,[['png','PNG'],['jpg','JPG'],['webp','WebP'],['pdf','PDF'],['svg','SVG']])}<p class="small fmt-note" id="exFmtNote"></p>`}
     <div id="exOpts"></div><p class="small" id="exInfo"></p><div class="status" id="exSt" role="status"></div>
-    <div class="dlg-actions"><button type="button" class="mini" id="exNo">Cancel</button>${!print&&navigator.clipboard&&window.ClipboardItem?'<button type="button" class="mini" id="exCopy">Copy image</button>':''}<button type="button" class="btn" id="exGo">${print?'Print':'Export'}</button></div></div>`,'wide');
+    <div class="dlg-actions"><button type="button" class="mini" id="exNo">Cancel</button>${!print&&navigator.clipboard&&window.ClipboardItem?'<button type="button" class="mini" id="exCopy" aria-label="Copy image">Copy</button>':''}<button type="button" class="btn" id="exGo">${print?'Print':'Export'}</button></div></div>`,'wide');
   const chosen=()=>what==='selection'?[t0.sel]:what==='board'?[all]:[...d.querySelectorAll('.exp-list input:checked')].map(i=>BD.main.findOne('#'+i.value)).filter(Boolean);
-  const NOTES={png:'Lossless, sharpest.',jpg:'Smaller files, no see-through background.',webp:'Small files for the web.',pdf:'Print frames keep their mm size and DPI.',svg:'Keeps layers, so it opens again in Board, Figma, Illustrator or Canva.'};
+  const NOTES={png:'Sharpest.',jpg:'Smaller file.',webp:'Small, for the web.',pdf:'Print frames keep their real size.',svg:'Keeps layers, for Board, Figma, Illustrator or Canva.'};
   function opts(){ const xs=chosen(), is=xs.map(IO.info), anyPrint=is.some(i=>i.print), anyBleed=is.some(i=>i.bleed>0); let h=''; d.querySelector('#exFrames').hidden=what!=='frames'; if(print){ info(); return; }
     /* screen frames only: "2× (sharp)" already is 2×, so no second 2× button (1.42.0) */
     if(!anyPrint&&scale==='2') scale='auto';
@@ -78,9 +78,9 @@ UI.exportDialog=function(list,fmt0,print){ const IO=BD.io; if(BD.editing()) BD.c
     if(fmt==='pdf'&&is.some(i=>!i.print)) h+=`<span class="lbl">${anyPrint?'Screen frames':'Size'}</span>${seg('scale',scale,[['auto','2× (sharp)'],['1','1×'],['3','3×']])}`;
     if(anyBleed) h+=`<label class="tg"><input type="checkbox" id="exBleed" ${bleed?'checked':''}><span>Include the bleed</span></label>`;
     if(fmt==='pdf'&&anyPrint&&what==='frames') h+=`<label class="tg"><input type="checkbox" id="exMarks" ${marks?'checked':''}><span>Crop marks</span></label>`;
-    if(fmt==='pdf'&&xs.length>1) h+=`<label class="tg"><input type="checkbox" id="exOne" ${onePdf?'checked':''}><span>One PDF with every frame as a page</span></label>`;
+    if(fmt==='pdf'&&xs.length>1) h+=`<label class="tg"><input type="checkbox" id="exOne" ${onePdf?'checked':''}><span>All frames in one PDF</span></label>`;
     if(fmt==='png'||fmt==='webp'||fmt==='svg') h+=`<label class="tg"><input type="checkbox" id="exTr" ${transparent?'checked':''}><span>See-through background</span></label>`;
-    if(xs.length>1&&!(fmt==='pdf'&&onePdf)) h+=`<label class="tg"><input type="checkbox" id="exZip" ${zip?'checked':''}><span>Download as one ZIP</span></label>`;
+    if(xs.length>1&&!(fmt==='pdf'&&onePdf)) h+=`<label class="tg"><input type="checkbox" id="exZip" ${zip?'checked':''}><span>One ZIP file</span></label>`;
     d.querySelector('#exOpts').innerHTML=h; d.querySelector('#exFmtNote').textContent=NOTES[fmt]; info(); }
   function info(){ const xs=chosen(), out=d.querySelector('#exInfo'); d.querySelector('#exGo').disabled=!xs.length; if(!xs.length){ out.textContent='Pick at least one frame.'; return; } const i=IO.info(xs[0]), b=!print&&bleed?i.bleed:0, mm=v=>BD.units.fmt(v,i.dpi,'mm');
     if(print){ out.textContent=(xs.length>1?xs.length+' pages · ':'')+(i.print?mm(i.w)+' × '+mm(i.h)+' mm, real size':'Fitted on A4'); return; }
@@ -100,22 +100,22 @@ $('exportB').onclick=()=>UI.exportDialog();
 /* ---------- board menu ---------- */
 $('fileMenu').onclick=e=>{ const r=e.currentTarget.getBoundingClientRect(); UI.openMenu(r.left,r.bottom+6,[
   BD.share&&BD.share.on?{label:'Share…',run:()=>BD.share.open()}:{label:'Save to Saved designs…',run:()=>BD.studio.openSave()},...(BD.share&&BD.share.on?[]:[{label:'Share with team…',run:()=>BD.share.open()}]),{label:'Add from Studio…',run:()=>BD.studio.open()},{label:'Export…',key:UI.mod+'+E',run:()=>UI.exportDialog()},{label:'Print…',key:UI.mod+'+P',run:()=>UI.printDialog()},'-',   /* bsr-board */
-  {label:'New board',run:()=>newBoardDialog()},{label:'All boards',run:()=>{ BD.saveNow().then(()=>location.href='../tools/board.html'); }},{label:'Duplicate this board',run:dupBoard},'-',
+  {label:'New board',run:()=>newBoardDialog()},{label:'All boards',run:()=>{ BD.saveNow().then(()=>location.href='../tools/board.html'); }},{label:'Duplicate board',run:dupBoard},'-',
   {label:'Rename',run:()=>{ $('bName').focus(); $('bName').select(); }},{label:'Versions…',run:()=>UI.versionsDialog()},{label:'Save a version now',run:()=>BD.tools.saveVersion().then(()=>toast('Version saved.'))},'-',
   {label:'Download board file',run:()=>UI.downloadBoard()},{label:'Open board file…',run:()=>$('pickBoard').click()},'-',
-  {label:'Keyboard shortcuts',key:'?',run:()=>UI.shortcuts()},{label:'Delete this board',danger:true,run:deleteBoard}]); };
+  {label:'Keyboard shortcuts',key:'?',run:()=>UI.shortcuts()},{label:'Delete board',danger:true,run:deleteBoard}]); };
 $('pickBoard').onchange=async e=>{ const f=e.target.files[0]; e.target.value=''; if(!f) return; try{ const id=await BD.importBoardFile(f); await BD.saveNow(); location.href='board.html?id='+id; }catch(err){ toast(err.message||'Could not open that file.'); } };
 async function dupBoard(){ await BD.saveNow(); const raw=await L.idb.get('board:'+S.id); const d=JSON.parse(raw); const id=U.uid(); d.name=S.name+' copy'; await L.idb.put('board:'+id,JSON.stringify(d)); const t=await L.idb.get('bthumb:'+S.id); if(t) await L.idb.put('bthumb:'+id,t); const list=BD.boards(); list.unshift({id,name:d.name,created:Date.now(),updated:Date.now()}); BD.saveIndex(list); location.href='board.html?id='+id; }
 UI.downloadBoard=async function(){ BD.busy('Packing the board…'); const blob=await BD.exportBoardFile(); BD.busy(null); saveBlob(blob,fileBase()+'.board'); };
-function deleteBoard(){ const d=L.dialog(`<div class="dlg-body"><h3>Delete “${esc(S.name)}”?</h3><p class="small">The board and its photos are removed from this device. ${BD.share&&BD.share.on?'The team keeps its copy.':"It can't be undone."}</p><div class="dlg-actions"><button type="button" class="mini" id="dNo">Cancel</button><button type="button" class="btn danger" id="dYes">Delete</button></div></div>`);
+function deleteBoard(){ const d=L.dialog(`<div class="dlg-body"><h3>Delete “${esc(S.name)}”?</h3><p class="small">It is removed from this device. ${BD.share&&BD.share.on?'The team keeps its copy.':"It can't be undone."}</p><div class="dlg-actions"><button type="button" class="mini" id="dNo">Cancel</button><button type="button" class="btn danger" id="dYes">Delete</button></div></div>`);
   d.querySelector('#dNo').onclick=()=>d.close();
   d.querySelector('#dYes').onclick=async()=>{ const raw=await L.idb.get('board:'+S.id); try{ const others=new Set(); for(const o of BD.boards()){ if(o.id===S.id) continue; const r=await L.idb.get('board:'+o.id); if(r) (JSON.parse(r).imgs||[]).forEach(x=>others.add(x)); } const doc=JSON.parse(raw); for(const id of (doc.imgs||[])) if(!others.has(id)) await L.idb.del('bimg:'+id); }catch(_){}
     for(const v of await BD.tools.versions()) await L.idb.del('bver:'+v.id); await L.idb.del('bvers:'+S.id);
     await L.idb.del('board:'+S.id); await L.idb.del('bthumb:'+S.id); BD.saveIndex(BD.boards().filter(b=>b.id!==S.id)); S.id=null; location.href='../tools/board.html'; }; }
-function newBoardDialog(){ const d=L.dialog(`<div class="dlg-body"><h3>New board</h3><p class="small">Start with one frame. You can add frames of any size later.</p>
+function newBoardDialog(){ const d=L.dialog(`<div class="dlg-body"><h3>New board</h3>
   <div class="preset-grid">${BD.PRESETS.slice(0,8).map(p=>`<button type="button" class="preset" data-p="${p.id}"><span class="pv" style="${UI.pv(p.w,p.h,28)}"></span><b>${esc(p.label)}</b><small>${p.w} × ${p.h}</small></button>`).join('')}</div>
   <span class="lbl">Print</span><div class="chips">${BD.PRINT.slice(0,6).map(p=>`<button type="button" class="chip" data-pp="${p.id}">${esc(p.label)}</button>`).join('')}</div>
-  <span class="lbl">Or a template</span><div class="chips">${BD.TEMPLATES.map(t=>`<button type="button" class="chip" data-t="${t.id}">${esc(t.label)}</button>`).join('')}</div>
+  <span class="lbl">Templates</span><div class="chips">${BD.TEMPLATES.map(t=>`<button type="button" class="chip" data-t="${t.id}">${esc(t.label)}</button>`).join('')}</div>
   <div class="dlg-actions"><button type="button" class="mini" id="nbNo">Cancel</button></div></div>`,'wide');
   d.querySelector('#nbNo').onclick=()=>d.close();
   d.addEventListener('click',async e=>{ const p=e.target.closest('[data-p]'), t=e.target.closest('[data-t]'), pp=e.target.closest('[data-pp]'); if(!p&&!t&&!pp) return; d.close(); await BD.saveNow(); location.href='board.html?'+(p?'preset='+p.dataset.p:pp?'print='+pp.dataset.pp:'template='+t.dataset.t); }); }
@@ -126,7 +126,7 @@ UI.renameNode=function(n){ const d=L.dialog(`<form method="dialog" class="dlg-bo
 
 /* ---------- new print frame (labels, flyers, anything printed) ---------- */
 UI.printFrameDialog=function(){ const last=L.store('lab:printLast')||{w:205,h:85,unit:'mm',dpi:300,bleed:3,safe:3,name:''};
-  const d=L.dialog(`<form method="dialog" class="dlg-body" action="#"><h3>New print frame</h3><p class="small">Type the real size, for example a can label. It's made at the DPI you pick, so it prints at exactly this size.</p>
+  const d=L.dialog(`<form method="dialog" class="dlg-body" action="#"><h3>New print frame</h3><p class="small">Type the real size.</p>
     <label class="f wide"><span>Name</span><input type="text" id="pfName" maxlength="40" placeholder="Can label" value="${esc(last.name||'')}" dir="auto"></label>
     <div class="grid2"><label class="f"><span>W</span><input type="number" id="pfW" min="1" step="any" value="${last.w}"></label><label class="f"><span>H</span><input type="number" id="pfH" min="1" step="any" value="${last.h}"></label></div>
     <span class="lbl">Unit</span>${seg('pfU',last.unit,[['mm','mm'],['cm','cm'],['in','in']])}
@@ -136,7 +136,7 @@ UI.printFrameDialog=function(){ const last=L.store('lab:printLast')||{w:205,h:85
     <span class="lbl">Common sizes</span><div class="chips">${BD.PRINT.map(p=>`<button type="button" class="chip sm" data-pp="${p.id}">${esc(p.label)}</button>`).join('')}</div>
     <div class="dlg-actions"><button type="button" class="mini" id="pfNo">Cancel</button><button type="submit" class="btn">Make frame</button></div></form>`,'wide');
   let unit=last.unit, dpi=last.dpi; const $d=id=>d.querySelector('#'+id);
-  const info=()=>{ const w=+$d('pfW').value, h=+$d('pfH').value; if(!(w>0&&h>0)){ $d('pfInfo').textContent=''; return; } const px=v=>Math.round(BD.units.fromUnit(v,dpi,unit)); $d('pfInfo').textContent=`${px(w)} × ${px(h)} px at ${dpi} dpi${+$d('pfB').value?' · plus '+$d('pfB').value+' '+unit+' bleed on every side':''}.`; };
+  const info=()=>{ const w=+$d('pfW').value, h=+$d('pfH').value; if(!(w>0&&h>0)){ $d('pfInfo').textContent=''; return; } const px=v=>Math.round(BD.units.fromUnit(v,dpi,unit)); $d('pfInfo').textContent=`${px(w)} × ${px(h)} px at ${dpi} dpi${+$d('pfB').value?' + '+$d('pfB').value+' '+unit+' bleed':''}`; };
   segs(d,(k,v)=>{ if(k==='pfU') unit=v; if(k==='pfD') dpi=+v; info(); }); d.addEventListener('input',info); info();
   d.addEventListener('click',e=>{ const pp=e.target.closest('[data-pp]'); if(!pp) return; const p=BD.PRINT.find(x=>x.id===pp.dataset.pp); unit='mm'; d.querySelectorAll('[data-seg="pfU"]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v==='mm'))); $d('pfW').value=p.w; $d('pfH').value=p.h; if(!$d('pfName').value) $d('pfName').value=p.label; info(); });
   $d('pfNo').onclick=()=>d.close();
@@ -147,7 +147,7 @@ UI.printFrameDialog=function(){ const last=L.store('lab:printLast')||{w:205,h:85
 
 /* ---------- repeat in a grid ---------- */
 UI.repeatDialog=function(){ const list=S.sel.filter(n=>!isFrame(n)); if(!list.length){ toast('Select what to repeat first.'); return; } const dp=BD.units.dpiOf(list[0]);
-  const d=L.dialog(`<form method="dialog" class="dlg-body" action="#"><h3>Repeat in a grid</h3><p class="small">Makes copies in rows and columns, like labels on a sheet.</p>
+  const d=L.dialog(`<form method="dialog" class="dlg-body" action="#"><h3>Repeat in a grid</h3>
     <div class="grid2"><label class="f"><span>Rows</span><input type="number" id="rpR" min="1" max="50" value="2"></label><label class="f"><span>Columns</span><input type="number" id="rpC" min="1" max="50" value="2"></label>
     <label class="f"><span>Gap X</span><input type="number" id="rpX" min="0" step="any" value="${+BD.units.fmt(20,dp)}"><em>${S.unit}</em></label><label class="f"><span>Gap Y</span><input type="number" id="rpY" min="0" step="any" value="${+BD.units.fmt(20,dp)}"><em>${S.unit}</em></label></div>
     <button type="button" class="link" id="rpFit">Fill the frame</button><p class="small" id="rpInfo"></p>
@@ -156,23 +156,23 @@ UI.repeatDialog=function(){ const list=S.sel.filter(n=>!isFrame(n)); if(!list.le
   const info=()=>{ $d('rpInfo').textContent=((+$d('rpR').value||1)*(+$d('rpC').value||1))+' in total.'; }; d.addEventListener('input',info); info();
   $d('rpFit').onclick=()=>{ const c=BD.tools.fitCount(px($d('rpX').value),px($d('rpY').value)); if(c){ $d('rpR').value=c.rows; $d('rpC').value=c.cols; info(); } else toast('Put it inside a frame first.'); };
   $d('rpNo').onclick=()=>d.close();
-  d.querySelector('form').onsubmit=e=>{ e.preventDefault(); d.close(); const n=BD.tools.repeat(+$d('rpR').value,+$d('rpC').value,px($d('rpX').value),px($d('rpY').value)); if(n) toast(n+' in the grid. Group them with '+UI.mod+'+G if you like.'); }; };
+  d.querySelector('form').onsubmit=e=>{ e.preventDefault(); d.close(); const n=BD.tools.repeat(+$d('rpR').value,+$d('rpC').value,px($d('rpX').value),px($d('rpY').value)); if(n) toast(n+' in the grid. '); }; };
 
 /* ---------- find and replace ---------- */
 UI.findDialog=function(){ const d=L.dialog(`<form method="dialog" class="dlg-body" action="#"><h3>Find and replace</h3>
     <label class="f wide"><span>Find</span><input type="text" id="frQ" dir="auto"></label><label class="f wide"><span>Replace</span><input type="text" id="frW" dir="auto"></label>
-    <label class="tg"><input type="checkbox" id="frCs"><span>Match capital letters</span></label><p class="small" id="frInfo">Searches the text in every frame.</p>
-    <div class="dlg-actions"><button type="button" class="mini" id="frNo">Close</button><button type="button" class="mini" id="frSel">Select matches</button><button type="submit" class="btn">Replace all</button></div></form>`);
+    <label class="tg"><input type="checkbox" id="frCs"><span>Match capital letters</span></label><p class="small" id="frInfo">Looks in every frame.</p>
+    <div class="dlg-actions"><button type="button" class="mini" id="frNo">Close</button><button type="button" class="mini" id="frSel" aria-label="Select matches">Select</button><button type="submit" class="btn">Replace all</button></div></form>`);
   const $d=id=>d.querySelector('#'+id); setTimeout(()=>$d('frQ').focus(),30);
-  const info=()=>{ const c=BD.tools.findCount($d('frQ').value,$d('frCs').checked); $d('frInfo').textContent=$d('frQ').value?(c?c+' found.':'Not found.'):'Searches the text in every frame.'; };
+  const info=()=>{ const c=BD.tools.findCount($d('frQ').value,$d('frCs').checked); $d('frInfo').textContent=$d('frQ').value?(c?c+' found.':'Not found.'):'Looks in every frame.'; };
   d.addEventListener('input',info); d.addEventListener('change',info); $d('frNo').onclick=()=>d.close();
   $d('frSel').onclick=()=>{ const ns=BD.tools.findNodes($d('frQ').value,$d('frCs').checked); if(ns.length){ d.close(); BD.select(ns); BD.view.fitSel(); } };
   d.querySelector('form').onsubmit=e=>{ e.preventDefault(); const c=BD.tools.replaceAll($d('frQ').value,$d('frW').value,$d('frCs').checked); $d('frInfo').textContent=c?'Replaced '+c+'.':'Not found.'; UI.paintProps(); }; };
 
 /* ---------- replace a colour everywhere ---------- */
 UI.colorsDialog=function(){ const used=BD.tools.usedColors(); if(!used.length){ toast('No colours to replace yet.'); return; } let from=used[0].c, to=from;
-  const d=L.dialog(`<div class="dlg-body"><h3>Replace a colour</h3><p class="small">Pick a colour used in this board, then the new one. Every fill, line, text and background with it changes.</p>
-    <span class="lbl">Used in this board</span><div class="sws big">${used.map(u=>`<button type="button" class="sw" data-c="${u.c}" style="--c:${u.c}" title="${u.c} · used ${u.n}×" aria-label="${u.c}" aria-pressed="${u.c===from}"></button>`).join('')}</div>
+  const d=L.dialog(`<div class="dlg-body"><h3>Replace a colour</h3><p class="small">It changes everywhere on this board.</p>
+    <span class="lbl">Old colour</span><div class="sws big">${used.map(u=>`<button type="button" class="sw" data-c="${u.c}" style="--c:${u.c}" title="${u.c} · used ${u.n}×" aria-label="${u.c}" aria-pressed="${u.c===from}"></button>`).join('')}</div>
     <div class="row">${'<span class="small">New colour</span>'}<button type="button" class="swb" id="rcTo" data-pop-owner><i style="--c:${to}"></i><span>${to.toUpperCase()}</span></button></div>
     <p class="small" id="rcInfo"></p><div class="dlg-actions"><button type="button" class="mini" id="rcNo">Close</button><button type="button" class="btn" id="rcGo">Replace</button></div></div>`);
   const $d=id=>d.querySelector('#'+id);
@@ -181,7 +181,7 @@ UI.colorsDialog=function(){ const used=BD.tools.usedColors(); if(!used.length){ 
   $d('rcNo').onclick=()=>d.close(); $d('rcGo').onclick=()=>{ const c=BD.tools.replaceColor(from,to); $d('rcInfo').textContent=c?'Changed '+c+' place'+(c===1?'':'s')+'.':'Nothing changed.'; UI.paintProps(); }; };
 
 /* ---------- versions ---------- */
-UI.versionsDialog=async function(){ const d=L.dialog(`<div class="dlg-body"><h3>Versions</h3><p class="small">Save the board as it is now, and go back to any saved version later. Kept on this device.</p>
+UI.versionsDialog=async function(){ const d=L.dialog(`<div class="dlg-body"><h3>Versions</h3><p class="small">Kept on this device.</p>
     <form class="inline" id="vForm"><input type="text" id="vName" placeholder="Name this version" maxlength="60" class="b-in" dir="auto"><button type="submit" class="mini solid">Save version</button></form>
     <ul class="vlist" id="vList"></ul><div class="dlg-actions"><button type="button" class="btn" id="vClose">Done</button></div></div>`,'wide');
   const $d=id=>d.querySelector('#'+id);
@@ -192,7 +192,7 @@ UI.versionsDialog=async function(){ const d=L.dialog(`<div class="dlg-body"><h3>
 
 /* ---------- barcode and QR ---------- */
 UI.barcodeDialog=function(n){ const edit=n&&kind(n)==='barcode'; let type=edit?n.getAttr('btype')||'ean':'ean';
-  const d=L.dialog(`<form method="dialog" class="dlg-body" action="#"><h3>${edit?'Change barcode':'Barcode'}</h3><p class="small">Type the product number. A missing check digit is added for you.</p>
+  const d=L.dialog(`<form method="dialog" class="dlg-body" action="#"><h3>${edit?'Change barcode':'Barcode'}</h3><p class="small">A missing check digit is added for you.</p>
     ${seg('bt',type,[['ean','EAN-13 (12–13 digits)'],['upc','UPC-A (11–12 digits)']])}
     <label class="f wide"><span>Number</span><input type="text" id="bcIn" inputmode="numeric" maxlength="14" value="${esc(edit?n.getAttr('code'):'')}"></label><p class="small" id="bcInfo"></p>
     <div class="dlg-actions"><button type="button" class="mini" id="bcNo">Cancel</button><button type="submit" class="btn" id="bcGo">${edit?'Update':'Add barcode'}</button></div></form>`);
@@ -202,7 +202,7 @@ UI.barcodeDialog=function(n){ const edit=n&&kind(n)==='barcode'; let type=edit?n
   d.querySelector('form').onsubmit=e=>{ e.preventDefault(); const v=$d('bcIn').value.replace(/\D/g,''); if(!BD.tools.barcodeDigits(v,type).code) return; d.close();
     if(edit){ n.setAttrs({code:v,btype:type}); BD.tools.buildBarcode(n); BD.main.batchDraw(); BD.tr.forceUpdate(); BD.changed(); UI.paintProps(); } else BD.tools.makeBarcode(v,type); }; };
 UI.qrDialog=function(n){ const edit=n&&kind(n)==='qr';
-  const d=L.dialog(`<form method="dialog" class="dlg-body" action="#"><h3>${edit?'Change QR code':'QR code'}</h3><p class="small">A link (Instagram, WhatsApp, a map) or any text.</p>
+  const d=L.dialog(`<form method="dialog" class="dlg-body" action="#"><h3>${edit?'Change QR code':'QR code'}</h3>
     <label class="f wide tall"><span>Link or text</span><textarea id="qrIn" rows="3" dir="auto">${esc(edit?n.getAttr('qrText'):'https://')}</textarea></label>
     <div class="dlg-actions"><button type="button" class="mini" id="qrNo">Cancel</button><button type="submit" class="btn">${edit?'Update':'Add QR code'}</button></div></form>`);
   const $d=id=>d.querySelector('#'+id); setTimeout(()=>{ $d('qrIn').focus(); $d('qrIn').setSelectionRange(999,999); },30); $d('qrNo').onclick=()=>d.close();

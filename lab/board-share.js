@@ -153,14 +153,14 @@ async function settle(){ const w=SH.who||{}, p=await L.conflictAsk({name:S.name,
 
 /* ---------- the little sheet ---------- */
 SH.open=function(){ if(SH.on&&SH.state==='clash') return settle(); if(SH.on&&SH.state==='signin') return L.ensureMember('Sign in to save this board to the team.').then(ok=>ok&&sync());
-  const d=L.dialog(`<div class="dlg-body sh-body"><h3>Share</h3><div class="act-list set-list"><button type="button" class="act-row set-row" id="shSw" role="switch" aria-checked="${SH.on}"><span class="set-txt"><b>Share with team</b><small>Everyone on the team can open and change it. It saves by itself.</small></span><span class="set-switch" aria-hidden="true"></span></button></div>
+  const d=L.dialog(`<div class="dlg-body sh-body"><h3>Share</h3><div class="act-list set-list"><button type="button" class="act-row set-row" id="shSw" role="switch" aria-checked="${SH.on}"><span class="set-txt"><b>Share with team</b><small>Everyone can open and change it. It saves by itself.</small></span><span class="set-switch" aria-hidden="true"></span></button></div>
     <div id="shPeople" class="sh-people" hidden></div><p class="small status" data-say role="status">${esc(say())}</p>
     <div class="dlg-actions"><button type="button" class="mini" id="shLink">Copy link</button><button type="button" class="mini" id="shOk">Done</button></div></div>`,'sh-dlg');
   const q=s=>d.querySelector(s), sw=q('#shSw'), st=q('[data-say]'), draw=()=>{ sw.setAttribute('aria-checked',String(SH.on)); q('#shLink').hidden=!SH.on; const P=SH.live&&SH.live.people?SH.live.people():[], box=q('#shPeople'); box.hidden=!P.length; box.innerHTML=P.map(p=>`<span class="sh-p"><i style="background:${esc(p.color)}">${esc(p.ini)}</i><span dir="auto">${esc(p.name)}${p.me?' (you)':''}</span></span>`).join(''); };
   draw(); d.tabIndex=-1; d.focus(); q('#shOk').onclick=()=>d.close(); SH.redraw=()=>{ if(d.isConnected&&d.open) draw(); };
-  q('#shLink').onclick=async()=>{ try{ await navigator.clipboard.writeText(link()); st.textContent='Link copied. Teammates can open it.'; }catch(_){ st.textContent=link(); } };
+  q('#shLink').onclick=async()=>{ try{ await navigator.clipboard.writeText(link()); st.textContent='Link copied.'; }catch(_){ st.textContent=link(); } };
   sw.onclick=async()=>{ if(sw.disabled) return; sw.disabled=true; const on=!SH.on; sw.setAttribute('aria-checked',String(on)); st.className='small status'; st.textContent=on?'Sharing…':'Switching off…';
-    try{ if(on){ await SH.turnOn(); st.textContent=SH.on?say():''; } else { await SH.turnOff(); st.textContent='Not shared now. Your copy stays with you; the team’s copy is put away, not deleted.'; } }
+    try{ if(on){ await SH.turnOn(); st.textContent=SH.on?say():''; } else { await SH.turnOff(); st.textContent='Not shared now. Your copy stays; the team’s copy is put away, not deleted.'; } }
     catch(e){ st.className='small status err'; st.textContent=e&&e.plain?e.message:L.saveText?L.saveText(e):(e&&e.message)||'That didn’t work. Try again.'; } sw.disabled=false; draw(); };
   return d; };
 $('shareB').onclick=()=>SH.open();

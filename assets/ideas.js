@@ -269,7 +269,7 @@ function make(o){
   const endLink='<div class="id-end"><button type="button" class="link" data-archive>Archive</button></div>';
   function boardHtml(){
     const all=boardItems().filter(matches), by=k=>all.filter(x=>x.stage===k);
-    if(!items.length) return `<div class="id-empty"><span class="id-bulb" aria-hidden="true">${IC.bulb}</span><b>Your board is empty</b><p>${o.shell?'Tap the <b>+</b> button to capture one in a few seconds. It lands here, ready to plan.':'Capture an idea in a few seconds. It lands here, ready to plan.'}</p>${o.shell?'':newBtn}</div>`+endLink;
+    if(!items.length) return `<div class="id-empty"><span class="id-bulb" aria-hidden="true">${IC.bulb}</span><b>Your board is empty</b><p>${o.shell?'Tap the <b>+</b> button to add an idea.':'Your ideas show here, ready to plan.'}</p>${o.shell?'':newBtn}</div>`+endLink;
     if(wide()) return `<div class="id-cols">${STAGES.map(([k,l])=>`<section class="id-col" data-stage="${k}" aria-label="${l}"><header><b>${l}</b><em><bdi>${by(k).length}</bdi></em></header><div class="id-list">${by(k).map(x=>card(x)).join('')||'<p class="id-none">Nothing here</p>'}</div></section>`).join('')}</div>`+endLink;
     const srch=!!q.trim(), list=srch?STAGES.flatMap(([k])=>by(k)):by(stage);   /* a search looks in every stage, each card says which */
     return (list.length?`<div class="id-list" data-stage="${srch?'':stage}">${list.map(x=>card(x,srch)).join('')}</div>`:`<div class="id-empty slim"><p>${srch?'Nothing matches here.':'Nothing in “'+esc(SLABEL[stage])+'” yet.'}</p></div>`)+endLink;
@@ -362,7 +362,7 @@ function make(o){
   function archiveSheet(){
     if(document.querySelector('dialog.id-archive')) return;
     const d=o.dialog(`<div class="dlg-body id-arch"><div class="id-sh-head"><h3 id="idAH">Archive</h3><button type="button" class="cs-x" data-x aria-label="Close">${ic('close')}</button></div>
-      <p class="small">Nothing is ever removed. Restore an idea or a voice note and it comes straight back.</p><div id="idAList" aria-live="polite"><p class="small">Loading…</p></div></div>`,'id-dlg id-archive');
+      <p class="small">Nothing is ever removed.</p><div id="idAList" aria-live="polite"><p class="small">Loading…</p></div></div>`,'id-dlg id-archive');
     d.setAttribute('aria-labelledby','idAH'); d.querySelector('[data-x]').onclick=()=>d.close();
     let data={ideas:[],notes:[]};
     const when=r=>esc((r.deleted_by?r.deleted_by+' · ':'')+ago(r.deleted_at));
@@ -438,7 +438,7 @@ function make(o){
       return `<li class="id-msg${e._pending?' pend':''}" data-eid="${esc(e.id)}"><b class="id-av lg" aria-hidden="true">${esc(initial(who))}</b><div class="id-mb"><div class="id-mh"><b class="id-mn" dir="auto">${esc(who)}</b><bdi class="id-mt">${e._pending?'Sending…':esc(ago(e.created_at))}</bdi>${e._pending?'':`<button type="button" class="id-mmore" data-mmore="${esc(e.id)}" aria-label="Options for this ${e.audio_path?'voice note':'reply'}">${ic('more')}</button>`}</div>
         ${e.body?`<p class="id-mtx" dir="auto">${esc(e.body)}</p>`:''}${e.audio_path?playerHtml(e.audio_path,e.audio_secs,e):''}</div></li>`; };
     const paintThread=(toEnd)=>{ const L=$('#idThread'); if(!L) return; const list=entries();
-      L.innerHTML=list.length?list.map(msg).join(''):'<li class="id-none">No replies yet. Write one, or leave a voice note.</li>'; paintAudio(); if(toEnd&&list.length){ try{ L.lastElementChild.scrollIntoView({block:'nearest'}); }catch(_){} } };
+      L.innerHTML=list.length?list.map(msg).join(''):'<li class="id-none">No replies yet.</li>'; paintAudio(); if(toEnd&&list.length){ try{ L.lastElementChild.scrollIntoView({block:'nearest'}); }catch(_){} } };
     paintPic(); paintDes(); paintCal(); paintRead(); paintThread(); thumbsFor([it]).then(()=>{ paintPic(); paintDes(); paintRead(); });
     openSheet={thread:()=>{ if(mode==='read'){ const cur=items.find(x=>x.id===it.id); if(cur){ Object.assign(it,cur); src=cur; paintRead(); } } paintThread(); markSeen(it.id); }};
     const setImage=async f=>{ if(!f) return; st('Preparing the picture…'); const b=await shrink(f); if(img.url) URL.revokeObjectURL(img.url); img={blob:b,url:URL.createObjectURL(b),removed:false}; st(''); paintPic(); };

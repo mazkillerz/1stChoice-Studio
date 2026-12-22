@@ -123,7 +123,7 @@ const swName=c=>{ const p=((BD.B&&BD.B.palette)||[]).find(x=>x.hex.toLowerCase()
 const BASIC=['#ffffff','#f2f2f2','#bdbdbd','#757575','#333333','#000000','#e53935','#fb8c00','#fdd835','#43a047','#00897b','#1e88e5','#3949ab','#8e24aa','#d81b60','#6d4c41'];
 S.recent=L.store('lab:recentColors')||[];
 /* pick a colour straight from the design */
-function canvasPick(cb){ const w=BD.wrap; w.classList.add('picking'); toast('Click anywhere on the design to pick its colour. Esc to cancel.',8000);
+function canvasPick(cb){ const w=BD.wrap; w.classList.add('picking'); toast('Click a colour on the design. Esc to cancel.',8000);
   const done=()=>{ w.classList.remove('picking'); w.removeEventListener('pointerdown',h,true); window.removeEventListener('keydown',k,true); $('bToast').hidden=true; };
   const k=e=>{ if(e.key==='Escape'){ e.stopPropagation(); done(); } };
   const h=e=>{ e.stopPropagation(); e.preventDefault(); const r=BD.stage.container().getBoundingClientRect(), c=BD.main.getCanvas(), pr=c.getPixelRatio(), x=Math.round((e.clientX-r.left)*pr), y=Math.round((e.clientY-r.top)*pr);
@@ -214,7 +214,7 @@ function paintQbar(){ const list=S.sel; if(!list.length||BD.editing()||(S.tool!=
   else if(all&&(k==='barcode'||k==='qr')){ h=qb(k==='qr'?'editQR':'editBarcode','Edit '+(k==='qr'?'QR code':'barcode'),'Change it'); }
   if(!locked&&!(one&&k==='frame')){ const r=unionRect(list), dp=BD.units.dpiOf(n); h+=`<span class="qsep"></span><button type="button" class="qb qtxt" data-q="size" title="Width × height (change it in the Design panel)">${BD.units.fmt(r.width,dp)} × ${BD.units.fmt(r.height,dp)}</button>`;
     if(list.length>1) h+=qb('group',IC.group,'Group ('+mod+'+G)'); if(list.some(x=>kind(x)==='group')) h+=qb('ungroup',IC.group+'<span>Ungroup</span>','Ungroup');
-    if(BD.bool.can(list)) h+=qb('combine',IC.union+'<span>Combine</span>','Combine shapes'); if(BD.tools.canMask(list)) h+=qb('mask',IC.mask+'<span>Mask</span>','Mask (put inside the shape)'); if(list.some(x=>kind(x)==='mask')) h+=qb('unmask','Unmask','Release the mask'); }
+    if(BD.bool.can(list)) h+=qb('combine',IC.union+'<span>Combine</span>','Combine shapes'); if(BD.tools.canMask(list)) h+=qb('mask',IC.mask+'<span>Mask</span>','Mask'); if(list.some(x=>kind(x)==='mask')) h+=qb('unmask','Unmask','Release the mask'); }
   if(!locked) h+=`<span class="qsep"></span>`+qb('dup',IC.dup,'Duplicate ('+mod+'+D)')+qb('del',IC.trash,'Delete');
   h+=qb('menu',IC.more,'More');
   qbar.innerHTML=h; qbar.hidden=qHide; placeQbar(); }
@@ -269,7 +269,7 @@ function contextMenu(x,y,world){ const sel=S.sel, one=sel[0], k=one&&kind(one), 
   if(objs.length>1) e.push({label:'Group',key:mod+'+G',run:BD.act.group}); if(sel.some(n=>kind(n)==='group')) e.push({label:'Ungroup',key:mod+'+Shift+G',run:BD.act.ungroup});
   if(sel.length===1&&(k==='image'||k==='asset')) e.push({label:'Remove background',run:()=>UI.cutBg(one)});   /* bsr-board: the one remover (assets/cutout-ui.js) */
   if(sel.length===1&&(k==='image'||k==='asset')) e.push({label:'Image to layers',key:'Try it',run:()=>UI.toLayers(one)});   /* bc-layers */
-  if(BD.tools.canMask(sel)) e.push({label:'Mask (put inside the shape)',run:BD.tools.mask}); if(sel.some(n=>kind(n)==='mask')) e.push({label:'Release mask',run:BD.tools.unmask});
+  if(BD.tools.canMask(sel)) e.push({label:'Mask',run:BD.tools.mask}); if(sel.some(n=>kind(n)==='mask')) e.push({label:'Release mask',run:BD.tools.unmask});
   if(BD.bool.can(sel)) e.push({label:'Combine shapes…',icon:IC.union,run:()=>boolMenu(x,y)}); if(sel.some(n=>kind(n)==='bool')) e.push({label:'Release combined shapes',run:BD.bool.release});
   compItems(sel).forEach(i=>e.push(i));
   BD.flex.items(sel).forEach(i=>e.push(i));
@@ -277,10 +277,10 @@ function contextMenu(x,y,world){ const sel=S.sel, one=sel[0], k=one&&kind(one), 
   if(objs.length) e.push({label:'Flip horizontal',key:'Shift+H',run:()=>BD.act.flip('x')},{label:'Flip vertical',key:'Shift+V',run:()=>BD.act.flip('y')},{label:'Repeat in a grid…',run:()=>UI.repeatDialog()});
   if(objs.length===1&&frameOf(one)) e.push('-',{label:'Fill the frame',run:()=>BD.act.fillFrame(one)});
   if(sel.length===1&&(k==='image'||k==='asset')) e.push({label:'Crop',run:()=>UI.startCrop(one)});
-  if(k==='image') e.push({label:'Replace photo…',run:()=>UI.replacePhoto(one)},{label:'Make frame background',run:()=>BD.act.fillFrame(one,true)});
+  if(k==='image') e.push({label:'Replace photo…',run:()=>UI.replacePhoto(one)},{label:'Make background',run:()=>BD.act.fillFrame(one,true)});
   if(objs.length===1) e.push({label:'Spread across frames',run:BD.act.spread});
   if(k==='frame'&&sel.length===1) e.push('-',{label:'Rename frame',run:()=>UI.renameNode(one)},{label:'Export frame…',run:()=>UI.exportDialog([one])});
-  e.push('-',{label:'Export selection as PNG',run:()=>UI.exportSel()});
+  e.push('-',{label:'Export as PNG',run:()=>UI.exportSel()});
   openMenu(x,y,e); }
 UI.contextMenu=contextMenu;
 UI.toLayers=async n=>{ try{ await (await Studio.lazy('image-layers',{css:1,global:'StudioImageLayers'})).open(BD,n,{toast}); }catch(_){ toast('Could not open it. Check your connection and try again.'); } };   /* bc-layers */
@@ -292,7 +292,7 @@ BD.on('editspecial',n=>{ const k=kind(n); if(k==='barcode') UI.barcodeDialog(n);
 /* ---------- frames list (top of the Layers tab) ---------- */
 const pagesEl=$('pages'); const thumbs=new Map(); let thumbT=0;
 function paintPages(){ if(UI.shut('L',paintPages)) return; const fs=frames(); $('pagesN').textContent=fs.length||'';
-  pagesEl.innerHTML=fs.length?fs.map(f=>{ const s=fsize(f), dp=BD.units.dpiOf(f); return `<div class="pg" data-id="${f.id()}" draggable="true" aria-current="${S.sel.some(n=>n===f||frameOf(n)===f)}" role="button" tabindex="0"><span class="pg-th"><img alt="" data-th="${f.id()}"></span><span class="pg-t"><b dir="auto">${esc(nameOf(f))}</b><small>${BD.units.fmt(s.w,dp)} × ${BD.units.fmt(s.h,dp)}${S.unit==='px'?'':' '+S.unit}${f.getAttr('print')?' · print':''}</small></span></div>`; }).join(''):'<p class="ps-note">No frames yet. Press F and drag, or pick a size from the frame button below.</p>';
+  pagesEl.innerHTML=fs.length?fs.map(f=>{ const s=fsize(f), dp=BD.units.dpiOf(f); return `<div class="pg" data-id="${f.id()}" draggable="true" aria-current="${S.sel.some(n=>n===f||frameOf(n)===f)}" role="button" tabindex="0"><span class="pg-th"><img alt="" data-th="${f.id()}"></span><span class="pg-t"><b dir="auto">${esc(nameOf(f))}</b><small>${BD.units.fmt(s.w,dp)} × ${BD.units.fmt(s.h,dp)}${S.unit==='px'?'':' '+S.unit}${f.getAttr('print')?' · print':''}</small></span></div>`; }).join(''):'<p class="ps-note">No frames yet. Add one with the frame button below.</p>';
   pagesEl.querySelectorAll('img[data-th]').forEach(i=>{ const t=thumbs.get(i.dataset.th); if(t) i.src=t.u; }); thumbsSoon(); }
 UI.paintPages=paintPages;
 function thumbsSoon(){ clearTimeout(thumbT); thumbT=setTimeout(async()=>{ if(document.hidden){ document.addEventListener('visibilitychange',thumbsSoon,{once:true}); return; } if(BD.busyMove()){ thumbsSoon(); return; } const fs=frames(); for(const id of thumbs.keys()) if(!fs.some(f=>f.id()===id)) thumbs.delete(id);
@@ -334,7 +334,7 @@ function paintLayers(){ if(UI.shut('L',paintLayers)) return; autoOpen(); const r
   if(q){ const words=q.split(' '), hits=all.filter(n=>{ const h=layHay(n); return words.every(w=>h.includes(w)); });
     layersEl.innerHTML=hits.length?hits.map(n=>{ const f=isFrame(n)?null:frameOf(n); return row(n,0).replace('</span>\n    <button type="button" class="lr-b','</span>'+(f?`<small class="lr-where" dir="auto">${esc(nameOf(f))}</small>`:'')+'\n    <button type="button" class="lr-b'); }).join('')
       :`<p class="ps-note">No layers match “${esc(layQ.value.trim())}”.</p>`; return; }
-  layersEl.innerHTML=rows.join('')||'<p class="ps-note">Nothing here yet. Add a frame, text or a photo with the tools below.</p>'; }
+  layersEl.innerHTML=rows.join('')||'<p class="ps-note">Nothing here yet.</p>'; }
 layQ.addEventListener('input',()=>paintLayers());
 layQ.addEventListener('keydown',e=>{ if(e.key==='Escape'&&layQ.value){ e.preventDefault(); e.stopPropagation(); layQ.value=''; paintLayers(); } else if(e.key==='Enter'){ e.preventDefault(); const r=layersEl.querySelector('.lr'); if(r) r.click(); } });
 UI.paintLayers=paintLayers;
@@ -387,23 +387,23 @@ const pv=(w,h,m)=>{ m=m||18; const k=m/Math.max(w,h); return `width:${Math.max(4
 UI.pv=pv;
 function catBody(id,q){ const m=s=>!q||String(s).toLowerCase().includes(q); const B=BD.B||{}, ph=B.phrases||{};
   if(id==='brand'){ const as=L.listedAssets().filter(a=>m(a.label)||m(a.group||'')||m('brand')); const words=[...(ph.headlines||[]),...(ph.small||[]),...(ph.buttons||[])].filter((v,i,a)=>a.indexOf(v)===i&&m(v));
-    return (m('team')||m('logo')||!q?`<button type="button" class="mini wide" data-act2="teamAssets">${IC.image} Team assets</button><p class="hint">Logos and cut-outs the team shares.</p>`:'')+(as.length?`<div class="agrid">${as.map(a=>`<button type="button" class="ag" data-asset="${a.id}" draggable="true" title="${esc(a.label)}" aria-label="${esc(a.label)}"><img src="${L.assetUrl(a)}" alt="" loading="lazy"></button>`).join('')}</div>`:'')+
+    return (m('team')||m('logo')||!q?`<button type="button" class="mini wide" data-act2="teamAssets">${IC.image} Team assets</button>`:'')+(as.length?`<div class="agrid">${as.map(a=>`<button type="button" class="ag" data-asset="${a.id}" draggable="true" title="${esc(a.label)}" aria-label="${esc(a.label)}"><img src="${L.assetUrl(a)}" alt="" loading="lazy"></button>`).join('')}</div>`:'')+
       (words.length?`<span class="lbl sub">Approved wording</span><div class="phr" dir="auto">${words.map(p=>`<button type="button" class="chip sm" data-phrase="${esc(p)}" draggable="true" dir="auto">${esc(p)}</button>`).join('')}</div>`:''); }
   if(id==='text'){ const st=(S.styles.text||[]).filter(t=>m(t.name)), sh=BD.tools.tStyles().filter(t=>m(t.name)||m('style')); const base=[['Heading','h1'],['Subheading','h2'],['Body text','body']].filter(([l])=>m(l)||m('text'));
     return `<div class="tadd">${base.map(([l,t])=>`<button type="button" class="ta ta-${t}" data-addtext="${t}" draggable="true">${l}</button>`).join('')}${m('curved')||m('text')?`<button type="button" class="ta ta-arc" data-arc="1">${IC.arc} Curved text</button>`:''}</div>`+
-      `<span class="lbl sub">Text styles</span>`+(sh.length?`<div class="tstyles">${sh.map(t=>`<div class="tst"><button type="button" class="tst-b" data-tshared="${esc(t.id)}" dir="auto" style="${(t.st.bf||t.st.font)?`font-family:'${esc(t.st.bf||t.st.font)}';`:''}font-weight:${esc(t.st.wt||'400')}">${t.st.color?`<i class="bts-dot" style="background:${esc(t.st.color)}" aria-hidden="true"></i>`:''}${esc(t.name)}</button><button type="button" class="ib" data-tsmore="${esc(t.id)}" aria-label="Options for ${esc(t.name)}" title="Use, rename or remove">${IC.more}</button></div>`).join('')}</div>`:'<p class="hint">Select some text and press “Save as style” in the Design panel. Styles you save on the tool pages show here too.</p>')+
+      `<span class="lbl sub">Text styles</span>`+(sh.length?`<div class="tstyles">${sh.map(t=>`<div class="tst"><button type="button" class="tst-b" data-tshared="${esc(t.id)}" dir="auto" style="${(t.st.bf||t.st.font)?`font-family:'${esc(t.st.bf||t.st.font)}';`:''}font-weight:${esc(t.st.wt||'400')}">${t.st.color?`<i class="bts-dot" style="background:${esc(t.st.color)}" aria-hidden="true"></i>`:''}${esc(t.name)}</button><button type="button" class="ib" data-tsmore="${esc(t.id)}" aria-label="Options for ${esc(t.name)}" title="Use, rename or remove">${IC.more}</button></div>`).join('')}</div>`:'<p class="hint">Select some text and press “Save as style”.</p>')+
       (st.length?`<span class="lbl sub">This board</span><div class="tstyles">${st.map(t=>`<div class="tst"><button type="button" class="tst-b" data-tstyle="${t.id}" style="font-family:'${esc(t.attrs.fontFamily)}';font-weight:${(String(t.attrs.fontStyle||'').match(/\d{3}/)||['400'])[0]}">${esc(t.name)}</button><button type="button" class="ib" data-tsdel="${t.id}" aria-label="Remove ${esc(t.name)}">${IC.close}</button></div>`).join('')}</div>`:''); }
   if(id==='photos'){ const photos=[...new Set(BD.main.find('Image').filter(n=>kind(n)==='image'&&!n.getAttr('isBg')).map(n=>n.getAttr('imgId')))];
-    return `<button type="button" class="mini wide" data-act2="upload">${IC.upload} Upload photos, SVG or PDF</button>${photos.length?`<div class="agrid ph">${photos.map(id=>`<button type="button" class="ag" data-photo="${id}" draggable="true" aria-label="Add this photo again"><canvas data-thumb="${id}" width="80" height="80"></canvas></button>`).join('')}</div>`:''}<p class="hint">You can also drop or paste files on the canvas. SVG files keep their layers; each PDF page becomes a frame.</p>`; }
+    return `<button type="button" class="mini wide" data-act2="upload">${IC.upload} Upload photos, SVG or PDF</button>${photos.length?`<div class="agrid ph">${photos.map(id=>`<button type="button" class="ag" data-photo="${id}" draggable="true" aria-label="Add this photo again"><canvas data-thumb="${id}" width="80" height="80"></canvas></button>`).join('')}</div>`:''}<p class="hint">SVG files keep their layers. A PDF page becomes a frame.</p>`; }
   if(id==='shapes'){ const sh=BD.SHAPES.filter(s=>m(s.label)||m('shape')); return sh.length?`<div class="sgrid">${sh.map(s=>`<button type="button" class="sg" data-shape="${s.id}" draggable="true" title="${esc(s.label)}" aria-label="${esc(s.label)}">${shapeThumb(s.path||nativeShape[s.id]||nativeShape.rect)}</button>`).join('')}</div>`:''; }
   if(id==='lines'){ const st=BD.STROKES.filter(s=>m(s.label)||m('line')); return st.length?`<div class="sgrid">${st.map(s=>`<button type="button" class="sg" data-stroke="${s.id}" draggable="true" title="${esc(s.label)}" aria-label="${esc(s.label)}">${shapeThumb(s.path||nativeShape[s.id],true)}</button>`).join('')}</div>`:''; }
   if(id==='icons'){ const ic=BD.ICONS.filter(i=>m(i.id.replace(/-/g,' '))||m('icon')); return ic.length?`<div class="sgrid">${ic.map(i=>`<button type="button" class="sg" data-icon="${i.id}" draggable="true" title="${esc(i.id.replace(/-/g,' '))}" aria-label="${esc(i.id.replace(/-/g,' '))}"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${i.d}"/></svg></button>`).join('')}</div>`:''; }
   /* stickers and sharp emoji (board-stickers.js): their shapes load the first time; the list paints again when they are in */
   if(id==='stickers'||id==='emoji'){ const K=BD.stickers; if(!K.emojiReady()){ K.load(true).then(ok=>{ if(ok&&!$('addPane').hidden) paintAdd(); }); }
-    if(id==='stickers'){ const st=K.drawn(q); return st.length?K.tiles(st)+(q?'':'<p class="hint">Tap one to add it. Pick its colour in the Design panel.</p>'):(!K.ready()&&!q?'<p class="hint">Loading stickers…</p>':''); }
+    if(id==='stickers'){ const st=K.drawn(q); return st.length?K.tiles(st):(!K.ready()&&!q?'<p class="hint">Loading stickers…</p>':''); }
     const em=K.emoji(q), kb=!q||m('emoji')||m('keyboard');
-    return (em.length?K.tiles(em):(!K.emojiReady()&&!q?'<p class="hint">Loading emoji…</p>':''))+(kb?`${em.length||!q?'<span class="lbl sub">Keyboard emoji</span><p class="hint">These use the device’s own emoji, so they can look different on other phones.</p>':''}<div class="egrid">${BD.EMOJI.map(e=>`<button type="button" class="eg" data-emoji="${e}" draggable="true" aria-label="${e}">${e}</button>`).join('')}</div>`:''); }
-  if(id==='codes') return !q||m('barcode')||m('qr')||m('code')?`<div class="tadd"><button type="button" class="ta" data-code="barcode">${IC.barcode} Barcode (EAN-13 / UPC-A)</button><button type="button" class="ta" data-code="qr">${IC.qr} QR code</button></div><p class="hint">Made as sharp shapes, so they print crisp at any size.</p>`:'';
+    return (em.length?K.tiles(em):(!K.emojiReady()&&!q?'<p class="hint">Loading emoji…</p>':''))+(kb?`${em.length||!q?'<span class="lbl sub">Keyboard emoji</span><p class="hint">These can look different on other phones.</p>':''}<div class="egrid">${BD.EMOJI.map(e=>`<button type="button" class="eg" data-emoji="${e}" draggable="true" aria-label="${e}">${e}</button>`).join('')}</div>`:''); }
+  if(id==='codes') return !q||m('barcode')||m('qr')||m('code')?`<div class="tadd"><button type="button" class="ta" data-code="barcode">${IC.barcode} Barcode (EAN-13 / UPC-A)</button><button type="button" class="ta" data-code="qr">${IC.qr} QR code</button></div>`:'';
   if(id==='frames'){ const fr=BD.PRESETS.filter(p=>m(p.label)||m('frame')), pr=BD.PRINT.filter(p=>m(p.label)||m('print')||m('mm'));
     return (fr.length?`<div class="preset-list">${fr.map(p=>`<button type="button" class="pl" data-addframe="${p.id}"><span class="pv" style="${pv(p.w,p.h)}"></span><span>${esc(p.label)}</span><small>${p.w}×${p.h}</small></button>`).join('')}</div>`:'')+
       (pr.length||m('print')?`<span class="lbl sub">Print (real size)</span><div class="preset-list">${pr.map(p=>`<button type="button" class="pl" data-addprint="${p.id}"><span class="pv" style="${pv(p.w,p.h)}"></span><span>${esc(p.label)}</span><small>${p.w}×${p.h} mm</small></button>`).join('')}<button type="button" class="pl" data-act2="printDialog"><span class="pv" style="${pv(1,1)}"></span><span>Custom print size…</span><small>mm · cm · in</small></button></div>`:''); }
@@ -412,7 +412,7 @@ function catBody(id,q){ const m=s=>!q||String(s).toLowerCase().includes(q); cons
 function paintAdd(){ const q=addQ; $('addBack').hidden=!addCat||!!q;
   if(!addCat&&!q){ addList.innerHTML=`<div class="cats">${CATS.map(([id,l,ic])=>`<button type="button" class="cat" data-cat="${id}"><span class="cat-ic">${IC[ic]}</span><span>${l}</span></button>`).join('')}</div>`; return; }
   const ids=q?CATS.map(c=>c[0]):[addCat]; const out=ids.map(id=>{ const body=catBody(id,q); if(!body) return ''; const c=CATS.find(x=>x[0]===id); return `<section class="ps"><h3>${esc(c[1])}</h3>${body}</section>`; }).join('');
-  addList.innerHTML=out||'<p class="ps-note">Nothing matches. Try another word.</p>';
+  addList.innerHTML=out||'<p class="ps-note">Nothing matches.</p>';
   BD.stickers.paint(addList);
   addList.querySelectorAll('canvas[data-thumb]').forEach(async c=>{ const im=BD.IMGS.get(c.dataset.thumb)||await BD.getImg(c.dataset.thumb); if(!im) return; const x=c.getContext('2d'), k=Math.max(80/im.w,80/im.h); x.drawImage(im.el,(80-im.w*k)/2,(80-im.h*k)/2,im.w*k,im.h*k); }); }
 UI.paintAdd=paintAdd;
@@ -445,7 +445,7 @@ UI.frameTexts=frameTexts;
 function tsMenu(id){ const T=BD.tools, t=T.tStyles().find(x=>x.id===id); if(!t) return; const texts=frameTexts();
   const d=L.dialog(`<form method="dialog" class="dlg-body ts-dlg"><h3>Text style</h3><label class="lbl" for="tsName">Name</label><input type="text" id="tsName" dir="auto" maxlength="24" autocomplete="off">
     <div class="act-list">${texts.length?`<button type="button" class="act-row" data-tsact="all">${IC.palette}<span>Use on all text</span></button>`:''}<button type="button" class="act-row danger" data-tsact="del">${IC.trash}<span>Remove</span></button></div>
-    <p class="hint">Text styles are kept on this device and shared with the tool pages and Create.</p>
+    <p class="hint">Shared with the tool pages and Create on this device.</p>
     <div class="dlg-actions"><button type="button" class="mini" id="tsX">Cancel</button><button type="submit" class="btn">Done</button></div></form>`,'ts-menu');
   const inp=d.querySelector('#tsName'); inp.value=t.name; d.tabIndex=-1; d.focus();
   d.querySelector('#tsX').onclick=()=>d.close();
@@ -476,7 +476,7 @@ async function openFiles(files,at){ files=[...files]; const photos=files.filter(
   paintAdd(); }
 UI.openFiles=openFiles;
 function openSvg(file,at){ return new Promise(resolve=>{ const tf=at?BD.frameAt(at):BD.targetFrame();
-  const d=L.dialog(`<div class="dlg-body"><h3>Open “${esc(file.name)}”</h3><p class="small">SVG files open as layers you can change: shapes, colours, text and pictures.</p>
+  const d=L.dialog(`<div class="dlg-body"><h3>Open “${esc(file.name)}”</h3><p class="small">It opens as layers you can change.</p>
     <div class="dlg-actions col"><button type="button" class="btn" data-m="frame">As a new frame</button>${tf?`<button type="button" class="btn ghost" data-m="into">Into “${esc(nameOf(tf))}”</button>`:''}<button type="button" class="btn ghost" data-m="pic">As one picture</button></div>
     <div class="status" id="svSt" role="status"></div><button type="button" class="link" id="svNo">Cancel</button></div>`);
   d.addEventListener('close',()=>resolve());
@@ -489,7 +489,7 @@ async function svgAsPicture(file,at){ const url=URL.createObjectURL(file); const
   const w=img.naturalWidth||1000, h=img.naturalHeight||1000, k=Math.min(4,4000/Math.max(w,h)), c=document.createElement('canvas'); c.width=Math.round(w*k); c.height=Math.round(h*k); c.getContext('2d').drawImage(img,0,0,c.width,c.height); URL.revokeObjectURL(url);
   const blob=await L.canvasBlob(c,'image/png'); c.width=c.height=0; await BD.addPhotos([new File([blob],file.name.replace(/\.svg$/i,'.png'),{type:'image/png'})],at); }
 function openPdf(file){ return new Promise(resolve=>{
-  const d=L.dialog(`<div class="dlg-body"><h3>Open “${esc(file.name)}”</h3><p class="small">Each page becomes a frame at its real print size. Text becomes editable where the file still has real text; everything else comes in as the page picture underneath.</p>
+  const d=L.dialog(`<div class="dlg-body"><h3>Open “${esc(file.name)}”</h3><p class="small">Each page becomes a frame at its real size. Scanned text stays a picture.</p>
     <label class="tg"><input type="checkbox" id="pdText" checked><span>Make the text editable</span></label>
     <label class="f wide"><span>Quality</span><select id="pdDpi" class="b-sel"><option value="300" selected>300 dpi (print)</option><option value="150">150 dpi (lighter)</option></select></label>
     <div class="status" id="pdSt" role="status"></div>
@@ -498,7 +498,7 @@ function openPdf(file){ return new Promise(resolve=>{
   d.querySelector('#pdGo').onclick=async()=>{ d.querySelectorAll('button,input,select').forEach(x=>x.disabled=true); d.querySelector('#pdSt').textContent='Reading the PDF…';
     try{ const r=await BD.io.importPDF(file,{text:d.querySelector('#pdText').checked,dpi:+d.querySelector('#pdDpi').value}); d.close();
       if(S.unit==='px') setUnit('mm');
-      toast('Opened '+r.shown+' page'+(r.shown===1?'':'s')+(r.pages>r.shown?' (of '+r.pages+')':'')+'. '+(r.text?r.text+' text line'+(r.text===1?'':'s')+' can be edited.':'No editable text in this file, only the page pictures.'),7000); }
+      toast('Opened '+r.shown+' page'+(r.shown===1?'':'s')+(r.pages>r.shown?' (of '+r.pages+')':'')+'. '+(r.text?r.text+' text line'+(r.text===1?'':'s')+' can be edited.':'No editable text, only pictures.'),7000); }
     catch(err){ BD.busy(null); d.querySelector('#pdSt').textContent=(err&&err.name==='PasswordException')?'This PDF is locked with a password.':(err.message||'Could not open that PDF.'); d.querySelectorAll('button,input,select').forEach(x=>x.disabled=false); } }; }); }
 $('pickImg').onchange=async e=>{ const f=[...e.target.files]; e.target.value=''; await openFiles(f); };
 const wrapEl=BD.wrap; let dragDepth=0;
@@ -569,7 +569,7 @@ function commands(){ const c=[], sel=S.sel, has=sel.length>0, objs=sel.filter(n=
   add('Find and replace text…',()=>UI.findDialog(),{key:mod+'+F',group:'Board'}); add('Replace a colour everywhere…',()=>UI.colorsDialog(),{group:'Board'}); add('Keyboard shortcuts',()=>UI.shortcuts(),{key:'?',group:'Board'});
   BD.units.list.forEach(u=>add('Units: '+UNIT_NAMES[u]+' ('+u+')',()=>setUnit(u),{group:'View'})); add((S.rulers?'Hide':'Show')+' rulers and guides',()=>setRulers(!S.rulers),{key:'Shift+R',group:'View'}); add('Zoom to fit everything',BD.view.fitAll,{key:'Shift+1',group:'View'}); add('Zoom to 100%',()=>BD.view.zoomAt(1,{x:BD.stage.width()/2,y:BD.stage.height()/2}),{key:'Shift+0',group:'View'});
   add((S.snap?'Turn off':'Turn on')+' snapping',()=>{ S.snap=!S.snap; },{group:'View'});
-  add((BD.flex.enabled()?'Turn off':'Turn on')+' flex layout (preview): stack things in rows and columns',()=>{ BD.flex.setEnabled(!BD.flex.enabled()); UI.paintProps(); toast(BD.flex.enabled()?'Flex layout is on. Pick a frame or group, or several things, and stack them.':'Flex layout is off.'); },{group:'Preview'});
+  add((BD.flex.enabled()?'Turn off':'Turn on')+' flex layout (preview): stack things in rows and columns',()=>{ BD.flex.setEnabled(!BD.flex.enabled()); UI.paintProps(); toast(BD.flex.enabled()?'Flex layout is on. Pick things to stack.':'Flex layout is off.'); },{group:'Preview'});
   if(has){ add('Duplicate',()=>BD.act.duplicate(),{key:mod+'+D',group:'Selection'}); add('Delete',BD.act.del,{key:'Del',group:'Selection'}); add('Lock or unlock',()=>BD.act.lock(),{group:'Selection'}); add('Hide',()=>BD.act.hide(true),{group:'Selection'});
     add('Bring to front',()=>BD.act.order('front'),{group:'Selection'}); add('Send to back',()=>BD.act.order('back'),{group:'Selection'}); add('Copy style',BD.act.copyStyle,{group:'Selection'}); add('Paste style',BD.act.pasteStyle,{group:'Selection'});
     if(objs.length){ ['left','hcenter','right','top','vcenter','bottom'].forEach(a=>add('Align '+({hcenter:'centre',vcenter:'middle'}[a]||a),()=>BD.act.align(a),{group:'Selection'})); add('Flip horizontal',()=>BD.act.flip('x'),{group:'Selection'}); add('Flip vertical',()=>BD.act.flip('y'),{group:'Selection'}); add('Repeat in a grid…',()=>UI.repeatDialog(),{group:'Selection'}); add('Fill the frame',()=>BD.act.fillFrame(objs[0]),{group:'Selection'}); }

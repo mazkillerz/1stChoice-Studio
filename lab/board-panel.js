@@ -9,7 +9,8 @@ document.querySelector('#right .bp-tabs').addEventListener('click',e=>{ const b=
 
 /* ---------- small builders ---------- */
 const folded=new Set(L.store('lab:folds')||[]);
-function sec(id,title,body,o){ o=o||{}; if(!body) return ''; const shut=folded.has(id); return `<section class="ps${o.cls?' '+o.cls:''}" data-sec="${id}"><h3><button type="button" class="ps-fold" data-fold="${id}" aria-expanded="${!shut}">${IC.caretR}<span>${esc(title)}</span></button>${o.extra||''}</h3><div class="ps-b"${shut?' hidden':''}>${body}</div></section>`; }
+/* help: words needed once in a while sit behind a small ? (bc-calm) */
+function sec(id,title,body,o){ o=o||{}; if(!body) return ''; const shut=folded.has(id); if(o.help) body=`<p class="hint ps-help" hidden>${o.help}</p>`+body; return `<section class="ps${o.cls?' '+o.cls:''}" data-sec="${id}"><h3><button type="button" class="ps-fold" data-fold="${id}" aria-expanded="${!shut}">${IC.caretR}<span>${esc(title)}</span></button>${o.extra||''}${o.help?`<button type="button" class="ps-q" data-help aria-expanded="false" aria-label="About ${esc(title)}" title="About ${esc(title)}">?</button>`:''}</h3><div class="ps-b"${shut?' hidden':''}>${body}</div></section>`; }
 const unitSfx=()=>S.unit==='px'?'':`<em>${S.unit}</em>`;
 function field(label,key,val,o){ o=o||{}; return `<label class="f ${o.cls||''}" title="${esc(o.title||label)}"><span>${esc(label)}</span><input type="number" data-k="${key}" value="${val==null?'':val}" ${o.min!=null?`min="${o.min}"`:''} ${o.max!=null?`max="${o.max}"`:''} step="${o.step||'any'}" ${val==null?'placeholder="Mixed"':''}>${o.sfx===false?'':o.sfx||''}</label>`; }
 function ufield(label,key,px,dpi,o){ return field(label,key,px==null?null:+BD.units.fmt(px,dpi),Object.assign({sfx:unitSfx()},o||{})); }
@@ -39,18 +40,18 @@ function paintProps(){ if(UI.shut('R',paintProps)) return;
   document.querySelectorAll('#right [data-rtab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.rtab===tab)));
   const list=S.sel;
   if(tab==='export'){ props.innerHTML=exportTab(); return; }
-  if(!list.length){ props.innerHTML=tab==='effects'?'<p class="ps-note">Select something to add shadows, blur, blend modes or photo looks.</p>':(S.tool==='pen'||S.tool==='eraser'?penPanel():boardPanel()); return; }
+  if(!list.length){ props.innerHTML=tab==='effects'?'<p class="ps-note">Pick something first.</p>':(S.tool==='pen'||S.tool==='eraser'?penPanel():boardPanel()); return; }
   const n=list[0], k=kind(n), all=list.every(x=>kind(x)===k), objs=list.filter(x=>!isFrame(x)), lockedAll=list.every(isLocked);
   let h=`<div class="ps-head"><span class="ps-ic">${kindIconFor(n)}</span><b dir="auto">${list.length>1?list.length+' selected':esc(n.getAttr('isMask')?'Mask shape':nameOf(n))}</b><span class="ps-kind">${list.length>1?'':esc(kindLabel(n))}</span></div>`;
-  if(lockedAll){ props.innerHTML=h+`<div class="ps-locked"><p>Locked, so it can't be moved or changed.</p><button type="button" class="mini" data-act="lock">${IC.unlock} Unlock</button></div>`; return; }
+  if(lockedAll){ props.innerHTML=h+`<div class="ps-locked"><p>Locked.</p><button type="button" class="mini" data-act="lock">${IC.unlock} Unlock</button></div>`; return; }
   if(tab==='effects'){ props.innerHTML=h+effectsTab(list,objs,k,all); return; }
   h+=`<div class="qa">${qa('dup','Duplicate ('+UI.mod+'+D)',IC.dup)}${qa('front','Bring to front',IC.front)}${qa('back','Send to back',IC.back2)}${objs.length?qa('flipX','Flip horizontal',IC.flipX)+qa('flipY','Flip vertical',IC.flipY):''}${qa('lock','Lock',IC.lock)}${objs.length>1?qa('group','Group ('+UI.mod+'+G)',IC.group):''}${list.some(x=>kind(x)==='group')?qa('ungroup','Ungroup',IC.group):''}${qa('del','Delete',IC.trash,'danger')}</div>`;
   const g=geomOf(), dp=BD.units.dpiOf(n);
   if(objs.length) h+=sec('align','Align',`<div class="al">${['left:al','hcenter:ah','right:ar','top:at','vcenter:av','bottom:ab'].map(x=>{ const [a,i]=x.split(':'); return `<button type="button" class="ib" data-align="${a}" aria-label="Align ${a}" title="Align ${a==='hcenter'?'centre':a==='vcenter'?'middle':a}${list.length===1?' in the frame':''}">${IC[i]}</button>`; }).join('')}${list.length>2?`<button type="button" class="ib" data-dist="x" title="Space evenly across" aria-label="Space evenly across">${IC.dh}</button><button type="button" class="ib" data-dist="y" title="Space evenly down" aria-label="Space evenly down">${IC.dv}</button>`:''}</div>`);
   if(!(isFrame(n)&&list.length===1)) h+=sec('pos',list.length>1?'Selection size':'Position and size',`<div class="grid2">${ufield('X','x',g.x,dp)}${ufield('Y','y',g.y,dp)}${ufield('W','w',g.w,dp,{min:0})}${ufield('H','h',g.h,dp,{min:0})}${g.r!=null?field('↻','rot',g.r,{step:.1,title:'Rotation (degrees)',sfx:'<em>°</em>'}):''}<button type="button" class="ib ratio" data-act="ratio" aria-pressed="${!!S.lockRatio}" title="Keep proportions when typing a size" aria-label="Keep proportions">${IC.link}</button></div>${S.unit!=='px'?`<p class="hint">At ${dp} dpi${frameOf(n)&&frameOf(n).getAttr('print')?' (this print frame)':''}.</p>`:''}`);
   if(list.length===1&&kind(n)==='group') h+=flexPanel(n);
-  if(list.length===1&&!isFrame(n)&&BD.flex.parentOf(n)) h+=sec('flexIn','In a stack',`<p class="hint">The stack <b dir="auto">${esc(nameOf(BD.flex.parentOf(n)))}</b> places this. Drag it to change the order.</p><button type="button" class="mini" data-act="flexSel">Select the stack</button>`);
-  else if(list.length>1&&BD.flex.enabled()&&objs.length===list.length&&objs.every(x=>x.getParent()===objs[0].getParent())) h+=sec('flexStack','Stack',`<p class="hint">Put these in a group that lines them up and moves them along when one gets bigger.</p><div class="row"><button type="button" class="mini" data-act="flexStack:col">${IC.flexCol} Column</button><button type="button" class="mini" data-act="flexStack:row">${IC.flexRow} Row</button></div>`,{extra:'<span class="ps-tag">Preview</span>'});
+  if(list.length===1&&!isFrame(n)&&BD.flex.parentOf(n)) h+=sec('flexIn','In a stack',`<p class="hint">Placed by <b dir="auto">${esc(nameOf(BD.flex.parentOf(n)))}</b>. Drag to change the order.</p><button type="button" class="mini" data-act="flexSel">Select the stack</button>`);
+  else if(list.length>1&&BD.flex.enabled()&&objs.length===list.length&&objs.every(x=>x.getParent()===objs[0].getParent())) h+=sec('flexStack','Stack',`<div class="row"><button type="button" class="mini" data-act="flexStack:col">${IC.flexCol} Column</button><button type="button" class="mini" data-act="flexStack:row">${IC.flexRow} Row</button></div>`,{extra:'<span class="ps-tag">Preview</span>',help:'Puts these in a group that lines them up and moves them along when one gets bigger.'});
   if(k==='frame'&&list.length===1) h+=framePanel(n);
   if(all&&k==='text') h+=textPanel(list);
   if(all&&k==='arc'&&list.length===1) h+=arcPanel(n);
@@ -61,16 +62,16 @@ function paintProps(){ if(UI.shut('R',paintProps)) return;
   if(objs.length&&objs.some(x=>STROKABLE.includes(kind(x)))) h+=strokePanel(objs.filter(x=>STROKABLE.includes(kind(x))));
   if(list.length===1) h+=shapePanel(n);
   if(all&&k==='image') h+=photoPanel(list); else if(list.length===1&&k==='asset') h+=sec('photo','Picture',`<div class="row"><button type="button" class="mini" data-act="crop">${IC.crop} Crop</button><button type="button" class="link" data-act="resetCrop">Reset crop</button></div>`);
-  if(list.some(x=>kind(x)==='mask')) h+=sec('mask','Mask',`<p class="hint">Double-click to move or change what's inside. The mask shape is in the layers list.</p><button type="button" class="mini" data-act="unmask">Release mask</button>`);
-  else if(BD.tools.canMask(list)) h+=sec('mask','Mask',`<p class="hint">Put the other things inside the top shape.</p><button type="button" class="mini" data-act="mask">${IC.mask} Mask</button>`);
+  if(list.some(x=>kind(x)==='mask')) h+=sec('mask','Mask',`<button type="button" class="mini" data-act="unmask">Release mask</button>`,{help:DBL+" to move or change what's inside. The mask shape is in the layers list."});
+  else if(BD.tools.canMask(list)) h+=sec('mask','Mask',`<button type="button" class="mini" data-act="mask">${IC.mask} Mask</button>`,{help:'Puts the other things inside the top shape.'});
   if(list.length===1&&k==='bool') h+=boolPanel(n);
   else if(BD.bool.can(list)) h+=sec('bool','Combine shapes',`<div class="seg2 bool-ops" role="group">${BD.bool.OPS.map(([op,l,t])=>`<button type="button" data-act="bool:${op}" title="${esc(t)}" aria-label="${esc(l)}">${IC[op]}<span>${esc(l)}</span></button>`).join('')}</div>`);
   h+=compPanel(list);
   props.innerHTML=h;
 }
 /* flex layout (preview): stack what's inside a frame or group in a column or a row */
-function flexPanel(c){ const F=BD.flex, f=F.of(c), tag={extra:'<span class="ps-tag">Preview</span>'}; if(!f&&!F.enabled()) return '';
-  if(!f) return sec('flex','Layout',`<p class="hint">Stack what's inside in a column or a row. It moves along when a text gets longer.</p><div class="row"><button type="button" class="mini" data-act="flexAdd:col">${IC.flexCol} Column</button><button type="button" class="mini" data-act="flexAdd:row">${IC.flexRow} Row</button></div>`,tag);
+function flexPanel(c){ const F=BD.flex, f=F.of(c), tag={extra:'<span class="ps-tag">Preview</span>',help:f?'Drag things inside to change the order. Locked things stay where they are.':"Stacks what's inside in a column or a row. It moves along when a text gets longer."}; if(!f&&!F.enabled()) return '';
+  if(!f) return sec('flex','Layout',`<div class="row"><button type="button" class="mini" data-act="flexAdd:col">${IC.flexCol} Column</button><button type="button" class="mini" data-act="flexAdd:row">${IC.flexRow} Row</button></div>`,tag);
   const dp=BD.units.dpiOf(c), row=f.dir==='row', hug=F.hug(c), fr=isFrame(c);
   const AL=row?[['start','Top',IC.at],['center','Middle',IC.av],['end','Bottom',IC.ab]]:[['start','Left',IC.al],['center','Centre',IC.ah],['end','Right',IC.ar]];
   return sec('flex','Layout',seg('flexDir',f.dir,[['col','Column',IC.flexCol+'<span>Column</span>'],['row','Row',IC.flexRow+'<span>Row</span>']])+
@@ -81,16 +82,17 @@ function flexPanel(c){ const F=BD.flex, f=F.of(c), tag={extra:'<span class="ps-t
     (row?toggle('flexRtl',!!f.rtl,'Right to left (Arabic order)'):'')+
     (row&&!hug?toggle('flexWrap',!!f.wrap,'Wrap onto more lines'):'')+(!row?toggle('flexStretch',!!f.stretch,'Texts and boxes fill the width'):'')+   /* 2.82.0 */
     (fr?'':`<div class="row">${swatch('flexFill',f.fill||'','Box colour',true)}</div>`+(f.fill?range('Corners','flexR',f.r||0,0,200,1,'px'):''))+
-    `<p class="hint">Drag things inside to change the order. Locked things stay where they are.</p><button type="button" class="link" data-act="flexRemove">Remove layout</button>`,tag); }
+    `<button type="button" class="link" data-act="flexRemove">Remove layout</button>`,tag); }
+const DBL=matchMedia('(pointer:coarse)').matches?'Double-tap':'Double-click';
 function boolPanel(g){ const op=g.getAttr('boolOp')||'union', base=BD.bool.base(g), f=base&&typeof base.fill()==='string'?base.fill():'';
   return sec('bool','Combine shapes',`<div class="seg2 bool-ops" role="group">${BD.bool.OPS.map(([v,l,t])=>`<button type="button" data-seg="boolOp" data-v="${v}" aria-pressed="${op===v}" title="${esc(t)}" aria-label="${esc(l)}">${IC[v]}<span>${esc(l)}</span></button>`).join('')}</div>
-    <div class="row">${swatch('boolFill',f,'Colour')}</div><p class="hint">The bottom shape gives the colour. ${matchMedia('(pointer:coarse)').matches?'Double-tap':'Double-click'} to move a shape inside.</p><button type="button" class="mini" data-act="boolRelease">Release shapes</button>`); }
+    <div class="row">${swatch('boolFill',f,'Colour')}</div><button type="button" class="mini" data-act="boolRelease">Release shapes</button>`,{help:'The bottom shape gives the colour. '+DBL+' to move a shape inside.'}); }
 function compPanel(list){ const C=BD.comps, n=list.length===1?list[0]:null;
   if(n&&C.isMain(n)){ const cs=C.copiesOf(n.getAttr('comp')).length;
-    return sec('comp','Component',`<p class="hint">${cs?cs+' cop'+(cs===1?'y follows':'ies follow')+' every change you make here.':'Add copies; they follow every change you make here.'}</p><div class="row"><button type="button" class="mini" data-act="compCopy">${IC.comp} Add a copy</button>${cs?'<button type="button" class="mini" data-act="compSel">Select copies</button>':''}</div><button type="button" class="link" data-act="compDetach">Stop being a component</button>`); }
+    return sec('comp','Component',`<p class="hint">${cs?cs+' cop'+(cs===1?'y follows':'ies follow')+' this one.':'Copies follow this one.'}</p><div class="row"><button type="button" class="mini" data-act="compCopy">${IC.comp} Add a copy</button>${cs?'<button type="button" class="mini" data-act="compSel">Select copies</button>':''}</div><button type="button" class="link" data-act="compDetach">Stop being a component</button>`); }
   if(n&&C.isCopy(n)){ const m=C.mainOf(n.getAttr('comp')), ov=n.find(x=>x.getAttr('ovr')).length;
-    return sec('comp','Component',`<p class="hint">${m?'A copy of <b>'+esc(nameOf(m))+'</b>. It follows the main one; words you type into it stay.':'The main component is not on this board, so this copy works like a group.'}</p><div class="row">${m?'<button type="button" class="mini" data-act="compMain">Go to main</button>':''}${ov?'<button type="button" class="mini" data-act="compReset">Reset words</button>':''}<button type="button" class="mini" data-act="compDetach">Detach</button></div>`); }
-  if(C.can(list)&&!list.some(x=>x.getAttr('comp')||C.compOf(x))) return sec('comp','Component',`<p class="hint">Use it again and again: copies update when you change it.</p><button type="button" class="mini" data-act="compMake">${IC.comp} Make component</button>`,{cls:'ps-quiet'});
+    return sec('comp','Component',`<p class="hint">${m?'A copy of <b>'+esc(nameOf(m))+'</b>. Words you type here stay.':'The main component is not on this board, so this copy works like a group.'}</p><div class="row">${m?'<button type="button" class="mini" data-act="compMain">Go to main</button>':''}${ov?'<button type="button" class="mini" data-act="compReset">Reset words</button>':''}<button type="button" class="mini" data-act="compDetach">Detach</button></div>`); }
+  if(C.can(list)&&!list.some(x=>x.getAttr('comp')||C.compOf(x))) return sec('comp','Component',`<button type="button" class="mini" data-act="compMake">${IC.comp} Make component</button>`,{cls:'ps-quiet',help:'Use it again and again: copies update when you change it.'});
   return ''; }
 function kindIconFor(n){ const k=n.getAttr('isMask')?'mask':kind(n); if(n.getAttr('comp')) return n.getAttr('compMain')?IC.comp:IC.compCopy; if(k==='bool') return IC[n.getAttr('boolOp')]||IC.union; return ({frame:IC.frame,text:IC.text,arc:IC.arc,rect:IC.rect,ellipse:IC.ellipse,poly:IC.poly,star:IC.star,ring:IC.ellipse,path:IC.shapes,icon:IC.icons,line:IC.line,arrow:IC.arrow,pen:IC.pen,image:IC.image,asset:IC.brand,sticker:IC.sticker,group:IC.group,mask:IC.mask,stroke:IC.line,barcode:IC.barcode,qr:IC.qr})[k]||IC.rect; }
 UI.paintProps=paintProps;
@@ -100,13 +102,13 @@ function boardPanel(){ const fs=frames();
   return `<div class="ps-head"><span class="ps-ic">${IC.frame}</span><b>Board</b><span class="ps-kind">${fs.length} frame${fs.length===1?'':'s'}</span></div>`+
     sec('units','Units and print',`<label class="f wide"><span>Units</span><select data-k="unit" class="b-sel">${BD.units.list.map(u=>`<option value="${u}" ${S.unit===u?'selected':''}>${({px:'Pixels',mm:'Millimetres',cm:'Centimetres',in:'Inches',pt:'Points'})[u]} (${u})</option>`).join('')}</select></label>
       <label class="f wide"><span>Print quality</span><select data-k="bdpi" class="b-sel">${[150,300,600].map(d=>`<option value="${d}" ${S.dpi===d?'selected':''}>${d} dpi${d===300?' (standard)':''}</option>`).join('')}</select></label>
-      <p class="hint">Used for mm/cm/in on screen frames and for new print frames.</p><button type="button" class="mini" data-act="printFrame">${IC.print} New print frame…</button>`)+
-    sec('canvas','Canvas',`<div class="row">${swatch('workspace',S.bg||'','Canvas colour')}${S.bg?'<button type="button" class="link" data-act="bgReset">Reset</button>':''}</div>${toggle('grid',S.grid,'Dot grid')}${toggle('snap',S.snap,'Snap to edges, centres and equal gaps')}${toggle('rulers',S.rulers,'Rulers and guides')}${toggle('safe',S.safe,'Story safe zones')}`)+
-    sec('preview','Previews',`${toggle('flexOn',BD.flex.enabled(),'Flex layout: stack things in rows and columns')}<p class="hint">Try new Board features before they're finished. Kept on this device.</p>`)+
-    sec('saved','Saved colours',(S.styles.colors.length?`<div class="sws">${S.styles.colors.map(c=>`<button type="button" class="sw" style="--c:${c}" data-delcolor="${c}" title="${c} (click to remove)" aria-label="Remove ${c}"></button>`).join('')}</div>`:'<p class="hint">Save colours from any colour picker.</p>'))+
-    `<p class="ps-note">Tips: press <kbd>${UI.mod} K</kbd> to find any tool, <kbd>?</kbd> for shortcuts. Drag from the rulers to add guides. Hold <kbd>Alt</kbd> to measure.</p>`; }
+      <button type="button" class="mini" data-act="printFrame">${IC.print} New print frame…</button>`,{help:'Print quality is for mm, cm and in on screen frames, and for new print frames.'})+
+    sec('canvas','Canvas',`<div class="row">${swatch('workspace',S.bg||'','Canvas colour')}${S.bg?'<button type="button" class="link" data-act="bgReset">Reset</button>':''}</div>${toggle('grid',S.grid,'Dot grid')}${toggle('snap',S.snap,'Snap to edges and gaps')}${toggle('rulers',S.rulers,'Rulers and guides')}${toggle('safe',S.safe,'Story safe zones')}`)+
+    sec('preview','Previews',`${toggle('flexOn',BD.flex.enabled(),'Flex layout')}`,{help:"New Board features you can try before they're finished. Flex layout stacks things in rows and columns."})+
+    sec('saved','Saved colours',S.styles.colors.length?`<div class="sws">${S.styles.colors.map(c=>`<button type="button" class="sw" style="--c:${c}" data-delcolor="${c}" title="${c} (click to remove)" aria-label="Remove ${c}"></button>`).join('')}</div>`:'')+
+    (matchMedia('(pointer:coarse)').matches?'':`<p class="ps-note"><kbd>${UI.mod} K</kbd> finds any tool. <kbd>?</kbd> shows shortcuts.</p>`); }
 function penPanel(){ const p=S.pen, er=S.tool==='eraser'; return `<div class="ps-head"><span class="ps-ic">${er?IC.eraser:IC.pen}</span><b>${er?'Eraser':'Draw'}</b></div>`+
-  sec('brush',er?'Eraser':'Brush',`${er?'':seg('penMode',p.mode,[['pen','Pen'],['marker','Highlighter']])+`<div class="row">${swatch('pen',p.color,'Brush colour')}</div>`}${range('Size','penSize',p.size,1,160,1,'px')}`)+`<p class="ps-note">${er?'Drag over a drawing to erase that part of it.':'Drag on the canvas to draw.'} Press V or Esc when you're done.</p>`; }
+  sec('brush',er?'Eraser':'Brush',`${er?'':seg('penMode',p.mode,[['pen','Pen'],['marker','Highlighter']])+`<div class="row">${swatch('pen',p.color,'Brush colour')}</div>`}${range('Size','penSize',p.size,1,160,1,'px')}`)+`<p class="ps-note">${er?'Drag over a drawing to erase.':'Drag to draw.'}${matchMedia('(pointer:coarse)').matches?'':' Esc when done.'}</p>`; }
 function framePanel(f){ const s=fsize(f), dp=BD.units.dpiOf(f), pr=BD.PRESETS.find(p=>p.w===s.w&&p.h===s.h), print=!!f.getAttr('print'), lg=f.getAttr('lgrid')||{}, gd=f.getAttr('guides')||{}, gn=(gd.v||[]).length+(gd.h||[]).length, bg=frameBg(f);
   const prm=BD.PRINT.find(p=>Math.abs(BD.units.fromUnit(p.w,dp,'mm')-s.w)<1&&Math.abs(BD.units.fromUnit(p.h,dp,'mm')-s.h)<1);
   return sec('fsize','Frame size',`<label class="f wide"><span>Size</span><select data-k="framePreset" class="b-sel"><option value="">${pr||prm?'Custom…':'Custom'}</option><optgroup label="Screen (pixels)">${BD.PRESETS.map(p=>`<option value="${p.id}" ${pr&&pr.id===p.id?'selected':''}>${esc(p.label)} · ${p.w}×${p.h}</option>`).join('')}</optgroup><optgroup label="Print (mm, at ${dp} dpi)">${BD.PRINT.map(p=>`<option value="print:${p.id}" ${prm&&prm.id===p.id?'selected':''}>${esc(p.label)} · ${p.w}×${p.h} mm</option>`).join('')}</optgroup></select></label>
@@ -114,12 +116,11 @@ function framePanel(f){ const s=fsize(f), dp=BD.units.dpiOf(f), pr=BD.PRESETS.fi
       <div class="row"><button type="button" class="mini" data-act="swapWH">${IC.swap} Turn</button><button type="button" class="mini" data-act="fitContent">Fit to content</button></div>
       <label class="f wide" title="Copies this frame in another size and fits everything into it"><span>Copy to</span><select data-k="copyTo" class="b-sel"><option value="">Another size…</option><optgroup label="Screen">${BD.PRESETS.filter(p=>!(p.w===s.w&&p.h===s.h)).map(p=>`<option value="${p.id}">${esc(p.label)} · ${p.w}×${p.h}</option>`).join('')}</optgroup><optgroup label="Print">${BD.PRINT.map(p=>`<option value="print:${p.id}">${esc(p.label)} · ${p.w}×${p.h} mm</option>`).join('')}</optgroup></select></label>
       ${toggle('clip',!f.getAttr('noClip'),'Hide things outside the frame')}`)+flexPanel(f)+
-    sec('print','Print',`${toggle('isPrint',print,'This is for printing')}
+    sec('print','Print',`${toggle('isPrint',print,'For printing')}
       ${print?`<label class="f wide"><span>Quality</span><select data-k="fdpi" class="b-sel">${[150,300,600].map(d=>`<option value="${d}" ${dp===d?'selected':''}>${d} dpi</option>`).join('')}${[150,300,600].includes(dp)?'':`<option selected>${dp} dpi</option>`}</select></label>
       <div class="grid2">${field('Bleed','bleed',+BD.units.fmt(U.bleedOf(f),dp,S.unit==='px'?'mm':S.unit),{min:0,sfx:'<em>'+(S.unit==='px'?'mm':S.unit)+'</em>',title:'Extra design around the edge that gets cut off'})}${field('Safe','safe',+BD.units.fmt(f.getAttr('safe')||0,dp,S.unit==='px'?'mm':S.unit),{min:0,sfx:'<em>'+(S.unit==='px'?'mm':S.unit)+'</em>',title:'Keep text inside this margin'})}</div>
-      <p class="hint">Real size: ${BD.units.fmt(s.w,dp,'mm')} × ${BD.units.fmt(s.h,dp,'mm')} mm (${Math.round(s.w)} × ${Math.round(s.h)} px). The pink dashed line is where it gets cut; keep text inside the green line.</p>`:'<p class="hint">Turn this on for labels, flyers and anything printed: sizes in mm, bleed, a safe margin and print-ready PDF.</p>'}`)+
-    sec('lgrid','Layout grid',`${toggle('lgOn',!!lg.on,'Show columns')}${lg.on?`<div class="grid2">${field('Columns','lgCols',lg.cols||12,{min:1,max:24,step:1,sfx:false})}${ufield('Gap','lgGutter',lg.gutter||0,dp,{min:0})}${ufield('Margin','lgMargin',lg.margin||0,dp,{min:0})}</div>`:''}`)+
-    sec('guides','Guides',`<p class="hint">${S.rulers?'Drag from the rulers to add a guide. Drag a guide back to the ruler to remove it.':'Turn on rulers to add guides.'}</p>${gn?`<button type="button" class="mini" data-act="clearGuides">Remove ${gn} guide${gn===1?'':'s'}</button>`:''}${!S.rulers?'<button type="button" class="mini" data-act="rulersOn">Show rulers</button>':''}`)+
+      <p class="hint">Real size: ${BD.units.fmt(s.w,dp,'mm')} × ${BD.units.fmt(s.h,dp,'mm')} mm (${Math.round(s.w)} × ${Math.round(s.h)} px). Cut at the pink line; keep text inside the green one.</p>`:''}`,{help:'For labels, flyers and anything printed: sizes in mm, bleed, a safe margin and print-ready PDF.'})+
+    sec('lgrid','Grid and guides',`${toggle('lgOn',!!lg.on,'Show columns')}${lg.on?`<div class="grid2">${field('Columns','lgCols',lg.cols||12,{min:1,max:24,step:1,sfx:false})}${ufield('Gap','lgGutter',lg.gutter||0,dp,{min:0})}${ufield('Margin','lgMargin',lg.margin||0,dp,{min:0})}</div>`:''}${gn?`<button type="button" class="mini" data-act="clearGuides">Remove ${gn} guide${gn===1?'':'s'}</button>`:''}${!S.rulers?'<button type="button" class="mini" data-act="rulersOn">Show rulers</button>':''}`,{help:'With the rulers on, drag from a ruler to add a guide. Drag it back to remove it.'})+
     sec('fbg','Background',fillControls(bg,'bg'))+
     sec('factions','Frame',`<div class="row"><button type="button" class="mini" data-act="dupFrame">Duplicate frame</button><button type="button" class="mini" data-act="selChildren">Select contents</button><button type="button" class="mini" data-act="exportFrame">Export…</button></div>`); }
 function fillControls(n,prefix){ const t=n.getAttr('fillType')||'solid';
@@ -138,11 +139,11 @@ function textPanel(list){ const n=list[0], w=weightOf(n), dec=n.textDecoration()
     ${ar&&n.letterSpacing()?'<p class="hint warn">Arabic letters may not join when letter spacing isn\'t 0.</p>':''}
     ${toggle('autoW',!!n.getAttr('autoW'),'Width follows the text')}
     <div class="row"><button type="button" class="mini" data-act="editText">Edit text</button>${/[a-z]/i.test(n.text())?'<button type="button" class="mini" data-act="caseUp">AA</button><button type="button" class="mini" data-act="caseLow">aa</button>':''}</div>`)+
-    sec('tstyle','Text styles',tsChips(list)+`${st.length?`<label class="f wide"><span>This board</span><select data-k="applyStyle" class="b-sel"><option value="">Pick a style saved with this board…</option>${st.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></label>`:''}<button type="button" class="mini" data-act="saveStyle">Save as style</button>`)+
+    sec('tstyle','Text styles',tsChips(list)+`${st.length?`<label class="f wide"><span>This board</span><select data-k="applyStyle" class="b-sel"><option value="">Saved styles…</option>${st.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></label>`:''}<button type="button" class="mini" data-act="saveStyle">Save as style</button>`)+
     sec('tbg','Text background',`<div class="row">${swatch('tbg',n.getAttr('tbg')||'','Box colour',true)}</div>${n.getAttr('tbg')?range('Padding','padding',num(n.padding()),0,200,1,'px')+range('Corners','tbgR',n.getAttr('tbgR')||0,0,200,1,'px'):''}`); }
 /* stickers and sharp emoji (board-stickers.js): one colour; an emoji can go back to its own colours */
 function stickerPanel(list){ const n=list[0], em=list.every(x=>BD.stickers.isEmojiRef(x.getAttr('ref'))), c=n.getAttr('scol')||'';
-  return sec('sticker',em?'Emoji':'Sticker',`<div class="row">${swatch('scol',c,em?'Emoji colour':'Sticker colour',em)}</div>${em?'<p class="hint">Original keeps the emoji’s own colours. A colour makes it one colour.</p>':''}`); }
+  return sec('sticker',em?'Emoji':'Sticker',`<div class="row">${swatch('scol',c,em?'Emoji colour':'Sticker colour',em)}</div>`); }
 /* the text styles shared with the tool pages and Create (board-tools.js T.tStyles); the one the text has now is pressed */
 function tsChips(list){ const T=BD.tools, all=T.tStyles(); if(!all.length) return '';
   return `<div class="bts-list">${all.map(t=>{ const on=list.length===1&&T.isOn(t.st,list[0]); return `<button type="button" class="bts" data-tsuse="${esc(t.id)}" aria-pressed="${on}" dir="auto" title="Use ${esc(t.name)}"><i class="bts-dot" style="background:${esc(t.st.color||'currentColor')}" aria-hidden="true"></i><span${(t.st.bf||t.st.font)?` style="font-family:'${esc(t.st.bf||t.st.font)}'"`:''}>${esc(t.name)}</span></button>`; }).join('')}</div>`; }
@@ -150,16 +151,16 @@ function arcPanel(n){ const r=n.getAttr('arcR')||300, mode=n.getAttr('arcMode')|
   return sec('arc','Curved text',`<label class="f wide"><span>Text</span><input type="text" data-k="arcText" value="${esc(n.text())}" dir="auto"></label>
     ${seg('arcMode',mode,[['up','Arc up'],['down','Arc down'],['circle','Circle']])}${range('Curve size','arcR',Math.round(r),20,3000,1,'px')}
     <label class="f wide"><span>Font</span>${fontSelect(n.fontFamily())}</label><div class="grid2"><label class="f" title="Weight"><span class="sr-only">Weight</span><select data-k="weight" class="b-sel">${WEIGHTS.map(([v,l])=>`<option value="${v}" ${v===weightOf(n)?'selected':''}>${l}</option>`).join('')}</select></label>${field('Size','fontSize',num(n.fontSize(),10),{min:1,sfx:'<em>px</em>'})}</div>
-    ${range('Spacing','letterSpacing',num(n.letterSpacing()),-10,80,1,'')}${AR.test(n.text())?'<p class="hint warn">Arabic letters don\'t join on curved text. Use straight text for Arabic.</p>':''}`); }
+    ${range('Spacing','letterSpacing',num(n.letterSpacing()),-10,80,1,'')}${AR.test(n.text())?'<p class="hint warn">Arabic letters don\'t join on a curve. Use straight text.</p>':''}`); }
 function barcodePanel(n){ const r=BD.tools.barcodeDigits(n.getAttr('code'),n.getAttr('btype'));
   return sec('barcode','Barcode',`<label class="f wide"><span>Number</span><input type="text" inputmode="numeric" data-k="bcCode" value="${esc(n.getAttr('code')||'')}" maxlength="14"></label>
     ${r.msg?`<p class="hint warn">${esc(r.msg)}</p>`:`<p class="hint">Code: ${esc(r.code||'')}</p>`}
     ${seg('bcType',n.getAttr('btype')||'ean',[['ean','EAN-13'],['upc','UPC-A']])}${range('Bar width','bcMod',n.getAttr('mod')||4,1,20,.5,'px')}${range('Height','bcH',n.getAttr('bh')||280,40,2000,1,'px')}
-    <div class="row">${swatch('bcColor',n.getAttr('color')||'#000000','Bar colour')}</div>${toggle('bcBg',n.getAttr('bgOn')!==false,'White background (helps scanning)')}
-    <p class="hint">Keep bars dark on a light background. At 300 dpi a bar width of 4 px is about 0.34 mm, the standard size.</p>`); }
+    <div class="row">${swatch('bcColor',n.getAttr('color')||'#000000','Bar colour')}</div>${toggle('bcBg',n.getAttr('bgOn')!==false,'White background')}
+`,{help:'Keep bars dark on a light background. At 300 dpi a bar width of 4 px is about 0.34 mm, the standard size.'}); }
 function qrPanel(n){ return sec('qr','QR code',`<label class="f wide tall"><span>Link or text</span><textarea data-k="qrText" rows="2" dir="auto">${esc(n.getAttr('qrText')||'')}</textarea></label>
-    ${seg('qrEcc',n.getAttr('ecc')||'M',[['L','Low'],['M','Medium'],['Q','High'],['H','Best']])}<p class="hint">Higher recovery still scans when part of it is covered, but makes more dots.</p>
-    <div class="row">${swatch('qrColor',n.getAttr('color')||'#000000','Dot colour')}${swatch('qrBgC',n.getAttr('bg')||'#ffffff','Background colour')}</div>${toggle('qrBg',n.getAttr('bgOn')!==false,'Background behind it')}${toggle('qrRound',!!n.getAttr('round'),'Round corners')}`); }
+    ${seg('qrEcc',n.getAttr('ecc')||'M',[['L','Low'],['M','Medium'],['Q','High'],['H','Best']])}
+    <div class="row">${swatch('qrColor',n.getAttr('color')||'#000000','Dot colour')}${swatch('qrBgC',n.getAttr('bg')||'#ffffff','Background colour')}</div>${toggle('qrBg',n.getAttr('bgOn')!==false,'Background behind it')}${toggle('qrRound',!!n.getAttr('round'),'Round corners')}`,{help:'Low to Best: a better code still scans when part of it is covered, but has more dots.'}); }
 function fillPanel(list){ const n=list[0]; if(!n) return ''; return sec('fill','Fill',fillControls(n,'o')); }
 function strokePanel(list){ const n=list[0]; if(!n) return ''; const k=kind(n), isLine=['line','arrow','pen','stroke','icon'].includes(k), d=n.dash()||[];
   const dashV=!d.length?'solid':d[0]<=n.strokeWidth()*0.2?'dot':'dash';
@@ -181,23 +182,21 @@ function photoPanel(list){ const n=list[0], one=list.length===1, cr=typeof n.cor
   return sec('photo','Photo',(one?`<div class="row"><button type="button" class="mini" data-act="crop">${IC.crop} Crop</button><button type="button" class="mini" data-act="replace">Replace</button></div>`:'')+
     `<div class="row"><button type="button" class="mini" data-act="fillFrame">Fill the frame</button><button type="button" class="mini" data-act="asBg">Make background</button></div>
     ${range('Corners','cornerRadius',num(cr),0,Math.round(Math.min(n.width(),n.height())/2),1,'px')}
-    <div class="row"><button type="button" class="link" data-act="circle">Make it a circle</button><button type="button" class="link" data-act="resetCrop">Reset crop</button><button type="button" class="link" data-act="natural">Original size</button></div><p class="hint">Looks and adjustments are in the Effects tab.</p>`); }
+    <div class="row"><button type="button" class="link" data-act="circle">Make it a circle</button><button type="button" class="link" data-act="resetCrop">Reset crop</button><button type="button" class="link" data-act="natural">Original size</button></div>`); }
 function effectsTab(list,objs,k,all){ const n=objs[0]||list[0]; let h='';
-  if(!objs.length) return h+'<p class="ps-note">Effects work on things inside frames. Select a text, shape or photo.</p>';
+  if(!objs.length) return h+'<p class="ps-note">Pick a text, shape or photo in the frame.</p>';
   const shp=objs.every(SHADOWABLE), sh=shp&&!!n.shadowEnabled()&&n.shadowOpacity()>0&&(n.shadowBlur()||n.shadowOffsetX()||n.shadowOffsetY()||n.getAttr('shadowOn'));
   h+=sec('look','Opacity and blend',`${range('Opacity','opacity',Math.round(n.opacity()*100),0,100,1,'%')}<label class="f wide"><span>Blend</span><select data-k="blend" class="b-sel">${BLENDS.map(([v,l])=>`<option value="${v}" ${(n.globalCompositeOperation()||'source-over')===v?'selected':''}>${l}</option>`).join('')}</select></label>`);
-  if(shp) h+=sec('shadow','Shadow',`${toggle('shadowOn',sh,'Shadow')}${sh?`<div class="row">${swatch('shadowColor',n.shadowColor()||'#000000','Shadow colour')}</div>${range('Blur','shadowBlur',num(n.shadowBlur()),0,200,1,'px')}${range('Move X','shadowOffsetX',num(n.shadowOffsetX()),-200,200,1,'px')}${range('Move Y','shadowOffsetY',num(n.shadowOffsetY()),-200,200,1,'px')}${range('Strength','shadowOpacity',Math.round(n.shadowOpacity()*100),0,100,1,'%')}`:''}`);
-  h+=sec('lblur','Blur',range('Layer blur','lblur',num(n.getAttr('lblur')||0),0,80,1,'px'));
+  h+=sec('shadow',shp?'Shadow and blur':'Blur',(shp?`${toggle('shadowOn',sh,'Shadow')}${sh?`<div class="row">${swatch('shadowColor',n.shadowColor()||'#000000','Shadow colour')}</div>${range('Blur','shadowBlur',num(n.shadowBlur()),0,200,1,'px')}${range('Move X','shadowOffsetX',num(n.shadowOffsetX()),-200,200,1,'px')}${range('Move Y','shadowOffsetY',num(n.shadowOffsetY()),-200,200,1,'px')}${range('Strength','shadowOpacity',Math.round(n.shadowOpacity()*100),0,100,1,'%')}`:''}`:'')+range('Layer blur','lblur',num(n.getAttr('lblur')||0),0,80,1,'px'));
   if(all&&(k==='image'||k==='asset')){ const fx=n.getAttr('fx')||{};
     h+=sec('looks','Photo looks',`<div class="looks">${BD.LOOKS.map(l=>`<button type="button" class="look" data-look="${l.id}" aria-pressed="${lookIs(fx,l.fx)}">${esc(l.label)}</button>`).join('')}</div>`);
     h+=sec('adjust','Adjust',FX.map(([kk,l,a,b])=>range(l,'fx:'+kk,fx[kk]||0,a,b,1,'')).join('')+`<div class="row">${toggle('fx:invert',!!fx.invert,'Invert colours')}<button type="button" class="link" data-act="fxReset">Reset</button></div>`,{cls:'adjust'}); }
   return h; }
 function lookIs(fx,l){ const ks=new Set([...Object.keys(fx).filter(k=>fx[k]),...Object.keys(l)]); for(const k of ks) if((fx[k]||0)!==(l[k]||0)) return false; return true; }
 function exportTab(){ const t=UI.exportTargets(), list=t.items; if(!list.length) return '<p class="ps-note">Nothing to export yet.</p>'; const i=BD.io.info(list[0]), print=i.print, what=t.what==='selection'?'Selection':t.what==='board'?'Whole board':list.length+' frame'+(list.length===1?'':'s');
-  return `<div class="ps-head"><span class="ps-ic">${IC.upload}</span><b>Export</b><span class="ps-kind">${what}</span></div>`+
-    sec('xq','Quick export',`<div class="xgrid">${[['png','PNG','Best quality'],['jpg','JPG','Smaller'],['pdf','PDF',print?'Print-ready':'Document'],['svg','SVG','Layers'],['webp','WebP','Web']].map(([f,l,s])=>`<button type="button" class="xb" data-xfmt="${f}"><b>${l}</b><small>${s}</small></button>`).join('')}</div>
-      <button type="button" class="mini wide" data-act="printB">Print…</button><button type="button" class="link" data-act="exportMore">More options…</button>
-      <p class="hint">${list.length===1&&t.what!=='board'?esc(i.name)+' · ':''}${print?'real print size and DPI':'2× size'}</p>`); }
+  return `<div class="ps-head"><span class="ps-ic">${IC.upload}</span><b>${what}</b><span class="ps-kind">${print?'Real size':'2×'}</span></div>`+
+    `<section class="ps"><div class="ps-b"><div class="xgrid">${[['png','PNG','Best quality'],['jpg','JPG','Smaller'],['pdf','PDF',print?'Print-ready':'Document'],['svg','SVG','Layers'],['webp','WebP','Web']].map(([f,l,s])=>`<button type="button" class="xb" data-xfmt="${f}"><b>${l}</b><small>${s}</small></button>`).join('')}</div>
+      <button type="button" class="mini wide" data-act="printB">Print…</button><button type="button" class="link" data-act="exportMore">More options…</button></div></section>`; }
 
 /* ---------- reacting to edits ---------- */
 BD.on('geom',()=>{ if(tab!=='design'||UI.shut('R',paintProps)) return; const g=geomOf(); if(!g) return; const dp=BD.units.dpiOf(S.sel[0]); ['x','y','w','h'].forEach(k=>{ const i=props.querySelector(`input[data-k="${k}"]`); if(i&&document.activeElement!==i) i.value=+BD.units.fmt(g[k],dp); }); const r=props.querySelector('input[data-k="rot"]'); if(r&&document.activeElement!==r&&g.r!=null) r.value=g.r; });
@@ -237,7 +236,7 @@ function liveSet(k,t,final){ const v=val(t), n=n0(), dp=n?BD.units.dpiOf(n):S.dp
     case 'rulers': UI.setRulers(v); return;
     case 'safe': if(t.type==='checkbox'){ S.safe=v; BD.paintUI(); return; } apply(f=>f.setAttr('safe',Math.max(0,BD.units.fromUnit(v,dp,S.unit==='px'?'mm':S.unit)))); return;
     case 'penSize': S.pen.size=v; return;
-    case 'flexOn': BD.flex.setEnabled(v); paintProps(); UI.toast(v?'Flex layout is on. Pick a frame or group, or several things, and stack them.':'Flex layout is off.'); return;
+    case 'flexOn': BD.flex.setEnabled(v); paintProps(); UI.toast(v?'Flex layout is on. Pick things to stack.':'Flex layout is off.'); return;
     case 'flexGap': case 'flexPx': case 'flexPy': flexSet({[{flexGap:'gap',flexPx:'px',flexPy:'py'}[k]]:Math.max(0,px(v))}); return;
     case 'flexHug': flexSet({hug:v?true:false},true); return;
     case 'flexRtl': flexSet({rtl:v||undefined},true); return;
@@ -299,6 +298,7 @@ function markLooks(){ const n=n0(); if(!n) return; const fx=n.getAttr('fx')||{};
 function dashFor(n,v){ const w=Math.max(1,n.strokeWidth()); return v==='dot'?[0.001,w*2]:v==='dash'?[w*3,w*2]:[]; }
 
 props.addEventListener('click',e=>{
+  const hp=e.target.closest('[data-help]'); if(hp){ const s=hp.closest('.ps'), t=s.querySelector('.ps-help'), f=s.querySelector('.ps-fold'); if(f.getAttribute('aria-expanded')==='false') f.click(); t.hidden=!t.hidden; hp.setAttribute('aria-expanded',String(!t.hidden)); return; }
   const fo=e.target.closest('[data-fold]'); if(fo){ const id=fo.dataset.fold, on=fo.getAttribute('aria-expanded')==='true'; fo.setAttribute('aria-expanded',String(!on)); fo.closest('.ps').querySelector('.ps-b').hidden=on; on?folded.add(id):folded.delete(id); L.store('lab:folds',[...folded]); return; }
   const ts=e.target.closest('[data-tsuse]'); if(ts){ const t=BD.tools.tStyles().find(x=>x.id===ts.dataset.tsuse); if(t) BD.tools.applyShared(t.st).then(()=>{ paintProps(); UI.toast('“'+t.name+'” is on. Undo brings the old look back.'); }); return; }
   const sw=e.target.closest('[data-color]'); if(sw){ colorFor(sw); return; }

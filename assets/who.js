@@ -62,7 +62,7 @@ function ask(o){
     const names=await teamNames(o), cur=author();
     return new Promise(res=>{ let done=false; const fin=v=>{ if(!done){ done=true; pending=null; res(v); } };
       const d=sheet(`<form method="dialog" class="dlg-body who-body" action="#"><h3 id="whoH">Who’s using Studio?</h3>
-        <p class="small">Your name goes on the designs you save, so the team knows who made what.</p>
+        <p class="small">Your name goes on the designs you save.</p>
         ${names.length?`<div class="chips who-chips" role="group" aria-label="Names used before">${names.map(n=>`<button type="button" class="chip" dir="auto" aria-pressed="${n===cur}">${esc(n)}</button>`).join('')}</div>`:''}
         <div class="field"><label class="lbl" for="whoIn">${names.length?'Or type your name':'Your name'}</label>
           <input type="text" id="whoIn" dir="auto" maxlength="40" autocomplete="off" autocapitalize="words" enterkeyhint="done" value="${esc(cur||'')}"></div>

@@ -34,7 +34,7 @@ async function open(BD,n,opt){
   try{ pic=picture(n,smallScreen()?1600:2048); pic.getContext('2d').getImageData(0,0,1,1); }catch(_){ busyOpen=false; toast('Could not open that photo.'); return null; }
   const W=pic.width, H=pic.height, k=Math.max(W,H)/SQ;   /* k: picture px per px of the model's square */
   const st={things:[],texts:null,ground:true,active:null,mode:'new',job:null,emb:null,dec:null,wait:Promise.resolve(),alive:true,seq:0,note:'',adding:false};
-  const d=L().dialog(`<div class="il"><div class="il-bar"><button type="button" class="il-x" data-il="close" aria-label="Close">${IC_X}</button><h3 id="ilH">Image to layers</h3><span class="il-tag">Try it</span></div>
+  const d=L().dialog(`<div class="il"><div class="il-bar"><button type="button" class="il-x" data-il="close" aria-label="Close">${IC_X}</button><h3 id="ilH">Image to layers</h3></div>
     <div class="il-main"><div class="il-stage"><canvas id="ilCv" aria-label="Your picture"></canvas></div><div class="il-side"><div class="il-status" id="ilSt"><p role="status" aria-live="polite" id="ilMsg"></p><button type="button" class="link" data-il="cancel" id="ilCancel" hidden>Cancel</button><div class="il-prog" id="ilPr" hidden><i></i></div></div>
     <div id="ilTools" class="il-tools"></div><div id="ilList" class="il-list"></div></div></div>
     <div class="il-foot"><button type="button" class="btn primary" data-il="add" id="ilAdd" disabled>Add layers</button></div></div>`,'il-dlg');
@@ -79,7 +79,7 @@ async function open(BD,n,opt){
     const hit=st.things.filter(t=>at(t,x,y)).sort((a,b)=>a.box.w*a.box.h-b.box.w*b.box.h)[0]; if(hit&&hit.id!==st.active){ st.active=hit.id; hit.on=true; paint(); return; }
     await job('Looking…',async j=>{ j.end=closeDec; const t0=performance.now(), r=await st.dec.run('tap',{points:[p]}); guard(j); stats.tap=Math.round(performance.now()-t0);
       if(!r.mask){ st.note='Nothing clear there. Try another spot.'; return; } const same=st.things.find(t=>share(t.mask,r.mask)>.85); st.active=(same||addThing(r.mask,[p])).id; }); }
-  const auto=()=>job('Looking for things…',async j=>{ await look(j); j.end=closeDec; const t0=performance.now(), r=await st.dec.run('auto',{max:5}); guard(j); stats.auto=Math.round(performance.now()-t0); let c=0; r.list.forEach(m=>{ if(!st.things.some(t=>share(t.mask,m.mask)>.6)){ addThing(m.mask,[]); c++; } }); st.active=null; st.mode='new'; st.note=c?'Turn off what you do not need, or tap to cut out more.':'Nothing big stood out. Tap a thing instead.'; },noMem);
+  const auto=()=>job('Looking for things…',async j=>{ await look(j); j.end=closeDec; const t0=performance.now(), r=await st.dec.run('auto',{max:5}); guard(j); stats.auto=Math.round(performance.now()-t0); let c=0; r.list.forEach(m=>{ if(!st.things.some(t=>share(t.mask,m.mask)>.6)){ addThing(m.mask,[]); c++; } }); st.active=null; st.mode='new'; st.note=c?'Turn off what you don’t need, or tap more.':'Nothing big stood out. Tap a thing instead.'; },noMem);
 
   /* ---------- words ---------- */
   const clean=s=>s.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'').replace(/\s+/g,' ').trim();
@@ -121,13 +121,13 @@ async function open(BD,n,opt){
   const sw=(id,on,label,sub,pic2)=>`<label class="il-row"><span class="il-th">${pic2||''}</span><span class="il-l"><b dir="auto">${esc(label)}</b>${sub?`<small>${esc(sub)}</small>`:''}</span><input type="checkbox" data-row="${id}"${on?' checked':''}></label>`;
   const count=()=>st.things.filter(t=>t.on).length+(st.texts||[]).filter(textOn).length;
   function paint(){ if(!st.alive) return; const busy=!!st.job, ready=!!st.dec, whyC=cannot('cut'), whyT=cannot('txt');
-    $('#ilCancel').hidden=!busy; $('#ilPr').hidden=!busy; if(!busy) $('#ilMsg').textContent=st.note||(st.things.length||st.texts?'':'Pull this picture apart. It stays on this device.');
-    const size=(warm,mb)=>ls(warm)?'':' · '+mb+' MB, first time only', cutMB=ls('studio:cutout:ready')?MB_CUT_WARM:MB_CUT;
+    $('#ilCancel').hidden=!busy; $('#ilPr').hidden=!busy; if(!busy) $('#ilMsg').textContent=st.note||(st.things.length||st.texts?'':'Stays on this device.');
+    const size=(warm,mb)=>ls(warm)?'':' · '+mb+' MB the first time', cutMB=ls('studio:cutout:ready')?MB_CUT_WARM:MB_CUT;
     let h=''; if(!ready) h+=`<button type="button" class="il-go" data-il="cut"${busy||whyC?' disabled':''}><b>Cut out things</b><small>${esc(whyC||(st.crashed?'It stopped halfway last time, maybe not enough memory.':'Tap what you want'+size('studio:layers:ready',cutMB)))}</small></button>`;
     else h+=`<div class="il-seg" role="group" aria-label="A tap">${[['new','New thing'],['add','Add'],['cut','Take away']].map(([m,l])=>`<button type="button" data-mode="${m}" aria-pressed="${st.mode===m}"${busy||(m!=='new'&&!st.active)?' disabled':''}>${l}</button>`).join('')}</div><button type="button" class="il-auto" data-il="auto"${busy?' disabled':''}>Auto</button>`;
     if(!st.texts) h+=`<button type="button" class="il-go" data-il="words"${busy||whyT?' disabled':''}><b>Find the words</b><small>${esc(whyT||'Become text boxes'+size('studio:layers:words',MB_TXT))}</small></button>`;
     $('#ilTools').innerHTML=h; $('#ilTools').classList.toggle('first',!ready);
-    let l=''; if(st.things.length||(st.texts||[]).length){ st.things.forEach(t=>{ l+=sw(t.id,t.on,'Thing '+t.no,'','<i data-th="'+t.id+'"></i>'); }); (st.texts||[]).forEach(t=>{ l+=sw(t.id,textOn(t),t.text.replace(/\n/g,' '),'Text box','<em>Aa</em>'); }); l+=sw('ground',st.ground,'Background','Holes filled softly, it is rough'); }
+    let l=''; if(st.things.length||(st.texts||[]).length){ st.things.forEach(t=>{ l+=sw(t.id,t.on,'Thing '+t.no,'','<i data-th="'+t.id+'"></i>'); }); (st.texts||[]).forEach(t=>{ l+=sw(t.id,textOn(t),t.text.replace(/\n/g,' '),'Text box','<em>Aa</em>'); }); l+=sw('ground',st.ground,'Background','Holes filled roughly'); }
     $('#ilList').innerHTML=l; $('#ilList').querySelectorAll('[data-th]').forEach(i=>{ const t=st.things.find(x=>x.id===i.dataset.th); i.style.setProperty('--c','rgb('+TINT[(t.no-1)%TINT.length]+')'); i.appendChild(t.thumb); if(t.id===st.active) i.closest('.il-row').classList.add('on'); });
     const c=count()+(st.ground?1:0), b=$('#ilAdd'); b.disabled=busy||!count(); b.textContent=count()?'Add '+c+(c===1?' layer':' layers'):'Add layers';
     cv.dataset.tap=ready&&!busy?'1':''; draw(); }
@@ -143,7 +143,7 @@ async function open(BD,n,opt){
       if(r.ground) ids.ground=await file(r.ground); for(const t of r.things) ids[t.id]=await file(t.blob); guard(j);
       const fam=BD.bodyFont(); await Promise.all([BD.ensureFont(fam,'600'),BD.ensureFont(fam,'800')]); guard(j); if(!n.getStage()) throw new Error('gone');
       done=put(BD,n,{W,H,ids,r,things,texts,fam}); },'That did not work. Try with fewer things.');
-    st.adding=false; if(ok){ d.close(); toast(done+(done===1?' layer':' layers')+' added. The photo is hidden under them; Undo brings it back.'); } }
+    st.adding=false; if(ok){ d.close(); toast(done+(done===1?' layer':' layers')+' added. The photo is hidden under them.'); } }
 
   d.addEventListener('click',e=>{ const b=e.target.closest('[data-il]'); if(b){ ({close:()=>{ if(!st.adding) d.close(); },cancel,cut:startCut,auto,words,add})[b.dataset.il](); return; }
     const m=e.target.closest('[data-mode]'); if(m){ st.mode=m.dataset.mode; st.note=st.mode==='new'?'Tap a thing to cut it out.':st.mode==='add'?'Tap the part that is missing.':'Tap the part that does not belong.'; paint(); return; }
