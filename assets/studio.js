@@ -257,14 +257,15 @@ const FOLD={brand:()=>BRAND,designPlace,saveCols,foldersOf,folderFor,folderGuess
 /* ---------- bsr-tpl (3.55.0): shared by Saved, Templates and Create's template picker ---------- */
 const MONTH_KEY=t=>{ const m=/^([A-Za-z]+)\s+(\d{4})$/.exec(String(t||'')); return m?+m[2]*12+monthIdx(m[1]):0; };
 const TAG_ICON='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.6 2.6 21 11a2 2 0 0 1 0 2.8L13.8 21a2 2 0 0 1-2.8 0L2.6 12.6A2 2 0 0 1 2 11.2V4a2 2 0 0 1 2-2h7.2a2 2 0 0 1 1.4.6z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>';
-/* the tag row: the tags of a list (lists = one tag array per item), months first then most used; ended ones (isPast, default: ended
-   months) fold under one Past chip. Chips: [data-t] (aria-pressed), Past: [data-past] (aria-expanded). Returns {html,n,active,pastOpen} */
-function tagRow(lists,o){ o=o||{}; const isPast=o.isPast||(t=>pastMonthTag(t)), tm=new Map();
-  (lists||[]).forEach(l=>(l||[]).forEach(t=>{ const k=normText(t); if(!k) return; const e=tm.get(k)||{t,n:0}; e.n++; tm.set(k,e); }));
-  const ts=[...tm.values()], past=ts.filter(x=>isPast(x.t)).sort((a,b)=>MONTH_KEY(b.t)-MONTH_KEY(a.t)||a.t.localeCompare(b.t)), cur=ts.filter(x=>!isPast(x.t)).sort((a,b)=>(isMonthTag(b.t)-isMonthTag(a.t))||b.n-a.n||a.t.localeCompare(b.t));
-  const active=o.active&&tm.has(normText(o.active))?o.active:null, open=!!o.pastOpen||!!(active&&isPast(active));
-  const chip=x=>`<button type="button" class="chip tag" dir="auto" data-t="${esc(x.t)}" aria-pressed="${!!active&&normText(active)===normText(x.t)}">${TAG_ICON}<span>${esc(x.t)}</span> <i>${x.n}</i></button>`;
-  return {n:ts.length,active,pastOpen:open,html:cur.map(chip).join('')+(past.length?`<button type="button" class="chip tag past" data-past aria-expanded="${open}">${ICON.clock}<span>Past</span> <i>${past.length}</i></button>`+(open?past.map(chip).join(''):''):'')}; }
+/* bc-hub: tags are chosen in one Filter sheet (assets/tagfilter.js, lazy), many at once. tagMatch: any of the chosen months AND any of the
+   other chosen tags. tagsIn: the chosen tags some item in the lists still has. tagUI paints the Filter button (badge) and the line that says
+   what is filtered. tagSheet opens the sheet. */
+function tagMatch(tags,pick){ if(!pick||!pick.length) return true; const has=new Set((tags||[]).map(normText)), m=pick.filter(isMonthTag), r=pick.filter(t=>!isMonthTag(t)); return [m,r].every(g=>!g.length||g.some(t=>has.has(normText(t)))); }
+function tagsIn(lists,pick){ if(!pick||!pick.length) return []; const s=new Set(); (lists||[]).forEach(l=>(l||[]).forEach(t=>s.add(normText(t)))); return pick.filter(t=>s.has(normText(t))); }
+function tagUI(btn,line,pick,any){ const n=pick.length;
+  if(btn){ btn.hidden=!any; btn.innerHTML=ICON.filter+'<span>Filter</span>'+(n?`<i class="tf-n">${n}</i>`:''); btn.setAttribute('aria-label',n?'Filter by tag, '+n+' on':'Filter by tag'); btn.classList.toggle('on',!!n); }
+  if(line){ line.hidden=!n||!any; line.innerHTML=n?`<button type="button" class="tf-what" data-tf-open aria-label="Change the filter: ${esc(pick.join(', '))}">${TAG_ICON}<span>${pick.map(t=>`<bdi>${esc(t)}</bdi>`).join(' · ')}</span></button><button type="button" class="tf-x" data-tf-clear aria-label="Clear the filter" title="Clear the filter">${ICON.close}</button>`:''; } }
+function tagSheet(o){ return lazy('tagfilter').then(T=>T.open(Object.assign({isPast:t=>pastMonthTag(t),dialog,esc,haptic,icons:ICON,normText,isMonth:isMonthTag,monthKey:MONTH_KEY},o)),()=>{ if(o.fail) o.fail(); }); }
 /* where a brand template sits: its own `folder`, else its category's folder (kit templateCats[].folder, or a category named like a
    folder: restock, story, post), else by tool / shape. A category that is not a folder (a season, a pack, Highlights) becomes a tag. */
 function tplPlace(B,o){ o=o||{}; const c=((B&&B.templateCats)||[]).find(x=>x&&x.id===o.cat);
@@ -279,26 +280,45 @@ function tplUse(id,b){ if(!id) return; id=String(id); store(TPL_K('Recent',b),[i
   const n=store(TPL_K('Uses',b)), m=n&&typeof n==='object'&&!Array.isArray(n)?n:{}; m[id]=(+m[id]||0)+1; store(TPL_K('Uses',b),m); }
 function tplRecent(max,b){ const r=idsAt(TPL_K('Recent',b)), f=idsAt(TPL_K('Fav',b)), n=store(TPL_K('Uses',b))||{}, at=id=>{ const i=r.indexOf(id); return i<0?r.length+f.indexOf(id):i; };
   return [...new Set([...r,...f])].sort((x,y)=>(+n[y]||0)-(+n[x]||0)||at(x)-at(y)).slice(0,max||10); }
-Object.assign(FOLD,{tagRow,tplPlace,tplUse,tplRecent});
+Object.assign(FOLD,{tagMatch,tagsIn,tagUI,tagSheet,tplPlace,tplUse,tplRecent});
 /* ---------- /bsr-tpl ---------- */
 /* ---------- tools (for the hub and for opening saved designs) ---------- */
 /* the hub lists tools in this order, under their group's heading: the most used first */
 const TOOL_GROUPS={story:'Stories',post:'Posts and covers',free:'Make anything'};
 /* what a tool makes, for the Saved page's quick filters (an Offer is a story-sized picture) */
 const TOOLS={
-  'restock':{title:'Restock',blurb:'The cans, back in stock',quick:'Photos of the cans: a story each',queue:true,icon:'restock',qi:1,group:'story',type:'story',keys:'available again stock flavours button'},
-  'photo-story':{title:'Photo story',blurb:'One tall photo, full screen',quick:'Tall photos: a story each',queue:true,icon:'story',qi:2,group:'story',type:'story',keys:'picture single headline logo'},
-  'collage':{title:'Collage',blurb:'2 to 9 photos in a grid',quick:'2 to 9 photos',icon:'collage',multi:true,qi:3,group:'story',type:'story',keys:'grid mosaic several pictures scattered prints'},
+  'restock':{title:'Restock',blurb:'The cans, back in stock',quick:'Photos of the cans: a story each',queue:true,qi:1,group:'story',type:'story',keys:'available again stock flavours button'},
+  'photo-story':{title:'Photo story',blurb:'One tall photo, full screen',quick:'Tall photos: a story each',queue:true,qi:2,group:'story',type:'story',keys:'picture single headline logo'},
+  'collage':{title:'Collage',blurb:'2 to 9 photos in a grid',quick:'2 to 9 photos',multi:true,qi:3,group:'story',type:'story',keys:'grid mosaic several pictures scattered prints'},
   'new-place':{title:'New place',blurb:'A new sale point',quick:'A photo of the new place',group:'story',type:'story',keys:'shop store location map opening place name pin'},
   'split':{title:'Two-photo split',blurb:'Close-up on top, wide below',group:'story',type:'story',keys:'two pictures half words cut'},
   'cinematic':{title:'Cinematic bars',blurb:'Wide photo, black bars',quick:'A wide photo, shown whole',group:'story',type:'story',keys:'film movie wide letterbox whole text'},
   'offer':{title:'Offer',blurb:'Discount tiles and dates',quick:'A product photo for the offer',group:'post',type:'story',keys:'sale deal promo price percent product photo button'},
-  'carousel':{title:'Carousel',blurb:'Slides with page dots',quick:'Up to 10 photos, a slide each',icon:'carousel',multi:true,max:10,qi:4,group:'post',type:'post',keys:'slides swipe feed post 1080×1350 several'},
-  'highlight':{title:'Highlight covers',blurb:'Round highlight covers',quick:'Up to 12 photos, a cover each',icon:'highlight',multi:true,max:12,qi:5,group:'post',type:'highlight',keys:'circle icons profile story icon word photo'},
+  'carousel':{title:'Carousel',blurb:'Slides with page dots',quick:'Up to 10 photos, a slide each',multi:true,max:10,qi:4,group:'post',type:'post',keys:'slides swipe feed post 1080×1350 several'},
+  'highlight':{title:'Highlight covers',blurb:'Round highlight covers',quick:'Up to 12 photos, a cover each',multi:true,max:12,qi:5,group:'post',type:'highlight',keys:'circle icons profile story icon word photo'},
   'create':{title:'Create',blurb:'Make anything, from a template',group:'free',type:'free',keys:'design blank free templates canvas element pages'},
   'video':{title:'Video editor',blurb:'Reels: words, sound, MP4',group:'free',type:'video',keys:'reel reels video coded change save mp4 movie animation motion sound music audio mixer edit'},
   'board':{title:'Board',blurb:'A free canvas, like Figma or Canva',group:'free',type:'free',keys:'canvas figma canva free frames artboard layers print mm pdf svg whiteboard moodboard'}   /* bsr-board */
 };
+/* bc-hub: one line icon per tool, the one source for every list of tools (Home, All tools, +, search, unfinished work): a 24 box, one
+   stroke width. The soft accent behind it comes from the CSS (.tl-ic[data-tool]). */
+const TOOL_ICONS={
+  'restock':'<ellipse cx="12" cy="4.4" rx="4.6" ry="1.5"/><path d="M7.4 4.4 6 7.3v10.6l1.5 2.7c2.7 1 6.3 1 9 0l1.5-2.7V7.3l-1.4-2.9"/><path d="M6 7.3c3.7 1.3 8.3 1.3 12 0"/><path d="M6 17.6c3.7 1.3 8.3 1.3 12 0"/>',
+  'photo-story':'<rect x="5" y="2.5" width="14" height="19" rx="3"/><circle cx="14.5" cy="8" r="1.6"/><path d="m5.2 17.5 4.3-4.6 3.2 3.2 1.8-1.7 4.3 4"/>',
+  'collage':'<rect x="3" y="3" width="8" height="10.5" rx="1.8"/><rect x="14" y="3" width="7" height="6" rx="1.8"/><rect x="14" y="12" width="7" height="9" rx="1.8"/><rect x="3" y="16.5" width="8" height="4.5" rx="1.8"/>',
+  'new-place':'<path d="M12 21.5s7-6.2 7-11.7a7 7 0 0 0-14 0c0 5.5 7 11.7 7 11.7z"/><circle cx="12" cy="9.7" r="2.5"/>',
+  'split':'<rect x="5" y="2.5" width="14" height="19" rx="3"/><path d="M2.5 12h19"/>',
+  'cinematic':'<rect x="2.5" y="4" width="19" height="16" rx="3"/><path d="M2.5 8.5h19M2.5 15.5h19"/>',
+  'offer':'<path d="M11.5 3H5a2 2 0 0 0-2 2v6.5a2 2 0 0 0 .6 1.4l7.7 7.7a2 2 0 0 0 2.8 0l6.5-6.5a2 2 0 0 0 0-2.8l-7.7-7.7a2 2 0 0 0-1.4-.6z"/><circle cx="7.8" cy="7.8" r="1.3"/><path d="m11 15.5 4.5-4.5"/>',
+  'carousel':'<rect x="6.5" y="3" width="11" height="14" rx="2.5"/><path d="M2.5 6v8M21.5 6v8"/><path d="M9 21h.01M12 21h.01M15 21h.01"/>',
+  'highlight':'<circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="5.5"/>',
+  'create':'<path d="M12.5 4H6a2.5 2.5 0 0 0-2.5 2.5V18A2.5 2.5 0 0 0 6 20.5h11.5A2.5 2.5 0 0 0 20 18v-6.5"/><path d="M18 3.2a2 2 0 0 1 2.8 2.8l-8.3 8.3-3.7.9.9-3.7z"/>',
+  'video':'<rect x="2.5" y="4.5" width="19" height="15" rx="4"/><path d="m10 8.8 5.2 3.2-5.2 3.2z"/>',
+  'board':'<path d="M2.5 3.5h19"/><path d="M4.5 3.5v10a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-10"/><path d="M12 15.5v2M8 21.5l4-4 4 4"/>',
+  'series':'<rect x="3.5" y="10" width="17" height="11" rx="2.5"/><path d="M6 6.5h12M8.5 3h7"/>',   /* not a tool: Home's Series button */
+  'all':'<rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><path d="M17 13.5v7M13.5 17h7"/>'
+};
+const toolIc=id=>`<span class="tl-ic" data-tool="${id}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${TOOL_ICONS[id]||TOOL_ICONS.create}</svg></span>`;
 const toolPage=id=>ROOT+'tools/'+id+'.html';
 /* campaigns were retired (r6-saved, archive/campaigns): these stay so callers keep working and return the recipe unchanged */
 async function campaignRecipe(d){ return d&&d.recipe; }
@@ -475,17 +495,12 @@ const ICON={
   list:svg('<rect x="3" y="4" width="5" height="5" rx="1"/><path d="M11 6.5h10"/><rect x="3" y="15" width="5" height="5" rx="1"/><path d="M11 17.5h10"/>',20),
   move:svg('<path d="M12 2v20"/><path d="m15 19-3 3-3-3"/><path d="m19 9 3 3-3 3"/><path d="M2 12h20"/><path d="m5 9-3 3 3 3"/><path d="m9 5 3-3 3 3"/>',20),
   grip:svg('<circle cx="9" cy="5" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="19" r="1"/>',22),
+  filter:svg('<path d="M4 6.5h16"/><path d="M7 12h10"/><path d="M10 17.5h4"/>',18),   /* bc-hub */
   sort:svg('<path d="m21 16-4 4-4-4"/><path d="M17 20V4"/><path d="m3 8 4-4 4 4"/><path d="M7 4v16"/>',18),
   up:svg('<path d="m18 15-6-6-6 6"/>',22), down:svg('<path d="m6 9 6 6 6-6"/>',22),
   flip:svg('<path d="m3 7 5 5-5 5V7"/><path d="m21 7-5 5 5 5V7"/><path d="M12 20v2"/><path d="M12 14v2"/><path d="M12 8v2"/><path d="M12 2v2"/>',20),
   centerX:svg('<path d="M12 2v20"/><rect x="5" y="6" width="14" height="4" rx="1"/><rect x="7" y="14" width="10" height="4" rx="1"/>',20),
   centerY:svg('<path d="M2 12h20"/><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="7" width="4" height="10" rx="1"/>',20),
-  /* one icon per photo tool, so the + menu and the welcome tell them apart */
-  restock:svg('<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><path d="m3.3 7 7.7 4.73a2 2 0 0 0 2 0L20.7 7"/><path d="m7.5 4.27 9 5.15"/>'),
-  story:svg('<rect x="5" y="2" width="14" height="20" rx="3"/><circle cx="14.5" cy="7.5" r="1.5"/><path d="m5 17 4.5-4.5 3 3 2-2L19 18"/>'),
-  carousel:svg('<rect x="6" y="3" width="12" height="18" rx="2"/><path d="M2 5v14"/><path d="M22 5v14"/>'),
-  highlight:svg('<circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="5.5"/>'),
-  collage:svg('<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>'),
   settings:svg('<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>'),
   play:svg('<circle cx="12" cy="12" r="9"/><path d="m10 8.5 5 3.5-5 3.5z"/>',20),
   swap:svg('<path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/>',18),
@@ -3500,7 +3515,7 @@ async function home(){
     $('obxGo').addEventListener('click',obxSend); $('obxInfo').addEventListener('click',obxDetails); }
   const NX=null;   /* 2.4.0: the New Studio look preview was archived (_archive/next-preview); kept as null so old hooks read as off */
   /* saved designs + account: declared first because the search can read them before the team list has loaded */
-  let all=[], cols=[], filter='all', tagF=null, pastOpen=false, findQ='', me=null, member=false, owner=false, loading=null, loadedFor=undefined, C=null, cloudNote='', loadRun=0, slowT=0;   // cloudNote: the offline / slow note on show (1.46.0)
+  let all=[], cols=[], filter='all', tagF=[], findQ='', me=null, member=false, owner=false, loading=null, loadedFor=undefined, C=null, cloudNote='', loadRun=0, slowT=0;   // cloudNote: the offline / slow note on show (1.46.0)
   const SORTS={recent:'Recent',oldest:'Oldest',name:'Name A to Z'};
   let sortBy=SORTS[store('studio:savedSort')]?store('studio:savedSort'):'recent', loaded=false;
   let sel=null, shown=[];   // sel: the designs ticked in select mode (null = not selecting); shown: the Saved page's list right now
@@ -3514,9 +3529,7 @@ async function home(){
     t.innerHTML=`<span>${esc(msg)}</span>${undo?'<button type="button" class="toast-btn">'+esc(label||'Undo')+'</button>':''}`; t.hidden=false; t.style.pointerEvents='auto';
     clearTimeout(t._h); t._h=setTimeout(()=>{ t.hidden=true; },ms||5000); if(undo) t.querySelector('button').onclick=()=>{ t.hidden=true; undo(); }; };
   window.addEventListener('studio:updated',()=>hubToast('Studio has been updated.',()=>location.reload(),'Reload',15000));   /* 2.93.0 */
-  /* Your tools: only the tools pinned on this device, each a compact row with a small real preview; every tool is in All tools */
-  const toolThumb=id=>`${ROOT}assets/thumbs/${B.id}/${id}-sm.jpg`;
-  const thumbImg0=id=>`<img alt="" loading="lazy" decoding="async" src="${toolThumb(id)}" onerror="this.onerror=null;this.src='${ROOT}assets/thumbs/${B.id}/${id}.jpg'">`;
+  /* Your tools: only the tools pinned on this device, each a small tile with its icon; every tool is in All tools */
   const quickTools=()=>Object.entries(TOOLS).filter(([,t])=>t.quick).sort((a,b)=>(a[1].qi||9)-(b[1].qi||9));
   /* a photo-first tool (Restock, Photo story, Collage) has a camera button on its row: one tap opens the phone's camera or photos,
      then the tool opens with the photo in. The file input sits inside the label, so the picker opens straight away. */
@@ -3527,9 +3540,9 @@ async function home(){
   function paintWaitTags(){ document.querySelectorAll('.tool-item[data-id],.lib-row[data-id]').forEach(row=>{ const b=row.querySelector('.ttxt b,.tile-ic'); if(!b) return; const old=b.querySelector('.wait-tag'), h=waitTag(row.dataset.id);
     if(old) old.remove(); if(h) b.insertAdjacentHTML('beforeend',h);
     const go=row.querySelector('a.tool-row,a.lib-open'); if(go) go.setAttribute('href',rowHref(row.dataset.id)); }); }
-  /* bsr-home (3.54.0): a tool is a small tile (its picture as an icon, the name under it). A photo-first tool keeps its camera: press and hold
+  /* bsr-home (3.54.0): a tool is a small tile (its icon, the name under it). A photo-first tool keeps its camera: press and hold
      the tile (or its context menu / the camera that shows when the tile is focused with a keyboard) opens Quick start */
-  const toolRow=(id,t,i)=>`<div class="tool-item${t.quick?' has-cam':''}" data-id="${id}" style="--i:${i}"><a class="tool-row tool-tile" href="${rowHref(id)}"${t.quick?` aria-describedby="tileTipSr"`:''}><span class="tile-ic">${thumbImg0(id)}${waitTag(id)}</span><span class="tile-name">${esc(t.title)}</span></a>${t.quick?`<label class="row-cam tile-cam" title="${esc(t.title)} from a photo"><span class="sr-only">${esc(t.title)} from a photo</span>${ICON.camera}${quickInput(id,t)}</label>`:''}</div>`;
+  const toolRow=(id,t,i)=>`<div class="tool-item${t.quick?' has-cam':''}" data-id="${id}" style="--i:${i}"><a class="tool-row tool-tile" href="${rowHref(id)}"${t.quick?` aria-describedby="tileTipSr"`:''}><span class="tile-ic">${toolIc(id)}${waitTag(id)}</span><span class="tile-name">${esc(t.title)}</span></a>${t.quick?`<label class="row-cam tile-cam" title="${esc(t.title)} from a photo"><span class="sr-only">${esc(t.title)} from a photo</span>${ICON.camera}${quickInput(id,t)}</label>`:''}</div>`;
   function paintTools(){
     const pins=homePins(), n=Object.keys(TOOLS).length;
     $('toolGrid').innerHTML=(pins.length?pins.map((id,i)=>toolRow(id,TOOLS[id],i)).join(''):'<p class="pin-empty">No tools pinned yet. Open <b>All tools</b> and tap the star on the ones you use most.</p>')+'<span class="sr-only" id="tileTipSr">Press and hold to start from a photo</span>';
@@ -3573,7 +3586,7 @@ async function home(){
      in its group. Press and drag the handle to change the order on the home screen; on a keyboard the arrow keys move it. */
   /* a tool that starts from photos gets the Home row's camera here too (pinned ones have it on Home): one tap to pick, like Home */
   const libCam=(id,t)=>`<label class="row-cam lib-cam" title="${esc(t.title)} from ${t.multi||t.queue?'photos':'a photo'}"><span class="sr-only">${esc(t.title)} from ${t.multi||t.queue?'photos':'a photo'}</span>${ICON.camera}${quickInput(id,t)}</label>`;
-  const libRow=(id,t,pinned,i,n)=>`<div class="lib-row${pinned?' pinned':''}" data-id="${id}"><a class="lib-open" href="${rowHref(id)}"><span class="tthumb">${thumbImg0(id)}</span><span class="ttxt"><b>${esc(t.title)}${waitTag(id)}</b><span>${esc(t.blurb)}</span></span></a>${t.quick&&!pinned?libCam(id,t):''}${pinBtn(id)}${pinned?`<button type="button" class="drag-h" data-drag="${id}" aria-label="Move ${esc(t.title)}: place ${i+1} of ${n}. Drag, or use the arrow keys." aria-describedby="libPinHint">${ICON.grip}</button>`:''}</div>`;
+  const libRow=(id,t,pinned,i,n)=>`<div class="lib-row${pinned?' pinned':''}" data-id="${id}"><a class="lib-open" href="${rowHref(id)}">${toolIc(id)}<span class="ttxt"><b>${esc(t.title)}${waitTag(id)}</b><span>${esc(t.blurb)}</span></span></a>${t.quick&&!pinned?libCam(id,t):''}${pinBtn(id)}${pinned?`<button type="button" class="drag-h" data-drag="${id}" aria-label="Move ${esc(t.title)}: place ${i+1} of ${n}. Drag, or use the arrow keys." aria-describedby="libPinHint">${ICON.grip}</button>`:''}</div>`;
   function libHtml(){ const pins=getPins(); let last=null, h='';
     if(pins.length) h+=`<h4 class="tgroup" id="libPinH">On your home</h4>${pins.length>1?'<p class="lib-hint" id="libPinHint">Press and drag the dots on the right to change the order.</p>':''}<div class="lib-pins" role="group" aria-labelledby="libPinH">${pins.map((id,i)=>libRow(id,TOOLS[id],true,i,pins.length)).join('')}</div>`;
     Object.entries(TOOLS).filter(([id])=>!pins.includes(id)).forEach(([id,t])=>{ if(t.group!==last&&TOOL_GROUPS[last=t.group]) h+=`<h4 class="tgroup">${esc(TOOL_GROUPS[t.group])}</h4>`; h+=libRow(id,t,false); });
@@ -3620,7 +3633,9 @@ async function home(){
     list.addEventListener('pointerup',drop); list.addEventListener('pointercancel',drop);
     list.addEventListener('lostpointercapture',drop);
   }
-  $('allTools').onclick=openLibrary;
+  $('allTools').onclick=openLibrary; $('allTools').querySelector('.tile-ic').innerHTML=toolIc('all');
+  /* bc-hub: Series has one door on Home, next to the tools (its row on Templates is gone) */
+  { const sb=$('serBtn'); if(sb){ sb.innerHTML=toolIc('series')+'<span>Series</span>'; sb.onclick=e=>{ if(e.metaKey||e.ctrlKey||e.shiftKey) return; e.preventDefault(); haptic('tick'); openSeries(null); }; } }
   /* the + button (bottom corner, in thumb reach): start from a photo, or a new design */
   /* the photo-first tool used last on this device gets a small "Last time" tag (the order never changes) */
   const lastTag=id=>store('studio:lastQuick')===id?' <em class="fi-tag">Last time</em>':'';
@@ -3628,7 +3643,7 @@ async function home(){
     if(PLAN_ON&&!planView.hidden&&curView()==='ideas'){ haptic('tick'); newIdea('text'); return; }   /* r6-ideas: on the Ideas tab the + opens New idea directly */
     if(PLAN_ON&&!planView.hidden&&curView()==='calendar'&&calApi&&calApi.newPost){ haptic('tick'); if(calApi.newPost()) return; }   /* r6: on the Calendar tab the + plans a post */
     const q=quickTools().filter(([,t])=>(t.qi||9)<=3), fab=$('fab');   // the three photo tools; Carousel and Highlight covers are in All tools
-    const d=dialog(`<div class="fab-menu"><p class="fab-h" id="fabH">Start from a photo</p>${q.map(([id,t],i)=>`<label class="fab-item" style="--i:${q.length-i+1}"><span class="fi-ic">${ICON[t.icon]||ICON.camera}</span><span class="fi-txt"><b>${esc(t.title)}${lastTag(id)}</b><span>${esc(t.quick)}</span></span>${quickInput(id,t)}</label>`).join('')}<span class="fab-sep" aria-hidden="true"></span>${PLAN_ON?`<button type="button" class="fab-item" data-new-idea style="--i:2"><span class="fi-ic new">${IDEA_SVG}</span><span class="fi-txt"><b>New idea</b><span>Type it, paste a link, add a picture or a voice note</span></span></button>`:''}${TOOLS.create?`<a class="fab-item" href="${toolPage('create')}" style="--i:1"><span class="fi-ic new">${ICON.plus}</span><span class="fi-txt"><b>New design</b><span>Start from a blank page</span></span></a>`:''}<button type="button" class="fab-more" data-fab-more style="--i:0">More tools ›</button></div><button type="button" class="fab fab-x" aria-label="Close">${ICON.plus}</button>`,'fab-dlg');
+    const d=dialog(`<div class="fab-menu"><p class="fab-h" id="fabH">Start from a photo</p>${q.map(([id,t],i)=>`<label class="fab-item" style="--i:${q.length-i+1}">${toolIc(id)}<span class="fi-txt"><b>${esc(t.title)}${lastTag(id)}</b><span>${esc(t.quick)}</span></span>${quickInput(id,t)}</label>`).join('')}<span class="fab-sep" aria-hidden="true"></span>${PLAN_ON?`<button type="button" class="fab-item" data-new-idea style="--i:2"><span class="fi-ic new">${IDEA_SVG}</span><span class="fi-txt"><b>New idea</b><span>Type it, paste a link, add a picture or a voice note</span></span></button>`:''}${TOOLS.create?`<a class="fab-item" href="${toolPage('create')}" style="--i:1"><span class="fi-ic new">${ICON.plus}</span><span class="fi-txt"><b>New design</b><span>Start from a blank page</span></span></a>`:''}<button type="button" class="fab-more" data-fab-more style="--i:0">More tools ›</button></div><button type="button" class="fab fab-x" aria-label="Close">${ICON.plus}</button>`,'fab-dlg');
     d.setAttribute('aria-labelledby','fabH'); fab.setAttribute('aria-expanded','true'); haptic('tick');
     d.querySelector('.fab-x').onclick=()=>d.close();
     d.querySelector('[data-fab-more]').onclick=()=>{ d.close(); openLibrary(); };
@@ -3645,7 +3660,7 @@ async function home(){
     if(!fs.length){ hubToast('That photo did not come through. Share it again, or tap + to pick it.'); return; }
     const q=quickTools().filter(([,t])=>t.qi), urls=fs.slice(0,4).map(f=>{ try{ return URL.createObjectURL(f); }catch(_){ return ''; } });   // the five photo tools; Offer's, New place's and Cinematic's cameras are in All tools
     const many=fs.length>1, use=t=>!many?t.quick:t.multi?'Uses '+(fs.length>(t.max||9)?'the first ':'all ')+Math.min(fs.length,t.max||9)+' photos':t.queue?'A story from each, '+Math.min(fs.length,QUEUE_MAX)+' in a row':'Uses the first photo';
-    const d=dialog(`<div class="fab-menu share-menu"><div class="share-head"><span class="share-pics" aria-hidden="true">${urls.map((u,i)=>u?`<img alt="" src="${u}" style="--i:${i}" onerror="this.remove()">`:'').join('')}</span><span class="fi-txt"><b id="shareH">${many?fs.length+' photos are in':'Your photo is in'}</b><span>Pick what to make</span></span></div>${q.map(([id,t],i)=>`<button type="button" class="fab-item" data-share="${id}" style="--i:${q.length-i}"><span class="fi-ic">${ICON[t.icon]||ICON.camera}</span><span class="fi-txt"><b>${esc(t.title)}${lastTag(id)}</b><span>${esc(use(t))}</span></span></button>`).join('')}<span class="fab-sep" aria-hidden="true"></span><button type="button" class="fab-item" data-share-asset style="--i:0"><span class="fi-ic">${ICON.photo}</span><span class="fi-txt"><b>Team assets</b><span>${many?'Logos or cut-outs for the team':'A logo or cut-out for the team'}</span></span></button></div><button type="button" class="fab fab-x" aria-label="Close">${ICON.plus}</button>`,'fab-dlg share-dlg');
+    const d=dialog(`<div class="fab-menu share-menu"><div class="share-head"><span class="share-pics" aria-hidden="true">${urls.map((u,i)=>u?`<img alt="" src="${u}" style="--i:${i}" onerror="this.remove()">`:'').join('')}</span><span class="fi-txt"><b id="shareH">${many?fs.length+' photos are in':'Your photo is in'}</b><span>Pick what to make</span></span></div>${q.map(([id,t],i)=>`<button type="button" class="fab-item" data-share="${id}" style="--i:${q.length-i}">${toolIc(id)}<span class="fi-txt"><b>${esc(t.title)}${lastTag(id)}</b><span>${esc(use(t))}</span></span></button>`).join('')}<span class="fab-sep" aria-hidden="true"></span><button type="button" class="fab-item" data-share-asset style="--i:0"><span class="fi-ic">${ICON.photo}</span><span class="fi-txt"><b>Team assets</b><span>${many?'Logos or cut-outs for the team':'A logo or cut-out for the team'}</span></span></button></div><button type="button" class="fab fab-x" aria-label="Close">${ICON.plus}</button>`,'fab-dlg share-dlg');
     d.setAttribute('aria-labelledby','shareH'); d.tabIndex=-1; d.focus(); haptic('tick');   // no focus ring on the first choice
     d.querySelector('.fab-x').onclick=()=>d.close();
     let picked=false;   // closed without a choice: the photo waits on Home as "Your photo is in" (1.48.0: before, only after a reload)
@@ -3750,7 +3765,7 @@ async function home(){
   const HUBKEEP=['sv-col','tpl-cat'];
   let svAllY=0, restoring=false, snapT=0;
   const hubSnap=()=>{ const v=curView(), s={v,y:Math.round(scrollY)}; if(v!=='home') s.hy=Math.round(homeY);
-    if(filter!=='all') s.f=filter; if(tagF) s.t=tagF; if(svAllY) s.fy=Math.round(svAllY);
+    if(filter!=='all') s.f=filter; if(tagF.length) s.t=tagF; if(svAllY) s.fy=Math.round(svAllY);
     if(typeof tplApi!=='undefined'&&tplApi){ s.tp=tplApi.cat; s.ty=Math.round(tplApi.allY||0); }
     if(PLAN_VIEWS.includes(v)){ const p=$(v+'View'); s.py=p?Math.round(p.scrollTop):0; } return s; };
   const snapKey=()=>'studio:hub:'+(location.hash||'#');
@@ -3772,32 +3787,36 @@ async function home(){
       requestAnimationFrame(step); };
     requestAnimationFrame(step); }
   /* a collection chosen on Saved: its own history entry. Back (phone or the top-left button) shows the full list again at the same place. */
-  function svColBack(){ filter='all'; tagF=null; pastOpen=false; paintPage(); const y=svAllY; svAllY=0; scrollTo(0,y); requestAnimationFrame(()=>scrollTo(0,y)); }
-  /* bsr-saved: f = the folder ('all' or 'f:<name>'), t = a tag (null = every tag); a folder or a tag chosen is one Back step */
-  function setFilter(f,t){ if(t===undefined) t=tagF; t=t||null; if(f===filter&&t===tagF) return; const was=filter==='all'&&!tagF; filter=f; tagF=t; const now=filter==='all'&&!tagF;
+  function svColBack(){ filter='all'; tagF=[]; paintPage(); const y=svAllY; svAllY=0; scrollTo(0,y); requestAnimationFrame(()=>scrollTo(0,y)); }
+  /* bsr-saved: f = the folder ('all' or 'f:<name>'), t = the tags chosen (a tag, a list, null = every tag); a folder or a tag chosen is one Back step */
+  function setFilter(f,t){ t=t===undefined?tagF:[].concat(t||[]); if(f===filter&&t.join('\n')===tagF.join('\n')) return; const was=filter==='all'&&!tagF.length; filter=f; tagF=t; const now=filter==='all'&&!tagF.length;
     if(was&&!now){ svAllY=scrollY; NAV.push('sv-col',svColBack); } else if(!was&&now){ svAllY=0; NAV.drop('sv-col'); }
     paintPage(); }
   /* leaving the page for another tab: the entries of an open collection go quietly, so the tab's own Back entry is the one on top */
-  function dropViewLayers(){ if(NAV.has('sv-col')){ filter='all'; tagF=null; svAllY=0; NAV.drop('sv-col'); } if(NAV.has('tpl-cat')) NAV.drop('tpl-cat'); }
+  function dropViewLayers(){ if(NAV.has('sv-col')){ filter='all'; tagF=[]; svAllY=0; NAV.drop('sv-col'); } if(NAV.has('tpl-cat')) NAV.drop('tpl-cat'); }
   /* a link tapped while a menu or sheet is open: close them first (in step), then go; so Back from the page lands on the hub itself */
   document.addEventListener('click',e=>{ if(e.defaultPrevented||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey) return;
     const a=e.target.closest&&e.target.closest('a[href]'); if(!a||a.target||a.hasAttribute('download')||a.origin!==location.origin||(a.pathname===location.pathname&&a.hash)) return;
     if(!NAV.depth()||HUBKEEP.includes(NAV.top())) return; e.preventDefault(); NAV.go(a.href,HUBKEEP); });   /* bubble phase: a handler that already took the click (press and hold, search) wins */
   let homeY=0;
+  /* bc-hub: a header is part of the page until something scrolls under it; then it gets a soft veil that fades out (never a hard edge) */
+  function veil(){ const b=document.querySelector('.tp-bar'); document.body.toggleAttribute('data-scrolled',scrollY>2);
+    if(b&&b.offsetParent) b.toggleAttribute('data-stuck',scrollY>2&&b.getBoundingClientRect().top<=(parseFloat(getComputedStyle(b).top)||0)+1); }
+  { let q=0; addEventListener('scroll',()=>{ if(!q) q=requestAnimationFrame(()=>{ q=0; veil(); }); },{passive:true}); }
   function showView(v){ const was=curView(); setTab(v); if(v!=='saved'&&sel) endSelect(true); if(v===was) return;
     if(was==='saved') closeFind(true);
     if(was==='home') homeY=scrollY;
     if(was==='unfinished'&&ufApi) ufApi.leave();
     Object.entries(VIEWS).forEach(([k,id])=>{ if(PLAN_VIEWS.includes(k)) return; const el=$(id); if(el) el.hidden=k!==v; });
     const plan=PLAN_VIEWS.includes(v); planView.hidden=!plan; if(plan) planTabsUi.go(PLAN_ORDER.indexOf(v),PLAN_VIEWS.includes(was)&&!reduce());
-    document.body.classList.toggle('on-saved',v==='saved'); document.body.classList.toggle('on-templates',v==='templates'); document.body.classList.toggle('on-series',v==='series'); document.body.classList.toggle('on-calendar',v==='calendar'); document.body.classList.toggle('on-plan',PLAN_VIEWS.includes(v));
+    document.body.classList.toggle('on-saved',v==='saved'); document.body.classList.toggle('on-templates',v==='templates'); document.body.classList.toggle('on-series',v==='series'); document.body.classList.toggle('on-unfinished',v==='unfinished'); document.body.classList.toggle('on-calendar',v==='calendar'); document.body.classList.toggle('on-plan',PLAN_VIEWS.includes(v));
     window.scrollTo({top:v==='home'?homeY:0,behavior:'instant'});
     if(v==='saved'){ paintPage(); const h=$('savedH'); h.setAttribute('tabindex','-1'); h.focus({preventScroll:true}); }
     if(v==='templates') showTemplates();
     if(v==='series') showSeries();   /* bsr-series */
     if(v==='unfinished'&&ufReady) showUnfinished();   /* bc-work */
     snapSoon();
-    if(plan){ planWarm(v); return planShow(v); } }
+    veil(); if(plan){ planWarm(v); return planShow(v); } }
   const planShow=v=>v==='calendar'?showCalendar():v==='ideas'?showIdeas():showGoals();
   /* a swipe settled on another pane: the address follows (Back still lands on Home) and that pane refreshes (no redraw if nothing changed) */
   function planShown(v){ if(v==='calendar') calToday=false; document.body.classList.toggle('on-calendar',v==='calendar'); NAV.idle(()=>{ try{ history.replaceState({sp:1},'','#'+v); }catch(_){} }); planShow(v); }
@@ -3826,7 +3845,7 @@ async function home(){
   const offSeason=c=>{ const p=catPack(c.id); return !!(p&&[].concat(p.dates||[]).length&&!packSeason(p)); };
   const PACK_CATS=((B&&B.templateCats)||[]).filter(c=>c&&c.id&&c.label);
   /* bsr-tpl (3.55.0): Templates uses Saved's fixed folders as its chips; categories that are not folders (packs, seasons, Highlights,
-     Reels, old style collections) are tags. A pack out of season is a Past tag. */
+     Reels, old style collections) are tags (Filter). A pack out of season is a Past tag. */
   const TPL_LBL={highlight:'Highlights',reels:'Reels'};
   const tplPastTags=()=>new Set(PACK_CATS.filter(offSeason).map(c=>normText(c.label)));
   const tplIsPast=t=>pastMonthTag(t)||tplPastTags().has(normText(t));
@@ -4012,16 +4031,16 @@ async function home(){
       +notes.map(d=>`<div class="rv-note st-${d.review}"><button type="button" class="rv-nt" data-rv="read" data-id="${esc(d.id)}" dir="auto">${d.review==='approved'?'Your design “'+esc(d.name)+'” was approved by '+esc(d.review_by):esc(d.review_by)+' asked for changes on “'+esc(d.name)+'”'}</button><button type="button" class="rv-nx" data-rv="dismiss" data-id="${esc(d.id)}" aria-label="Dismiss">×</button></div>`).join('');
   }
   let tplApi=null;
+  function tplGo(w){ tplWant=w; openView('templates'); if(tplApi){ tplWant=null; tplApi.show(w); } }
   let tplWant=null;   /* a category asked for before the Templates code had loaded (the occasion banner), shown once it is in */
   function showTemplates(){
     if(!$('templatesView')) return;
     if(!window.StudioTemplates){ lazy('templates',{css:1}).then(()=>{ if(curView()==='templates') showTemplates(); },()=>{}); return; }   /* 2.26.0 faststart: code + styles load the first time the tab opens */
     /* favourites + recently used, per device and brand; Create's template picker reads and writes the same two lists ('t:'+template id) */
-    if(!tplApi) tplApi=StudioTemplates.init({root:$('templatesView'),folders:foldersOf(B).map(f=>f.name),isPast:tplIsPast,tagRow,recent:()=>tplRecent(10,B.id),used:id=>tplUse(id,B.id),entries:tplEntries,more:tplMore,esc,haptic,store,icons:ICON,favKey:'studio:tplFav:'+B.id,
+    if(!tplApi) tplApi=StudioTemplates.init({root:$('templatesView'),folders:foldersOf(B).map(f=>f.name),isPast:tplIsPast,tags:FOLD,recent:()=>tplRecent(10,B.id),used:id=>tplUse(id,B.id),entries:tplEntries,more:tplMore,esc,haptic,store,icons:ICON,favKey:'studio:tplFav:'+B.id,
       onBack:()=>{ if(NAV.has('tpl-cat')) NAV.back(); else goHome(); },nav:NAV,   /* r6-nav: from a category, Back is the full list first */
       teamNote:()=>member?{text:'No team templates yet. Save a design with “Keep the photos” off, and it shows here for everyone.'}
                         :{text:'Templates your team saves show here.',action:{label:'Sign in',run:()=>$('acct').click()}}});
-    { const el=$('templatesView').querySelector('#tplSeries'); if(el) lazy('series',{css:1}).then(S=>S.fillTemplatesRow(el,{B,esc,designs:()=>all,open:id=>openSeries(id),openAll:()=>openSeries(null)}),()=>{}); }   /* bsr-series: the Series row at the top of Templates */
     const want=tplWant; tplWant=null; if(want&&typeof want==='object'){ tplApi.restore(want.cat,want.y,want.layer); tplApi.show(); } else if(want) tplApi.show(want); else tplApi.show(); const h=$('templatesView').querySelector('h1'); if(h){ h.setAttribute('tabindex','-1'); h.focus({preventScroll:true}); } }
   /* ---------- bsr-series (3.57.0): the Series pages. openSeries(id) opens one (its own Back step); null = every series ---------- */
   let serApi=null;
@@ -4055,7 +4074,7 @@ async function home(){
     const el=document.createElement('section'); el.className='pack-banner'; el.id='packBanner'; el.setAttribute('aria-label',p.banner.title);
     el.innerHTML=`<div class="pb-txt"><b>${esc(p.banner.title)}</b>${p.banner.sub?`<span>${esc(p.banner.sub)}</span>`:''}</div><button type="button" class="mini pb-go">Open templates</button><button type="button" class="pb-x" aria-label="Dismiss ${esc(p.banner.title)}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
     hero.after(el);
-    el.querySelector('.pb-go').onclick=()=>{ haptic('tick'); tplWant=tplCatWant(cat); openView('templates'); if(tplApi){ tplWant=null; tplApi.show(tplCatWant(cat)); } };
+    el.querySelector('.pb-go').onclick=()=>{ haptic('tick'); tplGo(tplCatWant(cat)); };
     el.querySelector('.pb-x').onclick=()=>{ haptic('tick'); store(key,1); el.remove(); };
   })();
   addEventListener('resize',()=>setTab(curView()));
@@ -4067,7 +4086,7 @@ async function home(){
     return r&&typeof r==='object'&&r.v===hashView()?r:null; })();
   if(snap0){ const layer=!!(history.state&&history.state.nav>=1);   // the entry of an open collection is the one we are on
     if(snap0.hy) homeY=snap0.hy;
-    if((snap0.f||snap0.t)&&layer&&snap0.v==='saved'){ filter=snap0.f||'all'; tagF=snap0.t||null; svAllY=snap0.fy||0; NAV.adopt('sv-col',svColBack); }
+    if((snap0.f||snap0.t)&&layer&&snap0.v==='saved'){ filter=snap0.f||'all'; tagF=[].concat(snap0.t||[]); svAllY=snap0.fy||0; NAV.adopt('sv-col',svColBack); }
     if(snap0.tp&&snap0.v==='templates') tplWant={cat:snap0.tp,y:snap0.ty||0,layer}; }
   if(hashView()!=='home') showView(hashView()); else requestAnimationFrame(()=>setTab('home'));
   if(snap0) restoreScroll(snap0);
@@ -4109,8 +4128,8 @@ async function home(){
     const many=Object.entries(per).filter(([,n])=>n>=DRAFT_CAP).map(([t,n])=>n+' '+TOOLS[t].title);
     const note=$('contNote')||(()=>{ const p=document.createElement('p'); p.id='contNote'; p.className='small cont-note'; $('continueList').before(p); return p; })();
     note.hidden=!many.length; note.textContent=many.length?'Lots of unfinished stories ('+many.join(', ')+'). Remove the ones you don’t need under See all.':'';
-    $('continueList').innerHTML=list.map(x=>`<div class="ccard" data-draft="${esc(x.key)}"><a href="${draftHref(x)}" class="rlink"><span class="cthumb">${thumbs[tk(x)]?`<img alt="" src="${thumbs[tk(x)]}">`:''}</span><span class="rtxt"><b dir="auto">${esc(draftTitle(x))}</b><span dir="auto">${draftSub(x)}</span></span></a><button type="button" class="rx" data-rm="${esc(x.key)}" aria-label="${x.tool==='board'?'Take this board off the list':'Remove this '+esc(TOOLS[x.tool].title)+' story from Continue editing'}">✕</button></div>`).join('');
-    list.forEach(x=>{ const t=tk(x); if(thumbs[t]!==undefined) return; thumbs[t]=null; draftThumbUrl(x).then(u=>{ if(!u) return; thumbs[t]=u; const c=document.querySelector(`.ccard[data-draft="${CSS.escape(x.key)}"] .cthumb`); if(c&&!c.firstChild) c.innerHTML=`<img alt="" src="${u}">`; paintJump(); }); });
+    $('continueList').innerHTML=list.map(x=>`<div class="ccard" data-draft="${esc(x.key)}"><a href="${draftHref(x)}" class="rlink"><span class="cthumb">${toolIc(x.tool)}${thumbs[tk(x)]?`<img alt="" src="${thumbs[tk(x)]}">`:''}</span><span class="rtxt"><b dir="auto">${esc(draftTitle(x))}</b><span dir="auto">${draftSub(x)}</span></span></a><button type="button" class="rx" data-rm="${esc(x.key)}" aria-label="${x.tool==='board'?'Take this board off the list':'Remove this '+esc(TOOLS[x.tool].title)+' story from Continue editing'}">✕</button></div>`).join('');
+    list.forEach(x=>{ const t=tk(x); if(thumbs[t]!==undefined) return; thumbs[t]=null; draftThumbUrl(x).then(u=>{ if(!u) return; thumbs[t]=u; const c=document.querySelector(`.ccard[data-draft="${CSS.escape(x.key)}"] .cthumb`); if(c&&!c.querySelector('img')) c.insertAdjacentHTML('beforeend',`<img alt="" src="${u}">`); paintJump(); }); });
     paintJump();
   }
   /* remove an unfinished story: only after you confirm; its photos are deleted from this phone */
@@ -4131,7 +4150,7 @@ async function home(){
   const devId=()=>store('studio:device')||'';
   setTimeout(()=>{ teamWork().then(r=>{ const me=String(whoRead().name||'').trim().toLowerCase(), n=r.rows.filter(x=>x.device!==devId()&&(!me||String(x.author||'').trim().toLowerCase()!==me)).length; if(n!==teamN){ teamN=n; paintCont(); } }).catch(()=>{}); },2500);
   function showUnfinished(){ const root=$('unfinishedView'); lazy('unfinished',{css:1}).then(U=>{ if(curView()!=='unfinished') return;
-      if(!ufApi) ufApi=U.init({root,esc,icons:ICON,dialog,toast:hubToast,haptic,nav:NAV,ago,onBack:()=>goHome(),mine:()=>cont.filter(x=>!x.gone),thumb:draftThumbUrl,title:draftTitle,sub:draftSub,href:draftHref,toolName,remove:dropWork,savePictures:contPics,
+      if(!ufApi) ufApi=U.init({root,esc,toolIc,icons:ICON,dialog,toast:hubToast,haptic,nav:NAV,ago,onBack:()=>goHome(),mine:()=>cont.filter(x=>!x.gone),thumb:draftThumbUrl,title:draftTitle,sub:draftSub,href:draftHref,toolName,remove:dropWork,savePictures:contPics,
         canSave:x=>x.tool!=='video'&&x.tool!=='board',team:teamWork,reviews:()=>all.filter(d=>d.kind!=='template'&&(d.review==='in_review'||d.review==='changes')),designUrls:async p=>(await getCloud()).fileUrls(p),designHref:d=>toolPage(d.tool)+'?design='+encodeURIComponent(d.id),me:()=>whoRead().name,device:devId,
         signIn:async()=>{ const ok=await ensureMember(); if(ok) await loadSaved(true); return ok; }});
       ufApi.show(); },()=>{ root.innerHTML='<div class="sv-note" style="margin:16px"><div class="sn-txt"><b>This did not open</b><p>Check your connection and try again.</p></div></div>'; }); }
@@ -4192,7 +4211,7 @@ async function home(){
   async function pbOpen(){ try{ (await lazy('phrasebook',{css:1})).open({brand:B,cloud:getCloud,dialog,esc,haptic,who:whoLib,onChange:rows=>{ try{ localStorage.setItem('studio:phrases:'+B.id,JSON.stringify(rows)); }catch(_){} phMerge(B,rows); }}); }catch(_){ const d=dialog('<div class="dlg-body"><h3>The phrasebook did not open</h3><p class="small">Check your connection and try again.</p><div class="dlg-actions"><button type="button" class="btn" data-x>OK</button></div></div>'); d.querySelector('[data-x]').onclick=()=>d.close(); } }
   /* r3-assets: the team's asset library from the hub (Settings and search), in manage mode */
   async function taOpen(){ try{ (await lazy('teamassets',{css:1,global:'StudioTeamAssets'})).open({brand:B.id,mode:'manage'}); }catch(_){ hubToast('Team assets did not open. Check your connection.'); } }
-  async function bkOpen(aid){ try{ (await lazy('brandkit',{css:1})).open({asset:typeof aid==='string'?aid:null/* bsr-search */,brand:B,dialog,esc,toast:hubToast,fontsReady,normText,season:p=>packSeason(p),openPack:cat=>{ tplWant=tplCatWant(cat); openView('templates'); if(tplApi){ tplWant=null; tplApi.show(tplCatWant(cat)); } }});   /* 3.18.0: season + open a pack's chip */ }catch(_){ hubToast('The brand kit did not open. Check your connection.'); } }   /* brandpage 2.17 */
+  async function bkOpen(aid){ try{ (await lazy('brandkit',{css:1})).open({asset:typeof aid==='string'?aid:null/* bsr-search */,brand:B,dialog,esc,toast:hubToast,fontsReady,normText,season:p=>packSeason(p),openPack:cat=>tplGo(tplCatWant(cat))});   /* 3.18.0: season + open a pack's chip */ }catch(_){ hubToast('The brand kit did not open. Check your connection.'); } }   /* brandpage 2.17 */
   /* bsr-settings (3.51.0): Settings is four groups, one tap deep (Brand · Team · App · About) and the account line on top. Each group
      opens its own sheet over Settings; "‹ Settings" (or the phone's Back) goes back to it. Previews shows only while FLAGS has one. */
   const setRow=(act,ic,title,sub,end)=>`<button type="button" class="act-row set-row" data-set="${act}">${ic}<span class="set-txt"><b>${title}</b><small>${sub}</small></span>${end?`<span class="set-end">${end}</span>`:''}</button>`;
@@ -4290,7 +4309,7 @@ async function home(){
   /* bsr-search: series names (window.StudioSeries when loaded, else the list kept on this device: works offline, degrades to none) */
   const serList=()=>{ let l=null; try{ l=window.StudioSeries&&StudioSeries.cached?StudioSeries.cached(B.id):store('studio:series:'+B.id); }catch(_){} return Array.isArray(l)?l:[]; };
   const serName=id=>{ if(!id) return ''; const x=serList().find(s=>s&&s.id===id); return x?x.name:''; };
-  const SER_SVG='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="7" height="14" rx="2"/><rect x="14" y="5" width="7" height="14" rx="2"/><path d="M10 12h4"/></svg>';
+  const SER_SVG=toolIc('series');   /* bc-hub: the same icon as Home's Series button */
   /* team assets: read once per sign-in when the search first needs them (then the search refreshes) */
   let taList=null, taAsk=false;
   const taRows=()=>{ if(!taList&&!taAsk&&member&&C&&C.teamAssets){ taAsk=true; Promise.resolve().then(async()=>{ if(C.teamAssetsReady&&!(await C.teamAssetsReady())) return []; return C.teamAssets(B.id); }).then(l=>{ taList=Array.isArray(l)?l:[]; if(taList.length&&window.StudioSearch) StudioSearch.refresh(); },()=>{ taAsk=false; }); } return member&&taList?taList:[]; };
@@ -4301,12 +4320,16 @@ async function home(){
     about:[['Studio version','version about '+VERSION]]};
   function searchEntries(){
     const pins=getPins(), out=[];
-    Object.entries(TOOLS).forEach(([id,t])=>out.push({kind:'tool',id:'tool:'+id,title:t.title,sub:t.blurb,keys:[TOOL_GROUPS[t.group],t.quick,t.keys].filter(Boolean).join(' '),thumb:toolThumb(id),href:toolPage(id),pinned:pins.includes(id),togglePin:()=>togglePin(id,true)}));
+    Object.entries(TOOLS).forEach(([id,t])=>out.push({kind:'tool',id:'tool:'+id,title:t.title,sub:t.blurb,keys:[TOOL_GROUPS[t.group],t.quick,t.keys].filter(Boolean).join(' '),icon:toolIc(id),href:toolPage(id),pinned:pins.includes(id),togglePin:()=>togglePin(id,true)}));
     cont.filter(x=>!x.gone).forEach(x=>out.push({kind:'draft',id:'draft:'+x.key,title:draftTitle(x),sub:(x.d.link?'Unsaved changes · ':'Unfinished · ')+ago(x.d.at),keys:'continue unfinished draft editing',thumb:thumbs[x.key]||null,icon:ICON.text,href:draftHref(x)}));
-    if(TOOLS.create) ((B.create&&B.create.templates)||[]).forEach(d=>out.push({kind:'template',id:'tpl:'+d.id,title:d.label,sub:'Template · '+(tplSize[d.size]||'Story')+(d.pages>1?' · '+d.pages+' pages':''),keys:['template create',d.size||'story',d.cat,d.keys].concat(Object.values(d.words||{})).filter(Boolean).join(' '),thumb:tplThumb(d.id),shape:d.layout==='highlight'?'circle':d.size==='post'?'post':d.size==='square'?'square':'story',icon:ICON.template,href:toolPage('create')+'?tpl='+encodeURIComponent(d.id),opened:()=>tplUsed('t:'+d.id)}));
+    /* bc-hub: a template is found by its tags too, and each tag opens Templates filtered by it */
+    const kt=new Map(tplKit().map(e=>[e.id,e.tags||[]])), tagOf=id=>({fields:[['tag',kt.get(id)||[]]]});
+    { const n=new Map(); [...kt.values(),...all.filter(d=>d.kind==='template').map(d=>pl(d).tags)].forEach(l=>l.forEach(t=>{ const k=normText(t), e=n.get(k)||{t,n:0}; e.n++; n.set(k,e); }));
+      n.forEach(e=>out.push({kind:'template',id:'ttag:'+normText(e.t),title:e.t,sub:'Tag · '+e.n+' template'+(e.n===1?'':'s'),keys:'tag',icon:TAG_SVG,badge:'Tag',run:()=>tplGo('all\n'+e.t)})); }
+    if(TOOLS.create) ((B.create&&B.create.templates)||[]).forEach(d=>out.push({kind:'template',...tagOf('t:'+d.id),id:'tpl:'+d.id,title:d.label,sub:'Template · '+(tplSize[d.size]||'Story')+(d.pages>1?' · '+d.pages+' pages':''),keys:['template create',d.size||'story',d.cat,d.keys].concat(Object.values(d.words||{})).filter(Boolean).join(' '),thumb:tplThumb(d.id),shape:d.layout==='highlight'?'circle':d.size==='post'?'post':d.size==='square'?'square':'story',icon:ICON.template,href:toolPage('create')+'?tpl='+encodeURIComponent(d.id),opened:()=>tplUsed('t:'+d.id)}));
     if(TOOLS.video) reelIds().forEach(id=>{ const m=reelMeta[id]; if(m===null) return; const d=reelDur(m);   // (m is undefined until Templates has been opened: the name then comes from the folder name)
       out.push({kind:'template',id:'reel:'+id,title:m?m.title:reelHuman(id),sub:'Template · Video'+(d?' · '+d+' s':''),keys:'reel reels video template '+id.replace(/[-_]+/g,' '),thumb:tplThumb('reel-'+id),shape:'story',icon:ICON.template,href:toolPage('video')+'?reel='+encodeURIComponent(id),opened:()=>tplUsed('r:'+id)}); });
-    (B.presets||[]).forEach(p=>{ if(TOOLS[p.tool]) out.push({kind:'template',id:'pre:'+p.id,title:p.label,sub:'Template · '+TOOLS[p.tool].title,keys:'template '+TOOLS[p.tool].title+' '+(p.cat||''),thumb:tplThumb(p.id),shape:p.shape||toolShape(p.tool),icon:ICON.template,href:toolPage(p.tool)+'?preset='+encodeURIComponent(p.id),opened:()=>tplUsed('p:'+p.id)}); });
+    (B.presets||[]).forEach(p=>{ if(TOOLS[p.tool]) out.push({kind:'template',...tagOf('p:'+p.id),id:'pre:'+p.id,title:p.label,sub:'Template · '+TOOLS[p.tool].title,keys:'template '+TOOLS[p.tool].title+' '+(p.cat||''),thumb:tplThumb(p.id),shape:p.shape||toolShape(p.tool),icon:ICON.template,href:toolPage(p.tool)+'?preset='+encodeURIComponent(p.id),opened:()=>tplUsed('p:'+p.id)}); });
     all.forEach(d=>out.push(designEntry(d)));
     /* 2.24.0: ideas and planned posts, from the Plan pages' last data on this device (studio:plan:ideas / studio:plan:cal) */
     try{ const pi=store('studio:plan:ideas:'+B.id), TY={reel:'Reel',post:'Post',story:'Story',giveaway:'Giveaway',other:'Other'}, ST={inbox:'Idea',idea:'Idea',planned:'Planned',progress:'In progress',posted:'Posted'};
@@ -4404,7 +4427,7 @@ async function home(){
   const slowNote=()=>note(ICON.clock,'Still loading…','The connection is slow. Your team’s designs show as soon as they arrive.',againBtn);
   function showNote(h){ cloudNote=h; endSelect(true); closeFind(true);
     $('savedRowList').innerHTML=h; $('savedCount').textContent=''; $('spCount').textContent='';
-    $('colChips').hidden=$('sortBtn').hidden=$('findBtn').hidden=$('savedTip').hidden=$('selBtn').hidden=true; $('savedGrid').innerHTML=''; $('savedEmpty').hidden=false; $('savedEmpty').innerHTML=h; }
+    $('colChips').hidden=$('tagBtn').hidden=$('tagLine').hidden=$('sortBtn').hidden=$('findBtn').hidden=$('savedTip').hidden=$('selBtn').hidden=true; $('savedGrid').innerHTML=''; $('savedEmpty').hidden=false; $('savedEmpty').innerHTML=h; }
   const showing=()=>loaded&&member&&all.length>0;   // a list of designs is on screen
   async function doLoad(){
     const run=++loadRun; clearTimeout(slowT);
@@ -4477,7 +4500,7 @@ async function home(){
     const all=savedOnly();   // 2.32.0: templates stay in Templates (see savedOnly)
     const has=!!all.length, fc=new Map(); all.forEach(d=>{ const f=pl(d).folder; fc.set(f,(fc.get(f)||0)+1); });
     const F=foldersOf(B).filter(f=>fc.get(f.name));
-    if(filter!=='all'&&!F.some(f=>'f:'+f.name===filter)){ filter='all'; if(!tagF){ svAllY=0; NAV.drop('sv-col'); } }   /* r6-nav */
+    if(filter!=='all'&&!F.some(f=>'f:'+f.name===filter)){ filter='all'; if(!tagF.length){ svAllY=0; NAV.drop('sv-col'); } }   /* r6-nav */
     $('sortLbl').textContent=sortBy==='name'?'A to Z':SORTS[sortBy]; $('sortBtn').setAttribute('aria-label','Sort: '+SORTS[sortBy]); $('sortBtn').hidden=!has||!!sel;
     $('colChips').hidden=!has||!F.length;
     $('colChips').innerHTML=`<button type="button" class="chip" data-f="all" aria-pressed="${filter==='all'}">All <i>${all.length}</i></button>`+F.map(f=>`<button type="button" class="chip col" dir="auto" data-f="f:${esc(f.name)}" aria-pressed="${filter==='f:'+f.name}">${ICON.folder}<span>${esc(f.name)}</span> <i>${fc.get(f.name)}</i></button>`).join('');
@@ -4485,13 +4508,11 @@ async function home(){
       if(r.right>br.right-36) box.scrollLeft+=r.right-br.right+36; else if(r.left<br.left+8) box.scrollLeft-=br.left+8-r.left; };
       keep(); clearTimeout(box._keep); box._keep=setTimeout(keep,450); }
     const inF=filter==='all'?all:all.filter(d=>'f:'+pl(d).folder===filter);
-    /* the tags of the designs in view, most used first; ended months under Past (newest first) */
-    const tr=tagRow(inF.map(d=>pl(d).tags),{active:tagF,pastOpen});   /* bsr-tpl: the shared tag row (Templates uses it too) */
-    if(tagF&&!tr.active){ tagF=null; if(filter==='all'){ svAllY=0; NAV.drop('sv-col'); } }
-    if(tr.pastOpen) pastOpen=true;
-    $('tagChips').hidden=!has||!tr.n;
-    $('tagChips').innerHTML=tr.html;
-    const list=inF.filter(d=>(!tagF||hasTag(d,tagF))&&findHit(d));
+    /* bc-hub: the tags sit in the Filter sheet; the line under the row says what is on */
+    const tl=inF.map(d=>pl(d).tags), kept=tagsIn(tl,tagF);
+    if(kept.length!==tagF.length){ tagF=kept; if(!tagF.length&&filter==='all'){ svAllY=0; NAV.drop('sv-col'); } }
+    tagUI($('tagBtn'),$('tagLine'),tagF,has&&tl.some(t=>t.length)); if(sel) $('tagBtn').hidden=true;
+    const list=inF.filter(d=>tagMatch(pl(d).tags,tagF)&&findHit(d));
     list.sort(sortBy==='name'?(a,b)=>a.name.localeCompare(b.name):sortBy==='oldest'?(a,b)=>lastUse(a)-lastUse(b):(a,b)=>lastUse(b)-lastUse(a));
     $('findBtn').hidden=!has||!!sel||!$('findRow').hidden;
     $('spCount').textContent=has?(list.length===all.length?all.length+' design'+(all.length===1?'':'s'):list.length+' of '+all.length):'';
@@ -4529,9 +4550,11 @@ async function home(){
     d.querySelector('.sort-opts').addEventListener('keydown',e=>{ if(!/^Arrow(Up|Down)$/.test(e.key)) return; e.preventDefault(); const o=[...d.querySelectorAll('.sort-opt')], i=o.indexOf(document.activeElement); o[(i+(e.key==='ArrowDown'?1:o.length-1))%o.length].focus(); });
     d.addEventListener('close',()=>{ btn.setAttribute('aria-expanded','false'); }); });
   $('colChips').addEventListener('click',e=>{ const b=e.target.closest('[data-f]'); if(b){ setFilter(b.dataset.f==='all'||filter===b.dataset.f?'all':b.dataset.f); haptic('tick'); } });   // tap again: All
-  /* bsr-saved: a tag filters (tap again: every tag); Past opens the ended months' tags */
-  $('tagChips').addEventListener('click',e=>{ const p=e.target.closest('[data-past]'); if(p){ pastOpen=!pastOpen; haptic('tick'); paintPage(); return; }
-    const b=e.target.closest('[data-t]'); if(b){ setFilter(filter,tagF&&normText(tagF)===normText(b.dataset.t)?null:b.dataset.t); haptic('tick'); } });
+  /* bc-hub: Filter opens the sheet of tags; the line under it opens it too, its ✕ clears */
+  function openTags(){ haptic('tick'); const inF=savedOnly().filter(d=>filter==='all'||'f:'+pl(d).folder===filter), btn=$('tagBtn');
+    tagSheet({lists:inF.map(d=>pl(d).tags),picked:tagF,noun:'design',count:p=>inF.filter(d=>tagMatch(pl(d).tags,p)&&findHit(d)).length,done:p=>{ NAV.idle(()=>setFilter(filter,p)); btn.focus({preventScroll:true}); },fail:()=>hubToast('The filter did not open. Check your connection.')}); }
+  $('tagBtn').addEventListener('click',openTags);
+  $('tagLine').addEventListener('click',e=>{ if(e.target.closest('[data-tf-clear]')){ haptic('tick'); setFilter(filter,null); } else if(e.target.closest('[data-tf-open]')) openTags(); });
   $('savedEmpty').addEventListener('click',e=>{ if(e.target.closest('[data-showall]')){ setFilter('all',null); } else if(e.target.closest('[data-clearfind]')) setFind('',true); });
   /* Search on the Saved page (1.27.0): the magnifier opens a box under the title; every word typed must match the design's name,
      its tool or one of its collections (Arabic folded like the hub search), or a day word (1.32.0, below). It works inside the chosen collection and sort;
@@ -4627,7 +4650,7 @@ async function home(){
     back.innerHTML=on?ICON.close:ICON.back; back.setAttribute('aria-label',on?'Stop selecting':'Back to home');
     const sb=$('selBtn'), every=on&&shown.length&&n===shown.length;
     sb.textContent=on?(every?'Clear':'Select all'):'Select'; sb.setAttribute('aria-pressed',String(on));
-    $('sortBtn').hidden=on||!all.length; $('findBtn').hidden=on||!all.length||!$('findRow').hidden;
+    $('sortBtn').hidden=on||!all.length; if(on) $('tagBtn').hidden=$('tagLine').hidden=true; $('findBtn').hidden=on||!all.length||!$('findRow').hidden;
     document.querySelectorAll('#savedGrid .sv-card').forEach(c=>{ const p=on&&sel.has(c.dataset.id), a=c.querySelector('.sv-open');
       c.classList.toggle('picked',p); if(on){ a.setAttribute('role','checkbox'); a.setAttribute('aria-checked',String(p)); } else { a.removeAttribute('role'); a.removeAttribute('aria-checked'); } });
     $('selCol').setAttribute('aria-label','Move to a folder or series'); $('selOut').setAttribute('aria-label','Add a tag');

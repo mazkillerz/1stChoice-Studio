@@ -341,5 +341,8 @@
     }).catch(error);
   }
   /* r6-nav: the Back link (data-back, assets/back.js) returns to the page the person came from */
+  /* bc-hub: the filter row gets its soft veil only while it is stuck to the top (see .wn-filters::before) */
+  var vq=0;function veil(){vq=0;filtersBox.toggleAttribute('data-stuck',window.pageYOffset>2&&filtersBox.getBoundingClientRect().top<=(parseFloat(getComputedStyle(filtersBox).top)||0)+1);}
+  addEventListener('scroll',function(){if(!vq)vq=requestAnimationFrame(veil);},{passive:true});
   load();
 })();

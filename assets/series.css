@@ -1,7 +1,7 @@
-/* Studio content series (bsr-series, 3.57.0): the #series pages, the series sheets, the Templates row, the series chip. Light + dark via the theme tokens. */
+/* Studio content series (bsr-series, 3.57.0): the #series pages, the series sheets, the series chip. Light + dark via the theme tokens. */
 .ser-view{padding:0 var(--gutter-r) calc(96px + var(--safe-b)) var(--gutter);max-width:760px;margin:0 auto}
-.ser-head .sp-title{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
-.ser-head h1{margin:0;font-size:var(--fs-l,1.35rem);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ser-head .sp-title{display:flex;flex-direction:row;align-items:center;gap:10px;min-width:0;flex:1}
+.ser-head h1{margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ser-hcov{width:36px;height:36px;border-radius:10px;overflow:hidden;flex:none}
 .ser-new{display:inline-flex;align-items:center;gap:6px;min-height:44px}
 .ser-new svg{width:18px;height:18px}
@@ -28,8 +28,9 @@
 .ser-sh h2{margin:0;font-size:var(--fs-m,1rem)}
 .ser-sh h2 small{color:var(--muted);font-weight:500;margin-inline-start:4px}
 .ser-sh .link{min-height:44px;display:inline-flex;align-items:center;gap:4px}
+.ser-sh>.link:last-child{margin-inline-end:calc(-1 * var(--sp-3))}
 .ser-ord svg{width:16px;height:16px}
-.ser-row{display:flex;gap:10px;overflow-x:auto;padding:2px 0 6px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
+.ser-row{margin-inline:calc(-1 * var(--gutter)) calc(-1 * var(--gutter-r));display:flex;gap:10px;overflow-x:auto;padding:2px var(--gutter-r) 6px var(--gutter);scroll-padding-inline:var(--gutter);scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
 .ser-row>.small{margin:4px 0}
 .ser-tile{flex:none;width:96px;display:flex;flex-direction:column;align-items:center;gap:5px;padding:6px;border:1px solid var(--line);border-radius:var(--r-m,12px);background:var(--bg);color:var(--fg);font:500 var(--fs-xs,.8rem) var(--sans);cursor:pointer;scroll-snap-align:start;text-align:center;min-height:48px}
 .ser-tile>span:last-of-type{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -65,11 +66,9 @@
 .ser-nav .btn{flex:1;min-height:48px}
 .ser-nav .link{min-height:44px}
 .ser-stp .link[data-later]{min-height:44px;margin-top:4px}
-/* Templates page row */
-.ser-tplrow{margin:4px 0 14px}
 /* bc-work: ⋯ on an episode, Add designs */
 .ser-li{display:flex;align-items:center;gap:2px}.ser-li .ser-ep{flex:1;min-width:0}
 .ser-epm{flex:none;width:44px;height:48px;border:0;background:none;color:var(--muted);display:grid;place-items:center;cursor:pointer}
 .ser-sh .ser-ord{margin-inline-start:auto}
 .ser-dlg input[type=search]{width:100%;min-height:48px}
-.ser-head{position:static;background:none;backdrop-filter:none;-webkit-backdrop-filter:none}   /* no cut line under the header */
+
