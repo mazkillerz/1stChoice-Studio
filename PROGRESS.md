@@ -23,8 +23,8 @@ bc-hub and bc-calm wait until those are building or done, and bc-calm starts wit
 | 2 | P2.2 Share with team, P2.3 live boards (Yjs + Realtime; preview `live`) | 3.60.0 | bc-live · 8081 | high | **live on main** |
 | 3 | P4 Home icons, Series button, Templates, Filter sheet, headers | 3.61.0 | bc-hub · 8082 | medium | **live on main** |
 | 2 | P2.4 Image to layers (try it) | 3.59.0 | bc-layers · 8083 | medium | **live on main** |
-| 3 | P5 less text, calmer screens | 3.61.1 | bc-calm · 8082 | medium | **merged**, 3.61.1 in the last test run |
-| end | What's New, skill, final review, summary, `main` | | lead | | |
+| 3 | P5 less text, calmer screens | 3.61.1 | bc-calm · 8082 | medium | **live on main** |
+| end | What's New, skill, final review, summary, `main` | | lead | | **done** |
 
 ## Series: which past designs go where (from names, words and layers, 22 Dec)
 - **Got Talent** (12 designs + 2 calendar posts + 1 idea): Got talent; Create – 15 Nov; Remined got talent; Create – 6 Dec (results tomorrow); Got Talent · results coming;
@@ -39,5 +39,5 @@ bc-hub and bc-calm wait until those are building or done, and bc-calm starts wit
 - 22 Dec: 3.58.1 is live on main (178/180 suites; `lab` console-error check fails on the old version too, `sticker-look` passed 57/57 alone). 3.59.0 = bc-work + bc-layers, in testing. bc-live and bc-hub building.
 - 22 Dec: `board_live` migration applied (backup `private.backup_designs_20261222_boardlive`, 258 designs identical after) + `20261222130500_round_grants.sql`. bc-live built; merging the lead branch and looking into one `taste` check. Live needs a try on two real devices.
 - 22 Dec: 3.59.0 live on main. 3.60.0 (Share with team, live preview) + 3.61.0 (Home, Templates, Saved) merged in the lead branch, in testing. bc-calm building on claude/bc-next. Known, old, not fixed: NAV restores the scroll position about 25 ms after a dialog closes and can undo a scroll made in between.
-- 22 Dec: 3.60.0 + 3.61.0 live on main (195/195 suites). bc-calm merged as 3.61.1 with README, skill and lessons; main after the last run.
+- 22 Dec: 3.60.0 + 3.61.0 live on main (195/195 suites). 3.61.1 (bc-calm, README, skill) live on main: 210 suites, 11 failed first (old wording, a 37 px row, load), all pass after the fixes.
 - **Left:** try live on two real devices (one iPhone) before the preview goes on for everyone; a long Board session and a big upload on a real iPhone; designs for «بين الرفوف»; `lab` console-error check blocks a request itself (flaky, old); NAV scroll restore race (old).

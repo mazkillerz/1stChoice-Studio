@@ -72,7 +72,7 @@ for(const scheme of ['light','dark']){
     ok(N+'"Keep the photos" with its note on the line under it, readable',!!kp&&kp.label==='Keep the photos'&&kp.under&&!kp.clip&&kp.ratio>=4.5,kp);
     await pg.tap('#sh-save .done'); await pg.waitForTimeout(400);
     await pg.tap('#bar [data-open="photo"]'); await pg.waitForTimeout(450);
-    const hint=await pg.evaluate(()=>[...document.querySelectorAll('#sh-photo .small')].map(e=>e.textContent.trim()).find(t=>/Drag a photo/.test(t))||'');
+    const hint=await pg.evaluate(()=>[...document.querySelectorAll('#sh-photo .small')].map(e=>e.textContent.trim()).find(t=>/Drag the photo/.test(t))||'');
     ok(N+'Photo sheet: the note is one short sentence',hint.length>0&&hint.length<=80&&!/Tap a box/.test(hint),hint);
     await ctx.close(); }
 

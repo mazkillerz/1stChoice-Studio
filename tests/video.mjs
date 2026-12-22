@@ -106,7 +106,7 @@ for(const scheme of ['light','dark'].filter(part)){
   await inp.fill(LONG); await pg.waitForTimeout(200);
   const w1=await pg.evaluate(()=>{ const w=document.querySelector('#vdShB [data-warn]'), s=getComputedStyle(w), vis=w.getBoundingClientRect().height>0; return {txt:w.textContent.trim(),vis,role:w.getAttribute('role'),fg:s.color,bg:s.backgroundColor,icon:!!w.querySelector('svg')}; });
   const L1=lum(w1.fg), L2=lum(w1.bg), cr=(Math.max(L1,L2)+.05)/(Math.min(L1,L2)+.05);
-  ok(N+'a long line shows the amber warning (role=status, icon, 4.5:1)',w1.vis&&/Too long for its spot/.test(w1.txt)&&w1.role==='status'&&w1.icon&&cr>=4.5,{txt:w1.txt.slice(0,40),cr:+cr.toFixed(1)});
+  ok(N+'a long line shows the amber warning (role=status, icon, 4.5:1)',w1.vis&&/Too long: the words get smaller/.test(w1.txt)&&w1.role==='status'&&w1.icon&&cr>=4.5,{txt:w1.txt.slice(0,40),cr:+cr.toFixed(1)});
   await inp.fill(''); const hint=await pg.evaluate(()=>({h:document.querySelector('#vdShB [data-hint]').textContent,clear:document.querySelector('#vdShB [data-clear]').hidden}));
   ok(N+'an empty box shows a hint and hides ✕',/empty/.test(hint.h)&&hint.clear,hint);
   await pg.evaluate(()=>document.querySelector('#vdShB input').blur());

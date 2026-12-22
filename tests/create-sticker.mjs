@@ -56,7 +56,8 @@ for(const [scheme,vp] of [['light',{width:390,height:844}],['dark',{width:390,he
   const w0=(await node()).stk.w; const ring=await px(C+R+Math.round(w0*.4),C);
   ok(T+'a ring of the colour just outside the shape (width '+w0+')',near(ring,RED),ring);
   await pg.evaluate(()=>{ const i=document.getElementById('skW'); i.value='12'; i.dispatchEvent(new Event('input',{bubbles:true})); i.dispatchEvent(new Event('change',{bubbles:true})); }); await pg.waitForTimeout(450);
-  const thin=await px(C+R+26,C), inRing=await px(C+R+6,C); ok(T+'width 12: ring at 6 units, nothing at 26',near(inRing,RED)&&!near(thin,RED,60),[inRing,thin]);
+  const thin=await px(C+R+26,C), ringAt=[]; for(const u of [4,5,6,7,8]) ringAt.push(await px(C+R+u,C));   /* the ring is only 2 to 3 screen pixels wide here, so one point can fall on its soft edge */
+  ok(T+'width 12: the ring around 6 units, nothing at 26',ringAt.some(c=>near(c,RED,60))&&!near(thin,RED,60),[ringAt,thin,await pg.evaluate(()=>BD.util.frames()[0].getAbsoluteScale().x)]);
   await pg.evaluate(()=>{ const i=document.getElementById('skW'); i.value='38'; i.dispatchEvent(new Event('input',{bubbles:true})); i.dispatchEvent(new Event('change',{bubbles:true})); }); await pg.waitForTimeout(450);
   const wide=await px(C+R+24,C); ok(T+'width 38: the ring reaches 24 units out (26 was bare at width 12)',near(wide,RED),wide);
   /* 5. exported 2x png at the same relative place */

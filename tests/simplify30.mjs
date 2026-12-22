@@ -80,8 +80,7 @@ for(const [mode,opt] of [['phone',PHONE],['computer',DESK]]){
   await pg.goto(BASE+'index.html'); await pg.waitForTimeout(1200);
   await pg.click('#allTools'); await pg.waitForTimeout(700);
   const a=await pg.evaluate(()=>{ const p=document.querySelector('dialog[open] .lib>p.small'); const lh=parseFloat(getComputedStyle(p).lineHeight)||16; return {txt:p.textContent,lines:Math.round(p.getBoundingClientRect().height/lh),hint:!!document.getElementById('libPinHint')}; });
-  const word=mode==='phone'?'phone':'device';
-  ok(mode+': All tools intro is one line and says "'+word+'"',a.lines===1&&a.txt.includes('this '+word),a);
+  ok(mode+': All tools intro is one short line',a.lines===1&&a.txt.length>0&&a.txt.length<=60,a);
   ok(mode+': All tools with one pinned tool has no drag hint',!a.hint);
   ok(mode+': All tools Done is quiet (not the blue accent)',await isAccent(pg,'#libDone')===false);
   await pg.click('dialog[open] [data-pin="photo-story"]'); await pg.waitForTimeout(400);

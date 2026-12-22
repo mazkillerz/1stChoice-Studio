@@ -44,7 +44,7 @@ for(const scheme of ['light','dark']){
   r=await find('روق');
   ok(T+'Arabic words inside are found and read right to left',r.length===1&&r[0].id==='seed1'&&r[0].mark==='روّق'&&r[0].dir==='rtl',r);
   r=await find('zzqq');
-  ok(T+'the empty note lists the new time words',/last month, October/.test(await pg.textContent('#savedEmpty')));
+  ok(T+'the empty note lists the new time words',/a time such as last month/.test(await pg.textContent('#savedEmpty')));
   ok(T+'no sideways scroll',await pg.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   await ctx.close();
 }

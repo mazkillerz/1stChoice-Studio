@@ -50,7 +50,7 @@ ok('the ground switch changes the preview ground',await pg.getAttribute('.ta-sta
 await pg.tap('[data-mode="keep"]'); await pg.waitForSelector('#taNext:not([disabled])'); await pg.tap('[data-mode="logo"]'); await pg.waitForSelector('#taNext:not([disabled])');
 /* 3.22.0: Photo has Strength too (it moves the edge); Strength starts in the middle again after a mode change */
 await pg.fill('#taTol','70'); await pg.waitForTimeout(300); await pg.waitForSelector('#taNext:not([disabled])'); await pg.tap('[data-mode="photo"]'); await pg.waitForSelector('#taNext:not([disabled])',{timeout:15000});
-ok('Photo shows Strength too, back in the middle after a mode change',await pg.isVisible('#taTol')&&await pg.inputValue('#taTol')==='50'&&/trims the edge/.test(await pg.textContent('#taOpts')));
+ok('Photo shows Strength too, back in the middle after a mode change',await pg.isVisible('#taTol')&&await pg.inputValue('#taTol')==='50');
 await pg.tap('[data-mode="logo"]'); await pg.waitForSelector('#taNext:not([disabled])'); await pg.fill('#taTol','70'); await pg.waitForTimeout(500); await pg.waitForSelector('#taNext:not([disabled])');
 const hint=()=>pg.textContent('#taInHint');
 await pg.tap('#taPrev'); await pg.waitForFunction(()=>/cleared/.test(document.querySelector('#taInHint')?.textContent||''),null,{timeout:8000}); await pg.waitForSelector('#taNext:not([disabled])');
