@@ -98,7 +98,7 @@ await pg.evaluate(()=>BD.select([BD.util.frames()[0]])); await pg.keyboard.press
 let [dl]=await Promise.all([pg.waitForEvent('download'),pg.click('#exGo')]); await dl.saveAs(OUT+'/f.png');
 ok('export a frame at 2× (2160×3840 PNG)',JSON.stringify(pngSize(OUT+'/f.png'))==='[2160,3840]',pngSize(OUT+'/f.png'));
 await pg.evaluate(()=>BD.select([BD.main.find('Rect').find(n=>BD.util.kind(n)==='rect')]));
-await pg.click('[data-rtab="export"]'); [dl]=await Promise.all([pg.waitForEvent('download'),pg.click('[data-act="expSel"]')]); await pg.click('[data-rtab="design"]'); await dl.saveAs(OUT+'/s.png'); ok('export the selection as PNG',pngSize(OUT+'/s.png')[0]===800,pngSize(OUT+'/s.png'));
+await pg.click('[data-rtab="export"]'); [dl]=await Promise.all([pg.waitForEvent('download'),pg.click('[data-xfmt="png"]')]); await pg.click('[data-rtab="design"]'); await dl.saveAs(OUT+'/s.png'); ok('export the selection as PNG',pngSize(OUT+'/s.png')[0]===800,pngSize(OUT+'/s.png'));
 // save, reload, board file
 await pg.waitForTimeout(1500); const n1=await pg.evaluate(()=>BD.main.find('.obj').length); await pg.reload(); await pg.waitForFunction(()=>window.BD&&BD.util&&BD.main.find('.obj').length>0); await pg.waitForTimeout(800);
 ok('board is kept after reload',await pg.evaluate(n=>BD.main.find('.obj').length===n&&BD.main.find('Image').every(i=>!!i.image()),n1));
