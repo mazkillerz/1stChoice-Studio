@@ -200,7 +200,7 @@ async function blobOf(id){ let b=null; try{ b=await L.idb.get('bimg:'+id); }catc
 async function redraw(id,png){ const im=BD.IMGS.get(id)||await BD.getImg(id); if(!im||!im.el) return null; const c=document.createElement('canvas'); c.width=im.w; c.height=im.h; c.getContext('2d').drawImage(im.el,0,0);
   const out=await L.canvasBlob(c,png?'image/png':'image/jpeg',.95); c.width=c.height=0; return out; }
 async function thumb(tw){ const r=await BD.io.cover(tw||360); return r?r.blob:null; }   /* board-io.js: the first frame, or the whole board when there is none */
-const who=()=>{ try{ return window.StudioWho&&StudioWho.author?StudioWho.author():undefined; }catch(_){ return undefined; } };
+const who=()=>{ try{ return window.StudioWho&&StudioWho.author?StudioWho.author():(JSON.parse(localStorage.getItem('studio:who')||'{}').name||'').trim()||undefined; }catch(_){ return undefined; } };   /* bc-live: who.js is only loaded where a name is asked for, so a board was saved without one */
 let retryId=null, saving=false;
 async function teamSave(o){ const C=await L.cloud();
   let mem; try{ mem=await L.ensureMember('Saved designs go to the team, so anyone on the team can find and reuse them.'); }catch(e){ if(e&&e.offline&&C.signedInHere&&C.signedInHere()) mem=true; else throw e; }
@@ -228,6 +228,7 @@ async function teamSave(o){ const C=await L.cloud();
   if(S.name!==name){ S.name=name; const n=document.getElementById('bName'); if(n) n.value=name; BD.scheduleSave(); }
   rememberTags(o.tags); return {id,name}; }
 ST.teamSave=teamSave;
+ST.kit={loadLink,keepLink,blobOf,redraw,thumb,formatOf,guessFolder,folderList,who,brandId};   /* bc-live: what board-share.js needs to save a shared board by itself */
 ST.openSave=async function(){ if(saving) return; await loadLink(); const link=ST.link, fs=folderList();
   const tags=link?[...(link.tags||[])]:[monthTag()]; let folder=link&&link.folder&&fs.includes(link.folder)?link.folder:guessFolder();
   const nm=link?link.name:(S.name&&S.name!=='Untitled board'?S.name:'');
@@ -262,6 +263,7 @@ ST.openDesign=async function(id,render){
   if(!render&&!(await L.ensureMember('This design is saved with the team. Sign in to open it.'))) return false;
   busy('Opening the saved design…');
   try{ const C=await L.cloud(); const d=await C.getDesign(id);
+    { const h=!render&&BD.boards().find(b=>b.shared===id); if(h&&await BD.openBoard(h.id)){ history.replaceState(null,'','?id='+encodeURIComponent(h.id)); return true; } }   /* bc-live: a shared board this device already has: that one (it catches up by itself) */
     if(d.tool&&d.tool!=='board'){ location.replace(L.toolPage(d.tool)+'?design='+encodeURIComponent(id)); return true; }
     const r=d.recipe||{}, imgs=r.imgs||[], paths=r.photoPaths||[], pmap={}; let lost=0;
     const local='d-'+id, have=render?null:await L.idb.get('board:'+local), was=render?null:await L.idb.get(LINK(local));

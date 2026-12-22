@@ -221,13 +221,14 @@ async function designs(brand){
   const c=await client();
   const q=s=>c.from('designs').select(s).eq('brand',brand).order('updated_at',{ascending:false}), TAIL=',author,review,review_by,review_at,caption,hashtags,campaign_id,format,design_collections(collection_id)';
   /* 3.50.0: tags (a database from before the folders migration has no tags column: the same list without them) */
-  let r=await q(DESIGN_COLS+',words:recipe->>words,tags,series_id'+TAIL);   /* bsr-series: series_id (no column yet: the list without it) */
+  let r=await q(DESIGN_COLS+',words:recipe->>words,tags,series_id,shared_at,archived_at'+TAIL);   /* bc-live: boards shared with the team */
+  if(r.error&&missing(r.error)) r=await q(DESIGN_COLS+',words:recipe->>words,tags,series_id'+TAIL);   /* bsr-series: series_id (no column yet: the list without it) */
   if(r.error&&missing(r.error)) r=await q(DESIGN_COLS+',words:recipe->>words,tags'+TAIL);
   if(r.error&&missing(r.error)) r=await q(DESIGN_COLS+',words:recipe->>words'+TAIL);
   if(r.error) r=await q(DESIGN_COLS+TAIL);
   if(r.error&&missing(r.error)) r=await q(DESIGN_COLS+',design_collections(collection_id)');
   fail(r.error,'Saved designs');
-  return r.data.map(d=>({review:null,caption:null,hashtags:null,author:null,campaign_id:null,format:null,series_id:null,...d,tags:Array.isArray(d.tags)?d.tags:[],words:typeof d.words==='string'?d.words:'',collections:(d.design_collections||[]).map(x=>x.collection_id)}));
+  return r.data.filter(d=>!d.archived_at).map(d=>({review:null,caption:null,hashtags:null,author:null,campaign_id:null,format:null,series_id:null,...d,tags:Array.isArray(d.tags)?d.tags:[],words:typeof d.words==='string'?d.words:'',collections:(d.design_collections||[]).map(x=>x.collection_id)}));
 }
 /* sig (3.45.1): the content as opened, taken before a shipped layout is read into the recipe (the save's conflict check compares it) */
 async function getDesign(id){ const c=await client(); const {data,error}=await c.from('designs').select('*,design_collections(collection_id,collections(name,created_at))').eq('id',id).single(); fail(error,'Open design'); data.sig=recipeSig(data.recipe); await siteDoc(data.recipe); data.collectionNames=(data.design_collections||[]).map(x=>x.collections&&x.collections.name).filter(Boolean);
@@ -407,7 +408,8 @@ async function keepAsVersion(prev,author){
    Create and the tool pages ask before a NEW save makes a second design with the same name. */
 async function designsNamed(brand,tool,name){ const c=await client(); const n=String(name||'').trim(); if(!n) return [];
   const {data,error}=await c.from('designs').select('id,name,kind,updated_at').eq('brand',brand).eq('tool',tool).eq('name',n).neq('kind','template').order('updated_at',{ascending:false}).limit(5);
-  return error?[]:(data||[]); }
+  if(error||!(data||[]).length) return [];
+  const a=await c.from('designs').select('id').in('id',data.map(x=>x.id)).not('archived_at','is',null); const off=new Set((a.data||[]).map(x=>x.id)); return data.filter(x=>!off.has(x.id)); }   /* bc-live: not one that was put away */
 /* 2.61.0 (save round): a save that the connection cut off is tried once more by itself when the page was in the background during it
    (Safari drops a page's connections when the share sheet's Instagram or the lock screen takes over) — after the page is back and online.
    A new design gets its id BEFORE the first try (o.newId, or one made here), so a second try updates the same row: never a copy. */
@@ -434,10 +436,16 @@ async function prepareDesign(o){ const out={...o}; delete out.thumbRemake;
       const f=await prepare(src,{remake:p.remake,what:'photo'}); out.photos.push({bytes:f.bytes,type:f.type,size:f.size,how:f.how,notes:f.notes}); } }
   const t=await prepare(o.thumb,{remake:o.thumbRemake,what:'cover'}); out.thumb={bytes:t.bytes,type:t.type,size:t.size,how:t.how,notes:t.notes};
   return out; }
+/* bc-live: writing a self-saving board only when the row is still the one it was compared with (updated_at), in one step on the server */
+async function putIf(c,x,at,rev){ const r=await c.from('designs').update(x).eq('id',x.id).eq('updated_at',at).select('id'); if(r.error||(r.data||[]).length) return r;
+  const now=await c.from('designs').select('rev:recipe->>rev').eq('id',x.id).maybeSingle(); if(now.error) return now;   // nothing written: my own earlier try got there, or someone else did
+  return now.data&&now.data.rev===rev?{error:null,data:[{id:x.id}]}:{error:{code:'conflict',message:'changed'}}; }
+/* a self-saving board keeps one version every o.versionGap ms, not one per save (20 are kept: they should cover days, not a minute) */
+async function freshVersion(id,ms){ try{ const c=await client(); const {data}=await c.from('design_versions').select('created_at').eq('design_id',id).order('created_at',{ascending:false}).limit(1); return !!(data&&data[0]&&Date.now()-Date.parse(data[0].created_at)<ms); }catch(_){ return false; } }
 async function saveDesign1(o){
   const c=await client(); const id=o.id||o.newId||uid(); const base=o.brand+'/'+id+'/';
   let rowSent=false;   // once the row was sent its files stay, even if the answer never came back (the row may be saved and point at them)
-  const paths=[], fresh=[], sent={}; let verId=null, colErr=null;
+  const paths=[], fresh=[], sent={}; let verId=null, colErr=null, at=null;
   /* 2.59.0: o.onProgress({step:'photo'|'cover'|'check'|'design', i, n, pct, retry}) so the Save sheet can say how far it got */
   const tell=x=>{ if(o.onProgress) try{ o.onProgress(x); }catch(_){} };
   /* 3.45.1 (two people, one design): someone else saved this design after it was opened here (o.baseSig = its content then). Asked
@@ -466,23 +474,27 @@ async function saveDesign1(o){
     tell({step:'design'});
     const row={id,brand:o.brand,tool:o.tool,name:o.name.trim(),kind:o.kind||'design',schema_version:o.recipe.v||1,recipe:{...o.recipe,photoPaths:paths,words:recipeWords(o.recipe)},thumb_path:thumb,photo_paths:paths.filter(Boolean)};
     /* the design as it was is kept as a version first (a read that fails stops the save: an update never loses the one it replaces) */
-    if(o.id){ let pr=await c.from('designs').select('id,name,recipe,thumb_path,photo_paths,author').eq('id',id).maybeSingle();
+    if(o.id){ let pr=await c.from('designs').select('id,name,recipe,thumb_path,photo_paths,author,updated_at').eq('id',id).maybeSingle();
       if(pr.error&&missing(pr.error)) pr=await c.from('designs').select('id,name,recipe,thumb_path,photo_paths').eq('id',id).maybeSingle();   // before the author column
       const prev=pr.data; if(pr.error) throw saveErr(pgErr(pr));
-      if(prev) verId=await keepAsVersion(prev,o.author); }
+      /* bc-live: a board that saves itself (o.recipe.rev) never writes over a save it has not seen, not even one that came in while the files went up */
+      if(prev&&o.recipe.rev&&o.baseSig&&!o.force){ if(recipeSig(prev.recipe)!==o.baseSig) throw mkErr('conflict',null,{who:prev.author||null}); at=prev.updated_at; }
+      if(prev&&!(o.versionGap&&await freshVersion(id,o.versionGap))) verId=await keepAsVersion(prev,o.author); }
     const extra={}; if(o.author) extra.author=o.author; if(o.format) extra.format=o.format;   // format: a design's shape (2.4.0)
     if(Array.isArray(o.tags)) extra.tags=[...new Set(o.tags.map(x=>String(x||'').replace(/\s+/g,' ').trim()).filter(Boolean))];   // 3.50.0: tags
     if(o.series_id) extra.series_id=o.series_id;   /* bsr-series: an episode or a series template (kept when the column is missing: dropped below) */
     /* the row: tried up to 3 times when the connection drops or the server is busy (an upsert by id: safe to repeat, never a copy) */
+    const put=x=>at?putIf(c,x,at,o.recipe.rev):c.from('designs').upsert(x);
     rowSent=true; let error=null, renewed=false, tagsOff=false;
     for(let a=0;a<3;a++){ if(a){ tell({step:'design',retry:a+1}); await sleep(a===1?1000:3000); }
-      let r=await c.from('designs').upsert({...row,...extra});
-      if(r.error&&extra.series_id&&missing(r.error)){ delete extra.series_id; r=await c.from('designs').upsert({...row,...extra}); }   /* bsr-series: no series_id column yet */
-      if(r.error&&extra.tags&&missing(r.error)){ delete extra.tags; tagsOff=true; r=await c.from('designs').upsert({...row,...extra}); }   // 3.50.0: no tags column yet: the rest as before
-      if(r.error&&Object.keys(extra).length&&missing(r.error)){ if(extra.tags) tagsOff=true; r=await c.from('designs').upsert(row); }   // a migration is not applied yet: save as before
+      let r=await put({...row,...extra});
+      if(r.error&&extra.series_id&&missing(r.error)){ delete extra.series_id; r=await put({...row,...extra}); }   /* bsr-series: no series_id column yet */
+      if(r.error&&extra.tags&&missing(r.error)){ delete extra.tags; tagsOff=true; r=await put({...row,...extra}); }   // 3.50.0: no tags column yet: the rest as before
+      if(r.error&&Object.keys(extra).length&&missing(r.error)){ if(extra.tags) tagsOff=true; r=await put(row); }   // a migration is not applied yet: save as before
       error=pgErr(r);
       if(error&&!renewed&&errKind(error)==='signin'){ renewed=true; try{ await within(c.auth.refreshSession(),15000,'sign-in'); }catch(_){} a--; continue; }   // a sign-in that ran out: renewed once
       if(!error||!(netErr(error)||errKind(error)==='busy')||(typeof navigator!=='undefined'&&navigator.onLine===false)) break; }   // a dropped answer or a busy server: try again
+    if(error&&error.code==='conflict'){ rowSent=false; throw mkErr('conflict',null,{who:null}); }
     if(error) throw saveErr(error);
     // collections straight after the row (not after the slow tidy below), so they are in before anyone leaves the page
     /* 3.50.0: a database with no tags column yet keeps the tags as collections (o.tagCols), as before the folders: the migration turns them into tags */
@@ -529,7 +541,7 @@ async function touchUsed(id){ const c=await client(); await c.from('designs').up
 async function deleteDesign(id){
   const c=await client(); const {data,error:e0}=await c.from('designs').select('brand,photo_paths,thumb_path').eq('id',id).single(); fail(e0,'Delete');
   const base=data.brand+'/'+id+'/';
-  const files=[...new Set([...(await listFolder(base)),...(data.photo_paths||[]),data.thumb_path].filter(Boolean))];
+  const files=[...new Set([...(await listFolder(base)),...(await listFolder(base+'live/').catch(()=>[])),...(data.photo_paths||[]),data.thumb_path].filter(Boolean))];
   await removeFiles(files);
   const {error}=await c.from('collections').update({cover_design:null}).eq('cover_design',id); fail(error,'Delete');
   const {error:e2}=await c.from('designs').delete().eq('id',id); fail(e2,'Delete');
@@ -745,4 +757,28 @@ window.StudioCloud={_lockSkips:()=>lockSkips,_rawOnly:()=>rawOnly,checkUpload,pr
   designs,getDesign,saveDesign,renameDesign,touchUsed,deleteDesign,duplicateDesign,fileUrl,fileUrls,download,
   designWords,versions,restoreVersion,setThumb,setReview,setCaption,calendar,saveCalendarItem,deleteCalendarItem,comments,addComment,resolveComment,phrases,suggestPhrase,setPhraseStatus,campaigns,saveCampaign,deleteCampaign,setCampaign,teamAssetsReady,teamAssets,saveTeamAsset,updateTeamAsset,updateTeamAssetPicture,removeTeamAsset,restoreTeamAsset,ideas,saveIdea,updateIdea,linkIdea,linkPost,deleteIdea,ideaNotes,addIdeaNote,archiveIdeaNote,restoreIdeaNote,archivedIdeas,archiveIdea,restoreIdea,markIdeaSeen,archiveIdeaVoice,kpiMonths,saveKpiMonth,setFormat,
   seriesList,getSeries,saveSeries,archiveSeries,seriesAddAsset,setSeries,seriesItems,seriesCover,seriesTemplateFrom/* bsr-series */};
+/* bc-live: boards shared with the team (designs.shared_at / archived_at) and what live editing needs (lab/board-share.js, lab/board-live.js) */
+const SHARE_SWITCH='Sharing switches on once the owner updates the database.';
+const shareOff=e=>{ if(missing(e)) throw Object.assign(new Error(SHARE_SWITCH),{plain:true,missing:true}); };
+async function shareReady(){ const c=await client(); const {error}=await c.from('designs').select('shared_at,archived_at').limit(1); shareOff(error); if(error) throw saveErr(error); return true; }
+/* on: in the team's list. off: put away (never deleted), out of every list */
+async function shareDesign(id,on,by){ const c=await client(), t=new Date().toISOString(); const {error}=await c.from('designs').update(on?{shared_at:t,archived_at:null,archived_by:null}:{shared_at:null,archived_at:t,archived_by:by||null}).eq('id',id); shareOff(error); if(error) throw saveErr(error); return true; }
+/* a cheap look: did anything change since? */
+async function designStamp(id){ const c=await client(); const {data,error}=await c.from('designs').select('updated_at,author,shared_at,archived_at,archived_by,rev:recipe->>rev').eq('id',id).maybeSingle(); shareOff(error); if(error) throw saveErr(error); return data; }
+/* the Yjs updates of one board, oldest first, after row id `from` */
+async function boardRows(design,from){ const c=await client(), out=[]; let last=from||0;
+  for(;;){ const {data,error}=await c.from('board_updates').select('id,client,data').eq('design_id',design).gt('id',last).order('id').limit(500); if(error) throw missing(error)?Object.assign(new Error(SHARE_SWITCH),{missing:true}):saveErr(error); out.push(...data); if(data.length<500) return out; last=data[data.length-1].id; } }
+async function boardAdd(design,o){ const c=await client(); const {data,error}=await c.from('board_updates').insert({design_id:design,client:o.client,author:o.author||null,data:o.data}).select('id').single(); if(error) throw saveErr(error); return data.id; }
+async function boardSnap(design,known){ const c=await client(); if(known!=null){ const r=await c.from('board_snapshots').select('rev').eq('design_id',design).maybeSingle(); if(r.error) throw saveErr(r.error); if(r.data&&r.data.rev===known) return {rev:known,data:null}; }
+  const {data,error}=await c.from('board_snapshots').select('rev,data').eq('design_id',design).maybeSingle(); if(error) throw saveErr(error); return data; }
+/* put a snapshot in place of revision `was` (0 = there is none yet). false = someone else was first: nothing written */
+async function boardSnapPut(design,was,data,by){ const c=await client();
+  if(!was){ const {error}=await c.from('board_snapshots').insert({design_id:design,rev:1,data,author:by||null}); if(error&&error.code==='23505') return false; if(error) throw saveErr(error); return true; }
+  const r=await c.from('board_snapshots').update({rev:was+1,data,author:by||null,updated_at:new Date().toISOString()}).eq('design_id',design).eq('rev',was).select('rev'); if(r.error) throw saveErr(r.error); return !!(r.data||[]).length; }
+/* rows that a stored snapshot contains, by id (never "everything up to") */
+async function boardRowsDone(ids){ const c=await client(); for(let i=0;i<ids.length;i+=100){ const {error}=await c.from('board_updates').delete().in('id',ids.slice(i,i+100)); if(error) throw saveErr(error); } }
+/* a private Realtime channel (only team members get in: policies on realtime.messages) */
+async function liveChannel(topic,key){ const c=await client(), s=await session(); if(s) c.realtime.setAuth(s.access_token); const ch=c.channel(topic,{config:{private:true,broadcast:{self:false,ack:false},presence:{key}}}); return {ch,close:()=>c.removeChannel(ch)}; }
+Object.assign(window.StudioCloud,{shareReady,shareDesign,designStamp,boardRows,boardAdd,boardSnap,boardSnapPut,boardRowsDone,liveChannel,missing});
+/* /bc-live */
 })();

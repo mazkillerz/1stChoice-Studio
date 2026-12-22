@@ -128,7 +128,8 @@ function store(k,v){try{ if(v===undefined) return JSON.parse(localStorage.getIte
    FLAGS lists them (engine words only); Settings → Previews switches them; ?flag-<id>=1|0 sets one from a link.
    Code asks Studio.flags.on(id). A feature the owner approves leaves FLAGS and stops asking. */
 const FLAGS=[
-  /* empty: nothing waits for the owner's OK now. Settings shows Previews (and search its "Try preview" rows) only while this has one */
+  /* Settings shows Previews (and search its "Try preview" rows) only while this has one */
+  {id:'live',label:'Work on a board together',sub:'On a shared board, see each other\u2019s changes as they happen'},   /* bc-live */
 ];   /* 2.5.2: 'look' (New look and motion) is the default now (owner) */   /* 2.5.0: 'stock' (Live stock in Restock) archived on the owner's word: _archive/live-stock (2026-11-12)/ */
 const CUT_ICON='<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><circle cx="12" cy="10" r="2.5"/><path d="M7.5 17.5c.8-2.4 2.5-3.5 4.5-3.5s3.7 1.1 4.5 3.5"/></svg>';   /* cutout (mega) */
 /* bsr-settings (3.51.0): the owner made Team workflow (reviews, captions, phrasebook) and Remove background part of Studio, so they are on
@@ -780,7 +781,7 @@ function teamSend(C,args){ return designLock(args.id||args.newId,()=>teamSendNow
 async function teamSendNow(C,args){ const t0=Date.now(), op=args.onProgress, trace=[]; let step='';
   args={...args,trace,onProgress:x=>{ step=x&&x.step?x.step+(x.n>1?' '+x.i+'/'+x.n:'')+(x.retry?' try '+x.retry:'')+(x.pct!=null?' '+Math.round(x.pct*100)+'%':''):step; if(op) op(x); }};
   keepRoom();
-  const log=(res,err)=>saveLog({at:t0,tool:args.tool||'',job:args.id?'update':'new',res,ms:Date.now()-t0,step,err:err?saveText(err).slice(0,160):undefined,code:err&&(err.code||(err.cause&&err.cause.code))||undefined,raw:errRaw(err),files:trace.slice(0,12),online:navigator.onLine!==false,persist:persisted==null?undefined:persisted});
+  const log=(res,err)=>args.noQueue&&!err?0:saveLog({at:t0,tool:args.tool||'',job:args.id?'update':'new',res,ms:Date.now()-t0,step,err:err?saveText(err).slice(0,160):undefined,code:err&&(err.code||(err.cause&&err.cause.code))||undefined,raw:errRaw(err),files:trace.slice(0,12),online:navigator.onLine!==false,persist:persisted==null?undefined:persisted});
   try{ const out=await teamSend1(C,args); log(args.id?'updated':'saved'); return out; }
   catch(e){
     if(e&&e.queued&&e.signin&&!args._again){ log('kept on device (sign-in ran out)',e.cause);
@@ -793,9 +794,10 @@ async function teamSendNow(C,args){ const t0=Date.now(), op=args.onProgress, tra
 async function teamSend1(C,args){ const id=args.id||args.newId, brand=args.brand; let ahead=false;
   /* 3.47.0: the bytes first: a picture that can't be read stops here, before anything is kept or sent (the design stays in the editor) */
   if(C.prepareDesign) args=await C.prepareDesign(args);
-  if(id){ ahead=!!(await outboxPut(args)); if(ahead){ obxLive.add(id); obxBeat(brand); } }
+  if(id&&!args.noQueue){ ahead=!!(await outboxPut(args)); if(ahead){ obxLive.add(id); obxBeat(brand); } }
   try{ const out=await C.saveDesign(args); outboxDrop(brand,id); if(out&&out!==id) outboxDrop(brand,out); return out; }
-  catch(err){ if(err&&(err.offline||err.later)&&(ahead||await outboxPut(args))){ const e=new Error(keptWords(err)); e.queued=true; e.cause=err; e.signin=err.code==='signin'; e.code='kept'; throw e; }
+  catch(err){ if(err&&(err.offline||err.later)&&!args.noQueue&&(ahead||await outboxPut(args))){   /* noQueue (bc-live): a shared board saves itself again when it can; a kept save would go over the team's newer one */
+      const e=new Error(keptWords(err)); e.queued=true; e.cause=err; e.signin=err.code==='signin'; e.code='kept'; throw e; }
     if(ahead) outboxDrop(brand,id); throw err; }
   finally{ if(id){ obxLive.delete(id); const l=outboxList(brand), r=l.find(x=>x.id===id); if(r&&r.beat){ delete r.beat; outboxSetList(brand,l); } obxBeat(brand); } } }
 let obxBusy=null;
