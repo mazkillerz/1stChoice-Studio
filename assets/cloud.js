@@ -772,13 +772,16 @@ async function boardAdd(design,o){ const c=await client(); const {data,error}=aw
 async function boardSnap(design,known){ const c=await client(); if(known!=null){ const r=await c.from('board_snapshots').select('rev').eq('design_id',design).maybeSingle(); if(r.error) throw saveErr(r.error); if(r.data&&r.data.rev===known) return {rev:known,data:null}; }
   const {data,error}=await c.from('board_snapshots').select('rev,data').eq('design_id',design).maybeSingle(); if(error) throw saveErr(error); return data; }
 /* put a snapshot in place of revision `was` (0 = there is none yet). false = someone else was first: nothing written */
-async function boardSnapPut(design,was,data,by){ const c=await client();
-  if(!was){ const {error}=await c.from('board_snapshots').insert({design_id:design,rev:1,data,author:by||null}); if(error&&error.code==='23505') return false; if(error) throw saveErr(error); return true; }
+async function boardSnapPut(design,was,data,by,base){ const c=await client();
+  if(!was){ const {error}=await c.from('board_snapshots').insert({design_id:design,rev:1,data,author:by||null,base:base?base.doc:null,base_rev:base?base.rev:null}); if(error&&error.code==='23505') return false; if(error) throw saveErr(error); return true; }
   const r=await c.from('board_snapshots').update({rev:was+1,data,author:by||null,updated_at:new Date().toISOString()}).eq('design_id',design).eq('rev',was).select('rev'); if(r.error) throw saveErr(r.error); return !!(r.data||[]).length; }
+/* the board as saved in designs the last time live editing and the saved design matched: what someone without live changed is worked out against it */
+async function boardBase(design){ const c=await client(); const {data,error}=await c.from('board_snapshots').select('base,base_rev').eq('design_id',design).maybeSingle(); if(error) throw saveErr(error); return data; }
+async function boardBasePut(design,rev,doc){ const c=await client(); const {error}=await c.from('board_snapshots').update({base:doc,base_rev:rev}).eq('design_id',design); if(error) throw saveErr(error); }
 /* rows that a stored snapshot contains, by id (never "everything up to") */
 async function boardRowsDone(ids){ const c=await client(); for(let i=0;i<ids.length;i+=100){ const {error}=await c.from('board_updates').delete().in('id',ids.slice(i,i+100)); if(error) throw saveErr(error); } }
 /* a private Realtime channel (only team members get in: policies on realtime.messages) */
 async function liveChannel(topic,key){ const c=await client(), s=await session(); if(s) c.realtime.setAuth(s.access_token); const ch=c.channel(topic,{config:{private:true,broadcast:{self:false,ack:false},presence:{key}}}); return {ch,close:()=>c.removeChannel(ch)}; }
-Object.assign(window.StudioCloud,{shareReady,shareDesign,designStamp,boardRows,boardAdd,boardSnap,boardSnapPut,boardRowsDone,liveChannel,missing});
+Object.assign(window.StudioCloud,{shareReady,shareDesign,designStamp,boardRows,boardAdd,boardSnap,boardSnapPut,boardBase,boardBasePut,boardRowsDone,liveChannel,missing});
 /* /bc-live */
 })();

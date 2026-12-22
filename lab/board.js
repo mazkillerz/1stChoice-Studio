@@ -914,6 +914,7 @@ BD.changed=changed; BD.flushHist=flushHist; BD.undo=undo; BD.redo=redo; BD.canUn
 /* bc-live: a teammate's version comes in: what changed is changed in place, the selection stays, and the last undo steps get it too (undo never takes back someone else's work) */
 BD.takeDoc=async function(doc,rebase){ flushHist(); selIds=S.sel.map(n=>n.id()); const steps=H.stack.slice(-13,-1).map(s=>{ try{ return JSON.stringify(rebase(JSON.parse(s))); }catch(_){ return null; } }).filter(Boolean);
   const ids=selIds; selIds=null; if(!await loadDoc(doc,true)) return false; S.bg=doc.bg||null; S.styles=doc.styles||S.styles; H.stack=[...steps,snap()]; H.i=H.stack.length-1; select(ids.map(id=>main.findOne('#'+id)).filter(Boolean)); scheduleSave(); gcImgs(); emit('doc'); emit('history'); return true; };
+BD.histSay=()=>emit('history');
 BD.resetHist=function(){ H.stack=BD.hist?[]:[snap()]; H.i=H.stack.length-1; emit('history'); };
 
 /* ---------- boards on this device (IndexedDB), with a list in localStorage ---------- */

@@ -141,7 +141,7 @@ export async function supa(ctx,o={}){
     if(p.startsWith('/rest/v1/rpc/')) return json(route,200,true);
     if(p.startsWith('/rest/v1/')){
       const table=p.slice('/rest/v1/'.length), q=[...url.searchParams.entries()], acc=req.headers()['accept']||'', single=/vnd\.pgrst\.object/.test(acc), prefer=req.headers()['prefer']||'';
-      const sel=url.searchParams.get('select')||'', old=api.mode.noShare&&(/^board_/.test(table)||(table==='designs'&&/shared_at|archived_at/.test(sel+JSON.stringify(q)+(req.postData()||'').slice(0,400)))); if(old) return json(route,400,/^board_/.test(table)?{code:'42P01',message:'relation does not exist'}:{code:'42703',message:'column designs.shared_at does not exist'});
+      const sel=url.searchParams.get('select')||'', old=api.mode.noBoard&&/^board_/.test(table)||api.mode.noShare&&(/^board_/.test(table)||(table==='designs'&&/shared_at|archived_at/.test(sel+JSON.stringify(q)+(req.postData()||'').slice(0,400)))); if(old) return json(route,400,/^board_/.test(table)?{code:'42P01',message:'relation does not exist'}:{code:'42703',message:'column designs.shared_at does not exist'});
       if(m==='GET'||m==='HEAD'){ let rows=filt(T(table).slice(),q).map(r=>enrich(table,r)); const by=(url.searchParams.get('order')||'').split('.'), lim=+url.searchParams.get('limit')||0; if(by[0]&&/^board_|^design/.test(table)) rows.sort((a,b)=>{ const x=a[by[0]], y=b[by[0]], c=x<y?-1:x>y?1:0; return by[1]==='desc'?-c:c; }); if(lim) rows=rows.slice(0,lim);
         if(single){ if(rows.length!==1) return json(route,406,{code:'PGRST116',message:'JSON object requested, multiple (or no) rows returned'}); return json(route,200,rows[0]); }
         return json(route,200,rows); }

@@ -10,7 +10,7 @@ const BD=window.BD, L=Studio.lab, S=BD.S, U=BD.util, ST=BD.studio, UI=BD.UI, esc
 /* ======================================================================
    flat boards
    ====================================================================== */
-const same=(a,b)=>a===b||(a!=null&&b!=null&&typeof a==='object'&&typeof b==='object'&&JSON.stringify(a)===JSON.stringify(b));
+const same=(a,b)=>a===b||(typeof a==='number'&&typeof b==='number'&&Math.abs(a-b)<1e-7)||(a!=null&&b!=null&&typeof a==='object'&&typeof b==='object'&&JSON.stringify(a)===JSON.stringify(b));
 /* worked out from other settings on every device: never a clash by itself */
 const DER=/^(crop(X|Y|Width|Height)|clip(X|Y|Width|Height)|blurRadius|hue|noise|fill(Linear|Radial)Gradient.*|fillPriority|direction)$/;
 const META=['name','bg','dpi','styles'];
@@ -55,7 +55,7 @@ BD.flat={flat,unflat,delta,apply,copy,same,synth,moved,stay,DER,META};
    the switch and the quiet saving
    ====================================================================== */
 const SH=BD.share={on:false,state:'off',rec:null,live:null}, K=ST.kit, BK=id=>'bshare:'+id, WAIT=4000, MAX=20000, POLL=25000, GAP=600000;
-SH.times={wait:WAIT,max:MAX,poll:POLL};
+SH.times={wait:WAIT,max:MAX,poll:POLL,quiet:6000,rows:700,compact:120};
 const cloud=()=>L.cloud(), me=()=>K.who()||null, busy=()=>BD.busyMove()||BD.editing()||!!(UI.cropping&&UI.cropping());
 const docNow=()=>{ const d=JSON.parse(BD.docJson()); return d; };
 const online=()=>navigator.onLine!==false;
