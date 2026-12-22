@@ -268,6 +268,7 @@ function contextMenu(x,y,world){ const sel=S.sel, one=sel[0], k=one&&kind(one), 
   e.push({label:'Bring to front',key:mod+'+Shift+]',run:()=>BD.act.order('front')},{label:'Bring forward',key:mod+'+]',run:()=>BD.act.order('up')},{label:'Send backward',key:mod+'+[',run:()=>BD.act.order('down')},{label:'Send to back',key:mod+'+Shift+[',run:()=>BD.act.order('back')},'-');
   if(objs.length>1) e.push({label:'Group',key:mod+'+G',run:BD.act.group}); if(sel.some(n=>kind(n)==='group')) e.push({label:'Ungroup',key:mod+'+Shift+G',run:BD.act.ungroup});
   if(sel.length===1&&(k==='image'||k==='asset')) e.push({label:'Remove background',run:()=>UI.cutBg(one)});   /* bsr-board: the one remover (assets/cutout-ui.js) */
+  if(sel.length===1&&(k==='image'||k==='asset')) e.push({label:'Image to layers',key:'Try it',run:()=>UI.toLayers(one)});   /* bc-layers */
   if(BD.tools.canMask(sel)) e.push({label:'Mask (put inside the shape)',run:BD.tools.mask}); if(sel.some(n=>kind(n)==='mask')) e.push({label:'Release mask',run:BD.tools.unmask});
   if(BD.bool.can(sel)) e.push({label:'Combine shapes…',icon:IC.union,run:()=>boolMenu(x,y)}); if(sel.some(n=>kind(n)==='bool')) e.push({label:'Release combined shapes',run:BD.bool.release});
   compItems(sel).forEach(i=>e.push(i));
@@ -282,6 +283,7 @@ function contextMenu(x,y,world){ const sel=S.sel, one=sel[0], k=one&&kind(one), 
   e.push('-',{label:'Export selection as PNG',run:()=>UI.exportSel()});
   openMenu(x,y,e); }
 UI.contextMenu=contextMenu;
+UI.toLayers=async n=>{ try{ await (await Studio.lazy('image-layers',{css:1,global:'StudioImageLayers'})).open(BD,n,{toast}); }catch(_){ toast('Could not open it. Check your connection and try again.'); } };   /* bc-layers */
 UI.cutBg=async n=>{ try{ (await Studio.lazy('cutout-ui',{css:1,global:'StudioCutoutUI'})).cutLayer(BD,n,{toast}); }catch(_){ toast('Could not open Remove background. Check your connection and try again.'); } };   /* bsr-board */
 BD.on('context',({x,y,world})=>contextMenu(x,y,world));
 BD.on('rename',n=>UI.renameNode(n));
