@@ -54,7 +54,7 @@ function sideCut(a,b,s,px){ const A=a.win,B=b.win, e={left:[A.x,B.x],right:[A.x+
   const a=await st(pg), s0=await pg.evaluate(()=>[T.n.width(),T.n.height()]); await drag(pg,a.q[2],{x:70,y:20}); const c=await st(pg), s1=await pg.evaluate(()=>[T.n.width(),T.n.height()]);
   ok('a corner resizes in proportion and keeps the crop',s1[0]>s0[0]+20&&near(s1[0]/s1[1],s0[0]/s0[1],.01)&&['x','y','w','h'].every(k=>near(a.win[k],c.win[k],.5)),{s0,s1,a:a.win,c:c.win});
   /* in a group, and one undo step */
-  await pg.evaluate(async()=>{ await T.rest(); const r=BD.make.shape('rect',80); BD.place(r); BD.select([T.n,r]); BD.act.group(); const g=BD.S.sel[0]; g.scale({x:.8,y:.8}); g.rotation(15); BD.S.entered=g; BD.select([T.n]); BD.changed(); await T.rest(); });
+  await pg.evaluate(async()=>{ await T.rest(); const r=BD.make.shape({make:'rect'},80); BD.place(r); BD.select([T.n,r]); BD.act.group(); const g=BD.S.sel[0]; g.scale({x:.8,y:.8}); g.rotation(15); BD.S.entered=g; BD.select([T.n]); BD.changed(); await T.rest(); });
   const g0=await st(pg), kk=await pg.evaluate(()=>T.n.getAbsoluteScale().x*T.n.width()/T.n.crop().width), v=inward(g0.q,'top'), [t1,t2]=SIDE.top(g0.q); await drag(pg,mid(t1,t2),{x:v.x*40*kk,y:v.y*40*kk}); const g1=await st(pg);
   ok('side handle, inside a turned and scaled group: cuts its own side',!sideCut(g0,g1,'top',40).length,sideCut(g0,g1,'top',40));
   await pg.evaluate(()=>T.rest()); await pg.keyboard.press('Control+z'); await pg.waitForFunction(y=>{ T.n=BD.main.findOne('#'+T.n.id()); return T.n&&Math.abs(T.n.crop().y-y)<.01; },g0.win.y);
@@ -111,6 +111,48 @@ function sideCut(a,b,s,px){ const A=a.win,B=b.win, e={left:[A.x,B.x],right:[A.x+
       /* reading and writing the window back gives the same pixels */
       if(!a.scaleX) { const p=async()=>{ const o=await BD.exportFrame(BD.util.frames()[0],{canvas:true,scale:1}); return [...o.canvas.getContext('2d').getImageData(0,0,1080,1080).data]; }; const p0=await p(); BD.select([n]); BD.UI.startCrop(n); document.getElementById('cropSize').dispatchEvent(new Event('input')); BD.UI.endCrop(true); const p1=await p(); let d=0; for(let i=0;i<p0.length;i++) d=Math.max(d,Math.abs(p0[i]-p1[i])); if(d>2) bad.push({a,diff:d}); } n.destroy(); } return bad; });
   ok('old boards: every old crop shows exactly the same part, and survives crop mode',!r.length,r); await ctx.close(); }
-//__EXPORT__
+/* ---------- 4. export and print, frame or not ---------- */
+const fs=await import('node:fs'); const TMP=process.env.TMPDIR||'/tmp';
+const size=f=>{ const b=fs.readFileSync(f); return [b.readUInt32BE(16),b.readUInt32BE(20)]; };
+const get=async(pg,click)=>{ const [d]=await Promise.all([pg.waitForEvent('download'),click()]); const f=TMP+'/bc-crop-'+Date.now()+'-'+d.suggestedFilename().replace(/[^\w.-]/g,''); await d.saveAs(f); return f; };
+/* colours of an exported picture at 0..1 places */
+const look=(pg,f,pts)=>pg.evaluate(async([u,pts])=>{ const im=new Image(); im.src=u; await im.decode(); const c=document.createElement('canvas'); c.width=im.width; c.height=im.height; const x=c.getContext('2d'); x.drawImage(im,0,0); return pts.map(([a,b])=>[...x.getImageData(Math.min(c.width-1,Math.round(a*c.width)),Math.min(c.height-1,Math.round(b*c.height)),1,1).data]); },['data:image/'+(/jpg$/.test(f)?'jpeg':/webp$/.test(f)?'webp':'png')+';base64,'+fs.readFileSync(f).toString('base64'),pts]);
+const openExp=async(pg,key)=>{ await pg.waitForFunction(()=>!document.querySelector('dialog[open]')); await pg.keyboard.press(key||'Control+e'); await pg.waitForSelector('dialog[open] #exGo:not([disabled])'); };
+const pressed=pg=>pg.evaluate(()=>{ const b=document.querySelector('dialog[open] [data-seg="what"][aria-pressed="true"]'); return b&&b.dataset.v; });
+{ const {pg,ctx}=await board();
+  /* a board with no frame at all */
+  await pg.evaluate(async()=>{ BD.util.frames().forEach(f=>f.destroy()); BD.select([]); await T.photo({x:100,y:100},{loose:true}); const r=BD.make.shape({make:'rect'},200); BD.main.add(r); r.setAttrs({x:700,y:500,width:200,height:100,scaleX:1,scaleY:1,fill:'#0000ff',strokeWidth:0}); window.R=r; BD.select([]); BD.changed(); await T.rest(); });
+  await pg.evaluate(()=>BD.select([])); await openExp(pg); ok('no frame: Export offers the whole board instead of an error',await pg.evaluate(()=>/1600 × 1000/.test(document.getElementById('exInfo').textContent)&&document.getElementById('exFrames').hidden),await pg.evaluate(()=>document.getElementById('exInfo').textContent));
+  let f=await get(pg,()=>pg.click('#exGo')), px=await look(pg,f,[[.01,.01],[.99,.99],[.9,.1]]); ok('no frame: the whole board as a 2× PNG on white',JSON.stringify(size(f))==='[1600,1000]'&&px[0][2]===60&&px[1][2]===255&&px[1][0]===0&&px[2].join()==='255,255,255,255',{s:size(f),px});
+  await pg.evaluate(()=>BD.select([R])); await openExp(pg); ok('with something selected, Selection is already chosen',await pressed(pg)==='selection'); f=await get(pg,()=>pg.click('#exGo')); px=await look(pg,f,[[.5,.5]]); ok('the selection alone, at its own size',JSON.stringify(size(f))==='[400,200]'&&px[0].join()==='0,0,255,255',{s:size(f),px});
+  await pg.evaluate(()=>BD.select([T.n,R])); await openExp(pg); f=await get(pg,()=>pg.click('#exGo')); px=await look(pg,f,[[.9,.1]]); ok('two things selected: see-through between them',px[0][3]===0,px);
+  for(const fmt of ['jpg','webp','pdf','svg']){ await openExp(pg); await pg.click(`[data-seg="fmt"][data-v="${fmt}"]`); f=await get(pg,()=>pg.click('#exGo')); const b=fs.readFileSync(f), t=b.toString('latin1');
+    if(fmt==='pdf') ok('selection as PDF: one page of that size',/\/Count 1/.test(t)&&/MediaBox \[0 0 600 375\]/.test(t),t.match(/MediaBox[^\]]*\]/)); else if(fmt==='svg') ok('selection as SVG: its layers in place',/viewBox="100 100 800 500"/.test(t)&&/<image/.test(t)&&/<rect/.test(t)&&/href="data:image\/png/.test(t),t.slice(0,300)); else { px=await look(pg,f,[[.9,.1],[.99,.99]]); ok('selection as '+fmt.toUpperCase(),px[1][2]>240&&(fmt==='jpg'?px[0][0]>250&&px[0][3]===255:px[0][3]===0),px); } }
+  ok('nothing changed on the board after exporting',await pg.evaluate(()=>T.n.visible()&&R.visible()&&BD.main.getChildren().length===2&&BD.S.sel.length===2));
+  /* print: no frame */
+  await pg.evaluate(()=>BD.select([])); await openExp(pg,'Control+p'); await pg.click('#exGo'); await pg.waitForFunction(()=>__prints.length===1); const pdf=async()=>{ const t=(await pg.pdf({preferCSSPageSize:true,printBackground:true})).toString('latin1'); return {n:(t.match(/\/Type\s*\/Page[^s]/g)||[]).length,box:[...t.matchAll(/MediaBox\s*\[([^\]]*)\]/g)].map(m=>m[1].trim().split(/\s+/).map(Number).slice(2).map(v=>Math.round(v/72*25.4)))}; };
+  let p=await pdf(); ok('Print with no frame: one landscape A4 page, no blank page after it',p.n===1&&near(p.box[0][0],297,1)&&near(p.box[0][1],210,1),p);
+  await pg.emulateMedia({media:'print'}); ok('only the picture is on the printed page',await pg.evaluate(()=>getComputedStyle(document.querySelector('.bt')).display==='none'||document.querySelector('.bt').getClientRects().length===0)&&await pg.evaluate(()=>document.querySelector('#bPrint img').getClientRects().length===1)); await pg.emulateMedia({media:null});
+  /* print frames keep their size; frames far out on the board */
+  await pg.evaluate(async()=>{ BD.UI.addPrintFrame(100,150,'Label'); await T.rest(); BD.UI.addPrintFrame(205,85,'Wide'); await T.rest(); BD.select([]); }); await openExp(pg,'Control+p'); ok('frames are chosen first when nothing is selected',await pressed(pg)==='frames'); await pg.click('#exGo'); await pg.waitForFunction(()=>__prints.length===2); p=await pdf();
+  ok('print frames: a page each, at their real size',p.n===2&&near(p.box[0][0],100,1)&&near(p.box[0][1],150,1)&&near(p.box[1][0],205,1)&&near(p.box[1][1],85,1),p);
+  await pg.evaluate(()=>BD.main.destroyChildren()); await pg.evaluate(()=>{ BD.select([]); BD.UI.exportDialog(); }); ok('an empty board says so and opens nothing',await pg.evaluate(()=>!document.querySelector('dialog[open]'))); await ctx.close(); }
+
+/* a thing inside a frame: cut by the frame like on the screen; one lying outside its frame still exports; a photo's look reaches the SVG */
+{ const {pg,ctx}=await board(); const r=await pg.evaluate(async()=>{ await T.photo({x:-200,y:100}); const f=BD.util.frames()[0], a=BD.io.area('selection'), cut=[a.rect.x-f.x(),a.rect.width]; T.n.x(-3000); const b=BD.io.area('selection'), o=await BD.io.picture(b,{canvas:true,scale:1,transparent:true}), g=[...o.canvas.getContext('2d').getImageData(200,150,1,1).data];
+    T.n.x(100); T.n.setAttr('fx',{sat:-100}); BD.applyFx(T.n); const svg=await BD.io.svg(BD.io.area('selection'),{transparent:true}), im=new Image(); im.src=/href="(data:image\/png[^"]+)"/.exec(svg)[1]; await im.decode(); const c=document.createElement('canvas'); c.width=im.width; c.height=im.height; const x=c.getContext('2d'); x.drawImage(im,0,0); const q=[...x.getImageData(im.width-5,5,1,1).data];
+    return {cut,out:[b.rect.width,b.rect.height],g,clip:f.clipWidth(),q}; });
+  ok('selection in a frame is cut by the frame',r.cut[0]===0&&r.cut[1]===200,r.cut); ok('a selection fully outside its frame is not exported empty, and the frame still cuts afterwards',r.out.join()==='400,300'&&r.g[3]===255&&r.clip>0,r); ok('SVG keeps a photo\'s black and white look',Math.abs(r.q[0]-r.q[1])<4&&Math.abs(r.q[1]-r.q[2])<4,r.q); await ctx.close(); }
+
+/* ---------- 5. a phone's canvas limit: anything bigger is silently empty ---------- */
+const LIMIT=()=>{ window.__lim=1e12; const big=c=>c&&c.width*c.height>window.__lim, X=CanvasRenderingContext2D.prototype, H=HTMLCanvasElement.prototype, gi=X.getImageData, di=X.drawImage, tb=H.toBlob, td=H.toDataURL; window.__max=0;
+  X.getImageData=function(x,y,w,h){ return big(this.canvas)?new ImageData(w,h):gi.apply(this,arguments); }; X.drawImage=function(s){ window.__max=Math.max(window.__max,this.canvas.width*this.canvas.height); if(big(s)) return; return di.apply(this,arguments); };
+  H.toBlob=function(cb,...a){ if(big(this)) return setTimeout(()=>cb(null)); return tb.call(this,cb,...a); }; H.toDataURL=function(...a){ return big(this)?'data:,':td.apply(this,a); }; };
+{ const {pg,ctx}=await board({init:LIMIT}); await pg.evaluate(async()=>{ await T.photo(); BD.select([]); window.__lim=3e6; });
+  await openExp(pg); const f=await get(pg,()=>pg.click('#exGo')); ok('too big for the phone: the export steps down to 1.5× and is a real picture',JSON.stringify(size(f))==='[1620,1620]'&&(await look(pg,f,[[.45,.4]]))[0][3]===255,size(f));
+  await pg.waitForFunction(()=>/smaller than asked/i.test(document.body.textContent)); ok('and says it is a bit smaller',true);
+  const r=await pg.evaluate(async()=>{ const f=BD.util.frames()[0]; f.x(60000); window.__max=0; const o=await BD.exportFrame(f,{scale:1}); const mx=window.__max; const b0=await BD.io.cover(360); window.__lim=9e4; const b=await BD.io.cover(360); window.__lim=1e12; const none=[...BD.util.frames()].map(f=>f.remove()); const r0=await BD.io.cover(360); const n=BD.make.shape({make:'rect'},200); BD.main.add(n); const board=await BD.io.cover(360); return {o:o.blob.size,mx,b0:b0&&b0.blob.size,b:b&&b.blob.size,r0,board:board&&board.blob.size}; });
+  ok('a frame far out on the board needs no giant canvas',r.mx<=1080*1080*1.05,r.mx); ok('the cover for Saved: tries smaller by itself, never an empty file',r.b0>500&&r.b>200,r); ok('a board with no frame has a cover too; an empty board has none',r.r0===null&&r.board>200,r); await ctx.close(); }
+
 ok('no page errors',!errs.length,errs.slice(0,3));
 await b.close(); console.log(fails?fails+' failed':'all passed'); process.exit(fails?1:0);

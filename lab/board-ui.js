@@ -538,10 +538,10 @@ UI.addPrintFrame=(wv,hv,label,opt)=>{ opt=opt||{}; const dpi=opt.dpi||300, u=opt
   BD.select([f]); BD.paintUI(); BD.view.fitSel(); BD.changed(); paintLayersSoon(); return f; };
 
 /* ---------- present ---------- */
-let pIdx=0;
+let pIdx=0, pTurn=0;
 async function present(){ const fs=frames().filter(f=>f.visible()); if(!fs.length){ toast('Add a frame first.'); return; } const sel=S.sel[0]&&(isFrame(S.sel[0])?S.sel[0]:frameOf(S.sel[0])); pIdx=Math.max(0,fs.indexOf(sel)); BD.select([]); $('present').hidden=false; navOn('bPresent',true,closePresent); try{ await document.documentElement.requestFullscreen(); }catch(_){} showSlide(); }
 function showSlide(){ const fs=frames().filter(f=>f.visible()); if(!fs.length) return; pIdx=(pIdx+fs.length)%fs.length; const f=fs[pIdx], s=fsize(f), k=Math.min(innerWidth*(devicePixelRatio||1)/s.w,innerHeight*(devicePixelRatio||1)/s.h,2);
-  const c=BD.renderFrame(f,k); const img=$('presentImg'); if(img.src) URL.revokeObjectURL(img.src); c.toBlob(b=>{ img.src=URL.createObjectURL(b); c.width=c.height=0; }); $('pNum').textContent=(pIdx+1)+' / '+fs.length; }
+  const at=++pTurn, img=$('presentImg'); BD.exportFrame(f,{scale:k}).then(r=>{ if(at!==pTurn) return; if(img.src) URL.revokeObjectURL(img.src); img.src=URL.createObjectURL(r.blob); }).catch(err=>toast(err.message)); $('pNum').textContent=(pIdx+1)+' / '+fs.length; }
 function closePresent(){ $('present').hidden=true; navOn('bPresent',false); if(document.fullscreenElement) document.exitFullscreen().catch(()=>{}); }
 $('presentB').onclick=present; $('pPrev').onclick=()=>{ pIdx--; showSlide(); }; $('pNext').onclick=()=>{ pIdx++; showSlide(); }; $('pClose').onclick=closePresent; $('presentImg').onclick=()=>{ pIdx++; showSlide(); };
 document.addEventListener('fullscreenchange',()=>{ if(!document.fullscreenElement&&!$('present').hidden){ $('present').hidden=true; navOn('bPresent',false); } });
@@ -557,7 +557,7 @@ function commands(){ const c=[], sel=S.sel, has=sel.length>0, objs=sel.filter(n=
   ['brand','text','photos','shapes','lines','icons','stickers','emoji','templates'].forEach(k=>add('Open '+k+' assets',()=>openAssets(k),{group:'Add'}));
   BD.PRESETS.forEach(p=>add('New frame '+p.label+' '+p.w+'×'+p.h,()=>UI.addFrame(p),{group:'Frames'})); BD.PRINT.forEach(p=>add('New print frame '+p.label+' '+p.w+'×'+p.h+' mm',()=>UI.addPrintFrame(p.w,p.h,p.label),{group:'Frames'}));
   add('Custom print size: mm, label, bleed…',()=>UI.printFrameDialog(),{group:'Frames'});
-  add('Export…',()=>UI.exportDialog(),{key:mod+'+E',group:'Export'}); ['PNG','JPG','WebP','PDF','SVG'].forEach(f=>add('Export '+f,()=>UI.exportDialog(null,f.toLowerCase()),{group:'Export'})); if(has) add('Export selection as PNG',()=>UI.exportSel(),{group:'Export'});
+  add('Export…',()=>UI.exportDialog(),{key:mod+'+E',group:'Export'}); add('Print…',()=>UI.printDialog(),{key:mod+'+P',group:'Export'}); ['PNG','JPG','WebP','PDF','SVG'].forEach(f=>add('Export '+f,()=>UI.exportDialog(null,f.toLowerCase()),{group:'Export'})); if(has) add('Export selection as PNG',()=>UI.exportSel(),{group:'Export'});
   add('Download board file',()=>UI.downloadBoard(),{group:'Board'}); add('Present full screen',present,{group:'Board'}); add('Versions…',()=>UI.versionsDialog(),{group:'Board'}); add('Save a version now',()=>BD.tools.saveVersion().then(()=>toast('Version saved.')),{group:'Board'});
   add('Find and replace text…',()=>UI.findDialog(),{key:mod+'+F',group:'Board'}); add('Replace a colour everywhere…',()=>UI.colorsDialog(),{group:'Board'}); add('Keyboard shortcuts',()=>UI.shortcuts(),{key:'?',group:'Board'});
   BD.units.list.forEach(u=>add('Units: '+UNIT_NAMES[u]+' ('+u+')',()=>setUnit(u),{group:'View'})); add((S.rulers?'Hide':'Show')+' rulers and guides',()=>setRulers(!S.rulers),{key:'Shift+R',group:'View'}); add('Zoom to fit everything',BD.view.fitAll,{key:'Shift+1',group:'View'}); add('Zoom to 100%',()=>BD.view.zoomAt(1,{x:BD.stage.width()/2,y:BD.stage.height()/2}),{key:'Shift+0',group:'View'});
@@ -612,6 +612,7 @@ window.addEventListener('keydown',e=>{
   if(c&&k==='0'){ e.preventDefault(); BD.view.zoomAt(1,{x:BD.stage.width()/2,y:BD.stage.height()/2}); return; }
   if(c&&K==='s'){ e.preventDefault(); BD.saveNow().then(()=>toast('Saved on this device.')); return; }
   if(c&&K==='e'){ e.preventDefault(); UI.exportDialog(); return; }
+  if(c&&K==='p'){ e.preventDefault(); UI.printDialog(); return; }
   if(c) return;
   if(e.shiftKey&&(k==='!'||e.code==='Digit1')){ e.preventDefault(); BD.view.fitAll(); return; }
   if(e.shiftKey&&(k==='@'||e.code==='Digit2')){ e.preventDefault(); BD.view.fitSel(); return; }

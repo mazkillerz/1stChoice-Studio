@@ -164,6 +164,7 @@ BD.on('doc',()=>{ if(C&&!C.n.getStage()) end(false); });
 /* keys while cropping: Enter = Done, Escape = Cancel, arrows move the picture; canvas zoom and Space keep working. true = handled */
 UI.cropKey=e=>{ if(!C) return false; const k=e.key, on=e.target===size;
   if(k==='Escape'){ e.preventDefault(); end(false); return true; } if(k==='Enter'){ e.preventDefault(); end(e.target!==$('cropCancel')); return true; }
+  if((e.ctrlKey||e.metaKey)&&/^[eps]$/i.test(k)){ end(true); return false; }
   if(k===' '&&!(e.target.closest&&e.target.closest('.crop-bar'))) return false; if((e.ctrlKey||e.metaKey)&&/^[-=+_0]$/.test(k)) return false; if(e.shiftKey&&/^(Digit1|Digit0)$/.test(e.code)) return false;
   if(/^Arrow/.test(k)&&!on){ e.preventDefault(); const s=(e.shiftKey?10:1), c=loc(scr(0,0)), q=scr(0,0), z=BD.stage.scaleX(), t=loc({x:q.x+(k==='ArrowRight'?s:k==='ArrowLeft'?-s:0)*z,y:q.y+(k==='ArrowDown'?s:k==='ArrowUp'?-s:0)*z}); C.px+=t.x-c.x; C.py+=t.y-c.y; hold(); live(); }
   return true; };

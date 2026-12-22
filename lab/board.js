@@ -838,7 +838,7 @@ async function saveNow(){ clearTimeout(saveT); if(!S.id) return; const view={x:s
   e.name=S.name; e.updated=Date.now(); e.frames=frames().length; saveIndex(list);
   thumbSoon(); S.clean=true; emit('saving',false); }
 let thumbT=0;
-function thumbSoon(){ clearTimeout(thumbT); thumbT=setTimeout(async()=>{ const f=frames()[0]; if(!f) return; try{ const c=renderFrame(f,Math.min(1,360/Math.max(fsize(f).w,fsize(f).h))); await L.idb.put('bthumb:'+S.id,c.toDataURL('image/jpeg',.75)); c.width=c.height=0; }catch(_){} },1500); }
+function thumbSoon(){ clearTimeout(thumbT); thumbT=setTimeout(async()=>{ const id=S.id; try{ const r=await BD.io.cover(360,{max:true,canvas:true}); if(!r) return; const u=r.canvas.toDataURL('image/jpeg',.75); r.canvas.width=r.canvas.height=0; if(u.length>400&&S.id===id) await L.idb.put('bthumb:'+id,u); }catch(_){} },1500); }
 async function openBoard(id){ const raw=await L.idb.get('board:'+id); if(!raw) return false; const d=JSON.parse(raw);
   S.id=id; S.name=d.name||'Untitled board'; S.bg=d.bg||null; S.imgs=new Set(d.imgs||[]); S.unit=d.unit||'px'; S.dpi=d.dpi||300; S.rulers=d.rulers==null?innerWidth>=620:d.rulers!==false; S.styles=d.styles||{colors:[],text:[]};
   await loadDoc(d); if(d.view) setView(d.view.x,d.view.y,d.view.k); else fitAll();
@@ -878,7 +878,7 @@ function renderFrame(f,scale,opt){ opt=opt||{}; const s=fsize(f), b=opt.bleed?bl
   try{ return renderRegion({x:f.x()-b,y:f.y()-b,width:s.w+2*b,height:s.h+2*b},scale,[f]); } finally{ if(hide) bg.show(); if(off) f.hide(); } }
 /* sizes to try, biggest first: the asked one, 2x, 1.5x, 1x, then smaller ones only when even 1x can't be made */
 function scalesFor(w,h,want){ const cap=Math.min(Math.sqrt(MAX_PX/(w*h)),16384/w,16384/h), out=[want,2,1.5,1].filter((v,i,a)=>v<=want&&v<=cap&&a.indexOf(v)===i).sort((a,b)=>b-a); if(!out.length) out.push(Math.min(want,cap));
-  for(let k=out[out.length-1]*.7;out.length<8&&w*h*k*k>4e5;k*=.7) out.push(k); return out; }
+  for(let k=out[out.length-1]*.7;out.length<8&&(out.length<2||w*h*k*k>4e5);k*=.7) out.push(k); return out; }
 /* did the canvas really take the drawing? Safari hands back an empty one when it is too big or memory is short, without any error */
 function emptyCanvas(c,solid){ if(!c||!c.width||!c.height) return true;
   try{ const t=document.createElement('canvas'); t.width=t.height=24; const x=t.getContext('2d'); x.drawImage(c,0,0,24,24); const d=x.getImageData(0,0,24,24).data; for(let i=3;i<d.length;i+=4) if(d[i]) return false; if(solid) return true;

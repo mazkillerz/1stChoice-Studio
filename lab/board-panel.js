@@ -193,13 +193,11 @@ function effectsTab(list,objs,k,all){ const n=objs[0]||list[0]; let h='';
     h+=sec('adjust','Adjust',FX.map(([kk,l,a,b])=>range(l,'fx:'+kk,fx[kk]||0,a,b,1,'')).join('')+`<div class="row">${toggle('fx:invert',!!fx.invert,'Invert colours')}<button type="button" class="link" data-act="fxReset">Reset</button></div>`,{cls:'adjust'}); }
   return h; }
 function lookIs(fx,l){ const ks=new Set([...Object.keys(fx).filter(k=>fx[k]),...Object.keys(l)]); for(const k of ks) if((fx[k]||0)!==(l[k]||0)) return false; return true; }
-function exportTab(){ const sel=S.sel, fs=[...new Set(sel.map(n=>isFrame(n)?n:frameOf(n)).filter(Boolean))], target=sel.length&&!sel.every(isFrame)?'selection':'frames', list=fs.length?fs:frames();
-  const print=list.some(f=>f.getAttr('print'));
-  if(!frames().length) return '<p class="ps-note">Add a frame to export.</p>';
-  return `<div class="ps-head"><span class="ps-ic">${IC.upload}</span><b>Export</b><span class="ps-kind">${target==='selection'?'Selection':list.length+' frame'+(list.length===1?'':'s')}</span></div>`+
+function exportTab(){ const t=UI.exportTargets(), list=t.items; if(!list.length) return '<p class="ps-note">Nothing to export yet.</p>'; const i=BD.io.info(list[0]), print=i.print, what=t.what==='selection'?'Selection':t.what==='board'?'Whole board':list.length+' frame'+(list.length===1?'':'s');
+  return `<div class="ps-head"><span class="ps-ic">${IC.upload}</span><b>Export</b><span class="ps-kind">${what}</span></div>`+
     sec('xq','Quick export',`<div class="xgrid">${[['png','PNG','Best quality'],['jpg','JPG','Smaller'],['pdf','PDF',print?'Print-ready':'Document'],['svg','SVG','Layers'],['webp','WebP','Web']].map(([f,l,s])=>`<button type="button" class="xb" data-xfmt="${f}"><b>${l}</b><small>${s}</small></button>`).join('')}</div>
-      ${target==='selection'?`<button type="button" class="mini wide" data-act="expSel">Selection as see-through PNG</button>`:''}<button type="button" class="link" data-act="exportMore">More options…</button>
-      <p class="hint">${list.length===1?esc(nameOf(list[0])):list.length+' frames'}${print?' · print frames export at their real size and DPI':' · screen frames export at 2×'}.</p>`); }
+      <button type="button" class="mini wide" data-act="printB">Print…</button><button type="button" class="link" data-act="exportMore">More options…</button>
+      <p class="hint">${list.length===1&&t.what!=='board'?esc(i.name)+' · ':''}${print?'real print size and DPI':'2× size'}</p>`); }
 
 /* ---------- reacting to edits ---------- */
 BD.on('geom',()=>{ const g=geomOf(); if(!g||tab!=='design') return; const dp=BD.units.dpiOf(S.sel[0]); ['x','y','w','h'].forEach(k=>{ const i=props.querySelector(`input[data-k="${k}"]`); if(i&&document.activeElement!==i) i.value=+BD.units.fmt(g[k],dp); }); const r=props.querySelector('input[data-k="rot"]'); if(r&&document.activeElement!==r&&g.r!=null) r.value=g.r; });
@@ -329,16 +327,15 @@ props.addEventListener('click',e=>{
     resetCrop:()=>apply(m=>{ BD.photo.reset(m); BD.applyFx(m); },{repaint:true}),
     natural:()=>apply(m=>{ const im=BD.IMGS.get(m.getAttr('imgId')); if(!im) return; const f=frameOf(m), box=f?fsize(f):{w:im.w,h:im.h}, k=Math.min(1,box.w/im.w,box.h/im.h); m.setAttrs({width:Math.round(im.w*k),height:Math.round(im.h*k),cropZ:1,focX:.5,focY:.5,stretch:undefined,cropBox:undefined}); BD.applyCrop(m); BD.applyFx(m); },{repaint:true}),
     fxReset:()=>apply(m=>{ m.setAttr('fx',{}); BD.applyFx(m); },{repaint:true}),
-    expSel:()=>UI.exportSel(), exportMore:()=>UI.exportDialog()};
+    printB:()=>UI.printDialog(), exportMore:()=>UI.exportDialog()};
   if(a.startsWith('bool:')){ BD.bool.make(a.slice(5)); return; }
   if(a.startsWith('flexAdd:')){ BD.flex.add(n,{dir:a.slice(8)}); BD.select([n]); return; }
   if(a.startsWith('flexStack:')){ BD.flex.stack(a.slice(10)); return; }
   if(a==='flexRemove'){ BD.flex.remove(n); paintProps(); return; }
   if(a==='flexSel'){ const p=BD.flex.parentOf(n); if(p) BD.select([p]); return; }
   if(acts[a]) acts[a](); });
-function quickExport(fmt){ const sel=S.sel, fs=[...new Set(sel.map(n=>isFrame(n)?n:frameOf(n)).filter(Boolean))], list=fs.length?fs:frames();
-  const print=list.some(f=>f.getAttr('print'));
-  UI.runExport({frames:list,fmt,scale:print?1:2,bleed:print,marks:false,onePdf:true,zip:list.length>3}); }
+function quickExport(fmt){ const t=UI.exportTargets(), list=t.items, print=list.some(x=>BD.io.info(x).print);
+  UI.runExport({items:list,fmt,scale:null,bleed:print,marks:false,transparent:t.what==='selection',onePdf:true,zip:list.length>3}); }
 function segSet(key,v){
   if(key==='flexDir') return flexSet({dir:v},true);
   if(key==='flexAlign') return flexSet({align:v},true);

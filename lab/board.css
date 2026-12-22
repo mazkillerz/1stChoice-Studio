@@ -515,4 +515,13 @@
   .board-app .cr-size input[type=range]{min-height:28px;height:28px}
   .stage-wrap.cropping .b-corner{display:none}
 }
+#bPrint{display:none}
+@media print{
+  html:has(body.b-printing),body.b-printing{position:static!important;display:block!important;width:auto!important;height:auto!important;min-height:0!important;overflow:visible!important;margin:0!important;padding:0!important;background:#fff!important}
+  body.b-printing>*{display:none!important}
+  body.b-printing>#bPrint{display:block!important}
+  .bp-page{display:block;break-after:page;break-inside:avoid;text-align:center;line-height:0}
+  .bp-page:last-child{break-after:auto}
+  .bp-page img{display:inline-block;max-width:100%;max-height:100vh;object-fit:contain;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
 /* /bc-crop */
