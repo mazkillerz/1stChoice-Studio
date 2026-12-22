@@ -25,7 +25,7 @@ await pg.goto(BASE+'index.html'); await pg.evaluate(()=>{ localStorage.clear(); 
 /* 1. the + menu */
 const openFab=async()=>{ await pg.tap('#fab'); await pg.waitForSelector('.fab-menu',{timeout:4000}); await pg.waitForTimeout(350); };
 await openFab();
-const menu=await pg.$$eval('.fab-menu .fab-item',els=>els.map(e=>({t:(e.querySelector('b')||e).textContent.trim(),ic:(e.querySelector('.fi-ic')||{}).innerHTML||'',q:(e.querySelector('input[data-quick]')||{}).dataset?.quick||''})));
+const menu=await pg.$$eval('.fab-menu .fab-item',els=>els.map(e=>({t:(e.querySelector('b')||e).textContent.trim(),ic:((e.querySelector('.tl-ic')||e.querySelector('.fi-ic'))||{}).innerHTML||'',q:(e.querySelector('input[data-quick]')||{}).dataset?.quick||''})));
 const q=menu.filter(m=>m.q);
 ok('+ menu: the photo tools start from photos (since 1.5.0 Carousel and Highlight covers start from their own row\'s camera)',q.length>=3,q.map(m=>m.q).join(','));
 ok('pinned Carousel and Highlight covers rows have a camera button',await pg.$$eval('#toolGrid input[data-quick]',els=>['carousel','highlight'].every(id=>els.some(e=>e.dataset.quick===id))));

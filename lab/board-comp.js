@@ -76,6 +76,8 @@ function sigOf(g,ovr){ const strip=(o,p,flow)=>{ const a=Object.assign({},o.a); 
   return JSON.stringify((g.getChildren()).map((ch,i)=>strip(BD.toObj(ch),String(i),!!g.getAttr('flex')))); }
 function inside(a,b){ let p=a.getParent(); while(p){ if(p===b) return true; p=p.getParent(); } return false; }
 
+/* bc-live: the parts of a copy are named after the copy and the main's part, so two people's boards that both follow the same change end up with one set of parts, not two */
+function sameIds(a,b,own){ if(a.id()) b.id(own+'.'+a.id()); if(a.getChildren) a.getChildren().forEach((x,i)=>sameIds(x,b.getChildren()[i],own)); }
 /* make every copy match its main (runs before each undo step is stored) */
 let warned=false;
 C.sync=function(){
@@ -87,7 +89,7 @@ C.sync=function(){
     const ovr=new Map(); walk(c,(x,p)=>{ if(x.getAttr('ovr')&&kind(x)==='text') ovr.set(p,{text:x.text(),w:x.getAttr('autoW')?null:x.width(),autoW:x.getAttr('autoW')}); });
     const keys=new Set(ovr.keys()); if(sigOf(c,keys)===sigOf(m,keys)) return;
     const wasSel=S.sel.some(s=>s===c||inside(s,c)), entered=S.entered&&(S.entered===c||inside(S.entered,c));
-    c.destroyChildren(); m.getChildren().forEach(ch=>c.add(BD.rebuild(BD.toObj(ch),true)));
+    c.destroyChildren(); m.getChildren().forEach(ch=>{ const x=BD.rebuild(BD.toObj(ch),true); sameIds(ch,x,c.id()); c.add(x); });
     walk(c,(x,p)=>{ const o=ovr.get(p); if(o&&kind(x)==='text'){ x.text(o.text); x.setAttrs({ovr:true,autoW:o.autoW}); if(o.w!=null) x.width(o.w); else x.width(undefined); x.direction(U.AR.test(o.text||'')?'rtl':'inherit'); } });
     BD.decorate(c); n++;
     if(entered){ S.entered=null; }

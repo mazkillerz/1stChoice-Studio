@@ -251,7 +251,7 @@ body.kb-open .cr-sheet.tool{bottom:var(--kb,0px)}
 .cr-more{display:block;width:100%;min-height:48px;margin:var(--sp-1) 0 var(--sp-2);border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--fg);font:600 14px var(--sans);cursor:pointer}
 
 /* bsr-tpl (3.55.0): folder + tag chips in the template picker (the same as the Templates page) */
-.cr-folds{margin:2px 0 4px}
+.cr-folds{margin:-4px calc(-1 * var(--gutter-r)) -6px calc(-1 * var(--gutter))}   /* edge to edge, like the hub: nothing is cut before the edge */
 .cr-folds .chip{min-height:44px}
-.cr-tags{margin:0 0 8px}
-.cr-tags[hidden]{display:none}
+.cr-tfind{display:flex;align-items:center;gap:8px;margin:0 0 var(--sp-3)}.cr-tfind .cr-tsearch{flex:1;min-width:0;margin:0}   /* bc-hub: search + Filter on one line */
+.cr-tfind:not(:has(.cr-tsearch)):has(.tf-btn[hidden]){display:none}

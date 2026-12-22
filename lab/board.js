@@ -105,7 +105,7 @@ async function getImg(id){
       if(!v||!v.w){ const blob=await L.idb.get('bimg:'+id); v=blob?await imgFromBlob(blob):null; }   /* 3.32.0: a board file carries a copy, so it shows when signed out or offline too */
       if(!v) return null; IMGS.set(id,v); return v; }
     if(id.startsWith('brand:')){ const a=L.brandAssets().find(x=>x.id===id.slice(6)); if(!a) return null; const im=await new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=rej; i.src=L.assetUrl(a); }); const v={el:im,w:im.width,h:im.height,t:Date.now()}; IMGS.set(id,v); return v; }
-    const blob=await L.idb.get('bimg:'+id); if(!blob) return null; const v=await imgFromBlob(blob); IMGS.set(id,v); return v;
+    const blob=await L.idb.get('bimg:'+id)||(BD.picFrom?await BD.picFrom(id):null); if(!blob) return null; const v=await imgFromBlob(blob); IMGS.set(id,v); return v;   /* bc-live: picFrom = a picture a teammate put on the shared board */
   }catch(_){ return null; }
 }
 async function addPhotoFile(file){
@@ -860,8 +860,8 @@ BD.copy=copy; BD.paste=paste;
 
 /* ---------- saving the design as data ---------- */
 const SKIP=new Set(['image','filters','sceneFunc','dragBoundFunc','container']);
-function toObj(n){ const a={}; Object.entries(n.attrs).forEach(([k,v])=>{ if(SKIP.has(k)||typeof v==='function'||v==null) return; if(typeof v==='object'&&!Array.isArray(v)&&v.constructor!==Object) return; a[k]=v; });
-  const o={c:n.getClassName(),a}; if(n.getChildren) o.k=n.getChildren().map(toObj); return o; }
+function attrsOf(n){ const a={}; Object.entries(n.attrs).forEach(([k,v])=>{ if(SKIP.has(k)||typeof v==='function'||v==null) return; if(typeof v==='object'&&!Array.isArray(v)&&v.constructor!==Object) return; a[k]=v; }); return a; }
+function toObj(n){ const o={c:n.getClassName(),a:attrsOf(n)}; if(n.getChildren) o.k=n.getChildren().map(toObj); return o; }
 function collectImgs(o,set){ if(o.a&&o.a.imgId){ set.add(o.a.imgId); if(o.a.path&&String(o.a.imgId).startsWith('team:')) TEAMP.set(o.a.imgId,o.a.path); } if(o.a&&o.a.fillTex) set.add(o.a.fillTex); (o.k||[]).forEach(k=>collectImgs(k,set)); return set; }
 /* the picture of a photo layer; one that isn't in memory any more is read again and shows as soon as it is there */
 function putPic(n){ const id=n.getAttr('imgId'), im=IMGS.get(id); if(im){ if(n.image()!==im.el) n.image(im.el); } else { if(n.image()) n.image(null); if(id) getImg(id).then(v=>{ if(!v||n.getAttr('imgId')!==id||n.image()) return; n.image(v.el); applyCrop(n); applyFx(n); main.batchDraw(); }); } applyCrop(n); prepPic(n); }
@@ -871,7 +871,7 @@ function rebuild(o,fresh){ const a=Object.assign({},o.a); if(fresh&&a.id) a.id=u
   if(o.c==='Text') prepText(n);
   decorate(n); if(a.lblur||(o.c==='Image'&&hasFx(n))) setTimeout(()=>{ if(n.getStage()){ applyFx(n); main.batchDraw(); } },0);
   return n; }
-BD.toObj=toObj; BD.rebuild=rebuild; BD.collectImgs=collectImgs;
+BD.attrsOf=attrsOf; BD.putPic=putPic; BD.SKIP=SKIP; BD.toObj=toObj; BD.rebuild=rebuild; BD.collectImgs=collectImgs;
 function docObj(){ const en=edit&&edit.n; if(en) en.visible(true); try{ return {v:1,name:S.name,bg:S.bg,unit:S.unit,dpi:S.dpi,rulers:S.rulers,styles:S.styles,nodes:main.getChildren().map(toObj)}; } finally{ if(en&&edit) en.visible(false); } }
 function docJson(){ return JSON.stringify(docObj()); }
 /* bc-core: the new layers are put in one go once their photos are read (the board is never empty in between, so an autosave can't store an empty one, and two quick undos can't mix),
@@ -903,13 +903,19 @@ function trimHist(){ let sum=H.stack.reduce((a,s)=>a+s.length,0); while(H.stack.
 BD.histInfo=()=>({n:H.stack.length,i:H.i,chars:H.stack.reduce((a,s)=>a+s.length,0)});
 function snap(){ return docJson(); }
 function changed(){ if(BD.flex) BD.flex.reflow(); S.clean=false; clearTimeout(H.rc); H.rc=setTimeout(refreshCaches,120); clearTimeout(H.t); H.t=setTimeout(commit,250); scheduleSave(); emit('changed'); }
-function commit(){ H.t=0; if(edit||drag||transforming||loading){ H.t=setTimeout(commit,250); return; } if(BD.comps) BD.comps.sync(); if(BD.flex) BD.flex.reflow(); if(BD.safe) BD.safe.rescue(); const s=snap(); if(H.stack[H.i]===s) return; H.stack=H.stack.slice(0,H.i+1); H.stack.push(s); trimHist(); gcImgs(); emit('history'); }
+function commit(){ H.t=0; if(edit||drag||transforming||loading){ H.t=setTimeout(commit,250); return; } if(BD.comps) BD.comps.sync(); if(BD.flex) BD.flex.reflow(); if(BD.safe) BD.safe.rescue(); if(BD.hist){ BD.hist.commit(); gcImgs(); emit('history'); return; }   /* bc-live: on a live board each person has their own undo (board-live.js) */
+  const s=snap(); if(H.stack[H.i]===s) return; H.stack=H.stack.slice(0,H.i+1); H.stack.push(s); trimHist(); gcImgs(); emit('history'); }
 function flushHist(){ if(H.t){ clearTimeout(H.t); commit(); } }
 let selIds=null;
 async function restore(s){ if(!selIds) selIds=S.sel.map(n=>n.id()); if(!await loadDoc(JSON.parse(s),true)) return; const ids=selIds; selIds=null; H.stack[H.i]=snap(); select(ids.map(id=>main.findOne('#'+id)).filter(Boolean)); scheduleSave(); gcImgs(); emit('doc'); emit('history'); }
-async function undo(){ if(drag||transforming) return; if(edit) commitEdit(); flushHist(); if(H.i>0){ H.i--; await restore(H.stack[H.i]); } }
-async function redo(){ if(drag||transforming) return; if(edit) commitEdit(); flushHist(); if(H.i<H.stack.length-1){ H.i++; await restore(H.stack[H.i]); } }
-BD.changed=changed; BD.flushHist=flushHist; BD.undo=undo; BD.redo=redo; BD.canUndo=()=>H.i>0||!!H.t; BD.canRedo=()=>H.i<H.stack.length-1;
+async function undo(){ if(drag||transforming) return; if(edit) commitEdit(); flushHist(); if(BD.hist){ BD.hist.undo(); return; } if(H.i>0){ H.i--; await restore(H.stack[H.i]); } }
+async function redo(){ if(drag||transforming) return; if(edit) commitEdit(); flushHist(); if(BD.hist){ BD.hist.redo(); return; } if(H.i<H.stack.length-1){ H.i++; await restore(H.stack[H.i]); } }
+BD.changed=changed; BD.flushHist=flushHist; BD.undo=undo; BD.redo=redo; BD.canUndo=()=>BD.hist?BD.hist.can(-1)||!!H.t:H.i>0||!!H.t; BD.canRedo=()=>BD.hist?BD.hist.can(1):H.i<H.stack.length-1;
+/* bc-live: a teammate's version comes in: what changed is changed in place, the selection stays, and the last undo steps get it too (undo never takes back someone else's work) */
+BD.takeDoc=async function(doc,rebase){ flushHist(); selIds=S.sel.map(n=>n.id()); const steps=H.stack.slice(-13,-1).map(s=>{ try{ return JSON.stringify(rebase(JSON.parse(s))); }catch(_){ return null; } }).filter(Boolean);
+  const ids=selIds; selIds=null; if(!await loadDoc(doc,true)) return false; S.bg=doc.bg||null; S.styles=doc.styles||S.styles; H.stack=[...steps,snap()]; H.i=H.stack.length-1; select(ids.map(id=>main.findOne('#'+id)).filter(Boolean)); scheduleSave(); gcImgs(); emit('doc'); emit('history'); return true; };
+BD.histSay=()=>emit('history');
+BD.resetHist=function(){ H.stack=BD.hist?[]:[snap()]; H.i=H.stack.length-1; emit('history'); };
 
 /* ---------- boards on this device (IndexedDB), with a list in localStorage ---------- */
 const INDEX='lab:boards';

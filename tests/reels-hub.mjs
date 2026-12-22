@@ -8,6 +8,7 @@
    5. Save pictures with a Video draft + a normal draft: the video is reported as skipped ("is a video: open it to save the MP4") */
 import { openSave } from './_contsave.mjs';
 import { chromium } from 'playwright';
+import { TPL, listTags, picked, pickTags } from './_tagsheet.mjs';
 import fs from 'fs';
 const BASE=process.env.BASE||'http://127.0.0.1:8080/';
 const fake=fs.readFileSync(new URL('fakecloud.js',import.meta.url),'utf8');
@@ -28,9 +29,9 @@ for(const scheme of ['light','dark']){
   tag=scheme+': ';
   /* ---- 1 + 2 + 3 ---- */
   { const ctx=await mk(scheme), pg=await newPage(ctx); await hub(pg,'#templates'); await pg.waitForSelector('.tp-li');
-    ok('Reels tag exists (bsr-tpl: reels sit in Stories, tagged Reels)',await pg.locator('.tp-tags [data-t="Reels"]').count()===1);
+    ok('Reels tag exists (bsr-tpl: reels sit in Stories, tagged Reels)',(await listTags(pg,TPL)).some(x=>x.t==='Reels'));
     ok('no Reels chip (folders only)',await pg.locator('.tp-chip[data-id="reels"]').count()===0);
-    await pg.tap('.tp-tags [data-t="Reels"]'); await pg.waitForTimeout(700);
+    await pickTags(pg,TPL,['Reels']); await pg.waitForTimeout(700);
     const card=pg.locator('.tp-body .tp-card[href*="reel=winter-cat"]');
     ok('Winter cat card in Reels',await card.count()===1);
     const info=await card.evaluate(c=>{ const im=c.querySelector('.tp-img'), s=c.querySelector('.tp-s'), v=c.querySelector('.tp-vid'), bd=s&&s.querySelector('bdi'); const r=c.getBoundingClientRect();
@@ -45,10 +46,10 @@ for(const scheme of ['light','dark']){
     const star=pg.locator('.tp-body .tp-star[data-fav="r:winter-cat"]'); await star.tap(); await pg.waitForTimeout(400);
     ok('star saved r:winter-cat',JSON.stringify(await store(pg,FAV))===JSON.stringify(['r:winter-cat']),await store(pg,FAV));
     await pg.reload(); await pg.waitForSelector('.tp-li'); await pg.waitForTimeout(700);
-    ok('the Reels tag is remembered',await pg.locator('.tp-tags [data-t="Reels"][aria-pressed="true"]').count()===1);
+    ok('the Reels tag is remembered',(await picked(pg,TPL)).join()==='Reels');
     await pg.tap('.tp-chip[data-id="all"]'); await pg.waitForTimeout(700);
     ok('favourite persists after reload (in the Recent row of All)',await pg.locator('[data-cat="recent"] .tp-card[href*="reel=winter-cat"]').count()===1);
-    ok('(the Reels tag survives a reload)',await pg.locator('.tp-tags [data-t="Reels"]').count()===1);
+    ok('(the Reels tag survives a reload)',(await listTags(pg,TPL)).some(x=>x.t==='Reels'));
     /* open it */
     const href=await pg.locator('[data-cat="recent"] .tp-card[href*="reel=winter-cat"]').getAttribute('href');
     ok('href is tools/video.html?reel=winter-cat',/tools\/video\.html\?reel=winter-cat$/.test(href),href);

@@ -1,5 +1,5 @@
-/* Preview flags (Studio.flags): 390x844 touch light + dark and 1280x800. bsr-settings (3.51.0): FLAGS is empty, so Settings has no
-   Previews row and search no "Try preview"; team + cutout answer on, the old stored switches are cleared, links for gone ids do nothing. Needs BASE (default http://127.0.0.1:8080/). Exit 1 on any FAIL. */
+/* Preview flags (Studio.flags): 390x844 touch light + dark and 1280x800. bc-live: one preview waits (live, off), so Settings → About has
+   a Previews row with one switch; team + cutout answer on, the old stored switches are cleared, links for gone ids do nothing. Needs BASE (default http://127.0.0.1:8080/). Exit 1 on any FAIL. */
 import { chromium } from 'playwright';
 import fs from 'fs';
 const BASE=process.env.BASE||'http://127.0.0.1:8080/';
@@ -13,17 +13,18 @@ async function run(tag,opts){
   await pg.addInitScript(()=>{ try{ localStorage.setItem('studio:welcome','seen'); if(!sessionStorage.getItem('once')){ sessionStorage.setItem('once','1'); ['team','import','motion','cutout'].forEach(id=>localStorage.setItem('studio:flag:'+id,'1')); } }catch(_){} });
   await pg.goto(BASE+'index.html'); await pg.waitForSelector('#setBtn',{timeout:8000});
   const tap=s=>opts.hasTouch?pg.tap(s):pg.click(s), N=tag+': ';
-  /* bsr-settings (3.51.0): nothing waits in Previews now: Team workflow and Remove background are part of Studio, Import and Moving stories are archived */
+  /* bsr-settings (3.51.0): Team workflow and Remove background are part of Studio, Import and Moving stories are archived */
   const def=await pg.evaluate(()=>Studio.flags.list());
-  ok(N+'no previews left',def.length===0,def);
+  ok(N+'one preview waits: live, off by default',def.length===1&&def[0].id==='live'&&!def[0].on,def);
   ok(N+'team and cutout are on for everyone, import and motion are off',await pg.evaluate(()=>Studio.flags.on('team')&&Studio.flags.on('cutout')&&!Studio.flags.on('import')&&!Studio.flags.on('motion')));
   ok(N+'the old stored switches were cleared',await pg.evaluate(()=>['team','import','motion','cutout'].every(id=>localStorage.getItem('studio:flag:'+id)===null)));
   await tap('#setBtn'); await pg.waitForSelector('dialog.set-dlg[open]');
   await tap('[data-set="g:about"]'); await pg.waitForSelector('dialog[open][data-group="about"]');
-  ok(N+'Settings has no Previews row anywhere',await pg.evaluate(()=>!document.querySelector('[data-set=previews]')));
+  ok(N+'Previews sits in About, says Off',await pg.evaluate(()=>{ const r=document.querySelector('dialog[data-group=about] [data-set=previews]'); return !!r&&/Off/.test(r.textContent); }));
+  await tap('[data-set=previews]'); await pg.waitForSelector('dialog[open] [data-flag=live]'); await tap('[data-flag=live]'); ok(N+'its switch turns it on, and off again',await pg.evaluate(()=>Studio.flags.on('live'))); await tap('[data-flag=live]'); ok(N+'off leaves nothing behind',await pg.evaluate(()=>!Studio.flags.on('live')&&localStorage.getItem('studio:flag:live')===null)); await pg.keyboard.press('Escape'); await pg.waitForTimeout(300);
   await pg.keyboard.press('Escape'); await pg.waitForTimeout(300); await pg.keyboard.press('Escape'); await pg.waitForTimeout(400);
   await pg.fill('#uq','preview'); await pg.waitForTimeout(500);
-  ok(N+'search offers no "Try preview"',await pg.evaluate(()=>!/Try preview|Turn off preview/.test(document.body.innerText)));
+  ok(N+'search offers only that one, no archived preview',await pg.evaluate(()=>{ const l=(document.body.innerText.match(/(Try preview|Turn off preview)[^\n]*/g)||[]); return l.length<=1&&!/Team workflow|Moving stories|Remove background/.test(l.join()); }));
   await pg.fill('#uq','dark mode'); await pg.waitForTimeout(500);
   ok(N+'search finds the App settings (look, dark mode)',await pg.evaluate(()=>/App settings/.test(document.body.innerText)));
   await pg.goto(BASE+'index.html?flag-motion=1&flag-nonsense=1'); await pg.waitForSelector('#setBtn');

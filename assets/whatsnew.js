@@ -119,7 +119,7 @@
   }
   /* bsr-settings (3.51.0): only a preview that still exists gets a switch (keep LIVE_FLAGS in step with FLAGS in studio.js); an old note's
      [flag:] line says what became of it instead of a switch that does nothing */
-  var LIVE_FLAGS=[], KEPT_FLAGS=['team','cutout','look','plan'];
+  var LIVE_FLAGS=['live'], KEPT_FLAGS=['team','cutout','look','plan'];
   /* a preview switch: per device, the same key Settings → Previews uses (studio:flag:<id>) */
   function flagOn(id){try{return localStorage.getItem('studio:flag:'+id)==='1';}catch(e){return false;}}
   function flagRow(f){
@@ -341,5 +341,8 @@
     }).catch(error);
   }
   /* r6-nav: the Back link (data-back, assets/back.js) returns to the page the person came from */
+  /* bc-hub: the filter row gets its soft veil only while it is stuck to the top (see .wn-filters::before) */
+  var vq=0;function veil(){vq=0;filtersBox.toggleAttribute('data-stuck',window.pageYOffset>2&&filtersBox.getBoundingClientRect().top<=(parseFloat(getComputedStyle(filtersBox).top)||0)+1);}
+  addEventListener('scroll',function(){if(!vq)vq=requestAnimationFrame(veil);},{passive:true});
   load();
 })();

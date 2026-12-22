@@ -23,4 +23,5 @@
 .uf-row.picked{box-shadow:0 0 0 3px var(--accent)}.uf-row.picked .uf-tick{background:color-mix(in srgb,var(--accent) 75%,transparent)}.uf-row.picked .uf-tick svg{opacity:1}
 .uf-empty{grid-column:1/-1;text-align:center;color:var(--muted);padding:48px 12px}
 .uf-peek img{display:block;max-width:160px;max-height:240px;margin:0 auto;border-radius:12px}
-.uf-head{position:static;background:none;backdrop-filter:none;-webkit-backdrop-filter:none}   /* no cut line under the header */
+
+.uf-head .sp-count:empty{display:none}

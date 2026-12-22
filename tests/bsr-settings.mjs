@@ -14,9 +14,9 @@ for(const [w,h,mob,scheme] of [[390,844,true,'light'],[390,844,true,'dark'],[128
   const pg=await ctx.newPage(); pg.on('pageerror',e=>errs.push(N+e.message)); const tap=s=>mob?pg.tap(s):pg.click(s);
   await pg.goto(BASE+'index.html'); await pg.waitForSelector('#setBtn'); await pg.waitForTimeout(900);
   await tap('#setBtn'); await pg.waitForSelector('dialog[open] .set-groups'); await pg.waitForTimeout(400);
-  ok(N+'four groups and the account line, no Previews',await pg.evaluate(()=>[...document.querySelectorAll('dialog[open] .set-groups [data-set]')].map(x=>x.dataset.set).join()==='g:brand,g:team,g:app,g:about'&&!!document.querySelector('dialog[open] [data-set=account]')&&!document.querySelector('[data-set=previews]')));
+  ok(N+'four groups and the account line, no Previews on the first page',await pg.evaluate(()=>[...document.querySelectorAll('dialog[open] .set-groups [data-set]')].map(x=>x.dataset.set).join()==='g:brand,g:team,g:app,g:about'&&!!document.querySelector('dialog[open] [data-set=account]')&&!document.querySelector('[data-set=previews]')));
   for(const g of ['brand','team','app','about']){ await tap(`dialog[open] [data-set="g:${g}"]`); await pg.waitForSelector(`dialog[open][data-group="${g}"]`); await pg.waitForTimeout(400);
-    ok(N+g+' opens one tap deep',await pg.evaluate(()=>document.querySelectorAll('dialog[open]').length===2&&!document.querySelector('[data-set=previews]')));
+    ok(N+g+' opens one tap deep',await pg.evaluate(g=>document.querySelectorAll('dialog[open]').length===2&&!!document.querySelector('[data-set=previews]')===(g==='about'),g));
     if(g==='brand') ok(N+'Phrasebook is there without a flag',!!(await pg.$('dialog[open] [data-set=phrases]')));
     if(g==='app'){ await tap('[data-theme-pick="dark"]'); ok(N+'Look: Dark sets the theme and is kept',await pg.evaluate(()=>document.documentElement.dataset.theme==='dark'&&localStorage.getItem('studio:theme')==='dark'));
       await tap('[data-theme-pick="auto"]'); ok(N+'Look: Auto follows the device again',await pg.evaluate(()=>!document.documentElement.dataset.theme&&localStorage.getItem('studio:theme')===null));

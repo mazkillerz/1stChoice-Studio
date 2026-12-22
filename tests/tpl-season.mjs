@@ -3,6 +3,7 @@
    - 14 Dec (out of season): it comes after Reels, before Team; Got Talent (all year) stays first; nothing is lost (same chips, same count).
    Run: node tests/tpl-season.mjs (server on :8080, or BASE=...). */
 import { chromium } from 'playwright';
+import { TPL, listTags } from './_tagsheet.mjs';
 import fs from 'fs';
 const BASE=process.env.BASE||'http://127.0.0.1:8080/';
 const fake=fs.readFileSync(new URL('fakecloud.js',import.meta.url),'utf8');
@@ -14,9 +15,8 @@ for(const [name,day] of [['in season','2026-11-15T09:00:00'],['out of season','2
   await ctx.addInitScript(()=>{ localStorage.setItem('studio:welcome','1'); });
   const pg=await ctx.newPage(); await pg.clock.setFixedTime(new Date(day)); pg.on('pageerror',e=>errs.push(name+': '+e.message));
   await pg.goto(BASE+'index.html#templates'); await pg.waitForSelector('.tp-chip',{timeout:10000}); await pg.waitForTimeout(800);
-  const r=await pg.evaluate(()=>({chips:[...document.querySelectorAll('.tp-chip')].map(c=>c.dataset.id),tags:[...document.querySelectorAll('.tp-tags .chip')].map(c=>c.dataset.t||'Past'),count:document.querySelector('.tp-count')?.textContent}));
-  await pg.evaluate(()=>{ const p=document.querySelector('.tp-tags [data-past]'); if(p) p.click(); }); await pg.waitForTimeout(300);
-  r.open=await pg.evaluate(()=>[...document.querySelectorAll('.tp-tags .chip')].map(c=>c.dataset.t||'Past'));
+  const r=await pg.evaluate(()=>({chips:[...document.querySelectorAll('.tp-chip')].map(c=>c.dataset.id),count:document.querySelector('.tp-chip[data-id="all"] .tp-cn')?.textContent}));
+  { const l=await listTags(pg,TPL); r.tags=[...l.filter(x=>!x.past).map(x=>x.t),...(l.some(x=>x.past)?['Past']:[])]; r.open=l.map(x=>x.t); }
   got[name]=r; await ctx.close(); }
 /* bsr-tpl (3.55.0): packs are tags under the folder chips; a pack out of season sits under Past, the chips never change */
 const a=got['in season'], z=got['out of season'], past=r=>r.open.slice(r.open.indexOf('Past')+1);

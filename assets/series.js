@@ -5,7 +5,7 @@
    Data: C.seriesList / getSeries / saveSeries / archiveSeries / seriesItems / setSeries / seriesAddAsset / seriesCover / seriesTemplateFrom.
    StudioSeries.init(ctx) -> {show(id|null), refresh()}; ctx = {root, B, cloud, esc, haptic, icons, dialog, toast, nav, store, normText,
      member(), signIn(), designs(), openSeries(id), onBack(), toolPage(tool), toolName(tool), openPlan(view), planDesign(o)}.
-   Other parts: list(brand) (cached in studio:series:<brand>), cached(brand), fillTemplatesRow(el,ctx), boardItems(brand,q),
+   Other parts: list(brand) (cached in studio:series:<brand>), cached(brand), boardItems(brand,q),
    picker(o) (one optional row for the calendar sheet and the idea form), chip(sr) (a small chip on calendar items / idea cards). */
 (function(){
 'use strict';
@@ -13,7 +13,7 @@ const S=()=>window.Studio||{};
 const ROOT=(document.currentScript&&document.currentScript.src||'').replace(/assets\/series\.js.*$/,'');
 const esc0=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const SVG=d=>'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+'</svg>';
-const IC={series:SVG('<rect x="3" y="5" width="7" height="14" rx="2"/><rect x="14" y="5" width="7" height="14" rx="2"/><path d="M10 12h4"/>'),
+const IC={series:SVG('<rect x="3.5" y="10" width="17" height="11" rx="2.5"/><path d="M6 6.5h12M8.5 3h7"/>'),
   back:SVG('<path d="m15 18-6-6 6-6"/>'),plus:SVG('<path d="M12 5v14M5 12h14"/>'),more:SVG('<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>'),
   sort:SVG('<path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/>'),photo:SVG('<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>'),
   check:SVG('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),cal:SVG('<rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 10h18M8 2.5v4M16 2.5v4"/>'),bulb:SVG('<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/>')};
@@ -251,15 +251,6 @@ async function kitGroupsAll(B,C){ const out=kitGroups(B); try{ if(C&&C.teamAsset
 function captionFor(s,name){ const c=s&&s.caption||{}, f=String(c.format||''), tags=Array.isArray(c.hashtags)?c.hashtags:[]; if(!f.trim()&&!tags.length) return null;
   return {caption:f.replace(/\{topic\}/gi,topicOf(name)).replace(/[ \t]+\n/g,'\n').trim(),tags:[...tags]}; }
 
-/* ---------- Templates page: one row of series at the top (#tplSeries). ctx: {B, esc?, open(id)} ---------- */
-async function fillTemplatesRow(el,ctx){ if(!el) return; ctx=ctx||{}; const B=ctx.B||(S().folders&&S().folders.brand&&S().folders.brand()); if(!B) return; const esc=ctx.esc||esc0;
-  const open=id=>ctx.open?ctx.open(id):(location.href=ROOT+'index.html#series/'+encodeURIComponent(id));
-  const paint=(l,urls)=>{ el.hidden=!l.length; el.classList.add('ser-tplrow');
-    el.innerHTML=l.length?`<div class="ser-sh"><h2>Series</h2><a class="link" href="${ROOT}index.html#series" data-ser-all>All series</a></div><div class="ser-row">${l.map(s=>`<button type="button" class="ser-tile" data-ser-open="${esc(s.id)}"><span class="ser-th">${urls[s.id]?`<img alt="" loading="lazy" src="${esc(urls[s.id])}">`:IC.series}</span><span dir="auto">${esc(s.name)}</span></button>`).join('')}</div>`:''; };
-  paint(cached(B.id),{});
-  if(!el._serOn){ el._serOn=1; el.addEventListener('click',e=>{ const b=e.target.closest('[data-ser-open]'); if(b){ e.preventDefault(); open(b.dataset.serOpen); return; } const a=e.target.closest('[data-ser-all]'); if(a&&ctx.openAll){ e.preventDefault(); ctx.openAll(); } }); }
-  const l=await list(B.id); let urls={}; try{ const C=await cloud(); const ds=ctx.designs?ctx.designs():[]; urls=await coverUrls(C,l,ds||[]); }catch(_){} paint(l,urls); }
-
 /* ---------- Board (Add from Studio → Series tab): every series' templates, episodes and kit assets ---------- */
 async function boardItems(brand,q){ const C=await cloud(), l=await list(brand), out=[], B=(S().folders&&S().folders.brand&&S().folders.brand())||null, n=s=>(S().normText||(x=>String(x||'').toLowerCase()))(s);
   for(const s of l){ let it={designs:[]}; try{ it=await C.seriesItems(brand,s.id); }catch(_){}
@@ -278,5 +269,5 @@ function picker(o){ let v=o.value||null; const esc=o.esc||esc0, l=()=>cached(o.b
 /* a small chip with the series' name (calendar items, idea cards) */
 function chip(brand,id,esc){ if(!id) return ''; const s=cached(brand).find(x=>x.id===id); return s?`<span class="ser-chip" dir="auto">${(esc||esc0)(s.name)}</span>`:''; }
 
-window.StudioSeries={init,list,cached,topicOf,captionFor,kitGroups,kitGroupsAll,fillTemplatesRow,boardItems,picker,chip,ICON:IC.series};
+window.StudioSeries={init,list,cached,topicOf,captionFor,kitGroups,kitGroupsAll,boardItems,picker,chip,ICON:IC.series};
 })();

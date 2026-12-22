@@ -26,8 +26,12 @@
   <section class="lab-sec" aria-labelledby="bH">
     <div class="lab-sec-head"><h2 id="bH">Your boards</h2><span class="b-heads"><button type="button" class="mini" id="importB">Open board file</button><button type="button" class="btn slim" id="newB">New board</button></span></div>
     <div class="b-tools" id="bTools" hidden><label class="search"><span class="sr-only">Search boards</span><input type="search" id="bQ" placeholder="Search boards" dir="auto"></label><label class="sr-only" for="bSort">Sort boards</label><select id="bSort" class="sel sort"><option value="recent">Recent</option><option value="name">Name</option><option value="old">Oldest</option></select></div>
-    <p class="small muted">Boards are kept on this device while you work. Tap <b>Save</b> on a board to put it in Saved designs for the team.</p>
+    <p class="small muted">Boards are kept on this device while you work. <b>Share</b> one and the team can open and change it.</p>
     <div class="bgrid" id="boards"></div>
+  </section>
+  <section class="lab-sec" id="teamSec" aria-labelledby="tH" hidden><!-- bc-live -->
+    <div class="lab-sec-head"><h2 id="tH">Team boards</h2></div>
+    <div class="bgrid" id="teamBoards"></div>
   </section>
 </main>
 <input type="file" id="pickBoard" accept=".board,application/json" hidden>

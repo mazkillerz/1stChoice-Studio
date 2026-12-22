@@ -24,6 +24,9 @@ const sh0=c=>execSync(c,{encoding:'utf8',stdio:['ignore','pipe','ignore']});
 
 /* file pattern → suites (mirrors the test map in .claude/skills/studio-improver/SKILL.md) */
 const MAP=[
+  /* bc-hub: line icons, the tag Filter, Series on Home, calm headers (h1/h2/h3 = every header at 390 / 360 / 1280) */
+  [/assets\/(studio|templates|series|unfinished|whatsnew|tagfilter|search)\.(js|css)|tools\/create\.(js|css)|^index\.html/,['bc-hub','bc-hub-h1','bc-hub-h2','bc-hub-h3']],
+  [/assets\/tagfilter\.js/,['bsr-saved','bsr-tpl','home7-saved','templates','reels-hub']],
   /* bc-work: unfinished work, Series on save, Move to, series page */
   [/assets\/(studio|unfinished|wip|moveto|series|templates|cloud)\.(js|css)|lab\/board-studio\.js|tools\/(create|video)\.js|^index\.html|tests\/fakecloud\.js/,['bc-work']],
   /* Home start-up; r6: the New Home preview (home2) is archived */
@@ -81,8 +84,9 @@ const MAP=[
   [/changelog\.md|whatsnew/,['whatsnew','r6-whatsnew']],
   [/sw\.js|manifest/,['share','share-assets','offline-tools']],
   [/assets\/studio\.css/,['contrast','polish71-saved','polish71-bar','waiting-tag','simplify45','toolfix43']],[/\.css$/,['simplify45']],
-  [/^lab\//,['lab','lab-pro','board-penpot','board-flex','board-stickers','board-touch','board-assets','board-flexwrap','board-laysearch','bsr-board','bc-core','bc-crop']],
-  [/^lab\//,['lab','lab-pro','board-penpot','board-flex','board-stickers','board-touch','board-assets','board-flexwrap','board-laysearch','bsr-board']],
+  [/^lab\//,['lab','lab-pro','board-penpot','board-flex','board-stickers','board-touch','board-assets','board-flexwrap','board-laysearch','bsr-board','bc-core','bc-crop','bc-live']],
+  [/assets\/cloud\.js|assets\/vendor\/yjs|tests\/_supa\.mjs|tools\/board\.html|supabase\/migrations\/.*board/,['bc-live']],   /* bc-live: Share with team + live */
+  [/assets\/(studio|whatsnew)\.js/,['flags']],
   [/assets\/image-layers|assets\/vendor\/cutout\/layers\/|assets\/cutout-pro-worker|tests\/bc-layers/,['bc-layers']],   /* bc-layers */
   [/^tools\/board\.html$/,['bsr-board','lab']],   /* bsr-board */
   [/assets\/series\.|assets\/(studio|cloud|calendar|ideas)\.js|tools\/create\.js|tests\/fakecloud\.js|lab\/board\.html|supabase\/migrations\/.*series/,['bsr-series']],   /* bsr-series 3.57.0 */
@@ -118,7 +122,7 @@ if(names[0]==='--all'){ const sk=[...SKIP,...TWINS];
   names=fs.readdirSync(new URL('.',import.meta.url)).filter(f=>/\.mjs$/.test(f)&&!f.startsWith('_')).map(f=>f.slice(0,-4)).filter(n=>!sk.includes(n)).sort();
   names.forEach(n=>why[n]='all'); }
 const TOOL_SUITES=['sticker-look','shape-shadow','team-recolour','save-ios','draft-broken','nav','idea-draft','igframe','simplify250','simplify255','simplify270','simplify275','autolight','hl-profile','hl-names','saveflow','teamassets','rules','captions','components','full','v5','polish','queue','queue-keep','queue-auto','copystyle','batch','home7-save','stickers','emoji-stickers','flip','simplify15','batch-saved','textstyles','brandkit','backgrounds','draft-pictures','simplify30','simplify40','font-ready','team-retry','toolfix43','drafts-queue','goldens','saved-versions','resave','tokens','lastlayout','pagedlayout'],
-      HUB_SUITES=['nav','tpl-season','share-assets','idea-make','idea-draft','plantabs','search-plan','today-fresh','simplify215','ideas','ideas-unread','kpis','kpi-pace','calpick','calendar','calspeed','ideas-thread','post-now','feed','review','captions','phrasebook','packs','hub-offline','hub-fixes','drafts-queue','home7-hub','home7-saved','pins','pinorder','fresh','peek','select','extra','cardnames','search','queue-keep','alltools-cam','simplify','quickpages','waiting-tag','simplify15','tplfav','batch-saved','brandkit','draft-pictures','saved-find','saved-sections','search-recent','tpl-peek','reels-hub','simplify30','continue-clear','tplteam','simplify35','create-render','select-swipe','flags','who','reminders','brandpage'];
+      HUB_SUITES=['bc-hub','bc-hub-h1','bc-hub-h2','bc-hub-h3','nav','tpl-season','share-assets','idea-make','idea-draft','plantabs','search-plan','today-fresh','simplify215','ideas','ideas-unread','kpis','kpi-pace','calpick','calendar','calspeed','ideas-thread','post-now','feed','review','captions','phrasebook','packs','hub-offline','hub-fixes','drafts-queue','home7-hub','home7-saved','pins','pinorder','fresh','peek','select','extra','cardnames','search','queue-keep','alltools-cam','simplify','quickpages','waiting-tag','simplify15','tplfav','batch-saved','brandkit','draft-pictures','saved-find','saved-sections','search-recent','tpl-peek','reels-hub','simplify30','continue-clear','tplteam','simplify35','create-render','select-swipe','flags','who','reminders','brandpage'];
 const sh=c=>execSync(c,{encoding:'utf8',stdio:['ignore','pipe','ignore']});
 const add=(set,list,r)=>expand(list).forEach(x=>{ if(!set.has(x)){ set.add(x); why[x]=r; } });
 /* the part of studio.js a set of changed lines falls in: tool(), home(), the VERSION line, or anything else */
