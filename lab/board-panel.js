@@ -35,7 +35,7 @@ function geomOf(){ const list=S.sel; if(!list.length) return null; const n=list[
   const r=unionRect(list), p=frameOf(n); const same=list.every(x=>frameOf(x)===p&&!isFrame(x)); return {x:r.x-(same&&p?p.x():0),y:r.y-(same&&p?p.y():0),w:r.width,h:r.height,r:null}; }
 
 /* ---------- painting ---------- */
-function paintProps(){
+function paintProps(){ if(UI.shut('R',paintProps)) return;
   document.querySelectorAll('#right [data-rtab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.rtab===tab)));
   const list=S.sel;
   if(tab==='export'){ props.innerHTML=exportTab(); return; }
@@ -202,7 +202,7 @@ function exportTab(){ const sel=S.sel, fs=[...new Set(sel.map(n=>isFrame(n)?n:fr
       <p class="hint">${list.length===1?esc(nameOf(list[0])):list.length+' frames'}${print?' · print frames export at their real size and DPI':' · screen frames export at 2×'}.</p>`); }
 
 /* ---------- reacting to edits ---------- */
-BD.on('geom',()=>{ const g=geomOf(); if(!g||tab!=='design') return; const dp=BD.units.dpiOf(S.sel[0]); ['x','y','w','h'].forEach(k=>{ const i=props.querySelector(`input[data-k="${k}"]`); if(i&&document.activeElement!==i) i.value=+BD.units.fmt(g[k],dp); }); const r=props.querySelector('input[data-k="rot"]'); if(r&&document.activeElement!==r&&g.r!=null) r.value=g.r; });
+BD.on('geom',()=>{ if(tab!=='design'||UI.shut('R',paintProps)) return; const g=geomOf(); if(!g) return; const dp=BD.units.dpiOf(S.sel[0]); ['x','y','w','h'].forEach(k=>{ const i=props.querySelector(`input[data-k="${k}"]`); if(i&&document.activeElement!==i) i.value=+BD.units.fmt(g[k],dp); }); const r=props.querySelector('input[data-k="rot"]'); if(r&&document.activeElement!==r&&g.r!=null) r.value=g.r; });
 const apply=UI.apply, targets=UI.targets;
 function rerot(n,r){ const b=wrect(n), c={x:b.x+b.width/2,y:b.y+b.height/2}; n.rotation(r); const b2=wrect(n); U.moveByWorld(n,c.x-(b2.x+b2.width/2),c.y-(b2.y+b2.height/2)); }
 function setW(n,w,h){ const k=kind(n), r=wrect(n);
@@ -229,7 +229,7 @@ const val=t=>t.type==='checkbox'?t.checked:(t.type==='number'||t.type==='range')
 function liveSet(k,t,final){ const v=val(t), n=n0(), dp=n?BD.units.dpiOf(n):S.dpi, px=x=>BD.units.fromUnit(x,dp);
   if(t.type==='number'&&t.value==='') return;
   switch(k){
-    case 'x': case 'y': { const g=geomOf(); if(!g) return; const d=px(v)-(k==='x'?g.x:g.y); targets().forEach(m=>{ if(isFrame(m)) m[k](Math.round(m[k]()+d)); else U.moveByWorld(m,k==='x'?d:0,k==='y'?d:0); }); apply(()=>{}); return; }
+    case 'x': case 'y': { const g=geomOf(); if(!g) return; const d=px(v)-(k==='x'?g.x:g.y); targets().forEach(m=>{ if(isFrame(m)) m[k](Math.round(m[k]()+d)); else U.moveByWorld(m,k==='x'?d:0,k==='y'?d:0); }); BD.safe.settle(targets()); apply(()=>{}); return; }
     case 'w': case 'h': if(v<=0) return; targets().forEach(m=>{ if(isFrame(m)&&BD.flex.hug(m)&&BD.flex.of(m)) BD.flex.set(m,{hug:undefined}); }); if(S.sel.length===1) apply(m=>setW(m,k==='w'?px(v):null,k==='h'?px(v):null)); else { setGroupSize(k==='w'?px(v):null,k==='h'?px(v):null); apply(()=>{}); } paintProps(); return;
     case 'rot': apply(m=>rerot(m,v)); return;
     case 'unit': UI.setUnit(v); return;

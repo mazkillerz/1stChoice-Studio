@@ -50,7 +50,7 @@ const UI=BD.UI={IC,$,esc,mod,svg};
 
 /* ---------- toasts ---------- */
 let toastT=0;
-function toast(t,ms,undo){ const el=$('bToast'); el.innerHTML=esc(t)+(undo?' <button type="button" class="link" id="tUndo">Undo</button>':''); el.hidden=false; el.classList.remove('in'); void el.offsetWidth; el.classList.add('in'); clearTimeout(toastT); toastT=setTimeout(()=>{ el.hidden=true; },ms||(undo?6000:3200)); if(undo) $('tUndo').onclick=()=>{ el.hidden=true; undo(); }; }
+function toast(t,ms,undo,label){ const el=$('bToast'); el.innerHTML=esc(t)+(undo?' <button type="button" class="link" id="tUndo">'+esc(label||'Undo')+'</button>':''); el.hidden=false; el.classList.remove('in'); void el.offsetWidth; el.classList.add('in'); clearTimeout(toastT); toastT=setTimeout(()=>{ el.hidden=true; },ms||(undo?6000:3200)); if(undo) $('tUndo').onclick=()=>{ el.hidden=true; undo(); }; }
 UI.toast=toast; BD.on('toast',t=>toast(t)); BD.on('busy',t=>{ if(t) toast(t,60000); else $('bToast').hidden=true; });
 BD.on('saving',on=>{ const el=$('bSaved'); el.textContent=on?'Saving…':'Saved'; el.classList.toggle('on',!on); });
 
@@ -70,8 +70,11 @@ $('rulerC').onclick=e=>{ const r=e.currentTarget.getBoundingClientRect(); openMe
 function setRulers(v){ S.rulers=v; $('rulerB').setAttribute('aria-pressed',String(v)); BD.paintUI(); BD.view.changed(); BD.scheduleSave(); placeQbar(); }
 UI.setRulers=setRulers;
 $('rulerB').onclick=()=>setRulers(!S.rulers);
+/* bc-core: a closed side panel is not drawn (on a phone they mostly are); it catches up when it opens */
+const shutL=new Map();
+UI.shut=(side,fn)=>{ if($(side==='L'?'left':'right').classList.contains('open')) return false; shutL.set(fn,side); return true; };
 function panel(side,open){ const el=$(side==='L'?'left':'right'), b=$(side==='L'?'panelL':'panelR'); const on=open!=null?open:!el.classList.contains('open');
-  el.classList.toggle('open',on); b.setAttribute('aria-pressed',String(on)); if(on&&innerWidth<900){ const o=$(side==='L'?'right':'left'); o.classList.remove('open'); $(side==='L'?'panelR':'panelL').setAttribute('aria-pressed','false'); }
+  el.classList.toggle('open',on); if(on) [...shutL].forEach(([fn,s])=>{ if(s===side){ shutL.delete(fn); fn(); } }); b.setAttribute('aria-pressed',String(on)); if(on&&innerWidth<900){ const o=$(side==='L'?'right':'left'); o.classList.remove('open'); $(side==='L'?'panelR':'panelL').setAttribute('aria-pressed','false'); }
   navOn('bPanel',innerWidth<900&&($('left').classList.contains('open')||$('right').classList.contains('open')),()=>{ $('left').classList.remove('open'); $('right').classList.remove('open'); $('panelL').setAttribute('aria-pressed','false'); $('panelR').setAttribute('aria-pressed','false'); }); }
 UI.panel=panel;
 $('panelL').onclick=()=>panel('L'); $('panelR').onclick=()=>panel('R');
@@ -284,11 +287,13 @@ BD.on('editspecial',n=>{ const k=kind(n); if(k==='barcode') UI.barcodeDialog(n);
 
 /* ---------- frames list (top of the Layers tab) ---------- */
 const pagesEl=$('pages'); const thumbs=new Map(); let thumbT=0;
-function paintPages(){ const fs=frames(); $('pagesN').textContent=fs.length||'';
+function paintPages(){ if(UI.shut('L',paintPages)) return; const fs=frames(); $('pagesN').textContent=fs.length||'';
   pagesEl.innerHTML=fs.length?fs.map(f=>{ const s=fsize(f), dp=BD.units.dpiOf(f); return `<div class="pg" data-id="${f.id()}" draggable="true" aria-current="${S.sel.some(n=>n===f||frameOf(n)===f)}" role="button" tabindex="0"><span class="pg-th"><img alt="" data-th="${f.id()}"></span><span class="pg-t"><b dir="auto">${esc(nameOf(f))}</b><small>${BD.units.fmt(s.w,dp)} × ${BD.units.fmt(s.h,dp)}${S.unit==='px'?'':' '+S.unit}${f.getAttr('print')?' · print':''}</small></span></div>`; }).join(''):'<p class="ps-note">No frames yet. Press F and drag, or pick a size from the frame button below.</p>';
-  pagesEl.querySelectorAll('img[data-th]').forEach(i=>{ const t=thumbs.get(i.dataset.th); if(t) i.src=t; }); thumbsSoon(); }
+  pagesEl.querySelectorAll('img[data-th]').forEach(i=>{ const t=thumbs.get(i.dataset.th); if(t) i.src=t.u; }); thumbsSoon(); }
 UI.paintPages=paintPages;
-function thumbsSoon(){ clearTimeout(thumbT); thumbT=setTimeout(async()=>{ for(const f of frames()){ if(!f.getStage()) continue; try{ const s=fsize(f), k=Math.min(1,96/Math.max(s.w,s.h)); const c=BD.renderFrame(f,k); const u=c.toDataURL('image/png'); c.width=c.height=0; thumbs.set(f.id(),u); const i=pagesEl.querySelector(`img[data-th="${f.id()}"]`); if(i) i.src=u; }catch(_){} await new Promise(r=>setTimeout(r,0)); } },900); }
+function thumbsSoon(){ clearTimeout(thumbT); thumbT=setTimeout(async()=>{ if(document.hidden){ document.addEventListener('visibilitychange',thumbsSoon,{once:true}); return; } if(BD.busyMove()){ thumbsSoon(); return; } const fs=frames(); for(const id of thumbs.keys()) if(!fs.some(f=>f.id()===id)) thumbs.delete(id);
+  for(const f of fs){ if(!f.getStage()||pagesEl.hidden||UI.shut('L',paintPages)) continue; const o=BD.toObj(f); delete o.a.x; delete o.a.y; const sig=JSON.stringify(o), had=thumbs.get(f.id()); if(had&&had.sig===sig) continue;   // only frames that changed
+    try{ const s=fsize(f), k=Math.min(1,96/Math.max(s.w,s.h)); const c=BD.renderFrame(f,k); const u=c.toDataURL('image/png'); c.width=c.height=0; thumbs.set(f.id(),{u,sig}); const i=pagesEl.querySelector(`img[data-th="${f.id()}"]`); if(i) i.src=u; }catch(_){} await new Promise(r=>setTimeout(r,0)); } },900); }
 function markPages(){ pagesEl.querySelectorAll('.pg').forEach(p=>p.setAttribute("aria-current",String(S.sel.some(n=>n.id()===p.dataset.id||(frameOf(n)&&frameOf(n).id()===p.dataset.id))))); }
 pagesEl.addEventListener('click',e=>{ const p=e.target.closest('.pg'); if(!p) return; const f=BD.main.findOne('#'+p.dataset.id); if(f){ BD.select([f]); BD.view.fitSel(); if(innerWidth<900) panel('L',false); } });
 pagesEl.addEventListener('keydown',e=>{ if(e.key==='Enter'){ const p=e.target.closest('.pg'); if(p) p.click(); } });
@@ -319,7 +324,7 @@ function row(n,d){ const box=isFrame(n)||['group','mask','bool'].includes(kind(n
 const KWORDS={text:'text words',image:'photo picture image',asset:'asset brand logo can',sticker:'sticker emoji',group:'group',frame:'frame page',rect:'rectangle shape box',ellipse:'ellipse circle shape',poly:'polygon shape',star:'star shape',ring:'ring circle shape',path:'shape',icon:'icon',line:'line',arrow:'arrow line',pen:'drawing pen',bool:'combined shape',mask:'mask',stroke:'line',barcode:'barcode',qr:'qr code'};
 const layQ=$('layQ'), layTop=$('layTop'), norm=s=>String(s||'').toLowerCase().normalize('NFKD').replace(/[\u064B-\u065F\u0670]/g,'').replace(/\s+/g,' ').trim();
 const layHay=n=>norm([nameOf(n),n.getAttr('label'),kind(n)==='text'?n.text():'',KWORDS[kind(n)]||''].join(' '));
-function paintLayers(){ autoOpen(); const rows=[], q=norm(layQ.value), all=[];
+function paintLayers(){ if(UI.shut('L',paintLayers)) return; autoOpen(); const rows=[], q=norm(layQ.value), all=[];
   const walk=(c,d,show)=>{ items(c).slice().reverse().forEach(n=>{ all.push(n); if(show) rows.push(row(n,d)); if(isFrame(n)||['group','mask','bool'].includes(kind(n))) walk(n,d+1,show&&open.has(n.id())); }); };
   walk(BD.main,0,!q); layTop.hidden=all.length<2&&!q;
   if(q){ const words=q.split(' '), hits=all.filter(n=>{ const h=layHay(n); return words.every(w=>h.includes(w)); });
@@ -329,7 +334,7 @@ function paintLayers(){ autoOpen(); const rows=[], q=norm(layQ.value), all=[];
 layQ.addEventListener('input',()=>paintLayers());
 layQ.addEventListener('keydown',e=>{ if(e.key==='Escape'&&layQ.value){ e.preventDefault(); e.stopPropagation(); layQ.value=''; paintLayers(); } else if(e.key==='Enter'){ e.preventDefault(); const r=layersEl.querySelector('.lr'); if(r) r.click(); } });
 UI.paintLayers=paintLayers;
-function markLayers(){ const before=open.size; autoOpen(); if(open.size!==before) paintLayers();
+function markLayers(){ if(UI.shut('L',paintLayers)) return; const before=open.size; autoOpen(); if(open.size!==before) paintLayers();
   layersEl.querySelectorAll('.lr').forEach(r=>r.setAttribute('aria-selected',String(S.sel.some(n=>n.id()===r.dataset.id))));
   const first=layersEl.querySelector('.lr[aria-selected="true"]'); if(first&&!$('layersPane').hidden){ const pr=$('layersPane').getBoundingClientRect(), rr=first.getBoundingClientRect(); if(rr.top<pr.top||rr.bottom>pr.bottom) first.scrollIntoView({block:'nearest'}); } }
 const nodeOf=r=>r&&BD.main.findOne('#'+r.dataset.id);
@@ -337,9 +342,9 @@ layersEl.addEventListener('click',e=>{ const r=e.target.closest('.lr'); if(!r) r
   if(e.target.closest('[data-caret]')){ open.has(n.id())?open.delete(n.id()):open.add(n.id()); paintLayers(); return; }
   if(e.target.closest('[data-eye]')){ n.visible(!n.visible()); if(!n.visible()) BD.select(S.sel.filter(x=>x!==n)); BD.main.batchDraw(); BD.paintUI(); BD.changed(); paintLayers(); return; }
   if(e.target.closest('[data-lock]')){ n.setAttr('locked',isLocked(n)?undefined:true); BD.select(S.sel.filter(x=>x!==n||!isLocked(n))); BD.changed(); paintLayers(); return; }
-  if(!n.visible()) return;
   const par=n.getParent(); S.entered=par&&par!==BD.main&&!isFrame(par)?par:null;
-  if(e.shiftKey||e.metaKey||e.ctrlKey) BD.select(S.sel.includes(n)?S.sel.filter(x=>x!==n):[...S.sel,n]); else BD.select([n]);
+  if(e.shiftKey||e.metaKey||e.ctrlKey) { if(!n.visible()) return; BD.select(S.sel.includes(n)?S.sel.filter(x=>x!==n):[...S.sel,n]); }
+  else { if(innerWidth<900) panel('L',false); BD.safe.reveal(n); BD.paintUI(); return; }   // the view goes to it; a note says why when it can't be seen
   BD.paintUI(); if(innerWidth<900) panel('L',false); });
 layersEl.addEventListener('dblclick',e=>{ const r=e.target.closest('.lr'); const n=nodeOf(r); if(!n||e.target.closest('button')) return; const span=r.querySelector('.lr-n');
   const i=document.createElement('input'); i.className='lr-in'; i.value=nameOf(n); i.dir='auto'; span.replaceWith(i); i.focus(); i.select();
@@ -353,8 +358,8 @@ layersEl.addEventListener('dragend',()=>{ if(dragRow) dragRow.classList.remove('
 function dropPos(r,e){ const b=r.getBoundingClientRect(), y=(e.clientY-b.top)/b.height, t=nodeOf(r); const box=t&&(isFrame(t)||['group','mask','bool'].includes(kind(t))); if(box&&y>.3&&y<.7) return 'in'; return y<.5?'a':'b'; }
 layersEl.addEventListener('dragover',e=>{ const r=e.target.closest('.lr'); if(!r||!dragRow||r===dragRow) return; e.preventDefault(); layersEl.querySelectorAll('.drop-a,.drop-b,.drop-in').forEach(x=>x.classList.remove('drop-a','drop-b','drop-in')); r.classList.add('drop-'+dropPos(r,e)); });
 layersEl.addEventListener('drop',e=>{ const r=e.target.closest('.lr'); if(!r||!dragRow) return; e.preventDefault(); const n=nodeOf(dragRow), t=nodeOf(r); if(!n||!t||n===t||n.isAncestorOf(t)) return; const pos=dropPos(r,e);
-  if(pos==='in'){ if(isFrame(n)) return; U.reparent(n,t); n.moveToTop(); }
-  else { const par=t.getParent(); if(isFrame(n)&&par!==BD.main) return; if(par!==n.getParent()) U.reparent(n,par); else n.moveToTop(); const idx=t.zIndex(); n.zIndex(pos==='a'?Math.min(idx+1,par.children.length-1):idx); if(isFrame(par)) frameBg(par).moveToBottom(); }
+  if(pos==='in'){ if(isFrame(n)||!BD.safe.putInto(n,t)) return; }
+  else { const par=t.getParent(); if(isFrame(n)&&par!==BD.main) return; if(par!==n.getParent()){ if(par===BD.main) U.reparent(n,par); else if(!BD.safe.putInto(n,par)) return; } else n.moveToTop(); const idx=t.zIndex(); n.zIndex(pos==='a'?Math.min(idx+1,par.children.length-1):idx); if(isFrame(par)) frameBg(par).moveToBottom(); }
   BD.main.find('.obj').forEach(x=>{ if(kind(x)==='mask') BD.decorate(x); }); BD.main.batchDraw(); BD.tr.forceUpdate(); BD.paintUI(); BD.changed(); paintLayers(); });
 (function(){ const box=new Konva.Rect({stroke:'#2f7bff',strokeWidth:1.5,strokeScaleEnabled:false,listening:false,visible:false}); BD.ui.add(box);
   BD.hoverNode=n=>{ if(n&&n.visible()){ const r=wrect(n); box.setAttrs({...r,visible:true}); } else box.visible(false); BD.ui.batchDraw(); }; })();
