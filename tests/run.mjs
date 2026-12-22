@@ -80,6 +80,7 @@ const MAP=[
   [/sw\.js|manifest/,['share','share-assets','offline-tools']],
   [/assets\/studio\.css/,['contrast','polish71-saved','polish71-bar','waiting-tag','simplify45','toolfix43']],[/\.css$/,['simplify45']],
   [/^lab\//,['lab','lab-pro','board-penpot','board-flex','board-stickers','board-touch','board-assets','board-flexwrap','board-laysearch','bsr-board']],
+  [/assets\/image-layers|assets\/vendor\/cutout\/layers\/|assets\/cutout-pro-worker|tests\/bc-layers/,['bc-layers']],   /* bc-layers */
   [/^tools\/board\.html$/,['bsr-board','lab']],   /* bsr-board */
   [/assets\/series\.|assets\/(studio|cloud|calendar|ideas)\.js|tools\/create\.js|tests\/fakecloud\.js|lab\/board\.html|supabase\/migrations\/.*series/,['bsr-series']],   /* bsr-series 3.57.0 */
   [/assets\/templates\.|brands\//,['templates','postpresets','tplfav','reels-hub','feedlayouts','tpl-peek','tpl-season','bsr-tpl']],

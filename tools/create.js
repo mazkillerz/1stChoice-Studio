@@ -134,6 +134,7 @@ $('crCtx').addEventListener('click',e=>{ const b=e.target.closest('[data-x]'); i
   if(run[a]) run[a](); });
 function moreMenu(anchor){ const list=sel(), n=list[0]; const e=[];
   if(list.length===1&&isPhoto(n)) e.push({label:'Fill the page',run:()=>BD.act.fillPage(n)});
+  if(list.length===1&&(isPhoto(n)||kind(n)==='asset')&&!isSlot(n)) e.push({label:'Image to layers · Try it',run:()=>layersRun(n)});   /* bc-layers */
   if(list.some(x=>kind(x)==='group')) e.push({label:'Ungroup',run:()=>BD.act.ungroup()});
   if(list.length>1) e.push({label:'Group',run:()=>BD.act.group()});
   e.push({label:'Flip',run:()=>BD.act.flip()},{label:'Lock',run:()=>BD.act.lock(true)},{label:'Hide',run:()=>{ list.forEach(x=>BD.act.hide(x)); }});
@@ -995,6 +996,7 @@ async function startRender(draft,design){ let ok=false;
 function cutOn(){ return true; }   /* bsr-settings: Remove background is part of Create for everyone (was the `cutout` preview) */
 /* BSR Part 7: Cut out opens the shared Remove background sheet (assets/cutout-ui.js, the same as tool pages, the Board and Team assets).
    Done puts the cut-out in a new layer above the photo; on a cut-out layer the same button reopens the sheet with its settings. */
+async function layersRun(n){ try{ await (await Studio.lazy('image-layers',{css:1,global:'StudioImageLayers'})).open(BD,n,{toast:m=>toast(m,4200)}); }catch(_){ toast('Could not load it. Check the connection.'); } }   /* bc-layers */
 async function cutRun(n){
   if(!n||!n.getStage()) return;
   try{ const U=await Studio.lazy('cutout-ui',{css:1,global:'StudioCutoutUI'}); await U.cutLayer(BD,n,{toast:(m)=>toast(m,4200)}); }
