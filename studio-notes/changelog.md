@@ -13,6 +13,120 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 3.71.0 · 24 Dec 2026
+Pull down to close.
+
+### Sheets close with a pull
+type: feature
+Menus, Settings and the other sheets that open from the bottom have a small handle on a phone. Pull the top part down to close, like in the tools. If it's still saving, it stays.
+![before](assets/whatsnew/3.71.0-sheet-before.jpg)
+![after](assets/whatsnew/3.71.0-sheet-after.jpg)
+
+## 3.70.0 · 24 Dec 2026
+One kind of page.
+
+### Back and the title on one line
+type: improve
+What's New and the Board list open like Saved and Templates, with more room for what's in them.
+![before](assets/whatsnew/3.70.0-header-before.jpg)
+![after](assets/whatsnew/3.70.0-header-after.jpg)
+
+### Empty pages help
+type: improve
+No unfinished work or no boards yet? The page says what goes there.
+
+### Ideas: all four stages fit
+type: fix
+Posted was cut off on a phone.
+
+## 3.69.0 · 24 Dec 2026
+The Board looks like the rest of Studio.
+
+### Same blue, same buttons
+type: improve
+The Board had its own blue and square buttons. Every tool is where it was.
+![before](assets/whatsnew/3.69.0-board-before.jpg)
+![after](assets/whatsnew/3.69.0-board-after.jpg)
+
+## 3.68.0 · 24 Dec 2026
+Calmer editors.
+
+### Room for the tool's name
+type: improve
+On a phone, Snap shows once you pick a layer. Until then it had nothing to do, and it cut long names.
+![before](assets/whatsnew/3.68.0-editor-before.jpg)
+![after](assets/whatsnew/3.68.0-editor-after.jpg)
+
+### Layers scroll as one list
+type: fix
+The list was cut in the middle of the sheet. In Create, the blank sizes say 9:16, 4:5 and 1:1.
+
+## 3.67.0 · 24 Dec 2026
+Search in Templates.
+
+### Find a template by its words
+type: feature
+Tap the magnifier in Templates and type a name, a folder or a tag, in Arabic or English. Back or Cancel shows everything again.
+![before](assets/whatsnew/3.67.0-search-before.jpg)
+![after](assets/whatsnew/3.67.0-search-after.jpg)
+
+## 3.66.0 · 24 Dec 2026
+The calendar starts at today.
+
+### Today first
+type: improve
+On a phone, the days before today wait behind one row, Earlier this week. It says so if a planned post never went out. Tap it for the full week, and it stays that way on your phone.
+![before](assets/whatsnew/3.66.0-week-before.jpg)
+![after](assets/whatsnew/3.66.0-week-after.jpg)
+
+### Times read the same everywhere
+type: fix
+9 am and 8:30 pm, like on Home. Morning times had no am.
+
+## 3.65.0 · 24 Dec 2026
+Shorter menus.
+
+### A design's menu fits the screen
+type: improve
+Versions and Redraw cover moved behind More, so Delete no longer hides below the screen.
+![before](assets/whatsnew/3.65.0-menu-before.jpg)
+![after](assets/whatsnew/3.65.0-menu-after.jpg)
+
+### Calendar and Ideas in search
+type: improve
+Tap the search on Home: both are in the shortcuts now.
+
+## 3.64.0 · 24 Dec 2026
+The same bar on a computer.
+
+### Home, Templates and Saved, one click away
+type: feature
+A small bar at the bottom of the screen, like on the phone. It was missing on computers.
+![before](assets/whatsnew/3.64.0-dock-before.jpg)
+![after](assets/whatsnew/3.64.0-dock-after.jpg)
+
+## 3.63.0 · 24 Dec 2026
+Arabic names line up.
+
+### Arabic cards, tidy
+type: fix
+On an Arabic card the … button sits on the left, so the name and the time start at the same edge. Saved, Home and Ideas.
+![before](assets/whatsnew/3.63.0-cards-before.jpg)
+![after](assets/whatsnew/3.63.0-cards-after.jpg)
+
+## 3.62.0 · 24 Dec 2026
+Home reads right, in Arabic too.
+
+### Today's post, clear at a glance
+type: fix
+The title has its own line, with the time and how many more under it. An Arabic title used to scramble the count and get cut.
+![before](assets/whatsnew/3.62.0-today-before.jpg)
+![after](assets/whatsnew/3.62.0-today-after.jpg)
+
+### Everything starts at the same edge
+type: improve
+The tool icons line up with their heading. The hold tip leaves after five visits, and Experimental is in Settings, About.
+
 ## 3.61.1 · 22 Dec 2026
 Less to read, on every screen.
 

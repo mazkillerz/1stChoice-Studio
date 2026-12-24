@@ -2,7 +2,7 @@
 
 Ranked ideas and bugs. Score = team impact + Mazoon impact + wow − effort (each 1–5). Highest first.
 
-**Last session:** team assets round (10 Dec 2026, owner-directed, 10 sessions 3.20.0–3.29.0 on adding team assets and the background remover; plan and status in the lessons.md section of the same name). Before that: the marathon (8 Dec 2026, `studio-notes/marathon.md`), round 8 (29 Nov 2026, 2.48.0–2.57.0).
+**Last session:** UI/UX round (24 Dec 2026, 3.62.0–3.71.0, `studio-notes/uiux-round.md`). Before that: team assets round (10 Dec 2026, owner-directed, 10 sessions 3.20.0–3.29.0 on adding team assets and the background remover; plan and status in the lessons.md section of the same name). Before that: the marathon (8 Dec 2026, `studio-notes/marathon.md`), round 8 (29 Nov 2026, 2.48.0–2.57.0).
 **Simplify session:** every 5th minor version. The next one is 2.5.0 (2.0.0 ran the pattern review and a Simplify pass over the round).
 
 ## Next up
@@ -10,7 +10,7 @@ _Video editor follow-ups (30 Oct 2026): the owner saw a blank white preview on t
 
 | # | Idea | Team | Mazoon | Wow | Effort | Score | Notes |
 |---|------|-----:|-------:|----:|-------:|------:|-------|
-| 18 | Fresh look on Board / the lab pages (they load studio.css but have their own bars) | 1 | 3 | 3 | 2 | 5 | After approval. |
+| 18 | ~~Fresh look on Board~~ done in 3.69.0; left: the lab start page | 1 | 3 | 3 | 2 | 5 | After approval. |
 | 21 | Check haptics on a real iPhone (iOS 18 switch tick) and a real Android; the save tick fires after an async save, which iOS may not allow outside a tap | 2 | 2 | 2 | 1 | 5 | Needs a device. |
 | 7 | ~~Background removal~~ shipped as a preview in 2.0.0 (see #54) | | | | | | |
 | 14 | Board: component overrides beyond words (swap a photo or colour in one copy), and copies that follow the main's size | 1 | 4 | 3 | 3 | 5 | Follow-up to 0.4.0 components. Today only typed words are kept per copy. |
@@ -182,3 +182,10 @@ _Video editor follow-ups (30 Oct 2026): the owner saw a blank white preview on t
 | 125 | Pick several team assets into a design at once (Select in the library from a design → "Add 3 to the design", placed side by side) | 3 | 3 | 2 | 2 | 6 | 3.28.0 made Select move and remove; from a design it still places one at a time. Needs a layout for several new layers (a row, each ≤ 40% wide). |
 | 126 | "Already in the library?" for the Edit picture flow and for shared pictures from another phone (the fingerprint cache is per device; a shared fingerprint column would make the first check instant) | 2 | 2 | 1 | 2 | 3 | A column needs a migration and the owner's OK; today missing fingerprints come from at most 24 previews of the same shape. |
 | 127 | Crop: fixed shapes (square, 4:5, 9:16) and a small straighten angle for photos taken at a slant | 2 | 3 | 2 | 2 | 5 | 3.29.0 crops freely and turns in quarter turns; a slanted logo photo still needs a straighten |
+
+## From the UI/UX round (3.62.0–3.71.0, 24 Dec 2026)
+| # | Idea | Team | Mazoon | Wow | Effort | Score | Notes |
+|---|------|-----:|-------:|----:|-------:|------:|-------|
+| 130 | Templates: the New badge pushes the line under a title onto two lines; a quieter mark | 1 | 2 | 1 | 1 | 3 | `templates` and `tplfav` check where the badge sits. |
+| 131 | Folder counts follow the search in Templates (today they show every template) | 1 | 1 | 1 | 1 | 2 | |
+| 132 | Pull to close: try on a real iPhone and Android (tested with simulated touch only) | 3 | 3 | 1 | 1 | 6 | |

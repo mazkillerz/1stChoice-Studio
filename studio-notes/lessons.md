@@ -5,6 +5,7 @@ What worked, what failed, and process tweaks. Newest session first.
 ## Scoreboard (self-score at the end of every session; see the skill's Reflect step)
 | Session | Version | Quality (1–5) | Speed (1–5) | Owner-reported issues after the previous release | Taste checks | Do better next time |
 |---|---|---|---|---|---|---|
+| UI/UX round (10 sessions) | 3.62.0–3.71.0 | 5 (four new `ux10-*` suites; every screen audited in both themes, at 360, 390 and 1280) | 4 (the calendar finding was half wrong; a fold broke suites that assumed a whole week) | 0 | pass | Audit with real entry points (tap from Home), not only deep links; mixed Arabic and English seed data finds what tidy data hides |
 | round dec14 | 3.40.0 (Simplify) | 5 (Highlight Style 924→753 px; tool-adv + simplify270 updated; full sweep, contrast and tapscan at the end) | 5 | 0 | pass | Measure every Style sheet first (one script, one number each) and fold the longest |
 | round dec14 | 3.39.0 | 5 (`shape-shadow` 22/0: unticked = exactly the old pixels) | 5 | 0 | pass | Measure a shadow just under the shape, and compare an outline with and without it |
 | round dec14 | 3.38.0 | 5 (`video-keys` 23/0; video, timeline, polish green) | 4 (the card first said "Enter opens it": read the key handler before writing the card) | 0 | pass | Write What's New key lists from the handler code, not from memory |
