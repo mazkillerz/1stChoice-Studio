@@ -15,7 +15,7 @@ const pad=n=>(n<10?'0':'')+n, iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'
 const now=new Date(), sun=new Date(now.getFullYear(),now.getMonth(),now.getDate()-now.getDay());
 const OTHER=iso(new Date(sun.getFullYear(),sun.getMonth(),sun.getDate()+(now.getDay()===0?1:0)));
 const db=seedDesigns(); db.calendar=[];
-const init=`try{ localStorage.setItem('studio:welcome','1'); localStorage.setItem('studio:who',JSON.stringify({name:'Sara',owner:false}));
+const init=`try{ localStorage.setItem('studio:welcome','1'); localStorage.setItem('studio:calPast','1'); localStorage.setItem('studio:who',JSON.stringify({name:'Sara',owner:false}));
   if(!localStorage.getItem('fakecloud')) localStorage.setItem('fakecloud',${JSON.stringify(JSON.stringify(db))}); }catch(e){}`;
 const SHOTS=process.env.SHOTS||'';
 async function mk(scheme='light'){
