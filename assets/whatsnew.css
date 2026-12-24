@@ -3,9 +3,6 @@
 html:has(dialog[open]){overflow:hidden}
 body.wn .top{max-width:720px}
 .wn-main{max-width:720px;margin:0 auto;padding:var(--sp-2) var(--gutter-r) calc(var(--sp-6) + var(--safe-b)) var(--gutter)}
-.wn-head{padding:var(--sp-4) 0 var(--sp-3)}
-.wn-head h1{margin:0;font:600 var(--fs-3xl)/1.2 var(--title);letter-spacing:-.015em}
-.wn-head p{margin:var(--sp-2) 0 0;color:var(--muted);font-size:var(--fs-l)}
 
 /* ---------- filter chips (bleed to the screen edges so the row can scroll sideways) ---------- */
 .wn-filters{position:sticky;top:var(--safe-t);--veil-up:var(--safe-t);z-index:5;margin:0 calc(var(--gutter-r) * -1) var(--sp-3) calc(var(--gutter) * -1)}
@@ -67,7 +64,7 @@ body.wn .top{max-width:720px}
 .wn-err p{margin:0;font-weight:500}
 
 /* ---------- motion (short and gentle; fill-mode backwards so no transform is left behind) ---------- */
-.wn-head,.wn-a{animation:wnin .45s var(--ease) backwards}
+.wn-a{animation:wnin .45s var(--ease) backwards}
 .wn-a{animation-delay:calc(var(--i,0) * 60ms)}
 @keyframes wnin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 
@@ -79,12 +76,11 @@ body.wn .top{max-width:720px}
 
 @media (min-width:640px){
   .wn-main{padding-top:var(--sp-4)}
-  .wn-head h1{font-size:36px}
   .wn-latest{padding:var(--sp-6) var(--sp-5) var(--sp-4)}
   .wn-shot img{max-height:420px}
 }
 @media (prefers-reduced-motion:reduce){
-  .wn-head,.wn-a,.wn-skel{animation:none}
+  .wn-a,.wn-skel{animation:none}
   .wn-chev,.wn-f,.wn-f b,.wn-x,.wn-ver{transition:none}
 }
 /* phones: all four filter chips fit on one line at 390px */
@@ -158,8 +154,6 @@ html{scroll-padding-top:calc(var(--wnf,64px) + 8px)}
 @media (max-width:380px){.wn-f{padding:0 7px;gap:4px;font-size:13px}.wn-f b,.wn-f[aria-pressed="true"] b{min-width:0;padding:0;background:none;opacity:.75}}
 
 /* r6-whatsnew */
-.wn-head{padding:var(--sp-5) 0 var(--sp-3)}
-.wn-head p{font-size:var(--fs-m)}
 .wn-filters{margin-bottom:var(--sp-4)}
 /* counts are quiet: plain muted numbers, not pills */
 .wn-f b{background:none;min-width:0;padding:0;font-weight:500}

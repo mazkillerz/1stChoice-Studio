@@ -24,7 +24,7 @@ function init(c){
   let shown=[];
   function paint(){ const L=items(); shown=L[tab]; root.querySelectorAll('[data-uf-tab]').forEach(b=>{ const k=b.dataset.ufTab; b.setAttribute('aria-pressed',String(k===tab)); b.querySelector('i').textContent=k==='team'&&!loaded&&!L.team.length?'':L[k].length; });
     const can=shown.some(i=>i.x), sb=q('[data-uf-sel]'); sb.hidden=!can; q('.sp-count').textContent=tab==='team'?'On their devices, or in review':'';
-    box.innerHTML=shown.length?shown.map(i=>i.html()).join(''):`<div class="uf-empty">${tab==='mine'?'Nothing unfinished.':signedOut?'<p>Sign in to see your team’s work.</p><button type="button" class="btn slim" data-uf-in>Sign in</button>':loaded?'Nothing from the team.':'Loading…'}</div>`;
+    box.innerHTML=shown.length?shown.map(i=>i.html()).join(''):`<div class="uf-empty">${tab==='mine'?`<div class="calm-empty">${I.pencil||''}<b>Nothing unfinished</b><p>A story you leave halfway waits here.</p>${c.onNew?'<button type="button" class="btn slim" data-uf-new>Start something</button>':''}</div>`:signedOut?'<p>Sign in to see your team’s work.</p><button type="button" class="btn slim" data-uf-in>Sign in</button>':loaded?'Nothing from the team.':'Loading…'}</div>`;
     sync(); fill(); }
   function sync(){ const on=!!sel, n=on?sel.size:0, sb=q('[data-uf-sel]'), can=shown.filter(i=>i.x); document.body.classList.toggle('selecting',on); root.classList.toggle('uf-sel',on); bar.hidden=!on;
     sb.textContent=on?(n&&n===can.length?'Clear':'Select all'):'Select'; sb.setAttribute('aria-pressed',String(on)); q('h1').textContent=on&&n?n+' selected':on?'Select':'Unfinished';
@@ -48,6 +48,7 @@ function init(c){
     if(t.closest('[data-uf-back]')){ if(sel) endSel(); else c.onBack(); return; }
     if((b=t.closest('[data-uf-tab]'))){ if(sel) endSel(); tab=b.dataset.ufTab; c.haptic('tick'); paint(); return; }
     if(t.closest('[data-uf-sel]')){ const can=shown.filter(i=>i.x); if(!sel){ sel=new Set(); c.nav.push('uf-sel',()=>endSel(true)); } else if(sel.size===can.length) sel.clear(); else can.forEach(i=>sel.add(i.id)); c.haptic('tick'); sync(); return; }
+    if(t.closest('[data-uf-new]')){ c.onNew(); return; }
     if(t.closest('[data-uf-in]')){ c.signIn().then(ok=>{ if(ok) load(); }); return; }
     if(t.closest('#contSave')){ c.savePictures(picked()); return; } if(t.closest('#contRm')){ remove(picked()); return; }
     if((b=t.closest('[data-more]'))){ const i=shown.find(k=>k.id===b.dataset.more); if(i) menu(i); return; }

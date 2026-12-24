@@ -4157,7 +4157,7 @@ async function home(){
   const devId=()=>store('studio:device')||'';
   setTimeout(()=>{ teamWork().then(r=>{ const me=String(whoRead().name||'').trim().toLowerCase(), n=r.rows.filter(x=>x.device!==devId()&&(!me||String(x.author||'').trim().toLowerCase()!==me)).length; if(n!==teamN){ teamN=n; paintCont(); } }).catch(()=>{}); },2500);
   function showUnfinished(){ const root=$('unfinishedView'); lazy('unfinished',{css:1}).then(U=>{ if(curView()!=='unfinished') return;
-      if(!ufApi) ufApi=U.init({root,esc,toolIc,icons:ICON,dialog,toast:hubToast,haptic,nav:NAV,ago,onBack:()=>goHome(),mine:()=>cont.filter(x=>!x.gone),thumb:draftThumbUrl,title:draftTitle,sub:draftSub,href:draftHref,toolName,remove:dropWork,savePictures:contPics,
+      if(!ufApi) ufApi=U.init({root,esc,toolIc,icons:ICON,dialog,toast:hubToast,haptic,nav:NAV,ago,onBack:()=>goHome(),onNew:()=>$('fab').click(),mine:()=>cont.filter(x=>!x.gone),thumb:draftThumbUrl,title:draftTitle,sub:draftSub,href:draftHref,toolName,remove:dropWork,savePictures:contPics,
         canSave:x=>x.tool!=='video'&&x.tool!=='board',team:teamWork,reviews:()=>all.filter(d=>d.kind!=='template'&&(d.review==='in_review'||d.review==='changes')),designUrls:async p=>(await getCloud()).fileUrls(p),designHref:d=>toolPage(d.tool)+'?design='+encodeURIComponent(d.id),me:()=>whoRead().name,device:devId,
         signIn:async()=>{ const ok=await ensureMember(); if(ok) await loadSaved(true); return ok; }});
       ufApi.show(); },()=>{ root.innerHTML='<div class="sv-note" style="margin:16px"><div class="sn-txt"><b>This did not open</b><p>Check your connection and try again.</p></div></div>'; }); }
