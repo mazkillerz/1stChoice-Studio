@@ -25,7 +25,8 @@ const sh0=c=>execSync(c,{encoding:'utf8',stdio:['ignore','pipe','ignore']});
 /* file pattern → suites (mirrors the test map in .claude/skills/studio-improver/SKILL.md) */
 const MAP=[
   /* UI/UX round (3.62.0–3.71.0) */
-  [/assets\/(studio|ideas|calendar|templates|search)\.(js|css)|^index\.html|tests\/_ux10/,['ux10-hub','ux10-plan','ux10-find']],
+  [/assets\/(studio|ideas|calendar|templates|search)\.(js|css)|^index\.html|tests\/_ux10/,['ux10-hub','ux10-plan','ux10-find','ux10-sheets']],
+  [/^(whats-new|tools\/board)\.html|assets\/(whatsnew|unfinished)\.|lab\/(board|lab)\.css/,['ux10-sheets']],
   /* bc-calm: words per screen */
   [/^lab\/|assets\/(studio|series|templates|image-layers)\.js|^index\.html|tools\/(create|board)\.|tests\/_words/,['bc-calm']],
   /* bc-hub: line icons, the tag Filter, Series on Home, calm headers (h1/h2/h3 = every header at 390 / 360 / 1280) */

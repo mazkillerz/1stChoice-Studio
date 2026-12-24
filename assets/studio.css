@@ -1931,3 +1931,7 @@ dialog:focus-visible,.sheet-head h2:focus-visible{outline:0}
 .calm-empty b{font:600 var(--fs-l)/1.3 var(--sans);color:var(--fg)}
 .calm-empty p{margin:0;max-width:34ch}
 .calm-empty .btn{margin-top:var(--sp-3)}
+/* 3.71.0: the handle on bottom pop-ups, the same as a tool's sheets (set by sheetPull) */
+.dlg-sheet::before{content:"";position:absolute;z-index:2;top:8px;left:50%;width:40px;height:5px;margin-left:-20px;border-radius:3px;background:var(--line);pointer-events:none}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .dlg-sheet::before{background:color-mix(in srgb,var(--fg) 24%,transparent)}}
+:root[data-theme="dark"] .dlg-sheet::before{background:color-mix(in srgb,var(--fg) 24%,transparent)}

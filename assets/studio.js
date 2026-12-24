@@ -747,16 +747,31 @@ const NAV=(()=>{
   const go=(href,keep)=>idle(()=>{ unwind(keep).then(()=>{ location.href=href; }); });
   return {push,drop,idle,adopt,exit,unwind,go,has:k=>stack.some(e=>e.key===k),quiet,hold:()=>{ hold=true; manual(true); },back(){ if(stack.length) try{ history.back(); }catch(_){} },depth:()=>stack.length,top:()=>stack.length?stack[stack.length-1].key:null};
 })();
+/* 3.71.0: on a phone a pop-up that sits at the bottom has the same handle as a tool's sheets, and a pull down on its top part closes it like
+   Cancel (leave() may refuse: busy, or a dialog that asks first). Fields and rows that scroll sideways keep their own touch; a tap on a button is still a tap. */
+function sheetPull(d,leave){ if(innerWidth>560||d.offsetTop<20||d.offsetWidth<innerWidth-2) return; d.classList.add('dlg-sheet');
+  const still=matchMedia('(prefers-reduced-motion: reduce)').matches; let st=null;
+  const set=(y,ms)=>{ d.style.transition=ms&&!still?`transform ${ms}ms cubic-bezier(.32,.72,0,1)`:'none'; d.style.transform=y?`translateY(${y}px)`:''; };
+  d.addEventListener('touchstart',e=>{ st=null; if(e.touches.length!==1) return; const t=e.touches[0], el=e.target;
+    if(t.clientY-d.getBoundingClientRect().top>84||d.scrollTop>0||(el.closest&&el.closest('input,textarea,select,canvas,[role="slider"],[draggable="true"]'))) return;
+    st={x:t.clientX,y:t.clientY,at:e.timeStamp,dy:0,on:false}; },{passive:true});
+  d.addEventListener('touchmove',e=>{ if(!st) return; const t=e.touches[0], dx=t.clientX-st.x, dy=t.clientY-st.y;
+    if(!st.on){ if(Math.abs(dx)>8&&Math.abs(dx)>dy){ st=null; return; } if(dy<6) return; st.on=true; d.style.animation='none'; }
+    if(e.cancelable) e.preventDefault(); st.dy=Math.max(0,dy); set(st.dy); },{passive:false});
+  const end=e=>{ const s=st; st=null; if(!s||!s.on) return; const fast=s.dy>36&&s.dy/Math.max(1,e.timeStamp-s.at)>.55;
+    if(e.type==='touchcancel'||!(s.dy>110||fast)){ set(0,260); return; }
+    haptic('tick'); set(d.offsetHeight,200); setTimeout(()=>{ if(leave()===false) set(0,260); },still?0:170); };
+  d.addEventListener('touchend',end); d.addEventListener('touchcancel',end); }
 function dialog(html,cls){ const d=document.createElement('dialog'); d.className='dlg '+(cls||''); d.innerHTML=html; document.body.appendChild(d); d.addEventListener('close',()=>{ lockScroll(d,false); NAV.drop(d); setTimeout(()=>d.remove(),50); }); d.showModal(); lockScroll(d,true);
   /* r3-nav: Back closes it like Cancel (a busy dialog, or one whose cancel is refused, stays) */
-  NAV.push(d,()=>{ const btns=[...d.querySelectorAll('button')].filter(b=>!b.hidden); if(btns.length&&btns.every(b=>b.disabled)) return false;
-    const ev=new Event('cancel',{cancelable:true}); d.dispatchEvent(ev); if(ev.defaultPrevented) return false; d.close(); });
+  const leave=()=>{ const btns=[...d.querySelectorAll('button')].filter(b=>!b.hidden); if(btns.length&&btns.every(b=>b.disabled)) return false;
+    const ev=new Event('cancel',{cancelable:true}); d.dispatchEvent(ev); if(ev.defaultPrevented) return false; d.close(); };
+  NAV.push(d,leave); sheetPull(d,leave);
   /* tapping the dimmed area outside closes it like Cancel; not while it's busy (buttons disabled = saving, deleting, signing in) */
   let downOutside=false;
   d.addEventListener('pointerdown',e=>{ downOutside=e.target===d&&outside(e); });
   d.addEventListener('click',e=>{ if(!downOutside||e.target!==d||!outside(e)) return; downOutside=false;
-    const btns=[...d.querySelectorAll('button')].filter(b=>!b.hidden); if(btns.length&&btns.every(b=>b.disabled)) return;   // busy
-    const ev=new Event('cancel',{cancelable:true}); d.dispatchEvent(ev); if(!ev.defaultPrevented) d.close(); });
+    leave(); });
   function outside(e){ const r=d.getBoundingClientRect(); return e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom; }
   return d; }
 /* r6-nav: leaving a page by its Back link goes ONE step back in history (the screen, collection, tab and scroll it came from, which the hub
