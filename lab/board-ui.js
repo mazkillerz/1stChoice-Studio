@@ -365,7 +365,7 @@ layersEl.addEventListener('drop',e=>{ const r=e.target.closest('.lr'); if(!r||!d
   if(pos==='in'){ if(isFrame(n)||!BD.safe.putInto(n,t)) return; }
   else { const par=t.getParent(); if(isFrame(n)&&par!==BD.main) return; if(par!==n.getParent()){ if(par===BD.main) U.reparent(n,par); else if(!BD.safe.putInto(n,par)) return; } else n.moveToTop(); const idx=t.zIndex(); n.zIndex(pos==='a'?Math.min(idx+1,par.children.length-1):idx); if(isFrame(par)) frameBg(par).moveToBottom(); }
   BD.main.find('.obj').forEach(x=>{ if(kind(x)==='mask') BD.decorate(x); }); BD.main.batchDraw(); BD.tr.forceUpdate(); BD.paintUI(); BD.changed(); paintLayers(); });
-(function(){ const box=new Konva.Rect({stroke:'#2f7bff',strokeWidth:1.5,strokeScaleEnabled:false,listening:false,visible:false}); BD.ui.add(box);
+(function(){ const box=new Konva.Rect({stroke:'#3d5afe',strokeWidth:1.5,strokeScaleEnabled:false,listening:false,visible:false}); BD.ui.add(box);
   BD.hoverNode=n=>{ if(n&&n.visible()){ const r=wrect(n); box.setAttrs({...r,visible:true}); } else box.visible(false); BD.ui.batchDraw(); }; })();
 BD.on('doc',()=>{ paintLayersSoon(); drawMini(); paintQbar(); });
 
@@ -529,7 +529,7 @@ function drawMini(){ if(miniRaf) return; miniRaf=requestAnimationFrame(()=>{ min
   const k0=BD.stage.scaleX(), vw={x:-BD.stage.x()/k0,y:-BD.stage.y()/k0,width:BD.stage.width()/k0,height:BD.stage.height()/k0};
   const all=unionRect(fs), r={x:Math.min(all.x,vw.x),y:Math.min(all.y,vw.y)}; r.width=Math.max(all.x+all.width,vw.x+vw.width)-r.x; r.height=Math.max(all.y+all.height,vw.y+vw.height)-r.y;
   const k=Math.min((W-12)/r.width,(Hh-12)/r.height), ox=(W-r.width*k)/2-r.x*k, oy=(Hh-r.height*k)/2-r.y*k; miniMap={k,ox,oy};
-  fs.forEach(f=>{ if(!f.visible()) return; const s=fsize(f), bg=frameBg(f).fill(); x.fillStyle=typeof bg==='string'&&bg?bg:'#fff'; x.fillRect(f.x()*k+ox,f.y()*k+oy,Math.max(1,s.w*k),Math.max(1,s.h*k)); x.strokeStyle=S.sel.includes(f)?'#2f7bff':'rgba(128,128,128,.6)'; x.lineWidth=1; x.strokeRect(f.x()*k+ox+.5,f.y()*k+oy+.5,Math.max(1,s.w*k-1),Math.max(1,s.h*k-1)); });
+  fs.forEach(f=>{ if(!f.visible()) return; const s=fsize(f), bg=frameBg(f).fill(); x.fillStyle=typeof bg==='string'&&bg?bg:'#fff'; x.fillRect(f.x()*k+ox,f.y()*k+oy,Math.max(1,s.w*k),Math.max(1,s.h*k)); x.strokeStyle=S.sel.includes(f)?'#3d5afe':'rgba(128,128,128,.6)'; x.lineWidth=1; x.strokeRect(f.x()*k+ox+.5,f.y()*k+oy+.5,Math.max(1,s.w*k-1),Math.max(1,s.h*k-1)); });
   x.strokeStyle='#ff3d7f'; x.lineWidth=1.5; x.strokeRect(vw.x*k+ox,vw.y*k+oy,vw.width*k,vw.height*k); }); }
 UI.drawMini=drawMini;
 (function(){ let on=false; const go=e=>{ if(!miniMap) return; const b=mini.getBoundingClientRect(), wx=(e.clientX-b.left-miniMap.ox)/miniMap.k, wy=(e.clientY-b.top-miniMap.oy)/miniMap.k, k=BD.stage.scaleX(); BD.view.set(BD.stage.width()/2-wx*k,BD.stage.height()/2-wy*k,k); };

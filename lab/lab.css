@@ -11,7 +11,7 @@
 @media (max-width:380px){.b-heads{gap:4px}.b-heads button{padding-inline:12px}}
 .muted{color:var(--muted)}
 .xcard{display:grid;grid-template-columns:auto 1fr auto;gap:16px;align-items:center;padding:18px;border:1px solid var(--line);border-radius:var(--r-l);background:var(--surface)}
-.x-ic{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;background:#2f7bff;color:#fff}
+.x-ic{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;background:#3d5afe;color:#fff}
 .x-txt h3{margin:0 0 2px;font:600 var(--fs-l) var(--sans);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .x-txt p{margin:0;color:var(--muted);font-size:var(--fs-s)}
 .x-badge{font:600 11px var(--sans);color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 8px}

@@ -9,7 +9,7 @@ const $=id=>document.getElementById(id);
 const uid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const AR=/[؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿]/;
-const ACCENT='#2f7bff', GUIDE='#ff3d7f';
+const ACCENT='#3d5afe', GUIDE='#ff3d7f';
 let B=null;
 
 /* ---------- canvas ---------- */
@@ -23,7 +23,7 @@ const tr=new Konva.Transformer({rotateAnchorOffset:COARSE?34:26,anchorSize:COARS
   ignoreStroke:true,flipEnabled:false,rotationSnaps:[0,45,90,135,180,225,270,315],rotationSnapTolerance:4,padding:0,keepRatio:true});
 ui.add(tr);
 const hoverBox=new Konva.Rect({stroke:ACCENT,strokeWidth:1.5,strokeScaleEnabled:false,listening:false,visible:false});
-const marquee=new Konva.Rect({fill:'rgba(47,123,255,.08)',stroke:ACCENT,strokeWidth:1,strokeScaleEnabled:false,listening:false,visible:false});
+const marquee=new Konva.Rect({fill:'rgba(61,90,254,.08)',stroke:ACCENT,strokeWidth:1,strokeScaleEnabled:false,listening:false,visible:false});
 const groupBox=new Konva.Rect({stroke:ACCENT,strokeWidth:1,dash:[4,4],strokeScaleEnabled:false,listening:false,visible:false});
 const guideG=new Konva.Group({listening:false});
 const labelG=new Konva.Group();
@@ -373,7 +373,7 @@ let rulerRaf=0;
 function drawRulers(){ if(!rx) return; if(rulerRaf) return; rulerRaf=requestAnimationFrame(()=>{ rulerRaf=0;
   const on=S.rulers; rx.hidden=ry.hidden=!on; if(rcn) rcn.hidden=!on; wrap.classList.toggle('has-rulers',on); if(!on) return;
   const T=20, dpr=devicePixelRatio||1, W=wrap.clientWidth, H=wrap.clientHeight, cs=getComputedStyle(wrap);
-  const bg=cs.getPropertyValue('--ui').trim()||'#fff', fg=cs.getPropertyValue('--muted').trim()||'#666', line=cs.getPropertyValue('--line').trim()||'#ddd', hi='rgba(47,123,255,.18)';
+  const bg=cs.getPropertyValue('--ui').trim()||'#fff', fg=cs.getPropertyValue('--muted').trim()||'#666', line=cs.getPropertyValue('--line').trim()||'#ddd', hi='rgba(61,90,254,.18)';
   const f=activeFrame(), ox=f?f.x():0, oy=f?f.y():0, dpi=dpiOf(f), k=sc(), upx=fromUnit(1,dpi), ppu=upx*k;
   const steps=[1,2,5]; let step=1, mag=Math.pow(10,Math.floor(Math.log10(60/ppu)));
   for(;;){ const c=steps.map(x=>x*mag).find(v=>v*ppu>=60); if(c){ step=c; break; } mag*=10; }

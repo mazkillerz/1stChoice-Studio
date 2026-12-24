@@ -12,7 +12,7 @@ const $=id=>document.getElementById(id);
 const uid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const AR=/[؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿]/;
-const ACCENT='#2f7bff', GUIDE='#ff3d7f';
+const ACCENT='#3d5afe', GUIDE='#ff3d7f';
 const coarse=()=>matchMedia('(pointer:coarse)').matches;
 let B=null;
 
@@ -30,7 +30,7 @@ const T=coarse()?20:12;   // handle size on screen
 const tr=new Konva.Transformer({anchorSize:T,anchorCornerRadius:T/2,anchorStroke:ACCENT,anchorStrokeWidth:2,anchorFill:'#fff',borderStroke:ACCENT,borderStrokeWidth:2,
   rotateAnchorOffset:coarse()?42:28,padding:coarse()?6:3,keepRatio:true,flipEnabled:false,ignoreStroke:true,rotationSnaps:[0,90,180,270],rotationSnapTolerance:6,
   anchorStyleFunc:a=>{ const big=coarse()?46:24, w=a.width(), h=a.height(); a.hitFunc((ctx,shape)=>{ ctx.beginPath(); ctx.rect(-(big-w)/2,-(big-h)/2,big,big); ctx.fillStrokeShape(shape); }); }});
-const guides=new Konva.Group({listening:false}), marquee=new Konva.Rect({fill:'rgba(47,123,255,.1)',stroke:ACCENT,strokeWidth:1,strokeScaleEnabled:false,visible:false,listening:false});
+const guides=new Konva.Group({listening:false}), marquee=new Konva.Rect({fill:'rgba(61,90,254,.1)',stroke:ACCENT,strokeWidth:1,strokeScaleEnabled:false,visible:false,listening:false});
 const multiBoxes=new Konva.Group({listening:false}), safeG=new Konva.Group({listening:false});
 ui.add(safeG,multiBoxes,guides,marquee,tr);
 BD.stage=stage; BD.main=main; BD.ui=ui; BD.tr=tr; BD.wrap=wrap;
