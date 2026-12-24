@@ -66,7 +66,7 @@ async function phone(dark){
   await pg.goto(BASE+'index.html'); await pg.waitForSelector('#calRow .cal-home-row',{timeout:8000});
   await pg.waitForFunction(()=>/Posting today/.test((document.querySelector('#calRow')||{}).innerText||''),null,{timeout:8000}).catch(()=>{});
   const row=await txt(pg,'#calRow');
-  ok(T+'Home shows "Posting today: Restock – 24 Oct"',/Posting today: Restock – 24 Oct/.test(row),row);
+  ok(T+'Home shows the title, then "Posting today" under it',/^Restock – 24 Oct\s+Posting today/.test(row.trim()),row);
   const A=await pg.evaluate(()=>{ const r=document.querySelector('#calRow .cal-home-row'), sv=r.querySelector('svg'), b=r.querySelector('b'), sm=r.querySelector('small'); const rb=r.getBoundingClientRect(), sb=sv.getBoundingClientRect(), bb=b.getBoundingClientRect(), mb=sm.getBoundingClientRect();
     return {h:Math.round(rb.height),svg:Math.round(Math.max(sb.width,sb.height)),sep:mb.top>=bb.bottom-1,loaded:!!document.querySelector('link[href*="calendar.css"]')}; });
   ok(T+'A Home row is styled before the calendar was opened (<= 80px tall, icon <= 24px, title and sub on separate lines)',A.h<=80&&A.svg<=24&&A.sep&&!A.loaded,A);

@@ -3546,12 +3546,13 @@ async function home(){
     const go=row.querySelector('a.tool-row,a.lib-open'); if(go) go.setAttribute('href',rowHref(row.dataset.id)); }); }
   /* bsr-home (3.54.0): a tool is a small tile (its icon, the name under it). A photo-first tool keeps its camera: press and hold
      the tile (or its context menu / the camera that shows when the tile is focused with a keyboard) opens Quick start */
+  const TIP_VISITS=5, tipSeen=(+store('studio:tileTipN')||0)+1; if(tipSeen<=TIP_VISITS+1) store('studio:tileTipN',tipSeen);   /* 3.62.0: the hold tip leaves by itself after five visits */
   const toolRow=(id,t,i)=>`<div class="tool-item${t.quick?' has-cam':''}" data-id="${id}" style="--i:${i}"><a class="tool-row tool-tile" href="${rowHref(id)}"${t.quick?` aria-describedby="tileTipSr"`:''}><span class="tile-ic">${toolIc(id)}${waitTag(id)}</span><span class="tile-name">${esc(t.title)}</span></a>${t.quick?`<label class="row-cam tile-cam" title="${esc(t.title)} from a photo"><span class="sr-only">${esc(t.title)} from a photo</span>${ICON.camera}${quickInput(id,t)}</label>`:''}</div>`;
   function paintTools(){
     const pins=homePins(), n=Object.keys(TOOLS).length;
     $('toolGrid').innerHTML=(pins.length?pins.map((id,i)=>toolRow(id,TOOLS[id],i)).join(''):'<p class="pin-empty">No tools pinned yet. Tap the star on one in <b>All tools</b>.</p>')+'<span class="sr-only" id="tileTipSr">Press and hold to start from a photo</span>';
     $('allToolsSub').textContent=pins.length>=n?'All '+n+' tools are pinned':n+' tools · tap a star to pin one here';
-    const tip=$('tileTip'); if(tip) tip.hidden=!!store('studio:tileTip')||!pins.some(id=>TOOLS[id].quick);
+    const tip=$('tileTip'); if(tip) tip.hidden=!!store('studio:tileTip')||tipSeen>TIP_VISITS||!pins.some(id=>TOOLS[id].quick);
   }
   /* the Quick start sheet a long press opens: take or pick a photo (the label holds the file input, so one tap opens the picker), or open the tool */
   let qsAt=0;
@@ -3925,8 +3926,8 @@ async function home(){
     const fade=old&&!old.classList.contains('hs-skel')?false:!reduce();   // only the first fill (placeholder → content) fades; later changes just change
     if(old) old.replaceWith(el); else parent.insertAdjacentElement(where,el);
     if(fade&&old){ el.classList.add('hs-in'); el.addEventListener('animationend',()=>el.classList.remove('hs-in'),{once:true}); } };
-  function paintCalRow(row,list){ const t=list&&list[0], more=list&&list.length>1?' +'+(list.length-1)+' more':'';
-    swapIn(row.querySelector('.cal-home-row'),`<button type="button" class="cal-home-row${t?' today':''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 10h18"/><path d="M8 2.5v4"/><path d="M16 2.5v4"/></svg><span class="ch-txt"><b dir="auto">${t?'Posting today: '+esc(t.title||'Untitled')+esc(more):'Calendar'}</b>${t&&t.at?'<small><bdi>'+esc(nxTime(t.at))+'</bdi></small>':''}</span></button>`,'afterbegin',row);
+  function paintCalRow(row,list){ const t=list&&list[0], more=list&&list.length>1?(list.length-1)+' more':'';   /* 3.62.0: the title has its own line and direction; time and count sit under it (mixed on one line, an Arabic title scrambled the count) */
+    swapIn(row.querySelector('.cal-home-row'),`<button type="button" class="cal-home-row${t?' today':''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 10h18"/><path d="M8 2.5v4"/><path d="M16 2.5v4"/></svg><span class="ch-txt"><b dir="auto">${t?esc(t.title||'Untitled'):'Calendar'}</b>${t?'<small>'+['Posting today',t.at?'<bdi>'+esc(nxTime(t.at))+'</bdi>':'',more].filter(Boolean).join(' · ')+'</small>':''}</span></button>`,'afterbegin',row);
     /* 2.8.0: Post now, when today's next item has a design: a quiet outlined pill at the row's end (the row itself still opens the calendar) */
     const rb=row.querySelector('.cal-home-row'), pill=row.querySelector('.cal-home-post'), want=t&&t.id&&(t.dz||t.status!=='posted'), mk=want&&!t.dz;   // 2.84.0: no design yet → Make
     if(rb&&rb.parentElement===row){ const ln=document.createElement('div'); ln.className='cal-home-line'; rb.before(ln); ln.appendChild(rb); }   // the row button and its pill share one box, so the pill sits inside the button's edges
@@ -4936,7 +4937,6 @@ async function home(){
       if(i.value.trim()===LAB_CODE){ store('studio:lab','1'); location.href=ROOT+'lab/index.html'; }
       else{ d.querySelector('#labSt').textContent='That passcode is not right.'; i.value=''; i.focus(); const f=d.querySelector('form'); f.classList.remove('shake'); void f.offsetWidth; f.classList.add('shake'); } };
   }
-  const labBtn=$('labBtn'); if(labBtn) labBtn.onclick=openLab;
   if(location.hash==='#lab') setTimeout(openLab,200);
   { const k=keptLoad(); if(k){ all=k.all; cols=k.cols; member=true; loaded=true; paint(); } }   /* instant Saved: the last list paints at once, then loadSaved() refreshes it */
   loadSaved();

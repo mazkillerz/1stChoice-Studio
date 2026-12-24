@@ -204,7 +204,7 @@ if(part('saved')) { const vp=PHONE, N='phone: ', ctx=await mk(vp); const pg=awai
 if(part('saved')) { const vp=DESK, N='desktop: ', ctx=await mk(vp); const pg=await page(ctx,'saved page desktop');
   await fresh(pg,'index.html#saved'); await pg.waitForSelector('#savedGrid .sv-card[data-id]',{timeout:8000}); await pg.waitForTimeout(500);
   ok(N+'Saved page: 8 cards in a grid',(await pg.$$eval('#savedGrid .sv-card',c=>c.length))===8&&await pg.evaluate(()=>{ const t=[...document.querySelectorAll('#savedGrid .sv-card')].map(c=>Math.round(c.getBoundingClientRect().top)); return new Set(t).size<8; }));
-  ok(N+'the bottom bar is a phone thing (hidden here)',!(await pg.isVisible('.hubbar')));
+  ok(N+'the bar is a small dock here too (3.64.0)',await pg.isVisible('.hubbar'));
   await pg.click('#savedGrid .sv-card[data-id="seed2"] .sv-open',{button:'right'}); await pg.waitForTimeout(500);
   ok(N+'right-click opens the actions sheet (no navigation)',await pg.isVisible('dialog.design-dlg[open]')&&(await pg.textContent('dialog.design-dlg h3')).trim()==='Offer – 22 Oct'&&/#saved$/.test(pg.url()),pg.url());
   await pg.keyboard.press('Escape'); await pg.waitForTimeout(400);
