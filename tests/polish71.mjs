@@ -185,7 +185,8 @@ if(part('bar')) for(const scheme of ['light','dark']){
     await ctx.close(); }
 
   /* the tool page: Snap label + font */
-  { const {ctx,pg}=await mk(PHONE,scheme,null); await pg.goto(BASE+'tools/restock.html'); await pg.waitForSelector('#snapBtn',{timeout:10000}); await pg.waitForTimeout(1200);
+  { const {ctx,pg}=await mk(PHONE,scheme,null); await pg.goto(BASE+'tools/restock.html'); await pg.waitForSelector('#snapBtn',{state:'attached',timeout:10000}); await pg.waitForTimeout(1200);
+    ok(N+'Snap: out of the way until a layer is chosen (3.68.0)',!(await pg.isVisible('#snapBtn'))); await pg.tap('#bar [data-open="layers"]'); await pg.waitForSelector('#layerList [data-pick]'); await pg.waitForTimeout(400); await pg.tap('#layerList [data-pick]'); await pg.waitForSelector('#snapBtn'); await pg.waitForTimeout(400);
     const sn=await pg.evaluate(()=>{ const bt=document.getElementById('snapBtn'), r=bt.getBoundingClientRect(), lab=[...bt.querySelectorAll('span')].find(x=>x.textContent.trim()==='Snap'), lr=lab&&lab.getBoundingClientRect(), sv=bt.querySelector('svg'), cs=getComputedStyle(bt);
       return {text:bt.textContent.trim(),label:bt.getAttribute('aria-label'),pressed:bt.getAttribute('aria-pressed'),vis:r.width>0&&r.height>0&&cs.visibility!=='hidden',labelVisible:!!lab&&lr.width>0&&lr.height>0&&getComputedStyle(lab).display!=='none',icon:!!sv&&sv.getBoundingClientRect().width>0,
         iconLeftOfLabel:!!sv&&!!lab&&sv.getBoundingClientRect().right<=lr.left+1,w:Math.round(r.width),h:Math.round(r.height),inView:r.left>=0&&r.right<=innerWidth,ff:getComputedStyle(document.body).fontFamily,titleW:getComputedStyle(document.querySelector('.page-title')).fontWeight}; });

@@ -17,6 +17,8 @@
 .tp-head .tf-btn{margin-inline-end:-10px}
 
 /* ---------- category chips: stick to the top while the grid scrolls ---------- */
+.tp-head .tp-find{padding-inline-start:var(--gutter)}.tp-find[hidden]{display:none}.tp-find .sp-find-row{flex:1;min-width:0}
+.tp-empty .btn{margin-top:var(--sp-2)}
 .tp-bar{position:sticky;top:var(--tp-stick,var(--safe-t));z-index:5;--veil-up:var(--safe-t)}   /* its veil: studio.css, bc-hub */
 .tp-chips{display:flex;gap:var(--sp-2);overflow-x:auto;overflow-y:hidden;padding-block:var(--sp-2) 18px;margin-bottom:-10px;
   --tp-pad-l:max(var(--gutter),calc((100% - 1080px)/2 + var(--gutter)));--tp-pad-r:max(var(--gutter-r),calc((100% - 1080px)/2 + var(--gutter-r)));

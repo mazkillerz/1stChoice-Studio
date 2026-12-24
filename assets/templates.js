@@ -19,6 +19,7 @@ const ids=(store,key)=>{ if(!store||!key) return []; try{ const v=store(key); re
 function mark(store,key,id,max,on){ if(!store||!key||!id) return []; const l=ids(store,key).filter(x=>x!==id); if(on!==false) l.unshift(String(id)); const out=max?l.slice(0,max):l; try{ store(key,out); }catch(_){} return out; }
 const SVG=d=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+'</svg>';
 /* used when the page has no icon of its own */
+const LENS='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
 const FB={back:SVG('<path d="m15 18-6-6 6-6"/>'),template:SVG('<rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M3 9h18"/><path d="M9 9v12"/>')};
 const STAR='<svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.2l2.7 5.5 6 .9-4.35 4.25 1.03 6L12 17l-5.38 2.85 1.03-6L3.3 9.6l6-.9z"/></svg>';
 /* a video template: a small play glyph on the preview, and "Video · 10 s" on the line under the title */
@@ -36,8 +37,8 @@ function make(o){
   const ac=new AbortController(), on=(t,ev,fn,opt)=>t.addEventListener(ev,fn,Object.assign({signal:ac.signal},opt));
   /* folders (names); an older page may still hand in cats [{id,label}] with entries {cat} */
   const cats=[{id:'all',label:'All'}].concat(Array.isArray(o.folders)?o.folders.filter(Boolean).map(f=>({id:String(f),label:String(f)})):(Array.isArray(o.cats)?o.cats:[]).filter(c=>c&&c.id&&c.id!=='all').map(c=>({id:String(c.id),label:String(c.label==null?c.id:c.label)})));
-  const split=v=>{ const p=String(v||'').split('\n'); return {c:p[0]||'all',t:p.slice(1).filter(Boolean)}; };
-  let data=null, loading=false, loadId=0, cat=split(rd()).c, tags=split(rd()).t, shown=[], noteAct=null, swapT=0, say=0, allY=0;   /* allY: where All was scrolled to when a folder or tag was opened */
+  const split=v=>{ const p=String(v||'').split('\n'), r=p.slice(1).filter(Boolean); return {c:p[0]||'all',t:r.filter(x=>x[0]!=='?'),q:(r.find(x=>x[0]==='?')||'').slice(1)}; };   // a line that starts with ? is the search (3.67.0; for Back, never stored)
+  let data=null, loading=false, loadId=0, cat=split(rd()).c, tags=split(rd()).t, find='', findT=0, shown=[], noteAct=null, swapT=0, say=0, allY=0;   /* allY: where All was scrolled to when a folder or tag was opened */
   const useFav=!!o.favKey, favs=()=>ids(o.store,o.favKey), recents=()=>{ try{ return o.recent?o.recent():ids(o.store,o.recentKey); }catch(_){ return []; } };
   const isPast=t=>{ try{ return !!(o.isPast&&o.isPast(t)); }catch(_){ return false; } };
   const T=o.tags||null, match=(e,p)=>!T||T.tagMatch(e.tags,p||tags);
@@ -50,12 +51,15 @@ function make(o){
   /* ---- the frame of the page; built once, the parts below are redrawn ---- */
   root.classList.add('tp');
   root.innerHTML=`<div class="tp-head"><div class="tp-in">
-      <button type="button" class="tp-back" aria-label="Back to home">${ic('back')}</button><h1 class="tp-ttl">Templates</h1><button type="button" class="tf-btn" data-tf-open aria-haspopup="dialog" hidden></button>
-    </div></div>
+      <button type="button" class="tp-back" aria-label="Back to home">${ic('back')}</button><h1 class="tp-ttl">Templates</h1><button type="button" class="sp-find" data-find-open aria-label="Search templates" title="Search templates (/)" aria-expanded="false">${LENS}</button><button type="button" class="tf-btn" data-tf-open aria-haspopup="dialog" hidden></button>
+    </div><div class="tp-in tp-find" role="search" hidden><div class="sp-find-row"><label class="sp-find-box"><span class="sr-only">Search templates</span>${LENS}<input type="search" dir="auto" enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder="Search templates"><button type="button" class="sp-find-clr" data-find-clr aria-label="Clear" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></label><button type="button" class="link sp-find-x" data-find-x>Cancel</button></div></div></div>
     <div class="tp-bar"><div class="tp-chips" role="group" aria-label="Folders"></div></div>
     <div class="tp-in"><div class="tf-line" hidden></div><div class="tp-recentbox"></div><div class="tp-body"></div></div>
     <div class="tp-sr" role="status" aria-live="polite"></div>`;
-  const q=s=>root.querySelector(s), ui={head:q('.tp-head'),bar:q('.tp-bar'),chips:q('.tp-chips'),fbtn:q('.tf-btn'),fline:q('.tf-line'),recent:q('.tp-recentbox'),body:q('.tp-body'),sr:q('.tp-sr')};
+  const q=s=>root.querySelector(s), ui={head:q('.tp-head'),bar:q('.tp-bar'),chips:q('.tp-chips'),fbtn:q('.tf-btn'),fline:q('.tf-line'),recent:q('.tp-recentbox'),body:q('.tp-body'),sr:q('.tp-sr'),fopen:q('[data-find-open]'),frow:q('.tp-find'),fin:q('.tp-find input'),fclr:q('[data-find-clr]')};
+  /* 3.67.0: search in Templates: title, the line under it, folder, tags and the kit's extra words; every typed word must be there (Arabic folded like everywhere) */
+  const norm=s=>{ const f=o.norm||(window.Studio&&Studio.normText); return f?f(String(s||'')):String(s||'').toLowerCase(); };
+  const hit=e=>{ const w=norm(find).split(/\s+/).filter(Boolean); if(!w.length) return true; if(e._h==null) e._h=norm([e.title,e.sub,e.cat,(e.tags||[]).join(' '),e.keys,e.video?'video reel':''].filter(Boolean).join(' ')); return w.every(x=>e._h.includes(x)); };
 
   /* ---- data ---- */
   const normal=l=>(Array.isArray(l)?l:[]).filter(e=>e&&typeof e==='object').map(e=>Object.assign({},e,{cat:String(e.folder!=null?e.folder:e.cat!=null?e.cat:''),tags:Array.isArray(e.tags)?e.tags.map(String):[],shape:SHAPES.includes(e.shape)?e.shape:'story'}));
@@ -64,10 +68,10 @@ function make(o){
   const countOf=id=>!data?0:id==='all'?data.length:data.filter(e=>e.cat===id).length;
   const chipsNow=()=>cats.filter(c=>c.id==='all'||countOf(c.id)>0);
   const inCat=c0=>!data?[]:c0==='all'?data:data.filter(e=>e.cat===c0);
-  const filtered=()=>curCat()!=='all'||!!tags.length;
+  const filtered=()=>curCat()!=='all'||!!tags.length||!!find.trim();
   const valid=id=>chipsNow().some(c=>c.id===id);
   const curCat=()=>!data||valid(cat)?cat:'all';
-  const key=()=>[curCat(),...tags].join('\n');
+  const key=full=>[curCat(),...tags,...(full===true&&find.trim()?['?'+find.trim()]:[])].join('\n');
   const plural=n=>n+(n===1?' template':' templates');
   const note=()=>{ try{ const n=o.teamNote&&o.teamNote(); return n&&n.text?n:null; }catch(_){ return null; } };
 
@@ -96,6 +100,7 @@ function make(o){
     return `<div class="tp-note"><p class="tp-nt" dir="auto">${esc(n.text)}</p>${n.action&&n.action.label?`<button type="button" class="mini tp-na">${esc(n.action.label)}</button>`:''}</div>`;
   }
   const emptyHtml=()=>`<div class="tp-empty"><span class="tp-ei" aria-hidden="true">${ic('template')}</span><p>No templates here yet.</p></div>`;
+  const noneHtml=wide=>`<div class="tp-empty"><span class="tp-ei" aria-hidden="true">${LENS}</span><p dir="auto">No template for “${esc(find.trim())}”${wide?' here':''}.</p>${wide?'<button type="button" class="btn slim" data-find-all>Search all templates</button>':''}</div>`;
   const skeleton=()=>`<ul class="tp-grid" aria-hidden="true">${'<li class="tp-li"><span class="tp-frame tp-story tp-wait"></span><span class="tp-tx"><span class="tp-bone"></span><span class="tp-bone short"></span></span></li>'.repeat(6)}</ul>`;
   const PEEK=5;   // 2.83.0: cards per folder in All (the CSS shows whole rows: 4 on a phone, 3 or 5 on wider screens)
   const sec=(c,list,body,noCount,see)=>`<section class="tp-sec" data-cat="${esc(c.id)}"><div class="tp-hrow"><h2 class="tp-h"><span>${esc(c.label)}</span>${list.length&&!noCount?`<span class="tp-n">${list.length}</span>`:''}</h2>${see?`<button type="button" class="link tp-see" data-see="${esc(c.id)}" aria-label="See all ${list.length} ${esc(c.label)}">See all</button>`:''}</div>${body}</section>`;
@@ -131,9 +136,9 @@ function make(o){
       if(!data.some(e=>e.team)){ const n=note(); if(n) html+=sec({id:'team',label:'Team templates'},[],noteHtml(n)); }   // no team template yet: how to make one
       if(!data.length) html=emptyHtml()+html;
     } else {
-      const c=cats.find(x=>x.id===c0)||{label:c0}, list=favFirst(inCat(c0).filter(e=>match(e)));
+      const c=cats.find(x=>x.id===c0)||{label:c0}, list=favFirst(inCat(c0).filter(e=>match(e)&&hit(e)));
       if(list.length) html=`<h2 class="tp-sr">${esc([c0==='all'?'':c.label,...tags].filter(Boolean).join(' · '))}</h2>`+grid(list);
-      else html=emptyHtml();
+      else html=find.trim()?noneHtml(c0!=='all'||!!tags.length):emptyHtml();
     }
     ui.recent.innerHTML=rec; ui.body.innerHTML=html;
     if(anim) ui.body.setAttribute('data-anim',''); else ui.body.removeAttribute('data-anim');
@@ -181,14 +186,14 @@ function make(o){
     const b=ui.chips.querySelector('.tp-chip[aria-pressed="true"]'); if(b&&b.scrollIntoView) b.scrollIntoView({block:'nearest',inline:'center',behavior:reduce()?'auto':'smooth'});
   }
   function announce(){
-    const c0=curCat(), c=cats.find(x=>x.id===c0), n=inCat(c0).filter(e=>match(e)).length; clearTimeout(say);
+    const c0=curCat(), c=cats.find(x=>x.id===c0), n=inCat(c0).filter(e=>match(e)&&hit(e)).length; clearTimeout(say);
     say=setTimeout(()=>{ ui.sr.textContent=[c?c.label:'',...tags].filter(Boolean).join(' · ')+', '+plural(n); },300);
   }
   /* a quick cross-fade: the old cards fade out, the new ones fade in (no fade under reduced motion) */
   /* a category opened from All is its own Back step (o.nav = Studio.nav): Back shows All again, at the same place */
   const place=()=>{ const sc=scroller(); return sc?sc.scrollTop:(window.pageYOffset||0); };
   const goPlace=y=>{ const sc=scroller(), f=()=>{ if(sc) sc.scrollTop=y; else window.scrollTo(0,y); }; f(); requestAnimationFrame(f); };
-  function backToAll(){ cat='all'; tags=[]; wr('all'); markCat(); announce(); drawBody(false); const y=allY; allY=0; goPlace(y); }
+  function backToAll(){ cat='all'; tags=[]; findOff(); wr('all'); markCat(); announce(); drawBody(false); const y=allY; allY=0; goPlace(y); }
   /* leaving the plain All page is one Back step; coming back to it drops that step */
   function navStep(wasAll){ if(!o.nav) return; if(wasAll&&filtered()&&!o.nav.has('tpl-cat')){ o.nav.push('tpl-cat',backToAll); } else if(!filtered()){ allY=0; o.nav.drop('tpl-cat'); } }
   function pick(id){
@@ -210,6 +215,13 @@ function make(o){
     const wasAll=!filtered(); if(wasAll) allY=place();
     tags=p; navStep(wasAll); wr(key()); announce(); drawBody(false); toTop();
   }
+  function showFind(on){ ui.frow.hidden=!on; ui.fopen.hidden=on; ui.fopen.setAttribute('aria-expanded',String(on)); ui.fclr.hidden=!find; }
+  function findOff(){ clearTimeout(findT); find=''; ui.fin.value=''; showFind(false); }
+  function setFind(v){ if(v===find) return; const wasAll=!filtered(); if(wasAll) allY=place(); find=v; ui.fclr.hidden=!v; navStep(wasAll); announce(); drawBody(false); toTop(); }
+  function openFind(){ showFind(true); ui.fin.focus({preventScroll:true}); goPlace(0); }
+  function closeFind(){ clearTimeout(findT); setFind(''); findOff(); ui.fopen.focus({preventScroll:true}); }
+  on(ui.fin,'input',()=>{ ui.fclr.hidden=!ui.fin.value; clearTimeout(findT); findT=setTimeout(()=>setFind(ui.fin.value),120); });
+  on(ui.fin,'keydown',e=>{ if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); closeFind(); } else if(e.key==='Enter'){ clearTimeout(findT); setFind(ui.fin.value); ui.fin.blur(); } });
   function openTags(){ if(!T||!data) return; const l=inCat(curCat());
     T.tagSheet({lists:l.map(e=>e.tags),picked:tags,isPast,noun:'template',count:p=>l.filter(e=>match(e,p)).length,done:p=>{ const go=()=>setTags(p); if(o.nav) o.nav.idle(go); else go(); ui.fbtn.focus({preventScroll:true}); }}); }
   /* ---- events ---- */
@@ -217,6 +229,10 @@ function make(o){
     const t=e.target; if(!t.closest) return;
     if(t.closest('[data-tf-clear]')){ hap('tick'); setTags([]); return; }
     if(t.closest('[data-tf-open]')){ hap('tick'); openTags(); return; }
+    if(t.closest('[data-find-open]')){ hap('tick'); openFind(); return; }
+    if(t.closest('[data-find-x]')){ hap('tick'); closeFind(); return; }
+    if(t.closest('[data-find-clr]')){ ui.fin.value=''; setFind(''); ui.fin.focus({preventScroll:true}); return; }
+    if(t.closest('[data-find-all]')){ hap('tick'); cat='all'; tags=[]; wr('all'); markCat(); announce(); drawBody(false); return; }
     if(t.closest('.tp-back')){ hap('tick'); try{ o.onBack&&o.onBack(); }catch(err){ console.error(err); } return; }
     const chip=t.closest('.tp-chip'); if(chip){ hap('tick'); pick(chip.dataset.id); return; }
     const see=t.closest('.tp-see'); if(see){ hap('tick'); pick(see.dataset.see); return; }
@@ -256,8 +272,9 @@ function make(o){
     refresh(){ load(false); },
     get allY(){ return allY; },
     /* the page was reloaded or came back with a category open: put it back (layer: its history entry is the one we are on) */
-    restore(c,y,layer){ if(typeof c==='string'&&c){ const v=split(c); cat=v.c; tags=v.t; wr(key()); } allY=+y||0; if(o.nav&&layer&&(cat!=='all'||tags.length)) o.nav.adopt('tpl-cat',backToAll); },
-    get cat(){ return key(); },
+    restore(c,y,layer){ if(typeof c==='string'&&c){ const v=split(c); cat=v.c; tags=v.t; if(v.q){ find=v.q; ui.fin.value=v.q; showFind(true); } wr(key()); } allY=+y||0; if(o.nav&&layer&&(cat!=='all'||tags.length||find)) o.nav.adopt('tpl-cat',backToAll); },
+    get cat(){ return key(true); },
+    find(){ if(ui.frow.hidden) openFind(); else ui.fin.focus(); },
     get tags(){ return tags; },
     destroy(){ ac.abort(); clearTimeout(say); loadId++; root.classList.remove('tp'); root.innerHTML=''; }
   };

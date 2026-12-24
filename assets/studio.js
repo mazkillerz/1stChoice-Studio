@@ -2137,7 +2137,8 @@ async function tool(cfg){
     let best=null; [a,a+len/2,a+len].forEach(p=>targets.forEach(t=>{ const d=t.v-p; if(Math.abs(d)<=tol&&(!best||Math.abs(d)<Math.abs(best.d))) best={d,v:t.v,kind:t.kind}; }));
     return best;
   }
-  function render(){ if(raf) return; raf=requestAnimationFrame(()=>{raf=0;draw(vctx,true);}); scheduleCommit(); scheduleThumb(); if(!isPhone()&&B.rules) rulesLater(900); }
+  const markSel=()=>{ const on=!!S.sel; if(document.body.classList.contains('has-layer')!==on) document.body.classList.toggle('has-layer',on); };   /* 3.68.0: Snap shows on a phone only while a layer is chosen */
+  function render(){ markSel(); if(raf) return; raf=requestAnimationFrame(()=>{raf=0;draw(vctx,true);}); scheduleCommit(); scheduleThumb(); if(!isPhone()&&B.rules) rulesLater(900); }
 
   /* ---- the design "recipe": everything needed to rebuild this story (saving, drafts, undo) ---- */
   function recipe(){
@@ -4677,6 +4678,7 @@ async function home(){
   document.addEventListener('keydown',e=>{ if(e.key!=='/'||e.ctrlKey||e.metaKey||e.altKey) return; const t=e.target;
     if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))||document.querySelector('dialog[open],.pop-menu')) return;
     if(!$('saved').hidden){ if($('findBtn').hidden&&$('findRow').hidden) return; e.preventDefault(); if($('findRow').hidden) openFind(); else $('findIn').focus(); }
+    else if(curView()==='templates'&&tplApi&&tplApi.find){ e.preventDefault(); tplApi.find(); }
     else if(!$('homeView').hidden){ e.preventDefault(); $('uq').focus(); } });
   const picked=()=>all.filter(d=>sel&&sel.has(d.id));
   /* run one call per design, with a running count; stops at the first error and says how far it got */

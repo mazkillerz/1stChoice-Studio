@@ -329,9 +329,9 @@ function openArrange(){ const list=sel(); if(!list.length) return; const many=li
 
 /* Page: size, copy as, add, duplicate, move, delete */
 const SIZES=[
-  {id:'story',label:'Story',w:1080,h:1920,sub:'1080×1920'},
-  {id:'post',label:'Post',w:1080,h:1350,sub:'1080×1350'},
-  {id:'square',label:'Square',w:1080,h:1080,sub:'1080×1080'},
+  {id:'story',label:'Story',w:1080,h:1920,sub:'9:16'},
+  {id:'post',label:'Post',w:1080,h:1350,sub:'4:5'},
+  {id:'square',label:'Square',w:1080,h:1080,sub:'1:1'},
   {id:'carousel',label:'Carousel',w:1080,h:1350,pages:3,sub:'3 slides'},
   {id:'highlight',label:'Highlight',w:1080,h:1080,round:true,sub:'cover'}
 ];
