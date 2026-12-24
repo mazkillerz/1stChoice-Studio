@@ -213,7 +213,7 @@ for(const scheme of ['light','dark']){
   ok(N+'5 columns (>= 3), content centred at most ~1080px wide, no sideways scroll',d.cols>=3&&d.cols===5&&d.gridW<=1080&&d.vw,d);
   ok(N+'back arrow, chips and grid share the left edge',d.left.chip===d.left.card&&d.left.back===d.left.card,d.left);
   await pg.keyboard.press('Tab'); const f1=await pg.evaluate(()=>{ const a=document.activeElement, c=getComputedStyle(a); return {cls:a.className,w:c.outlineWidth,st:c.outlineStyle}; });
-  await pg.keyboard.press('Tab'); const f2=await pg.evaluate(()=>{ const a=document.activeElement, c=getComputedStyle(a); return {cls:a.className,w:c.outlineWidth,st:c.outlineStyle}; });
+  await pg.keyboard.press('Tab'); await pg.keyboard.press('Tab'); /* 3.67.0: search sits between Back and the folders */ const f2=await pg.evaluate(()=>{ const a=document.activeElement, c=getComputedStyle(a); return {cls:a.className,w:c.outlineWidth,st:c.outlineStyle}; });
   for(let i=0;i<5;i++) await pg.keyboard.press('Tab'); await pg.keyboard.press('Tab');
   const f3=await pg.evaluate(()=>{ const a=document.activeElement, c=getComputedStyle(a.querySelector&&a.querySelector('.tp-frame')||a); return {cls:a.className,w:c.outlineWidth,st:c.outlineStyle}; });
   ok(N+'keyboard focus: back button, chips and cards show a 3px focus ring',/tp-back/.test(f1.cls)&&f1.w==='3px'&&f1.st==='solid'&&/tp-chip/.test(f2.cls)&&f2.w==='3px'&&/tp-card/.test(f3.cls)&&f3.w==='3px'&&f3.st==='solid',{f1,f2,f3});
