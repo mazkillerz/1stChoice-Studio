@@ -20,8 +20,10 @@ export async function open(b,o={}){ const vp=o.vp||{width:390,height:844}, ph=vp
   const ctx=await b.newContext({viewport:vp,isMobile:ph,hasTouch:ph,deviceScaleFactor:o.dpr||1,colorScheme:o.dark?'dark':'light',reducedMotion:o.motion?'no-preference':'reduce',serviceWorkers:'block'});
   await ctx.route(/supabase\.co/,r=>r.abort()); await ctx.route(/fonts\.g/,r=>r.abort()); await ctx.route(/assets\/cloud\.js/,r=>r.fulfill({contentType:'application/javascript',body:fake}));
   await ctx.addInitScript({content:seedScript(o.db||rich())}); await ctx.addInitScript(()=>{ try{ localStorage.setItem('studio:welcome','seen'); if(!localStorage.getItem('studio:who')) localStorage.setItem('studio:who','{"name":"Sara"}'); }catch(_){} });
+  /* o.now: the page's date, moved by a plain offset (Playwright's clock and _quiet.mjs both wrap setTimeout and call each other forever) */
+  if(o.now) await ctx.addInitScript(off=>{ const D=Date; window.Date=class extends D{ constructor(...a){ if(a.length) super(...a); else super(D.now()+off); } static now(){ return D.now()+off; } }; },o.now-Date.now());
   if(o.init) await ctx.addInitScript(o.init);
-  const pg=await ctx.newPage(); if(o.now) await pg.clock.setFixedTime(o.now); pg.setDefaultTimeout(9000); pg.errs=[]; pg.on('pageerror',e=>pg.errs.push(String(e.message))); pg.tapOr=s=>ph?pg.tap(s):pg.click(s); return {ctx,pg}; }
+  const pg=await ctx.newPage(); pg.setDefaultTimeout(9000); pg.errs=[]; pg.on('pageerror',e=>pg.errs.push(String(e.message))); pg.tapOr=s=>ph?pg.tap(s):pg.click(s); return {ctx,pg}; }
 export const quiet=pg=>pg.waitForFunction(()=>document.getAnimations().every(a=>a.playState!=='running'||a.effect.getComputedTiming().iterations===Infinity),null,{timeout:4000}).catch(()=>{});
 export function report(){ const res=[]; return {ok:(n,c,x)=>res.push((c?'PASS ':'FAIL ')+n+(c||x===undefined?'':'  '+JSON.stringify(x))),end(){ res.forEach(l=>console.log(l)); const f=res.filter(l=>l.startsWith('FAIL')).length; console.log(`\n${res.length-f} passed, ${f} failed`); process.exit(f?1:0); }}; }
 export { chromium };
