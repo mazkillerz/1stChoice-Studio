@@ -39,7 +39,7 @@ function seed(){ const h=n=>new Date(Date.now()-n*86400e3).toISOString();
   return db; }
 async function page(scheme,vp,extra){ const ctx=await b.newContext({serviceWorkers:'block',colorScheme:scheme,viewport:vp,isMobile:vp.width<500,hasTouch:vp.width<500});
   await ctx.route(/supabase\.co/,r=>r.abort()); await ctx.route(/assets\/cloud\.js/,r=>r.fulfill({contentType:'application/javascript',body:fake}));
-  await ctx.addInitScript({content:`try{ localStorage.setItem('studio:welcome','1'); localStorage.setItem('studio:who',JSON.stringify({name:'Tester'})); localStorage.setItem('studio:who:asked','1'); if(!localStorage.getItem('fakecloud')) localStorage.setItem('fakecloud',${JSON.stringify(JSON.stringify(seed()))}); ${extra||''} }catch(e){}`});
+  await ctx.addInitScript({content:`try{ localStorage.setItem('studio:welcome','1'); localStorage.setItem('studio:calPast','1'); localStorage.setItem('studio:who',JSON.stringify({name:'Tester'})); localStorage.setItem('studio:who:asked','1'); if(!localStorage.getItem('fakecloud')) localStorage.setItem('fakecloud',${JSON.stringify(JSON.stringify(seed()))}); ${extra||''} }catch(e){}`});
   const pg=await ctx.newPage(); pg.on('pageerror',e=>errs.push(scheme+' '+vp.width+' '+e.message)); pg.isMobile=vp.width<500; return {ctx,pg}; }
 const fdb=pg=>pg.evaluate(()=>JSON.parse(localStorage.getItem('fakecloud')));
 const tap=(pg,s)=>pg.isMobile?pg.tap(s):pg.click(s);

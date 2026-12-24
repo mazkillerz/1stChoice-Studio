@@ -17,7 +17,7 @@ const wd=n=>iso(new Date(sun.getFullYear(),sun.getMonth(),sun.getDate()+n));
 const db0=seedDesigns(), dids=Object.keys(db0.designs);
 const mk=(id,day,at,status,title,o)=>({id,brand:'1stchoice',day,at,status,format:'story',title,caption:'Weekly line',hashtags:['cold'],design_ids:[dids[0]],author:'Sara',created_at:new Date().toISOString(),...(o||{})});
 const ITEMS=[mk('u1',wd(2),'09:30','approved','Restock Tuesday'),mk('u2',wd(3),'18:00','draft','Other post',{format:'post'})];
-const init=db=>`try{ localStorage.setItem('studio:welcome','1'); localStorage.setItem('studio:who',JSON.stringify({name:'Sara',owner:false})); localStorage.setItem('studio:calMode','week');
+const init=db=>`try{ localStorage.setItem('studio:welcome','1'); localStorage.setItem('studio:calPast','1'); localStorage.setItem('studio:who',JSON.stringify({name:'Sara',owner:false})); localStorage.setItem('studio:calMode','week');
   if(!localStorage.getItem('fakecloud')) localStorage.setItem('fakecloud',${JSON.stringify(JSON.stringify(db))}); }catch(e){}`;
 const cal=pg=>pg.evaluate(()=>JSON.parse(localStorage.getItem('fakecloud')).calendar);
 const pick=x=>x&&JSON.stringify([x.id,x.day,x.at,x.status,x.format,x.title,x.caption,x.hashtags,x.design_ids,x.author]);

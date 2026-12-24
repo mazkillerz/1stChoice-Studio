@@ -19,7 +19,7 @@ const mk=(id,day,title)=>({id,brand:'1stchoice',day,at:'19:00',status:'draft',fo
 const ITEMS=[mk('p1',wd(2),'From an idea'),mk('p2',wd(3),'On its own'),mk('p3',wd(4),'Idea gone')];
 const IDEAS=[{id:'i1',brand:'1stchoice',title:'Ice in the sun',note:'',type:'post',stage:'planned',sort:0,calendar_id:'p1',created_at:now,updated_at:now},
   {id:'i2',brand:'1stchoice',title:'Old one',note:'',type:'post',stage:'planned',sort:1,calendar_id:'p3',deleted_at:now,created_at:now,updated_at:now}];
-const init=db=>`try{ localStorage.setItem('studio:welcome','1'); localStorage.setItem('studio:who',JSON.stringify({name:'Sara',owner:false})); localStorage.setItem('studio:calMode','week');
+const init=db=>`try{ localStorage.setItem('studio:welcome','1'); localStorage.setItem('studio:calPast','1'); localStorage.setItem('studio:who',JSON.stringify({name:'Sara',owner:false})); localStorage.setItem('studio:calMode','week');
   if(!localStorage.getItem('fakecloud')) localStorage.setItem('fakecloud',${JSON.stringify(JSON.stringify(db))}); }catch(e){}`;
 const menuRows=pg=>pg.$$eval('dialog.cal-dlg[open] .act-row',a=>a.map(x=>({a:x.dataset.a,t:x.textContent.trim(),h:x.getBoundingClientRect().height,svg:!!x.querySelector('svg')})));
 for(const scheme of ['light','dark']){ for(const w of scheme==='light'?[390,360]:[390]){

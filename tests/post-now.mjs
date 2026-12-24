@@ -25,7 +25,7 @@ const mk=async(vp,{touch=true,scheme='light',db,stub=true,init=''}={})=>{
   const ctx=await b.newContext({viewport:vp,deviceScaleFactor:touch?2:1,isMobile:touch,hasTouch:touch,serviceWorkers:'block',colorScheme:scheme,acceptDownloads:true});
   await ctx.route(/supabase\.co/,r=>r.abort()); await ctx.route(/assets\/cloud\.js/,r=>r.fulfill({contentType:'application/javascript',body:fake}));
   await ctx.grantPermissions(['clipboard-read','clipboard-write']).catch(()=>{});
-  await ctx.addInitScript(s=>{ try{ localStorage.setItem('studio:welcome','1'); localStorage.setItem('studio:who',JSON.stringify({name:'Sara',owner:false})); localStorage.setItem('studio:flag:team','1'); if(!localStorage.getItem('fakecloud')) localStorage.setItem('fakecloud',s); }catch(e){} },JSON.stringify(db));
+  await ctx.addInitScript(s=>{ try{ localStorage.setItem('studio:welcome','1'); localStorage.setItem('studio:calPast','1'); localStorage.setItem('studio:who',JSON.stringify({name:'Sara',owner:false})); localStorage.setItem('studio:flag:team','1'); if(!localStorage.getItem('fakecloud')) localStorage.setItem('fakecloud',s); }catch(e){} },JSON.stringify(db));
   if(stub) await ctx.addInitScript(STUB); if(init) await ctx.addInitScript(init);
   return ctx; };
 const newPage=async ctx=>{ const pg=await ctx.newPage(); pg.on('pageerror',e=>errs.push(tag+e)); return pg; };

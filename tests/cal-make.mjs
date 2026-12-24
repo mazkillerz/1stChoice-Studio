@@ -21,7 +21,7 @@ const wd=n=>iso(new Date(sun.getFullYear(),sun.getMonth(),sun.getDate()+n));
 const db0=seedDesigns(), dids=Object.keys(db0.designs);
 const mk=(id,day,status,format,title,ds)=>({id,brand:'1stchoice',day,at:'19:00',status,format,title,caption:'Line for '+id,hashtags:[],design_ids:ds||[],author:'Sara',created_at:new Date().toISOString()});
 const ITEMS=[mk('s1',wd(1),'draft','story','Story to make'),mk('p1',wd(2),'approved','post','Post to make'),mk('r1',wd(3),'draft','reel','Reel to make'),mk('h1',wd(4),'approved','story','Has a design',[dids[0]]),mk('x1',wd(5),'posted','story','Posted one')];
-const init=db=>`try{ localStorage.setItem('studio:welcome','1'); localStorage.setItem('studio:who',JSON.stringify({name:'Sara',owner:false})); localStorage.setItem('studio:calMode','week');
+const init=db=>`try{ localStorage.setItem('studio:welcome','1'); localStorage.setItem('studio:calPast','1'); localStorage.setItem('studio:who',JSON.stringify({name:'Sara',owner:false})); localStorage.setItem('studio:calMode','week');
   if(!localStorage.getItem('fakecloud')) localStorage.setItem('fakecloud',${JSON.stringify(JSON.stringify(db))}); }catch(e){}`;
 const cal=pg=>pg.evaluate(()=>JSON.parse(localStorage.getItem('fakecloud')).calendar);
 const closeAll=pg=>pg.evaluate(()=>document.querySelectorAll('dialog[open]').forEach(d=>d.close()));

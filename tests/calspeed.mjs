@@ -18,7 +18,7 @@ const db0=seedDesigns(), dids=Object.keys(db0.designs);
 const mk=(id,n,at,status,format,title,design)=>({id,brand:'1stchoice',day:off(n),at,status,format,title,caption:n%2?'A caption for '+title:'',hashtags:[],design_ids:design?[design]:[],author:'Sara',created_at:new Date().toISOString()});
 const ITEMS=[mk('a',0,'09:00','draft','post','Today post',dids[0]),mk('b',2,'18:00','approved','reel','Soon reel',dids[1]),mk('c',-3,'12:00','posted','post','Posted one',dids[2]),mk('d',9,'10:00','draft','story','A story',dids[2]),mk('e',40,'10:00','draft','post','Next month',dids[0])];
 const db=JSON.parse(JSON.stringify(db0)); db.calendar=ITEMS;
-const init=`try{ localStorage.setItem('studio:welcome','1'); localStorage.setItem('studio:who',JSON.stringify({name:'Sara',owner:false})); localStorage.setItem('studio:calMode','"week"'); localStorage.setItem('studio:flag:team','1');
+const init=`try{ localStorage.setItem('studio:welcome','1'); localStorage.setItem('studio:calPast','1'); localStorage.setItem('studio:who',JSON.stringify({name:'Sara',owner:false})); localStorage.setItem('studio:calMode','"week"'); localStorage.setItem('studio:flag:team','1');
   if(!localStorage.getItem('fakecloud')) localStorage.setItem('fakecloud',${JSON.stringify(JSON.stringify(db))}); }catch(e){}`;
 async function open(opts,scheme){
   const ctx=await b.newContext({serviceWorkers:'block',colorScheme:scheme||'light',...opts});

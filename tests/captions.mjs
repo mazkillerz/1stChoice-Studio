@@ -23,7 +23,7 @@ db.designs.seed1.caption=DCAP; db.designs.seed1.hashtags=['#cold','#brew'];
 db.phrases=[{id:'pc',brand:'1stchoice',line:LINE,category:'caption',status:'approved',author:'Sara',approved_by:'Owner',created_at:iso}];
 db.calendar=[{id:'c1',brand:'1stchoice',day:TODAY,at:'09:30',status:'draft',title:'Linked post',caption:'',hashtags:[],design_ids:['seed1'],author:'Sara',created_at:iso},
   {id:'c2',brand:'1stchoice',day:TODAY,at:null,status:'draft',title:'Own caption post',caption:'Mine',hashtags:[],design_ids:['seed1'],author:'Sara',created_at:iso}];
-const init=flag=>`try{ localStorage.setItem('studio:welcome','1'); localStorage.setItem('studio:who',JSON.stringify({name:'Sara',owner:false}));
+const init=flag=>`try{ localStorage.setItem('studio:welcome','1'); localStorage.setItem('studio:calPast','1'); localStorage.setItem('studio:who',JSON.stringify({name:'Sara',owner:false}));
   ${flag?"localStorage.setItem('studio:flag:team','1');":''}
   if(!localStorage.getItem('fakecloud')) localStorage.setItem('fakecloud',${JSON.stringify(JSON.stringify(db))}); }catch(e){}`;
 async function mk(opts,flag){

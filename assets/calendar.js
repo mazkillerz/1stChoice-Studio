@@ -246,11 +246,11 @@ function make(o){
     const tail=!n?`<span class="cws-l">Tap + on a day to plan a post</span>`:free.length?`<span class="cws-l">Free:</span>${free.map(d=>`<button type="button" class="cws-day" data-add="${iso(d)}" aria-label="Plan a post on ${esc(L(d,{weekday:'long',day:'numeric',month:'long'}))}">${esc(L(d,{weekday:'short'}))}</button>`).join('')}`:`<span class="cws-l">Every day has a post</span>`;
     return `<div class="cal-wsum" role="note"><span class="cws-h">${head}</span><span class="cws-free">${tail}</span></div>`; }
   /* 3.66.0: on a phone this week starts at today; the days before it wait behind one row (a post asked for by name opens them) */
-  let pastOpen=false;
+  let pastOpen=!!rd('studio:calPast');   // the choice is kept on this device
   function weekHtml(){ const s=weekStart(anchor), m=byDay(), t=todayIso(), a=iso(s), past=wide()||t<=a||t>iso(addDays(s,6))?0:Array.from({length:7},(_,i)=>iso(addDays(s,i))).filter(k=>k<t).length;
     if(past&&ringDay&&ringDay>=a&&ringDay<t) pastOpen=true;
-    const n=Array.from({length:past},(_,i)=>(m[iso(addDays(s,i))]||[]).length).reduce((x,y)=>x+y,0), skip=past&&!pastOpen?past:0,
-      row=past?`<button type="button" class="cal-past" data-past aria-expanded="${!skip}"><span>Earlier this week</span>${n?`<small><bdi>${n}</bdi> ${n===1?'post':'posts'}</small>`:''}${ic('next')}</button>`:'';
+    const old=Array.from({length:past},(_,i)=>m[iso(addDays(s,i))]||[]).flat(), n=old.length, late=old.filter(x=>x.status!=='posted'&&!x.legacy).length, skip=past&&!pastOpen?past:0,
+      row=past?`<button type="button" class="cal-past" data-past aria-expanded="${!skip}"><span>Earlier this week</span>${late?`<small class="cp-late"><bdi>${late}</bdi> not posted</small>`:n?`<small><bdi>${n}</bdi> posted</small>`:''}${ic('next')}</button>`:'';
     return `${weekSum(s,m,t)}${row}<div class="cal-week">${Array.from({length:7-skip},(_,j)=>{ const d=addDays(s,j+skip), k=iso(d), list=m[k]||[];
       return `<section class="cal-day${k===t?' today':''}" data-day="${k}" aria-label="${esc(L(d,{weekday:'long',day:'numeric',month:'long'}))}"${k===t?' aria-current="date"':''}>
         <header class="cd-head"><span class="cd-name">${esc(L(d,{weekday:'short'}))}</span><span class="cd-num">${d.getDate()}</span>${k===t?'<em class="cd-today">Today</em>':''}
@@ -538,7 +538,7 @@ function make(o){
     if(t.closest('[data-cal-reload]')) return load();
     if(t.closest('[data-cal-signin]')){ o.signIn().then(ok=>{ if(ok) load(); }); return; }
     let b=t.closest('[data-nav]'); if(b) return go(+b.dataset.nav);
-    if(t.closest('[data-past]')){ pastOpen=!pastOpen; hap('tick'); draw(); thumbsFor(); const p=root.querySelector('[data-past]'); if(p) p.focus({preventScroll:true}); return; }
+    if(t.closest('[data-past]')){ pastOpen=!pastOpen; wr('studio:calPast',pastOpen?1:null); hap('tick'); draw(); thumbsFor(); const p=root.querySelector('[data-past]'); if(p) p.focus({preventScroll:true}); return; }
     b=t.closest('[data-mode]'); if(b) return setMode(b.dataset.mode);
     b=t.closest('[data-week]'); if(b){ anchor=parse(b.dataset.week); mode='week'; wr('studio:calMode','week'); hap('tick'); view(0); return; }
     b=t.closest('[data-add]'); if(b) return editSheet(null,b.dataset.add);

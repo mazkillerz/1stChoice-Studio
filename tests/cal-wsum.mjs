@@ -18,7 +18,7 @@ const mk=(id,day,status)=>({id,brand:'1stchoice',day,at:'19:00',status,format:'s
 const run=async(scheme,w,items,fn)=>{
   const ctx=await b.newContext({serviceWorkers:'block',colorScheme:scheme,viewport:{width:w,height:844},isMobile:true,hasTouch:true});
   await ctx.route(/supabase\.co/,r=>r.abort()); await ctx.route(/assets\/cloud\.js/,r=>r.fulfill({contentType:'application/javascript',body:fake}));
-  await ctx.addInitScript({content:`try{ localStorage.setItem('studio:welcome','1'); localStorage.setItem('studio:calMode','week'); localStorage.setItem('studio:who','{"name":"Sara"}'); if(!localStorage.getItem('fakecloud')) localStorage.setItem('fakecloud',${JSON.stringify(JSON.stringify({designs:{},collections:[],calendar:items}))}); }catch(e){}`});
+  await ctx.addInitScript({content:`try{ localStorage.setItem('studio:welcome','1'); localStorage.setItem('studio:calPast','1'); localStorage.setItem('studio:calMode','week'); localStorage.setItem('studio:who','{"name":"Sara"}'); if(!localStorage.getItem('fakecloud')) localStorage.setItem('fakecloud',${JSON.stringify(JSON.stringify({designs:{},collections:[],calendar:items}))}); }catch(e){}`});
   const pg=await ctx.newPage(); pg.on('pageerror',e=>errs.push(scheme+' '+e.message));
   await pg.goto(BASE+'index.html?o='+Math.random()+'#calendar'); await pg.waitForSelector('.cal-bar'); await pg.waitForSelector('.cal-week',{timeout:8000}); await pg.waitForTimeout(700);
   await fn(pg); await ctx.close(); };

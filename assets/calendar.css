@@ -46,6 +46,7 @@
 @media (hover:hover){ .cws-day:hover{border-style:solid;border-color:var(--accent);color:var(--accent)} }
 .cal-past{display:flex;align-items:center;gap:var(--sp-2);width:100%;min-height:var(--tap);margin-bottom:var(--sp-2);padding:0 2px;border:0;border-radius:var(--r-s);background:none;color:var(--muted);font:500 var(--fs-m) var(--sans);text-align:start;cursor:pointer}
 .cal-past small{font:400 var(--fs-s) var(--sans)}
+.cal-past .cp-late{color:var(--fg);font-weight:600}
 .cal-past svg{width:18px;height:18px;margin-inline-start:auto;transform:rotate(90deg);transition:transform .2s var(--ease)}
 .cal-past[aria-expanded="true"] svg{transform:rotate(-90deg)}
 .cal-past:active{background:var(--chip)}

@@ -22,7 +22,7 @@ const db=seedDesigns(), dids=Object.keys(db.designs);
 const mk=(id,n,at,status,format,title,design)=>({id,brand:'1stchoice',day:off(n),at,status,format,title,caption:'A caption for '+title,hashtags:[],design_ids:design?[design]:[],author:'Sara',created_at:new Date().toISOString(),updated_at:new Date().toISOString()});
 db.calendar=[mk('a',0,'09:00','draft','post','Today post',dids[0]),mk('b',0,'18:00','approved','reel','Soon reel',dids[1]),mk('c',-1,'12:00','posted','post','Posted one',dids[2]),mk('d',2,'10:00','draft','story','A story')];
 db.ideas=[]; db.kpi_months=[{id:'m1',brand:'1stchoice',month:CUR,targets:{post:15,story:10,reel:4,giveaway:1},engagement:{},note:''}];
-const init=(mode)=>`try{ localStorage.setItem('studio:welcome','1'); localStorage.setItem('studio:who',JSON.stringify({name:'Sara',owner:false})); localStorage.setItem('studio:calMode','"${mode||'week'}"'); localStorage.setItem('studio:flag:plan','1');
+const init=(mode)=>`try{ localStorage.setItem('studio:welcome','1'); localStorage.setItem('studio:calPast','1'); localStorage.setItem('studio:who',JSON.stringify({name:'Sara',owner:false})); localStorage.setItem('studio:calMode','"${mode||'week'}"'); localStorage.setItem('studio:flag:plan','1');
   if(!localStorage.getItem('fakecloud')) localStorage.setItem('fakecloud',${JSON.stringify(JSON.stringify(db))}); }catch(e){}`;
 const PH={viewport:{width:390,height:844},isMobile:true,hasTouch:true};
 async function ctxOf(scheme,mode,extra){ const ctx=await b.newContext({serviceWorkers:'block',colorScheme:scheme||'light',...PH,...(extra||{})});

@@ -27,7 +27,7 @@ const NDES=Object.values(db.designs).length;   // templates too (2.1.1): a desig
 db.calendar=[
   {id:'c1',brand:'1stchoice',day:TODAY,at:'09:30',status:'draft',format:'story',title:'Restock – 24 Oct',caption:'New batch today\nsecond line #cold',hashtags:['#cold'],design_ids:['seed0'],author:'Sara',created_at:new Date().toISOString()},
   {id:'c2',brand:'1stchoice',day:TODAY,at:null,status:'in_review',format:'post',title:'Weekend post',caption:'',hashtags:[],design_ids:[],author:'Sara',created_at:new Date().toISOString()}];
-const init=(flag,dark)=>`try{ localStorage.setItem('studio:welcome','1'); localStorage.setItem('studio:who',JSON.stringify({name:'Sara',owner:false}));
+const init=(flag,dark)=>`try{ localStorage.setItem('studio:welcome','1'); localStorage.setItem('studio:calPast','1'); localStorage.setItem('studio:who',JSON.stringify({name:'Sara',owner:false}));
   ${flag?"localStorage.setItem('studio:flag:team','1');":''}
   localStorage.setItem('studio:postedLog',JSON.stringify([{day:${JSON.stringify(LEGACY)},title:'Old posted story'}]));
   if(!localStorage.getItem('fakecloud')) localStorage.setItem('fakecloud',${JSON.stringify(JSON.stringify(db))}); }catch(e){}`;
@@ -75,7 +75,7 @@ async function phone(dark){
   const days=await pg.$$eval('.cal-day',e=>e.map(x=>({t:x.classList.contains('today'),d:x.dataset.day})));
   ok(T+'week list: 7 day rows, today highlighted',days.length===7&&days.filter(d=>d.t).length===1&&days.find(d=>d.t).d===TODAY,days.map(d=>d.d));
   const c1=await pg.$eval('.cal-item[data-id="c1"]',e=>({time:e.querySelector('.ci-time')?.textContent,bdi:e.querySelector('.ci-time')?.tagName,chip:e.querySelector('.cal-chip')?.textContent,fmt:e.querySelector('.ci-fmt')?.getAttribute('aria-label'),cap:e.querySelector('.ci-cap')?.textContent,dir:e.querySelector('.ci-cap')?.getAttribute('dir'),copy:!!e.querySelector('.ci-copy'),more:e.querySelector('.ci-more')?.offsetHeight}));
-  ok(T+'item card: format icon, time in bdi, status chip, caption (dir=auto), Copy caption, visible ⋯',c1.time==='9:30'&&c1.bdi==='BDI'&&c1.chip==='Draft'&&c1.fmt==='Story'&&/New batch today/.test(c1.cap)&&c1.dir==='auto'&&c1.copy&&c1.more>=44,c1);
+  ok(T+'item card: format icon, time in bdi, status chip, caption (dir=auto), Copy caption, visible ⋯',c1.time==='9:30 am'&&c1.bdi==='BDI'&&c1.chip==='Draft'&&c1.fmt==='Story'&&/New batch today/.test(c1.cap)&&c1.dir==='auto'&&c1.copy&&c1.more>=44,c1);
   await pg.waitForFunction(()=>{ const i=document.querySelector('.cal-item[data-id="c1"] .ci-thumbs img'); return i&&i.getAttribute('src'); },null,{timeout:6000}).catch(()=>{});
   ok(T+'linked design thumb shows',await pg.evaluate(()=>{ const i=document.querySelector('.cal-item[data-id="c1"] .ci-thumbs img'); return !!i&&!!i.getAttribute('src')&&i.complete&&i.naturalWidth>0; }));
   const hd=await pg.evaluate(()=>{ const top=document.querySelector('.cal-top').getBoundingClientRect(), seg=document.querySelector('.cal-seg').getBoundingClientRect(), nw=document.querySelector('.cal-new').getBoundingClientRect(); const ph=document.querySelector('#planView .pv-head').getBoundingClientRect(); return {top:Math.abs(top.top-ph.bottom)<=1?0:top.top,noBack:!document.querySelector('#calendarView [data-cal-back]'),h:top.height,segIn:seg.top>=top.top&&seg.bottom<=top.bottom,newIn:!nw.width&&!nw.height,segTapH:document.querySelector('[data-mode]').offsetHeight}; });
