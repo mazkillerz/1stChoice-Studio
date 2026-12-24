@@ -986,7 +986,7 @@ body.selecting .saved-page{padding-bottom:110px}
 .act-list{display:flex;flex-direction:column;background:var(--bg);border-radius:20px;overflow:hidden}
 .act-row{display:flex;align-items:center;gap:14px;min-height:54px;width:100%;padding:0 18px;border:0;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent);background:none;color:var(--fg);font:500 var(--fs-m) var(--sans);text-decoration:none;cursor:pointer;text-align:start;transition:background-color .15s}
 .act-row:first-child{border-top:0}
-.act-row[data-act="team"] svg:last-child{margin-inline-start:auto}
+.act-row:is([data-act="team"],[data-act="more"]) svg:last-child{margin-inline-start:auto}
 .act-row svg{color:var(--muted);flex:none;width:20px;height:20px}   /* one size for every row, so the labels line up */
 .act-row.danger,.act-row.danger svg{color:var(--danger)}
 .act-row:active,.act-row.on{background:var(--chip)}
@@ -1466,7 +1466,7 @@ body.hub.on-calendar{background:var(--bg)}
 /* ---------- 2.4.0: parts of the archived "New Studio look" preview, blended into the main design ---------- */
 /* the design menu: a big picture, the name and one line, four big actions, then the other rows */
 .ds-sheet{display:flex;flex-direction:column;gap:12px;padding-top:16px}
-.ds-sheet .ds-hero{display:flex;align-items:center;justify-content:center;width:100%;height:clamp(150px,26vh,210px);border-radius:var(--r-l);overflow:visible;padding:0;border:0;background:none;cursor:zoom-in}
+.ds-sheet .ds-hero{display:flex;align-items:center;justify-content:center;width:100%;height:clamp(120px,21vh,180px);border-radius:var(--r-l);overflow:visible;padding:0;border:0;background:none;cursor:zoom-in}
 .ds-sheet .ds-hero img{height:100%;width:auto;max-width:100%;object-fit:contain;border:0;border-radius:14px;aspect-ratio:auto;box-shadow:var(--shadow-2,var(--shadow-1))}
 .ds-sheet .ds-hero .ds-ph{width:113px;height:100%;border-radius:14px;background:var(--chip)}
 .ds-txt h3{margin:0;font:600 18px/1.25 var(--sans);overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}

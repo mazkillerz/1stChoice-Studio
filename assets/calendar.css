@@ -27,6 +27,8 @@
 .cal-top-shell .cal-bar{padding:2px 0}
 .cal-top-shell .cal-bar:first-of-type .cal-seg{flex:1}
 .cal-top-shell .cal-new{flex:none;min-height:44px}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .cs-pill{background:color-mix(in srgb,var(--fg) 17%,var(--raised))}}   /* 3.66.0: in dark the chosen one was darker than its track */
+:root[data-theme="dark"] .cs-pill{background:color-mix(in srgb,var(--fg) 17%,var(--raised))}
 @media (prefers-reduced-motion: reduce){.cs-pill,.cal-seg .chip{transition:none}}
 .cal-view .chip,.cal-dlg .chip{min-height:44px}
 .cal-view button:focus:not(:focus-visible),.cal-dlg button:focus:not(:focus-visible){outline:none}
@@ -36,12 +38,18 @@
 /* 2.73.0: the week at a glance */
 .cal-wsum{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:0 2px var(--sp-3);font:400 var(--fs-s)/1.35 var(--sans);color:var(--muted)}
 .cal-wsum b{font-weight:500;color:var(--fg)}
-.cws-h{flex:1 1 100%}
+.cws-h{flex:0 1 auto;margin-inline-end:var(--sp-2)}   /* 3.66.0: one line when both parts fit */
 .cws-free{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .cws-l{color:var(--muted)}
 .cws-day{position:relative;min-height:44px;min-width:48px;padding:4px 12px;border-radius:var(--r-pill);border:1px dashed var(--line);background:transparent;color:var(--fg);font:500 var(--fs-s)/1 var(--sans);cursor:pointer}
 .cws-day:focus:not(:focus-visible){outline:none}
 @media (hover:hover){ .cws-day:hover{border-style:solid;border-color:var(--accent);color:var(--accent)} }
+.cal-past{display:flex;align-items:center;gap:var(--sp-2);width:100%;min-height:var(--tap);margin-bottom:var(--sp-2);padding:0 2px;border:0;border-radius:var(--r-s);background:none;color:var(--muted);font:500 var(--fs-m) var(--sans);text-align:start;cursor:pointer}
+.cal-past small{font:400 var(--fs-s) var(--sans)}
+.cal-past svg{width:18px;height:18px;margin-inline-start:auto;transform:rotate(90deg);transition:transform .2s var(--ease)}
+.cal-past[aria-expanded="true"] svg{transform:rotate(-90deg)}
+.cal-past:active{background:var(--chip)}
+.cal-past:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}.cal-past:focus:not(:focus-visible){outline:none}
 .cal-day{scroll-margin-top:calc(var(--safe-t) + 120px);background:var(--surface);border-radius:var(--r-l);box-shadow:var(--shadow-1);padding:var(--sp-1) var(--sp-3) var(--sp-3);border:1.5px solid transparent;min-width:0}
 .cal-day.today{border-color:var(--accent)}
 .cal-day.cal-drop,.cal-cell.cal-drop{outline:2px dashed var(--accent);outline-offset:-3px}
@@ -55,9 +63,9 @@
 .cd-items{display:flex;flex-direction:column;gap:var(--sp-2)}
 .cal-item{position:relative;display:block;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-m);min-width:0}
 .cal-item.dragging,.cal-pill.dragging{opacity:.45}
-.ci-main{display:flex;flex-direction:column;align-items:flex-start;gap:6px;width:100%;min-height:var(--tap);padding:var(--sp-3) 52px var(--sp-1) var(--sp-3);border:0;background:none;text-align:start;cursor:pointer;border-radius:var(--r-m);min-width:0;color:var(--fg)}
+.ci-main{display:flex;flex-direction:column;align-items:flex-start;gap:6px;width:100%;min-height:var(--tap);padding:var(--sp-3) var(--sp-3) var(--sp-1);border:0;background:none;text-align:start;cursor:pointer;border-radius:var(--r-m);min-width:0;color:var(--fg)}
 .ci-main:disabled{cursor:default;color:inherit}
-.ci-top{display:flex;align-items:center;gap:var(--sp-2)}
+.ci-top{padding-inline-end:40px;display:flex;align-items:center;gap:var(--sp-2)}
 .ci-fmt{display:inline-flex;color:var(--muted)}
 .ci-fmt svg{width:18px;height:18px}
 .ci-time{font:600 var(--fs-s) var(--sans);color:var(--muted);font-variant-numeric:tabular-nums}

@@ -22,7 +22,7 @@ const weekStart=d=>addDays(d,-d.getDay());   // weeks start on Sunday
 const todayIso=()=>iso(new Date());
 const L=(d,o)=>d.toLocaleDateString('en',o);
 const nrm=s=>window.Studio&&Studio.normText?Studio.normText(s):String(s==null?'':s).toLowerCase().trim();
-const fmtTime=t=>{ const m=/^(\d{1,2}):(\d{2})/.exec(String(t||'')); if(!m) return ''; const h=+m[1]; return h>=12?((h%12)||12)+':'+m[2]+' pm':h+':'+m[2]; };
+const fmtTime=t=>{ const m=/^(\d{1,2}):(\d{2})/.exec(String(t||'')); if(!m) return ''; const h=+m[1]; return ((h%12)||12)+(m[2]==='00'?'':':'+m[2])+(h>=12?' pm':' am'); };   // 3.66.0: the same words as Home ("9 am", "8:30 pm")
 async function copyText(t){ try{ await navigator.clipboard.writeText(t); return true; }catch(_){ try{ const a=document.createElement('textarea'); a.value=t; a.style.cssText='position:fixed;opacity:0'; document.body.appendChild(a); a.select(); const ok=document.execCommand('copy'); a.remove(); return ok; }catch(__){ return false; } } }
 const hhmm=t=>t?String(t).slice(0,5):'';
 const firstLine=s=>String(s||'').split(/\r?\n/).find(l=>l.trim())||'';
@@ -191,7 +191,7 @@ function make(o){
       /* 2.5.0 (owner: "it flickers like it refreshes"): redraw only when something changed since what is on screen */
       const sig=sigNow(); const same=state==='ok'&&sig===lastSig; lastSig=sig; state='ok'; if(!same) draw(opt.dir); else paintStale();
       ringIt();
-      if(toToday){ toToday=false; const t=root.querySelector('.cal-day.today'); if(t&&!wide()) t.scrollIntoView({block:'start'}); }
+      if(toToday){ toToday=false; const t=root.querySelector('.cal-day.today'); if(t&&!wide()&&pastOpen) t.scrollIntoView({block:'start'}); }
       thumbsFor();
     }catch(err){ if(my!==run) return; const net=o.netDown(err), slow=net&&/slow/i.test(err.message||'');
       if(state==='ok'&&net&&dataAt>0){ stale=true; paintStale(); return; }
@@ -245,8 +245,13 @@ function make(o){
     const head=n?`<b><bdi>${n}</bdi> planned</b>${ready?` · <bdi>${ready}</bdi> ready`:''}`:'<b>Nothing planned yet</b>';
     const tail=!n?`<span class="cws-l">Tap + on a day to plan a post</span>`:free.length?`<span class="cws-l">Free:</span>${free.map(d=>`<button type="button" class="cws-day" data-add="${iso(d)}" aria-label="Plan a post on ${esc(L(d,{weekday:'long',day:'numeric',month:'long'}))}">${esc(L(d,{weekday:'short'}))}</button>`).join('')}`:`<span class="cws-l">Every day has a post</span>`;
     return `<div class="cal-wsum" role="note"><span class="cws-h">${head}</span><span class="cws-free">${tail}</span></div>`; }
-  function weekHtml(){ const s=weekStart(anchor), m=byDay(), t=todayIso();
-    return `${weekSum(s,m,t)}<div class="cal-week">${Array.from({length:7},(_,i)=>{ const d=addDays(s,i), k=iso(d), list=m[k]||[];
+  /* 3.66.0: on a phone this week starts at today; the days before it wait behind one row (a post asked for by name opens them) */
+  let pastOpen=false;
+  function weekHtml(){ const s=weekStart(anchor), m=byDay(), t=todayIso(), a=iso(s), past=wide()||t<=a||t>iso(addDays(s,6))?0:Array.from({length:7},(_,i)=>iso(addDays(s,i))).filter(k=>k<t).length;
+    if(past&&ringDay&&ringDay>=a&&ringDay<t) pastOpen=true;
+    const n=Array.from({length:past},(_,i)=>(m[iso(addDays(s,i))]||[]).length).reduce((x,y)=>x+y,0), skip=past&&!pastOpen?past:0,
+      row=past?`<button type="button" class="cal-past" data-past aria-expanded="${!skip}"><span>Earlier this week</span>${n?`<small><bdi>${n}</bdi> ${n===1?'post':'posts'}</small>`:''}${ic('next')}</button>`:'';
+    return `${weekSum(s,m,t)}${row}<div class="cal-week">${Array.from({length:7-skip},(_,j)=>{ const d=addDays(s,j+skip), k=iso(d), list=m[k]||[];
       return `<section class="cal-day${k===t?' today':''}" data-day="${k}" aria-label="${esc(L(d,{weekday:'long',day:'numeric',month:'long'}))}"${k===t?' aria-current="date"':''}>
         <header class="cd-head"><span class="cd-name">${esc(L(d,{weekday:'short'}))}</span><span class="cd-num">${d.getDate()}</span>${k===t?'<em class="cd-today">Today</em>':''}
           <button type="button" class="cd-add" data-add="${k}" aria-label="Add to ${esc(L(d,{weekday:'long',day:'numeric',month:'long'}))}">${ic('plus')}</button></header>
@@ -533,6 +538,7 @@ function make(o){
     if(t.closest('[data-cal-reload]')) return load();
     if(t.closest('[data-cal-signin]')){ o.signIn().then(ok=>{ if(ok) load(); }); return; }
     let b=t.closest('[data-nav]'); if(b) return go(+b.dataset.nav);
+    if(t.closest('[data-past]')){ pastOpen=!pastOpen; hap('tick'); draw(); thumbsFor(); const p=root.querySelector('[data-past]'); if(p) p.focus({preventScroll:true}); return; }
     b=t.closest('[data-mode]'); if(b) return setMode(b.dataset.mode);
     b=t.closest('[data-week]'); if(b){ anchor=parse(b.dataset.week); mode='week'; wr('studio:calMode','week'); hap('tick'); view(0); return; }
     b=t.closest('[data-add]'); if(b) return editSheet(null,b.dataset.add);

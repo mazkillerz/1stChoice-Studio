@@ -329,7 +329,7 @@ const campaignStamp=(tool,r)=>r;
    Kept on the device (localStorage), not with the team login, so each phone has its own home. A new device starts with Restock;
    a device that used Studio before pins came keeps its Start-from-a-photo tools, so those stay one tap away. ---------- */
 const PINS_KEY='studio:pins', DEFAULT_PINS=['restock'];
-function usedBefore(){ try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i)||''; if(k.startsWith('studio:')&&!/^studio:(look|pins|recentSearches|welcome)$/.test(k)) return true; } }catch(_){} return false; }
+function usedBefore(){ try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i)||''; if(k.startsWith('studio:')&&!/^studio:(look|pins|recentSearches|welcome|tileTipN)$/.test(k)) return true; } }catch(_){} return false; }
 function getPins(){ let p=store(PINS_KEY);
   if(!Array.isArray(p)){ p=usedBefore()?Object.keys(TOOLS).filter(id=>TOOLS[id].quick&&TOOLS[id].qi<=3):DEFAULT_PINS; store(PINS_KEY,p); }
   return p.filter(id=>TOOLS[id]); }
@@ -4114,7 +4114,7 @@ async function home(){
   const allDrafts=()=>allUnfinished(B.id);   /* bc-work: + unfinished boards */
   let cont=allDrafts();
   /* a calendar time as "7 pm" / "9:30 am" (Home's Calendar row; from the archived preview) */
-  const nxTime=t=>{ const m=/^(\d{1,2}):(\d{2})/.exec(String(t||'')); if(!m) return ''; const h=+m[1]; return h>=12?((h%12)||12)+(m[2]==='00'?'':':'+m[2])+' pm':h+(m[2]==='00'?'':':'+m[2])+' am'; };
+  const nxTime=t=>{ const m=/^(\d{1,2}):(\d{2})/.exec(String(t||'')); if(!m) return ''; const h=+m[1]; return ((h%12)||12)+(m[2]==='00'?'':':'+m[2])+(h>=12?' pm':' am'); };
   function paintJump(){}   /* 2.4.0: the preview's Jump back in row was not kept */
   const thumbs={}, tk=x=>x.key+'@'+(x.d.at||0);   // a preview per edit: a story edited since shows its new picture
   /* a Video editor draft has its own name (default "Video"); the other tools show the tool's name */
@@ -4362,7 +4362,7 @@ async function home(){
   /* 2.79.0: the empty search shows the last designs the team opened or changed; a search with no result offers what to do next */
   const searchRecent=()=>all.filter(d=>d.kind!=='template').sort((a,b)=>lastUse(b)-lastUse(a)).slice(0,4).map(d=>Object.assign(designEntry(d),{id:'design:'+d.id,sub:toolName(d.tool)+' · '+ago(lastUse(d))}));
   function searchNone(q){ const t=q.trim(), a=[];
-    if(PLAN_ON&&t.length>=3) a.push({kind:'action',id:'none:idea',title:'Save “'+t+'” as a new idea',sub:'It goes to the Ideas inbox',icon:IDEA_SVG,run:()=>newIdea('text',t)});
+    if(PLAN_ON&&t.length>=3) a.push({kind:'action',id:'none:idea',title:'Save “'+t+'” as a new idea',sub:'It goes to Ideas',icon:IDEA_SVG,run:()=>newIdea('text',t)});
     if(TOOLS.create) a.push({kind:'action',id:'none:create',title:'Start a new design',sub:'Pick a template in Create',icon:ICON.plus,href:toolPage('create')});
     a.push({kind:'action',id:'none:tpl',title:'Browse templates',sub:'Ready-made stories, posts and covers',icon:ICON.template,run:()=>openView('templates')});
     return a; }
@@ -4382,7 +4382,7 @@ async function home(){
       const d=dialog(`<div class="dlg-body"><h3>Install Studio</h3><p class="small">${isIOS()?'Tap the Share button, then <b>Add to Home Screen</b>.':'Open the browser menu (⋮) and choose <b>Install app</b> or <b>Add to Home screen</b>.'}</p><div class="dlg-actions"><button type="button" class="btn" data-x>OK</button></div></div>`); d.querySelector('[data-x]').onclick=()=>d.close(); }});
     a.push({kind:'action',id:'act:templates',title:'Templates',sub:'Ready-made stories, posts and covers',keys:'templates ready made start restock story post highlight cover library',icon:ICON.template,run:()=>openView('templates')});
     if(PLAN_ON){ a.push({kind:'action',id:'act:new-idea',title:'New idea',sub:'Type it, paste a link, a picture or a voice note',keys:'idea ideas new capture note voice record reel post story giveaway inbox',icon:IDEA_SVG,run:()=>newIdea('text')});
-      a.push({kind:'action',id:'act:ideas',title:'Ideas board',sub:'Every marketing idea, from inbox to posted',keys:'ideas board inbox kanban reel post story giveaway',icon:IDEA_SVG,run:()=>openView('ideas')});
+      a.push({kind:'action',id:'act:ideas',title:'Ideas board',sub:'Every marketing idea, from first note to posted',keys:'ideas board inbox kanban reel post story giveaway',icon:IDEA_SVG,run:()=>openView('ideas')});
       a.push({kind:'action',id:'act:goals',title:'Monthly goals',sub:'Targets for posts, stories, reels and your numbers',keys:'goals kpi kpis targets month monthly reach likes saves followers growth',icon:GOAL_SVG,run:()=>openView('goals')}); }
     if($('calendarView')) a.push({kind:'action',id:'act:calendar',title:'Calendar',sub:'Plan and see your team’s posts',keys:'calendar content plan schedule posting posted week month',icon:ICON.clock,run:()=>calOpen(true)});
     a.push({kind:'setting',id:'act:settings',title:'Settings',sub:'Brand, Team, App and About',keys:'settings preferences options account gear',icon:ICON.settings,run:openSettings});
@@ -4400,7 +4400,8 @@ async function home(){
     s.push({kind:'action',id:'sc:all',title:'All tools',icon:ICON.grid,run:openLibrary});
     s.push({kind:'action',id:'sc:tpl',title:'Templates',icon:ICON.template,run:()=>openView('templates')});
     s.push({kind:'action',id:'sc:saved',title:'Saved designs',icon:ICON.bookmark,run:goSaved});
-    s.push({kind:'action',id:'sc:new',title:'What’s new',icon:ICON.sparkle,href:ROOT+'whats-new.html'});
+    if(PLAN_ON) s.push({kind:'action',id:'sc:cal',title:'Calendar',icon:CAL_SVG,run:()=>openView('calendar')},{kind:'action',id:'sc:ideas',title:'Ideas',icon:IDEA_SVG,run:()=>openView('ideas')});   /* 3.65.0: always six, so the grid has no hole; What's new has its own button on Home */
+    else s.push({kind:'action',id:'sc:new',title:'What’s new',icon:ICON.sparkle,href:ROOT+'whats-new.html'});
     return s.slice(0,6); }
   if(window.StudioSearch&&$('uq')) StudioSearch.init({input:$('uq'),root:$('uSearch'),panel:$('usPanel'),cancel:$('usCancel'),esc,store,icons:ICON,entries:searchEntries,shortcuts:searchShortcuts,recent:searchRecent,none:searchNone,haptic});
 
@@ -4816,16 +4817,19 @@ async function home(){
   function designSheet(dsg){
     try{
       const page=toolPage(dsg.tool), place0=pl(dsg), url=urls[dsg.thumb_path], tpl=dsg.kind==='template', open=page+'?design='+encodeURIComponent(dsg.id);
-      const row=(act,ic,label,cls)=>`<button type="button" class="act-row${cls?' '+cls:''}" data-act="${act}">${ic}<span>${label}</span>${act==='team'?ICON.next:''}</button>`;
+      const row=(act,ic,label,cls)=>`<button type="button" class="act-row${cls?' '+cls:''}" data-act="${act}">${ic}<span>${label}</span>${act==='team'||act==='more'?ICON.next:''}</button>`;
       /* team rows (mega): with the "team" preview on, Caption, Send for review and Comments live behind one Team row (a second list in the same sheet),
          so the menu stays short; each feature adds its rows here and nothing else changes with the flag off */
       const teamRows=capRows(dsg,row)+rvRows(dsg,row);
+      /* 3.65.0: the two repairs nobody needs daily sit behind More, so the menu fits a phone and Delete is on screen */
+      const rare=(C.versions?row('ver',ICON.clock,'Versions'):'')+(!tpl&&C.setThumb?row('cover',ICON.rotate,'Redraw cover'):'');
       /* 2.4.0 (from the archived preview): a big picture, the name and one line, four big actions; the other rows follow */
       const d=dialog(`<div class="dlg-body design-sheet ds-sheet">
       <button type="button" class="ds-peek ds-hero" aria-label="See it big">${url?`<img src="${url}" alt="">`:'<span class="ds-ph"></span>'}</button>
       <div class="ds-txt" dir="auto"><h3>${esc(dsg.name)}</h3><p class="small"><bdi>${esc(toolName(dsg.tool))}${tpl?' · template':''}</bdi>${place0.folder&&place0.folder!==toolName(dsg.tool)?' · <bdi>'+esc(place0.folder)+'</bdi>':''}${serName(dsg.series_id)?' · <bdi>'+esc(serName(dsg.series_id))+'</bdi>':''}${place0.tags.length?' · '+esc(place0.tags.join(', ')):''} · <bdi>${esc(ago(dsg.updated_at))}</bdi></p></div>
       <div id="dsLists"><div class="ds-bigs" role="group" aria-label="Actions"><a class="ds-big go" href="${open}" autofocus><span>${ICON.pencil}</span>${tpl?'Use':'Open'}</a>${tpl?'':`<a class="ds-big" href="${open}&go=1"><span>${ICON.download}</span>Save picture</a><button type="button" class="ds-big" data-act="plan"><span>${CAL_SVG}</span>Calendar</button>`}<button type="button" class="ds-big" data-act="move"><span>${ICON.folder}</span>Move to</button>${tpl?`<button type="button" class="ds-big" data-act="dup"><span>${ICON.copy}</span>Duplicate</button>`:''}</div>
-      <div class="act-list" id="dsMain">${row('rename',ICON.pencil,'Rename')}${row('tags',TAG_ICON,'Tags')}${tpl?'':row('dup',ICON.copy,'Duplicate')}${onSaved()?row('sel',ICON.check,'Select more'):''}${teamRows?row('team',ICON.user,'Team'):''}${C.versions?row('ver',ICON.clock,'Versions'):''}${!tpl&&C.setThumb?row('cover',ICON.rotate,'Redraw cover'):''}${row('del',ICON.trash,'Delete','danger')}</div>
+      <div class="act-list" id="dsMain">${row('rename',ICON.pencil,'Rename')}${row('tags',TAG_ICON,'Tags')}${tpl?'':row('dup',ICON.copy,'Duplicate')}${onSaved()?row('sel',ICON.check,'Select more'):''}${teamRows?row('team',ICON.user,'Team'):''}${rare?row('more',ICON.more,'More'):''}${row('del',ICON.trash,'Delete','danger')}</div>
+      ${rare?`<div class="act-list" id="dsMore" hidden>${row('moreback',ICON.back,'Back')}${rare}</div>`:''}
       ${teamRows?`<div class="act-list" id="dsTeam" hidden>${row('teamback',ICON.back,'Back')}${teamRows}</div>`:''}</div>
       <div class="ds-panel" id="dsPanel"></div><div class="status" id="dsSt" role="status"></div>
       <button type="button" class="link" id="dsClose">Close</button></div>`,'design-dlg');
@@ -4835,7 +4839,7 @@ async function home(){
     d.querySelector('.ds-peek').onclick=()=>{ d.close(); peek(dsg); };
     d.querySelector('#dsLists').addEventListener('click',async ev=>{
       const b=ev.target.closest('[data-act]'); if(!b) return; const act=b.dataset.act; st('');
-      if(act==='team'||act==='teamback'){ const t=act==='team'; d.querySelector('#dsMain').hidden=t; d.querySelector('#dsTeam').hidden=!t; (d.querySelector(t?'#dsTeam [data-act]':'#dsMain [data-act="team"]')||{focus(){}}).focus(); return; }
+      if(/^(team|more)(back)?$/.test(act)){ const k=act.replace('back',''), t=k===act, sub=k==='team'?'#dsTeam':'#dsMore'; d.querySelector('#dsMain').hidden=t; d.querySelector(sub).hidden=!t; (d.querySelector(t?sub+' [data-act]':'#dsMain [data-act="'+k+'"]')||{focus(){}}).focus(); return; }
       d.querySelectorAll('.act-row').forEach(x=>x.classList.toggle('on',x===b&&(act==='rename'||act==='tags')));
       if(act==='move'){ d.close(); moveTo([dsg]); return; }   /* bc-work */
       if(act==='rename'){ P.innerHTML=`<div class="inline"><label class="sr-only" for="rn">New name</label><input type="text" id="rn" dir="auto" maxlength="80"><button type="button" class="mini solid" id="rnGo">Save</button></div>`; const i=P.querySelector('#rn'); i.value=dsg.name; i.focus(); i.select();

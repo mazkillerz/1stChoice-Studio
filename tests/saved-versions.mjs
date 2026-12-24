@@ -120,8 +120,8 @@ for(const [name,vp,touch,scheme] of [['phone/light',{width:390,height:844},true,
   await pg.waitForFunction(()=>+(localStorage.getItem('__setThumb')||0)>=2,null,{timeout:15000,polling:200}).catch(()=>{});
   ok(N+'a missing cover is redrawn when the design is opened',(await flatOf(pg,cid))===false);
   await pg.goto(BASE+'index.html#saved'); await moreOf(cid); await blank();
-  await pg.evaluate(id=>{ [...document.querySelectorAll('.sv-more[data-dmore="'+id+'"]')].find(x=>x.offsetParent).click(); },cid); await pg.waitForSelector('dialog.design-dlg [data-act="cover"]');
-  ok(N+'the design menu has Redraw cover and Versions',await pg.isVisible('dialog [data-act="cover"]')&&await pg.isVisible('dialog [data-act="ver"]'));
+  await pg.evaluate(id=>{ [...document.querySelectorAll('.sv-more[data-dmore="'+id+'"]')].find(x=>x.offsetParent).click(); },cid); await pg.waitForSelector('dialog.design-dlg [data-act="more"]');
+  await tap('dialog [data-act="more"]'); ok(N+'the design menu has Redraw cover and Versions (under More since 3.65.0)',await pg.isVisible('dialog [data-act="cover"]')&&await pg.isVisible('dialog [data-act="ver"]'));
   await tap('dialog [data-act="cover"]'); await pg.waitForFunction(()=>+(localStorage.getItem('__setThumb')||0)>=3,null,{timeout:40000,polling:200}).catch(()=>{});
   ok(N+'Redraw cover stores a real cover again',(await flatOf(pg,cid))===false&&+(await pg.evaluate(()=>localStorage.getItem('__setThumb')))>=3);
 
@@ -131,7 +131,7 @@ for(const [name,vp,touch,scheme] of [['phone/light',{width:390,height:844},true,
   ok(N+'the update passes an author field (when the Who is using name exists)',(await calls(pg)).slice(-1)[0].id===cid);
   const nv=await pg.evaluate(id=>StudioCloud.versions(id).then(v=>v.length),cid); ok(N+'the update kept a version',nv>=1,nv);
   await pg.goto(BASE+'index.html#saved'); await moreOf(cid);
-  await pg.evaluate(id=>{ [...document.querySelectorAll('.sv-more[data-dmore="'+id+'"]')].find(x=>x.offsetParent).click(); },cid); await pg.waitForSelector('dialog.design-dlg [data-act="ver"]'); await tap('dialog [data-act="ver"]');
+  await pg.evaluate(id=>{ [...document.querySelectorAll('.sv-more[data-dmore="'+id+'"]')].find(x=>x.offsetParent).click(); },cid); await pg.waitForSelector('dialog.design-dlg [data-act="more"]'); await tap('dialog [data-act="more"]'); await tap('dialog [data-act="ver"]');
   await pg.waitForSelector('.ver-row',{timeout:8000}); await pg.waitForTimeout(700);   // the dialog finishes its entrance
   const vr=await pg.evaluate(()=>({n:document.querySelectorAll('.ver-row').length,bdi:!!document.querySelector('.ver-row bdi'),img:!!document.querySelector('.ver-row img'),h:document.querySelector('.ver-row [data-restore]').getBoundingClientRect().height}));
   ok(N+'Versions lists each one with a picture, who and when (time in <bdi>)',vr.n>=1&&vr.bdi,vr);
