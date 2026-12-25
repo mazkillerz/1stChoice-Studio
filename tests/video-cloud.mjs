@@ -88,7 +88,7 @@ for(const scheme of ['light','dark']){ const N=scheme+': ';
   r=await pg.evaluate(()=>{ const e=document.querySelector('#storeNote'); return e&&{t:e.querySelector('.pb-txt').textContent,h:Math.round(e.getBoundingClientRect().height),taps:[...e.querySelectorAll('button')].map(x=>x.getBoundingClientRect().height),sw:document.documentElement.scrollWidth<=innerWidth}; });
   ok(N+'78%: one slim line on Home',r&&r.t==='Team storage is 78% full. See Settings.'&&r.h<=64&&r.taps.every(h=>h>=48)&&r.sw,r); await shot('home');
   await pg.click('#storeNote .pb-x'); await pg.reload(); await pg.waitForTimeout(5500); ok(N+'dismissed: stays away in the same step',!(await pg.$('#storeNote')));
-  await pg.evaluate(()=>{ localStorage.setItem('fakecloud-storage',String(Math.round(1073741824*.815))); }); await app(); r=await row(); ok(N+'the row turns to a warning',r&&/getting full/.test(r.t),r); await shot('warn');
+  await pg.evaluate(()=>{ localStorage.setItem('fakecloud-storage',String(Math.round(1073741824*.815))); }); await app(); r=await row(); ok(N+'the row turns to a warning',r&&/81% full/.test(r.t),r); await shot('warn');
   await pg.reload(); await pg.waitForTimeout(2500); r=await pg.evaluate(()=>(document.querySelector('#storeNote .pb-txt')||{}).textContent); ok(N+'the next step (80%) says it once more',r==='Team storage is 81% full. See Settings.',r);
   await ctx.close(); }
 ok('no page errors',!errs.length,errs.slice(0,3));
