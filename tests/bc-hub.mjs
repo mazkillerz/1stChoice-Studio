@@ -84,14 +84,14 @@ if(PART==='ui'){
   await pg.context().close(); });
 
  await blk('filter: Templates, search, Create',async()=>{ const pg=await mk(390,false); await hub(pg,'#templates','.tp-sec .tp-card');
-  await pickTags(pg,TPL,['Got Talent','GTA VI']); ok('Templates: many tags at once, a flat grid',await until(pg,()=>document.querySelectorAll('.tp-body .tp-card').length===9&&!document.querySelector('.tp-body .tp-sec')),await pg.$$eval('.tp-body .tp-card',l=>l.length));
+  await pickTags(pg,TPL,['Got Talent','GTA VI']); ok('Templates: many tags at once, a flat grid',await until(pg,()=>document.querySelectorAll('.tp-body .tp-card').length===11&&!document.querySelector('.tp-body .tp-sec')),await pg.$$eval('.tp-body .tp-card',l=>l.length));
   ok('its badge and line',(await pg.textContent('.tp-head .tf-n'))==='2'&&/Got Talent · GTA VI/.test(await pg.textContent('.tp .tf-what')));
   await hub(pg,'','#toolGrid .tool-item'); await press(pg,'#uq'); await pg.fill('#uq','got talent');
   const hit=pg.locator('.us-row,[role="option"],.us-item').filter({hasText:/Tag · \d+ templates/}).first(); await hit.waitFor(); await hit.click();
-  ok('search finds a template tag and opens Templates filtered by it',await until(pg,()=>!document.getElementById('templatesView').hidden&&(document.querySelector('.tp .tf-what')||{textContent:''}).textContent.trim()==='Got Talent'&&document.querySelectorAll('.tp-body .tp-card').length===5));
+  ok('search finds a template tag and opens Templates filtered by it',await until(pg,()=>!document.getElementById('templatesView').hidden&&(document.querySelector('.tp .tf-what')||{textContent:''}).textContent.trim()==='Got Talent'&&document.querySelectorAll('.tp-body .tp-card').length===7));
   await hub(pg,'','#toolGrid .tool-item'); await press(pg,'#uq'); await pg.fill('#uq','Magazine cover story'); await pg.waitForSelector('.us-th'); ok('search: no broken-picture mark when a preview is missing',await until(pg,()=>{ const l=[...document.querySelectorAll('.us-th img')]; return l.every(i=>i.complete&&i.naturalWidth); }));
   await pg.goto(BASE+'tools/create.html'); await pg.waitForFunction(()=>window.CRUI&&BD.util.frames().length>0,null,{timeout:30000}); if(!await pg.$('#crFolds')) await pg.evaluate(()=>CRUI.openTemplates()); await pg.waitForSelector('#crFolds .chip'); await calm(pg);
-  await pickTags(pg,CREATE,['Got Talent']); ok('Create\'s picker has the same Filter',await until(pg,()=>[...document.querySelectorAll('.cr-tw')].filter(x=>!x.hidden).length===5&&document.querySelector('#crTags .tf-n').textContent==='1'));
+  await pickTags(pg,CREATE,['Got Talent']); ok('Create\'s picker has the same Filter',await until(pg,()=>[...document.querySelectorAll('.cr-tw')].filter(x=>!x.hidden).length===7&&document.querySelector('#crTags .tf-n').textContent==='1'));
   await pg.context().close(); });
 }
 
