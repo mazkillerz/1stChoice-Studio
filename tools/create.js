@@ -944,7 +944,7 @@ function openSave(){ reopen=null; const fs=frames(); if(!fs.length){ toast('Add 
   /* 3.45.1 (double tap): a tap while a team save of this page runs (st.team) does nothing; a picture still finishing does not block it */
   $('crTeamOnly').onclick=()=>{ if(st.team) return; if(needCol()){ nudge(); return; } runTeam(opts()).then(seen); };
   $('crAsTpl').onclick=async()=>{ if(st.team||st.tplAsk) return; st.tplAsk=true; try{ if(!(await setWhere('team'))) return; if(needCol()){ nudge(); return; } } finally{ st.tplAsk=false; } await runTeam(Object.assign(opts(),{kind:'template',asNew:!(st.design&&st.design.kind==='template'),name:$('crTName').value})); seen(); };
-  fp.mount($('crPlace')); placeReset();
+  fp.mount($('crPlace')); placeReset(); if(st.vidMade) planShow();   // the sheet closes while a video is made: the calendar link is here the next time
   syncT(); rulesRun(); }
 const CLOCK='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
 /* again (3.45.1): a Try again button after the words of a save that did not work */
@@ -967,7 +967,7 @@ async function saveVideos(list,quiet){ if(st.saving) return false; st.saving=tru
     const h=J.start({name:defaultName(),run:async(prog,signal)=>{ VL().rest(true); const files=[]; let done=0;
         try{ for(const x of jobs){ if(x.file){ files.push(x.file); continue; } const r=await x.j.run({signal,onProgress:(p,w)=>prog((done+p*x.d)/total,w)}); done+=x.d; x.r=r; files.push(new File([r.blob],x.name,{type:'video/mp4'})); } } finally{ VL().rest(false); }
         return {files}; },
-      onDone:()=>{ const v=jobs.filter(x=>x.r); log('made',{size:v.map(x=>x.r.W+'×'+x.r.H+' '+Math.round(x.r.fps)+' fps').join(', '),kb:Math.round(v.reduce((a,x)=>a+x.r.blob.size,0)/1024)}); jobs.forEach(x=>x.j&&x.j.free()); if(BD.docJson()===sig){ st.imgSaved=true; } setTimeout(guardSync,0); }});
+      onDone:()=>{ const v=jobs.filter(x=>x.r); log('made',{size:v.map(x=>x.r.W+'×'+x.r.H+' '+Math.round(x.r.fps)+' fps').join(', '),kb:Math.round(v.reduce((a,x)=>a+x.r.blob.size,0)/1024)}); jobs.forEach(x=>x.j&&x.j.free()); st.vidMade=true; if(BD.docJson()===sig) st.imgSaved=true; setTimeout(guardSync,0); }});
     h.promise.catch(e=>{ if(e&&e.name==='AbortError') jobs.forEach(x=>x.j&&x.j.free()); else log('failed',{err:String(e&&e.message||e).slice(0,160)}); setTimeout(guardSync,0); }); setTimeout(guardSync,60); if(!quiet) line('');
     return true; }
   catch(err){ console.warn(err); line(err&&err.plain?err.message:'Could not get the video ready. Close other apps or tabs and try again.',false,false,()=>saveVideos(list,quiet)); return false; }

@@ -20,7 +20,7 @@ One engine, `assets/video-engine.js` = `StudioVideo` (`await Studio.lazy('video-
     add(file,{onProgress})      -> meta {id,name,w,h,dur,fps,audio,bytes}   keeps the original here, makes the proxy in the background
     meta(id) · layer(meta)      -> the default `vid` object
     screenUrl(id)               -> object URL for the editor (proxy if ready, else the original; fetched from the team when not here)
-    poster(id,t,short)          -> canvas · thumbs(id,n,h) -> [canvas]
+    poster(id,t,short)          -> canvas · thumbs(id,n,h,each?(i,canvas)) -> [canvas]
     player(vid)                 -> {el, play(), pause(), set(vid), seek(t), sound(on), destroy()}   el = <video>, width/height set
     originalBlob(id,{onProgress}) (from the device, else the team) · proxyBlob(id) · cloudBlob(id) (what goes up)
     exportVideo({W,H,dur,fps?,sources:[{key,vid}],draw(ctx,t,get),audio:[{key,vid,start}],pcm?,preview?,onProgress,signal}) -> {blob,W,H,dur,fps,codec,audio,bitrate,ms}
@@ -41,6 +41,15 @@ Recipe of a design with video: `recipe.video={path,dur,w,h}` = the small finishe
 Saving one: `saveDesign({…,play:{blob,dur,w,h}})`. No `play` = the preview already in `recipe.video` stays (put it back in the recipe you send); a preview over 25 MB or that fails to send is left out and the design still saves.
 
 ## Pieces built on it (reuse, never a second version)
-- `assets/video-layers.js` = `StudioVideoLayers` (Konva; Create and the Board share it): `init(BD,{…})`, `addFile(file,{slot})`, `isVid(n)`, `playPage(on)`, `hasVideo(frame)`, `pageLength(frame)`, `planFrame(frame)` → the `exportVideo` options. Still layers are flattened to pictures once per run, so an export draws only pictures + video frames.
-- `assets/video-controls.js` = `StudioVideoControls.mount(host,{vid,player,onChange(vid,{live}),onReplace})`: trim scrubber, sound, loop. The same panel in Create, the Board, the story tools.
+- `assets/video-layers.js` (+ .css) = `StudioVideoLayers` (Konva; Create and the Board share it):
+  `init(BD,{busy,toast,still,host,fillSlot(slot,imgId,vid)})` · `prep(node)` (from the host's `prepPic`, sets the drawing) · `picture(id)` (what `BD.IMGS` keeps for `vid:<id>`: `{el,w,h,vid:true,meta}`, w × h = the original's; null = not to be found) ·
+  `addFile(file,{slot|replace|frame})` · `addId(id,{…})` (a team video) · `isVid(n)` · `vids(frame)` · `hasVideo(frame)` · `pageLength(frame)` · `used(doc)` → ids · `handle(node)` (the player for the controls) · `playPage(on)` / `setSound(on)` / `rest(on)` · `ready(frame?)` (cover pictures) ·
+  `planFrame(frame,{W})` → the `exportVideo` options + `free()` · `snapshot(frame,{W,preview})` → `{dur,W,H,run({onProgress,signal}),free()}` (the page as it is now; edits after it don't matter) · `playClip(frame,{onProgress})` → `saveDesign`'s `play`.
+  Still layers are flattened to pictures once per run, so an export draws only pictures + video frames; it is pixel-identical to Konva's own drawing.
+  Players are kept per layer id (undo rebuilds the nodes and picks them up again) and only the page on screen plays. `n._vsrc={el,w,h}` = draw this picture instead (tests).
+  Host side, three hooks (see tools/create-core.js): `getImg('vid:…')` → `(await BD.videos()).picture(id)`; `prepPic(n)` → `StudioVideoLayers.prep(n)` when `n.getAttr('vid')`; skip `im.vid` in the photo sharpening. It listens to `doc`, `page`, `history`, `changed` and needs `BD.activeFrame / main / IMGS / rebuild / toObj / applyCrop / applyFx / collectImgs / util`.
+- `assets/photo-shapes.js` = `StudioShapes` (`LIST`, `path(mask,w,h)`, `clip(ctx,mask,radius,w,h)`, `icon`): attr `mask` on a photo, video or spot = an id (circle, heart, star, arch, blob) or its own outline as path data in a 100×100 box (`M…`, a template's drawn frame). Rounded / Square stay `cornerRadius`.
+- Spots: `CR.el.slot(w,h,{media:'video',mask,r})`; every spot takes a photo or a video, `media:'video'` shows a play mark and "Add video".
+- `Studio.renderer` (Create, `?render=1`): `kind(pg)` → 'image'|'video' · `video(pg,{onProgress,signal})` → the `exportVideo` result · `page(pg)` stays the picture (a video's cover frame, never black).
+- `assets/video-controls.js` = `StudioVideoControls.mount(host,{vid,player,onChange(vid,{live}),onReplace})` → `{set(vid),destroy()}`: trim scrubber, sound, loop. `player` = `{el, hold(), seek(t), free(), hear()}` or the engine's own player. Load it with `{css:true}`. The same panel in Create, the Board, the story tools.
 - Clean up: pieces of a half-sent upload are left where they are; nothing under `<brand>/videos/` is ever removed.

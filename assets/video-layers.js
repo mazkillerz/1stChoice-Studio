@@ -146,6 +146,6 @@ const playClip=async(f,x)=>{ const j=await snapshot(f,{W:Math.min(540,U.fsize(f)
 function init(b,o){ if(BD) return api; BD=b; U=b.util; O=o||{}; on=true; if(calm()) playing=false; if(O.still) return api;
   ['doc','page','history','changed'].forEach(n=>BD.on(n,later)); document.addEventListener('visibilitychange',()=>{ live().forEach(run); }); addEventListener('pagehide',()=>live().forEach(e=>e.pl.pause()));
   V().on('proxy',id=>P.forEach(e=>{ if(e.id===id) keep(e); })); later(); return api; }
-const api={init,prep,isVid,vids,hasVideo,pageLength,picture,ready,addFile,addId,used,handle,planFrame,snapshot,playClip,sync,rest,setPlaying,setSound,clock,get playing(){ return playing&&!rested; },get sound(){ return sound; },_players:P};
+const api={init,prep,isVid,vids,hasVideo,pageLength,picture,ready,addFile,addId,used,handle,planFrame,snapshot,playClip,sync,rest,setPlaying,playPage:setPlaying,setSound,clock,get playing(){ return playing&&!rested; },get sound(){ return sound; },_players:P};
 window.StudioVideoLayers=api;
 })();
