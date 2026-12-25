@@ -456,7 +456,7 @@ async function prepareDesign(o){ const out={...o}; delete out.thumbRemake;
   const t=await prepare(o.thumb,{remake:o.thumbRemake,what:'cover'}); out.thumb={bytes:t.bytes,type:t.type,size:t.size,how:t.how,notes:t.notes};
   /* o.play {blob,dur,w,h}: the small finished preview of a design with video. One that can't be read or is too big is left out: the design saves without it */
   if(o.play){ try{ const v=await prepare(o.play.blob||o.play,{what:'video'}); out.play={bytes:v.bytes,type:v.type,size:v.size,how:v.how,notes:v.notes,dur:o.play.dur,w:o.play.w,h:o.play.h}; }
-    catch(_){ delete out.play; if(o.recipe){ out.recipe={...o.recipe}; delete out.recipe.video; } } }
+    catch(_){ delete out.play; } }   // the preview it had stays
   return out; }
 /* bc-live: writing a self-saving board only when the row is still the one it was compared with (updated_at), in one step on the server */
 async function putIf(c,x,at,rev){ const r=await c.from('designs').update(x).eq('id',x.id).eq('updated_at',at).select('id'); if(r.error||(r.data||[]).length) return r;
@@ -478,7 +478,7 @@ async function saveDesign1(o){
     if(r.error) throw saveErr(pgErr(r));
     if(r.data&&recipeSig(r.data.recipe)!==o.baseSig) throw mkErr('conflict',null,{who:r.data.author||null,at:r.data.updated_at||null}); }
   /* every file is read and checked before the first one is sent: a picture that cannot be read stops the save here, with nothing half done */
-  const p2=await prepareDesign(o), rec={...p2.recipe}; if(p2.play||!playOf(rec)||!rec.video.path.startsWith(base)) delete rec.video;   // the preview of another design (Save as new) is not this one's
+  const p2=await prepareDesign(o), rec={...p2.recipe}; if(!playOf(rec)||!rec.video.path.startsWith(base)) delete rec.video;   // the preview of another design (Save as new) is not this one's
   const send=async(path,f,x)=>{ tell({...x,pct:0}); upProg=v=>tell({...x,pct:v});
     try{ await putFile(path,f,{trace:o.trace,onRetry:n=>tell({...x,pct:0,retry:n})}); sent[path]=f; return path; } finally{ upProg=null; } };
   try{
@@ -493,7 +493,7 @@ async function saveDesign1(o){
     const thumb=await send(base+'thumb-'+uid().slice(0,8)+extOf(p2.thumb.type),p2.thumb,{step:'cover'}); fresh.push(thumb);
     /* the play file: a failure here never stops the save (the design is kept, without its preview) */
     if(p2.play){ const v=p2.play, vp=base+'play-'+uid().slice(0,8)+(v.type==='video/webm'?'.webm':'.mp4');
-      try{ await send(vp,v,{step:'video'}); delete sent[vp]; fresh.push(vp); await confirmFiles(base,{[vp]:v},(p,f)=>putFile(p,f,{trace:o.trace})); rec.video={path:vp,dur:v.dur||null,w:v.w||null,h:v.h||null}; }catch(_){ delete rec.video; } }
+      try{ await send(vp,v,{step:'video'}); delete sent[vp]; fresh.push(vp); await confirmFiles(base,{[vp]:v},(p,f)=>putFile(p,f,{trace:o.trace})); rec.video={path:vp,dur:v.dur||null,w:v.w||null,h:v.h||null}; }catch(_){} }
     /* the files are confirmed in the cloud (all there, at full size) BEFORE the design points at them */
     tell({step:'check'}); const conf=await confirmFiles(base,sent,(p,f)=>putFile(p,f,{trace:o.trace})); if(o.trace) o.trace.push({f:'arrived',ok:true,res:conf});
     tell({step:'design'});

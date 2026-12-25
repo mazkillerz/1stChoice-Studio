@@ -469,6 +469,7 @@ async function teamSaveNow(o){
   if(!mem) throw new Error('Not saved to the team: sign in first.');
   const name=nameNow(), was=cur(), recipe=JSON.parse(was), tell=x=>{ if(o.onProgress) try{ o.onProgress(x); }catch(_){} }, thumb=await thumbBlob(); recipe.v=2; recipe.kind='video'; recipe.brand=st.B.id;
   let play; if(C.videoSave){ await sendClips(C,recipe,tell); play=await playCopy(was,tell); tell(null); }
+  if(st.design&&st.prevPlay) recipe.video=st.prevPlay;   // the preview it had stays
   const target=st.design?st.design.id:null; if(!target&&!st.retryId&&L.newDesignId) st.retryId=L.newDesignId();
   /* 3.45.1: baseSig = the video's content when it was opened here: the save stops if someone else saved it since (asked below) */
   const sid=o.series!==undefined?o.series:st.design?undefined:Studio.series.pending()||undefined;   // bc-work: null takes it out, undefined leaves it
@@ -483,7 +484,7 @@ async function teamSaveNow(o){
   st.retryId=null;
   let fr=null; try{ fr=await C.getDesign(id); st.designSig=fr.sig||null; }catch(_){ st.designSig=null; }   // its content now (a read that fails is not a failed save)
   if(o.series===null) try{ sessionStorage.removeItem('studio:ser:'+location.pathname); }catch(_){}
-  st.design={id,name,series_id:sid!==undefined?sid:fr&&fr.series_id||(st.design&&st.design.series_id)||null,collections:cols,folder,tags,legacy:fr&&fr.collectionList?fr.collectionList.filter(c=>!F.folderFor(st.B,c.name)):[]}; st.base=was; history.replaceState(null,'',location.pathname+'?design='+id); syncStatus(); if(st.draftId) writeDraft(true);
+  st.design={id,name,series_id:sid!==undefined?sid:fr&&fr.series_id||(st.design&&st.design.series_id)||null,collections:cols,folder,tags,legacy:fr&&fr.collectionList?fr.collectionList.filter(c=>!F.folderFor(st.B,c.name)):[]}; st.prevPlay=fr&&(fr.recipe||{}).video||null; st.base=was; history.replaceState(null,'',location.pathname+'?design='+id); syncStatus(); if(st.draftId) writeDraft(true);
   Studio.ideaBack(id,C);   // 2.43.0: made from an idea
   return id;
 }
@@ -507,7 +508,8 @@ async function coverBlob(t){
 async function makeVideo(was,name,fileName,note){
   const J=await Studio.lazy('video-jobs',{css:true,global:'StudioVideoJobs'});
   J.start({name,fileName,note:note||'',run:async(tell,signal)=>{ const P=await snapshot(was); return StudioReelExport.run({reel:P,signal,onProgress:(p,i,n,w)=>tell(p,w)}); },
-    onDone:r=>{ window.__videoLast={size:r.blob.size,type:r.blob.type,mode:r.mode,frames:r.frames,fps:r.fps,audio:r.audio,bitrate:r.bitrate,duration:r.dur}; st.clean=was; }});
+    onDone:r=>{ window.__videoLast={size:r.blob.size,type:r.blob.type,mode:r.mode,frames:r.frames,fps:r.fps,audio:r.audio,bitrate:r.bitrate,duration:r.dur}; },
+    onSaved:()=>{ st.clean=was; }});
 }
 V.makeVideo=makeVideo;
 async function openSave(){
@@ -616,7 +618,7 @@ async function openProject(recipe,design,draft){
   st.R.clips.forEach(c=>{ if(c.kind==='reel'&&c.out==null) c.out=st.reels[c.reel].M.duration; });
   try{ const u=P.update(); if(u&&u.then) await u; }catch(err){ V.fail(err,'update'); }
   const first=st.R.clips.find(c=>c.kind==='reel'); st.defName=first&&st.reels[first.reel]?st.reels[first.reel].M.title:(st.defTitle||'Video');
-  if(design){ st.design={id:design.id,name:design.name,series_id:design.series_id||null,collections:(design.collectionNames||design.collections||[]).filter(Boolean),...Studio.folders.designPlace(st.B,design)}; st.designSig=design.sig||null; $('vdName').value=design.name; }   // designSig: 3.45.1
+  if(design){ st.design={id:design.id,name:design.name,series_id:design.series_id||null,collections:(design.collectionNames||design.collections||[]).filter(Boolean),...Studio.folders.designPlace(st.B,design)}; st.designSig=design.sig||null; st.prevPlay=(design.recipe||{}).video||null; $('vdName').value=design.name; }   // designSig: 3.45.1
   if(draft&&draft.name) $('vdName').value=draft.name;
   $('vdName').placeholder=st.defName;
   $('vdLoad').hidden=true; $('vdErr').hidden=true;

@@ -62,40 +62,49 @@ async function videoEl(url){ const v=document.createElement('video'); v.muted=tr
 
 /* ---------- keeping files on this device ---------- */
 const metas=new Map(), origs=new Map(), proxies=new Map(), making=new Map(), urls=new Map(); let cloud=null;
+const slow=b=>15000+b.size/2000;   // a big file takes a slow phone a while: 2 MB a second is still fine
+/* no room left: this phone's copies of videos the team keeps byte for byte make room (they come back when needed; the team's stay) */
+async function makeRoom(but){ const C=await C0(); if(!C||!C.videoGet) return 0; const keys=await idb().tx('readonly',s=>s.getAllKeys())||[]; let n=0; for(const k of keys){ if(!String(k).startsWith('studio:vid:')) continue; const id=String(k).slice(11); if(id===but) continue;
+    try{ const b=await idb().get(k), row=b&&await C.videoGet(id); if(row&&!row.reduced&&!row.archived_at&&+row.bytes===b.size){ await idb().del(k); n+=b.size; } }catch(_){ return n; } } return n; }
+async function putBig(k,b,id){ let r=await idb().put(k,b,slow(b)); if(r==null&&idb().full()&&await makeRoom(id)) r=await idb().put(k,b,slow(b)); return r; }
 const C0=async()=>cloud||(cloud=await L().cloud().catch(()=>null));   // the team's storage, on first need
 async function fingerprint(b){ const n=262144, parts=[b.slice(0,n),b.slice(Math.max(0,(b.size>>1)-n/2),(b.size>>1)+n/2),b.slice(Math.max(0,b.size-n))]; const bufs=await Promise.all(parts.map(p=>p.arrayBuffer()));
   const all=new Uint8Array(bufs.reduce((s,x)=>s+x.byteLength,0)+8); let o=0; for(const x of bufs){ all.set(new Uint8Array(x),o); o+=x.byteLength; } new DataView(all.buffer).setFloat64(o,b.size);
   const d=new Uint8Array(await crypto.subtle.digest('SHA-256',all)); return 'v'+[...d.slice(0,12)].map(x=>x.toString(16).padStart(2,'0')).join(''); }
 /* the first 60 seconds of a longer file, copied as they are (no re-encode) */
-async function cutStart(blob,secs){ const M=await MB(), input=await openInput(blob), out=new M.Output({format:/quicktime/.test(blob.type)?new M.MovOutputFormat({fastStart:'in-memory'}):new M.Mp4OutputFormat({fastStart:'in-memory'}),target:new M.BufferTarget()});
-  const v=await input.getPrimaryVideoTrack(), a=await input.getPrimaryAudioTrack(), jobs=[];
+async function cutStart(blob,secs){ const M=await MB(), input=await openInput(blob), file=pieces(M), mov=/quicktime/.test(blob.type), out=new M.Output({format:mov?new M.MovOutputFormat({fastStart:false}):new M.Mp4OutputFormat({fastStart:false}),target:file.target});
+  const v=await input.getPrimaryVideoTrack(), a=await input.getPrimaryAudioTrack(), sink=new M.EncodedPacketSink(v);
+  /* a clip trimmed on the phone keeps hidden frames before 0, its key frame among them: everything moves by that much and the clip starts after them (lead) */
+  let lead=0, n=0; for await(const p of sink.packets()){ lead=Math.max(lead,-p.timestamp); if(++n>300||p.timestamp>.5) break; }
   const vs=new M.EncodedVideoPacketSource(await val(v,'codec','getCodec')); out.addVideoTrack(vs,{rotation:await val(v,'rotation','getRotation')||0});
   let as=null; if(a){ as=new M.EncodedAudioPacketSource(await val(a,'codec','getCodec')); out.addAudioTrack(as); }
   await out.start();
-  const copy=async(t,src)=>{ const cfg={decoderConfig:await t.getDecoderConfig()}, sink=new M.EncodedPacketSink(t); let first=true; for await(const p of sink.packets()){ if(p.timestamp>=secs) break; if(p.timestamp<0) continue; await src.add(p,first?cfg:undefined); first=false; } src.close(); };
-  jobs.push(copy(v,vs)); if(as) jobs.push(copy(a,as)); await Promise.all(jobs); await out.finalize(); return new Blob([out.target.buffer],{type:/quicktime/.test(blob.type)?'video/quicktime':'video/mp4'}); }
+  const copy=async(t,src)=>{ const cfg={decoderConfig:await t.getDecoderConfig()}; let first=true; for await(const p of new M.EncodedPacketSink(t).packets()){ if(p.timestamp>=secs) break; const ts=p.timestamp+lead; if(ts<-1e-6) continue; await src.add(lead?p.clone({timestamp:Math.max(0,ts)}):p,first?cfg:undefined); first=false; } src.close(); };
+  await Promise.all([copy(v,vs),as?copy(a,as):0]); await out.finalize(); return {blob:new Blob([file.blob()],{type:mov?'video/quicktime':'video/mp4'}),lead}; }
 
 async function add(file,o){ o=o||{}; const tell=p=>{ if(o.onProgress) try{ o.onProgress(p); }catch(_){} };
-  if(!isVideo(file)) throw err('type','That is not a video.'); const name=(file.name||'Video').replace(/\.[^.]+$/,'').slice(0,60); let blob=file, info=await probe(blob); tell(.3);
-  if(info.dur>LIMITS.dur+LIMITS.slack){ if(!o.cut){ const e=err('long','Videos can be up to '+LIMITS.dur+' seconds.'); e.dur=info.dur; throw e; } blob=await cutStart(blob,LIMITS.dur); info=await probe(blob); }
+  if(!isVideo(file)) throw err('type','That is not a video.'); const name=(file.name||'Video').replace(/\.[^.]+$/,'').slice(0,60); let blob=file, info=await probe(blob), lead=0; tell(.3);
+  if(info.dur>LIMITS.dur+LIMITS.slack){ if(!o.cut){ const e=err('long','Videos can be up to '+LIMITS.dur+' seconds.'); e.dur=info.dur; throw e; } const c=await cutStart(blob,LIMITS.dur); blob=c.blob; lead=c.lead; info=await probe(blob); }
   const id=await fingerprint(blob); tell(.6);
-  const meta={id,name,w:info.w,h:info.h,dur:+info.dur.toFixed(3),fps:info.fps,audio:info.audio,bytes:blob.size,codec:info.codec,hdr:info.hdr||undefined,type:blob.type||'video/mp4',at:Date.now()};
-  origs.set(id,blob); metas.set(id,meta); const put=await idb().put(K.o(id),blob); await idb().put(K.m(id),meta);
+  const meta={id,name,w:info.w,h:info.h,dur:+info.dur.toFixed(3),fps:info.fps,audio:info.audio,bytes:blob.size,codec:info.codec,hdr:info.hdr||undefined,lead:lead||undefined,type:blob.type||'video/mp4',at:Date.now()};
+  origs.set(id,blob); metas.set(id,meta); const put=await putBig(K.o(id),blob,id); await idb().put(K.m(id),meta);
   if(put==null) meta.loose=true;   // no room on the phone: it lives as long as the page
   try{ if(navigator.storage&&navigator.storage.persist) navigator.storage.persist().catch(()=>{}); }catch(_){}
   tell(1); makeProxy(id).catch(()=>{}); return meta; }
 async function meta(id){ if(metas.has(id)) return metas.get(id); let m=await idb().get(K.m(id)); if(!m&&await C0()){ try{ const r=await cloud.videoGet(id); if(r) m={id,name:r.name||'Video',w:r.w,h:r.h,dur:r.dur,fps:r.fps,audio:r.audio,bytes:+r.bytes||0,type:r.part_type||'video/mp4',far:true}; }catch(_){} } if(m) metas.set(id,m); return m||null; }
-const layer=m=>({id:m.id,name:m.name,w:m.w,h:m.h,dur:m.dur,fps:m.fps,audio:!!m.audio,in:0,out:Math.min(m.dur,LIMITS.dur),loop:true,mute:false,vol:1});
-async function hereBlob(id){ if(origs.has(id)) return origs.get(id); const b=await idb().get(K.o(id)); if(b&&b.size){ origs.set(id,b); return b; } return null; }
+const layer=m=>({id:m.id,name:m.name,w:m.w,h:m.h,dur:m.dur,fps:m.fps,audio:!!m.audio,in:m.lead||0,out:Math.min(m.dur,(m.lead||0)+LIMITS.dur),loop:true,mute:false,vol:1});
+/* a picked file can go away and a stored one can come back unreadable (iPhone): both ends are read before it is trusted, else the next copy is used */
+const reads=async b=>{ if(!b||!b.size) return false; try{ const n=Math.min(64,b.size), [x,y]=await Promise.all([b.slice(0,n).arrayBuffer(),b.slice(b.size-n).arrayBuffer()]); return x.byteLength===n&&y.byteLength===n; }catch(_){ return false; } };
+async function hereBlob(id){ if(origs.has(id)){ if(await reads(origs.get(id))) return origs.get(id); origs.delete(id); } const b=await idb().get(K.o(id)); if(await reads(b)){ origs.set(id,b); return b; } return null; }
 async function originalBlob(id,o){ const b=await hereBlob(id); if(b) return b; if(!await C0()) throw err('gone','This video is not on this phone. Sign in to get it from the team.');
-  const c=await cloud.videoOriginal(id,o||{}); if(!c) throw err('gone','This video could not be found.'); origs.set(id,c); idb().put(K.o(id),c).catch(()=>{}); return c; }
+  const c=await cloud.videoOriginal(id,o||{}); if(!c) throw err('gone','This video could not be found.'); origs.set(id,c); idb().put(K.o(id),c,slow(c)).catch(()=>{}); return c; }
 
 /* convert a whole file to another size in one go (proxy, 1080 copy of a 4K file) */
-async function convert(blob,o){ const M=await MB(); await aac(); const input=await openInput(blob), out=new M.Output({format:new M.Mp4OutputFormat({fastStart:'in-memory'}),target:new M.BufferTarget()});
+async function convert(blob,o){ const M=await MB(); await aac(); const input=await openInput(blob), file=pieces(M), out=new M.Output({format:new M.Mp4OutputFormat({fastStart:false}),target:file.target});
   const cfg=await h264(o.w,o.h,o.fps,o.bitrate); if(!cfg) throw err('encode','no encoder');
   const conv=await M.Conversion.init({input,output:out,video:{width:o.w,height:o.h,fit:'fill',codec:'avc',bitrate:o.bitrate,keyFrameInterval:o.key||2,forceTranscode:true,hardwareAcceleration:cfg.hardwareAcceleration,...(o.cap?{frameRate:o.cap}:{}),allowRotationMetadata:false},audio:o.audio||{},showWarnings:false});
   if(!conv.isValid) throw err('encode','cannot convert'); if(o.onProgress) conv.onProgress=o.onProgress; if(o.signal) o.signal.addEventListener('abort',()=>conv.cancel().catch(()=>{}),{once:true});
-  await conv.execute(); if(o.signal&&o.signal.aborted) throw abortErr(); return new Blob([out.target.buffer],{type:'video/mp4'}); }
+  await conv.execute(); if(o.signal&&o.signal.aborted) throw abortErr(); return file.blob(); }
 const fitShort=(m,s)=>{ const k=Math.min(1,s/Math.min(m.w,m.h)); return {w:even(m.w*k),h:even(m.h*k)}; };
 /* the screen copy: a small H.264 with a key frame every half second, so scrubbing is quick. A light H.264 file is its own proxy. */
 function makeProxy(id){ if(!making.has(id)) making.set(id,(async()=>{ const have=proxies.get(id)||await idb().get(K.p(id)); if(have&&have.size){ proxies.set(id,have); return have; }
@@ -111,6 +120,7 @@ async function cloudBlob(id,o){ o=o||{}; const m=await meta(id), b=await origina
 /* send a design's videos to the team (each once) */
 async function toTeam(ids,o){ o=o||{}; const C=o.C||await C0(), B=o.brand; let i=0; const list=[...new Set(ids)]; for(const id of list){ const n=i++, tell=(p,s)=>{ if(o.onProgress) o.onProgress({step:s||'video',i:n+1,n:list.length,pct:p}); }; tell(0);
     const row=await C.videoGet(id).catch(e=>{ if(e&&e.offline) throw e; return null; }); if(row&&!row.archived_at){ if(o.library&&!row.library) await C.videoLibrary(id,true,o.library===true?{}:o.library); continue; }
+    if(!await hereBlob(id)){ console.warn('video not here and not in the team',id); continue; }   // one lost clip never stops the save of everything else
     const m=await meta(id), c=await cloudBlob(id,{signal:o.signal,onProgress:p=>tell(p*.4,'ready')}), proxy=await proxyBlob(id), pc=await poster(id,.1,480), pj=await L().canvasBlob(pc,'image/jpeg',.82); freeCanvas(pc);
     await C.videoSave({id,brand:B,meta:{...m,...(c.reduced?{w:c.w,h:c.h}:{}),reduced:c.reduced,type:c.blob.type||m.type},blob:c.blob,proxy:proxy===c.blob?null:proxy,poster:pj,library:o.library||false,author:o.author,signal:o.signal,onProgress:p=>tell(typeof p==='number'?p:p&&p.pct||0)}); } }
 
@@ -178,7 +188,7 @@ async function sound(id,o){ o=o||{}; const b=o.blob||o.screen&&(await hereBlob(i
 async function still(vid,t,o){ const r=await reader(vid,o||{}); try{ await r.at(t); return {src:r.src,close:()=>r.close()}; }catch(e){ await r.close(); throw e; } }
 const heard=v=>v&&v.audio&&!v.mute&&(v.vol==null||v.vol>0);
 async function mix(list,dur){ const N=Math.round(dur*SR), A=new Float32Array(N), B=new Float32Array(N); let any=false;
-  for(const {vid,rd,start,blob} of list){ const d=await pcm(vid.id,blob); if(!d) continue; any=true; const g=clamp(vid.vol==null?1:vid.vol,0,2), a=Math.round(rd.start*SR), n=Math.max(1,Math.round(rd.len*SR)), at=Math.round((start||0)*SR), f=240;   // 5 ms at a loop's seam: no click
+  for(const {vid,rd,start,blob} of list){ const d=await pcm(vid.id,blob); if(!d){ ev('silent',vid.id); continue; } any=true; const g=clamp(vid.vol==null?1:vid.vol,0,2), a=Math.round(rd.start*SR), n=Math.max(1,Math.round(rd.len*SR)), at=Math.round((start||0)*SR), f=240;   // 5 ms at a loop's seam: no click
     for(let i=at;i<N;i++){ const k=i-at; if(!vid.loop&&k>=n) break; const j=k%n, e=vid.loop&&N-at>n?Math.min(1,(k<n&&j<f?f:j)/f,(n-j)/f):1, x=a+j; if(x<d.L.length){ A[i]+=d.L[x]*g*e; B[i]+=d.R[x]*g*e; } } }
   if(!any) return null; let pk=0; for(let i=0;i<N;i++) pk=Math.max(pk,Math.abs(A[i]),Math.abs(B[i])); if(pk>1) for(let i=0;i<N;i++){ A[i]/=pk; B[i]/=pk; } return {L:A,R:B,sampleRate:SR}; }
 
@@ -186,7 +196,7 @@ async function exportVideo(o){
   const t0=performance.now(), M=await MB(), sig=o.signal, stop=()=>{ if(sig&&sig.aborted) throw abortErr(); }, W=even(o.W), H=even(o.H), dur=clamp(o.dur,.1,o.max||LIMITS.dur+LIMITS.slack);
   const tell=(p,w)=>{ if(o.onProgress) try{ o.onProgress(clamp(p,0,1),w); }catch(_){} }; stop(); tell(0,'ready');
   let fps=o.fps||Math.max(0,...o.sources.map(s=>s.vid.fps||30))||30; if(o.preview) fps=Math.min(30,fps); fps=rate(fps); const [fn,fd]=ratio(fps), frames=Math.max(1,Math.round(dur*fn/fd)), bitrate=o.bitrate||(o.preview?1.6e6:VBITR(fps,dur));
-  const rds=new Map(), all=[]; let enc=null, out=null, cv=null;
+  const rds=new Map(), all=[]; let enc=null, out=null, cv=null, hid=document.hidden; const seen=()=>{ if(document.hidden) hid=true; }; document.addEventListener('visibilitychange',seen);
   try{
     for(const s of o.sources){ stop(); const r=await reader(s.vid,{blob:s.blob,preview:o.preview,signal:sig,onFetch:p=>tell(p*.05,'fetch')}); rds.set(s.key,r); all.push(r); }
     const get=key=>{ const r=rds.get(key); return r&&!r.idle?r.src:null; };
@@ -215,10 +225,12 @@ async function exportVideo(o){
     await out.finalize(); const blob=file.blob(); out=null; tell(1,'done');
     return {blob,W,H,dur:frames*fd/fn,fps,frames,codec:cfg.codec,audio:copy?'copy':sound?'aac':null,bitrate:Math.round(blob.size*8/dur),how:'webcodecs',colour:plain?'browser':'own',read:all.map(r=>r.how),ms:Math.round(performance.now()-t0)};
   }catch(e){ if(out) try{ await out.cancel(); }catch(_){}
+    /* the phone took the encoder away while Studio was in the background: wait until it's back, then once more the same way */
+    if(hid&&!o.again&&!(sig&&sig.aborted)&&!(e&&e.plain)){ console.warn('video export: again after the background',e); for(const r of all) await r.close(); all.length=0; await new Promise(ok=>{ const t=setInterval(()=>{ if(!document.hidden||sig&&sig.aborted){ clearInterval(t); ok(); } },400); }); stop(); return await exportVideo({...o,again:true}); }
     /* a phone that promised H.264 and then failed: once more with ffmpeg */
     if(!o.preview&&!o.useFfmpeg&&!(sig&&sig.aborted)&&!(e&&e.plain)&&/encod|configur|EncodingError|OperationError/i.test(String(e&&e.name)+' '+String(e&&e.message))){ console.warn('video export: trying ffmpeg',e); for(const r of all) await r.close(); all.length=0; return await exportVideo({...o,useFfmpeg:true}); }
     throw sig&&sig.aborted?abortErr():e; }
-  finally{ for(const r of all) try{ await r.close(); }catch(_){} freeCanvas(cv); }
+  finally{ document.removeEventListener('visibilitychange',seen); for(const r of all) try{ await r.close(); }catch(_){} freeCanvas(cv); }
 }
 
 /* What does this browser's encoder make of a canvas? Desktop Chrome writes full-range colour, which some players and apps show with the wrong
