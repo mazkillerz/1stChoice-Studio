@@ -140,7 +140,7 @@ function painter(w,h,put){ let half=null, hx=null, hk=''; return {w,h,free(){ fr
     if(r<=2.02){ put(ctx,sx,sy,sw,sh,dx,dy,dw,dh); return; }
     const W=Math.ceil(w/2), H=Math.ceil(h/2); if(!half){ half=mkCanvas(W,H); hx=half.getContext('2d',{alpha:false}); hx.imageSmoothingQuality='high'; } if(hk!=='x'){ put(hx,0,0,w,h,0,0,W,H); hk='x'; }
     const kx=W/w, ky=H/h; ctx.drawImage(half,sx*kx,sy*ky,sw*kx,sh*ky,dx,dy,dw,dh); }}; }
-async function reader(vid,o){ const inp=o.preview?await proxyBlob(vid.id):await originalBlob(vid.id,{signal:o.signal,onProgress:o.onFetch}); let start=vid.in||0, end=vid.out||vid.dur; const len0=Math.max(.05,end-start);
+async function reader(vid,o){ const inp=o.blob?o.blob:o.preview?await proxyBlob(vid.id):await originalBlob(vid.id,{signal:o.signal,onProgress:o.onFetch}); let start=vid.in||0, end=vid.out||vid.dur; const len0=Math.max(.05,end-start);
   /* a file read by a <video> element: only where the browser can't hand out frames */
   const byElement=async()=>{ const u=URL.createObjectURL(inp), v=await videoEl(u); if(!v.videoWidth) throw err('decode','This browser can’t open “'+(vid.name||'this video')+'”. Try from another phone or computer.');
     const p=painter(v.videoWidth,v.videoHeight,(c,...a)=>c.drawImage(v,...a)); return {start,len:len0,src:p,how:'element',async at(t){ await seekEl(v,Math.min(start+t+.001,end-.001)); p.fresh(); },close(){ v.removeAttribute('src'); v.load(); URL.revokeObjectURL(u); p.free(); }}; };
@@ -159,7 +159,7 @@ async function reader(vid,o){ const inp=o.preview?await proxyBlob(vid.id):await 
 
 /* sound of a file as 48 kHz stereo, from the start of the file's clock */
 const pcmC=new Map();
-function pcm(id,blob){ if(!pcmC.has(id)) pcmC.set(id,(async()=>{ const M=await MB(), input=await openInput(blob), a=await input.getPrimaryAudioTrack().catch(()=>null); if(!a) return null; const t0=await a.getFirstTimestamp(), end=await a.computeDuration(), N=Math.ceil(Math.max(0,end)*SR)+1;
+function pcm(vid,blob){ const id=vid+'|'+(blob&&blob.size); if(!pcmC.has(id)) pcmC.set(id,(async()=>{ const M=await MB(), input=await openInput(blob), a=await input.getPrimaryAudioTrack().catch(()=>null); if(!a) return null; const t0=await a.getFirstTimestamp(), end=await a.computeDuration(), N=Math.ceil(Math.max(0,end)*SR)+1;
   /* only the sound is copied out first (a 4K file is hundreds of MB), then decoded in one go by the browser */
   const out=new M.Output({format:await val(a,'codec','getCodec')==='aac'?new M.Mp4OutputFormat({fastStart:'in-memory'}):new M.MkvOutputFormat(),target:new M.BufferTarget()}), src=new M.EncodedAudioPacketSource(await val(a,'codec','getCodec')), cfg={decoderConfig:await a.getDecoderConfig()}; out.addAudioTrack(src); await out.start();
   let first=true; const off=Math.min(0,t0); for await(const p of new M.EncodedPacketSink(a).packets()){ await src.add(off<0?p.clone({timestamp:p.timestamp-off}):p,first?cfg:undefined); first=false; } src.close(); await out.finalize();
@@ -170,6 +170,10 @@ function pcm(id,blob){ if(!pcmC.has(id)) pcmC.set(id,(async()=>{ const M=await M
   const full=(end-off)*SR, lead=t0<0?Math.round(-t0*SR):0, shift=Math.abs(d.length-full)<=Math.abs(d.length-(full-lead))?lead:0, at=t0>0&&Math.abs(d.length-(end-t0)*SR)<Math.abs(d.length-end*SR)?Math.round(t0*SR):0;
   for(let i=0;i<d.length;i++){ const j=i-shift+at; if(j>=0&&j<N){ L1[j]=l[i]; R1[j]=r[i]; } } return {L:L1,R:R1}; })().catch(e=>{ pcmC.delete(id); console.warn('video sound',e); return null; })); const p=pcmC.get(id); if(pcmC.size>3) pcmC.delete(pcmC.keys().next().value); return p; }
 async function resample(b){ if(b.sampleRate===SR) return {L:b.getChannelData(0),R:b.numberOfChannels>1?b.getChannelData(1):b.getChannelData(0)}; const c=new OfflineAudioContext(2,Math.ceil(b.duration*SR),SR), s=c.createBufferSource(); s.buffer=b; s.connect(c.destination); s.start(); const d=await c.startRendering(); return {L:d.getChannelData(0),R:d.getChannelData(1)}; }
+/* a file's whole sound, from the original (screen: the small copy will do when the original isn't here) */
+async function sound(id,o){ o=o||{}; const b=o.blob||o.screen&&(await hereBlob(id)||await proxyBlob(id))||await originalBlob(id,o); return pcm(id,b); }
+/* one exact frame of the original (a cover picture): {src (like get(key) in an export), close()} */
+async function still(vid,t,o){ const r=await reader(vid,o||{}); try{ await r.at(t); return {src:r.src,close:()=>r.close()}; }catch(e){ await r.close(); throw e; } }
 const heard=v=>v&&v.audio&&!v.mute&&(v.vol==null||v.vol>0);
 async function mix(list,dur){ const N=Math.round(dur*SR), A=new Float32Array(N), B=new Float32Array(N); let any=false;
   for(const {vid,rd,start,blob} of list){ const d=await pcm(vid.id,blob); if(!d) continue; any=true; const g=clamp(vid.vol==null?1:vid.vol,0,2), a=Math.round(rd.start*SR), n=Math.max(1,Math.round(rd.len*SR)), at=Math.round((start||0)*SR), f=240;   // 5 ms at a loop's seam: no click
@@ -182,12 +186,14 @@ async function exportVideo(o){
   let fps=o.fps||Math.max(0,...o.sources.map(s=>s.vid.fps||30))||30; if(o.preview) fps=Math.min(30,fps); fps=rate(fps); const [fn,fd]=ratio(fps), frames=Math.max(1,Math.round(dur*fn/fd)), bitrate=o.bitrate||(o.preview?1.6e6:VBITR(fps,dur));
   const rds=new Map(), all=[]; let enc=null, out=null, cv=null;
   try{
-    for(const s of o.sources){ stop(); const r=await reader(s.vid,{preview:o.preview,signal:sig,onFetch:p=>tell(p*.05,'fetch')}); rds.set(s.key,r); all.push(r); }
-    const get=key=>{ const r=rds.get(key); return r?r.src:null; };
-    const at=async t=>{ for(const s of o.sources){ const r=rds.get(s.key), k=t-(s.start||0); await r.at(k<0?0:s.vid.loop?(k+1e-7)%r.len:Math.min(k,r.len-1e-3)); } };
+    for(const s of o.sources){ stop(); const r=await reader(s.vid,{blob:s.blob,preview:o.preview,signal:sig,onFetch:p=>tell(p*.05,'fetch')}); rds.set(s.key,r); all.push(r); }
+    const get=key=>{ const r=rds.get(key); return r&&!r.idle?r.src:null; };
+    const at=async t=>{ for(const s of o.sources){ const r=rds.get(s.key), k=t-(s.start||0);
+      if(s.len!=null){ const off=k<-.002||k>=s.len+.002; if(off){ if(r.idle===false) await r.close(); r.idle=true; continue; } r.idle=false; }   // clips one after the other: only the one on screen is open (a phone has few decoders)
+      await r.at(k<0?0:s.vid.loop?(k+1e-7)%r.len:Math.min(k,r.len-1e-3)); } };
     /* sound: one untouched track goes through as it is; anything mixed, looped or turned down is mixed once */
-    let copy=null, sound=o.pcm||null; const au=(o.audio||[]).filter(a=>heard(a.vid));
-    if(!sound&&au.length){ const items=[]; for(const a of au){ let rd=rds.get(a.key); if(!rd){ rd=[...o.sources].filter(s=>s.vid.id===a.vid.id&&s.vid.in===a.vid.in).map(s=>rds.get(s.key))[0]||{start:a.vid.in||0,len:(a.vid.out||a.vid.dur)-(a.vid.in||0)}; } items.push({...a,rd,blob:await (o.preview?proxyBlob(a.vid.id):originalBlob(a.vid.id))}); }
+    let copy=null, sound=typeof o.pcm==='function'?await o.pcm(key=>rds.get(key)&&rds.get(key).start):o.pcm||null; const au=(o.audio||[]).filter(a=>heard(a.vid));
+    if(!sound&&au.length){ const items=[]; for(const a of au){ let rd=rds.get(a.key); if(!rd){ rd=[...o.sources].filter(s=>s.vid.id===a.vid.id&&s.vid.in===a.vid.in).map(s=>rds.get(s.key))[0]||{start:a.vid.in||0,len:(a.vid.out||a.vid.dur)-(a.vid.in||0)}; } items.push({...a,rd,blob:a.blob||await (o.preview?proxyBlob(a.vid.id):originalBlob(a.vid.id))}); }
       const one=items.length===1&&items[0]; if(one&&!one.start&&(one.vid.vol==null||one.vid.vol===1)&&dur<=one.rd.len+.1){ const inp=await openInput(one.blob), tr=await inp.getPrimaryAudioTrack().catch(()=>null); if(tr&&await val(tr,'codec','getCodec')==='aac') copy={tr,blob:one.blob,start:one.rd.start,len:Math.min(dur,one.rd.len)}; }
       if(!copy) sound=await mix(items,dur); }
     stop(); if(sound||o.audio&&au.length) await aac();
@@ -243,7 +249,7 @@ async function viaFfmpeg(j){ const {o,W,H,fn,fd,frames,dur,at,get,cv,cx,sound,co
     const r=await F.call('finish',{pcm:wav&&wav.buffer,rate:SR},wav?[wav.buffer]:[]); tell(1,'done'); const blob=new Blob([r],{type:'video/mp4'}); return {blob,W,H,dur:frames*fd/fn,fps:fn/fd,frames,codec:'x264',audio:wav?'aac':null,bitrate:Math.round(blob.size*8/dur),how:'ffmpeg',ms:Math.round(performance.now()-t0)}; }
   finally{ F.end(); } }
 
-window.StudioVideo={LIMITS,support,probe,isVideo,add,meta,layer,screenUrl,poster,thumbs,player,here:async id=>!!await hereBlob(id),originalBlob,proxyBlob,cloudBlob,makeProxy,toTeam,exportVideo,rate,on,useCloud:C=>{ cloud=C; },
+window.StudioVideo={LIMITS,support,probe,isVideo,add,meta,layer,screenUrl,poster,thumbs,player,sound,still,here:async id=>!!await hereBlob(id),originalBlob,proxyBlob,cloudBlob,makeProxy,toTeam,exportVideo,rate,on,useCloud:C=>{ cloud=C; },
   get jobs(){ return window.StudioVideoJobs; }};
 const StudioVideo=window.StudioVideo;
 })();

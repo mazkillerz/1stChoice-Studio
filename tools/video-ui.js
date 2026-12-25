@@ -89,20 +89,24 @@ function act(a){
 }
 
 /* ---------- adding media ---------- */
-const metaOf=m=>({name:m.name,type:m.type,dur:m.dur,w:m.w,h:m.h});
+const metaOf=m=>({name:m.name,type:m.type,dur:m.dur,w:m.w,h:m.h,...(m.fps?{fps:m.fps}:{})});
+/* a video over 60 seconds: use its start, or leave it out */
+const askCut=(name,dur)=>new Promise(res=>{ let yes=false; const d=L.dialog(`<div class="dlg-body"><h3>Use the first 60 seconds?</h3><p class="small"><bdi dir="auto">${esc(name)}</bdi> is <bdi>${V.fmt(dur).replace(/\.\d$/,'')}</bdi> long. Clips can be up to 60 seconds.</p><div class="dlg-actions col"><button type="button" class="btn" data-y>Use the first 60 seconds</button><button type="button" class="link" data-n>Leave it out</button></div></div>`,'vd-dlg');
+  d.querySelector('[data-y]').onclick=()=>{ yes=true; d.close(); }; d.querySelector('[data-n]').onclick=()=>d.close(); d.addEventListener('close',()=>res(yes)); });
+async function putFile(f){ try{ return await StudioMedia.put(f); }catch(err){ if(!err||err.code!=='long') throw err; if(!(await askCut(f.name,err.dur))) throw Object.assign(new Error('left out'),{code:'skip'}); return StudioMedia.put(f,{cut:true}); } }
 function insertIndex(){ const lay=V.lay(); if(!lay.length) return 0; if(st.t>=V.dur()) return lay.length; return V.clipAt(st.t).i+1; }
 async function addFiles(files,say){
   const list=[...files]; if(!list.length) return; const R=st.R, wasEmpty=V.empty(); let at=insertIndex(), added=0, firstStart=null, bad=[];
   for(let i=0;i<list.length;i++){
     say(list.length>1?`Adding ${i+1} of ${list.length}…`:'Adding…');
-    let m; try{ m=await StudioMedia.put(list[i]); }catch(err){ bad.push(list[i].name+': '+(err&&err.message||err)); continue; }
+    let m; try{ m=await putFile(list[i]); }catch(err){ if(err&&err.code==='skip') continue; bad.push(list[i].name+': '+(err&&err.message||err)); continue; }
     R.media[m.id]=metaOf(m);
     if(m.type==='audio'){ addAudioFrom(m); added++; continue; }
     const c=m.type==='image'?{id:V.uid('c'),kind:'photo',media:m.id,dur:3,motion:'zoom'}:{id:V.uid('c'),kind:'video',media:m.id,in:0,out:+(m.dur||1).toFixed(3),db:0,mute:false};
     if(firstStart===null) firstStart=V.lay().slice(0,at).reduce((a,b)=>b.end,0);
     R.clips.splice(at++,0,c); added++;
   }
-  if(!added){ say(bad[0]||'Nothing was added.'); return; }
+  if(!added){ say(bad[0]||(list.length>1?'Nothing was added.':'')); return; }
   if(wasEmpty) st.pps=V.defaultPps();
   await V.touch({bar:true}); V.hist.commit(); if(firstStart!==null) V.setT(firstStart);
   say(bad.length?bad[0]:''); V.closeSheet(true);
@@ -121,12 +125,12 @@ async function addReel(id,say){
 }
 async function replaceMedia(oldId,file){
   const R=st.R;
-  try{ const m=await StudioMedia.put(file), old=R.media[oldId]||{};
+  try{ const m=await putFile(file), old=R.media[oldId]||{};
     R.clips.forEach(c=>{ if(c.media===oldId){ c.media=m.id; if(c.kind==='video'){ c.out=Math.min(c.out,m.dur||c.out); if(c.in>=c.out) c.in=0; } } });
     R.audio.forEach(a=>{ if(a.media===oldId){ a.media=m.id; a.out=Math.min(a.out,m.dur||a.out); } });
-    R.media[m.id]=Object.assign(metaOf(m),{name:old.name||m.name}); delete R.media[oldId];
+    R.media[m.id]=Object.assign(metaOf(m),{name:old.name||m.name}); if(m.id!==oldId) delete R.media[oldId]; else st.P.retry(oldId);
     await V.touch({bar:true}); V.hist.commit(); V.toast('Added again'); }
-  catch(err){ V.toast('Could not add the file: '+(err&&err.message||err)); V.fail(err,'media'); }
+  catch(err){ if(err&&err.code==='skip') return; V.toast('Could not add the file: '+(err&&err.message||err)); V.fail(err,'media'); }
 }
 $('vdEmptyFile').addEventListener('change',e=>{ const f=e.target.files; if(f&&f.length) addFiles(f,m=>{ $('vdEmptySt').textContent=m; }).finally(()=>{ e.target.value=''; }); });
 $('vdEmptyReel').addEventListener('click',()=>{ const id=(V.reelList()[0]||{}).id; if(!id) return; if(V.reelList().length>1) V.openSheet('reels'); else addReel(id,m=>{ $('vdEmptySt').textContent=m; }); });

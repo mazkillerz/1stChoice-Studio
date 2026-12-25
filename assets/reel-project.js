@@ -1,11 +1,14 @@
 /* Video projects (brand-agnostic): your own clips, photos, text and sound plus coded reels, as one video. See docs/reels.md.
-     StudioMedia   files that stay on this device (IndexedDB 'studio:vmedia:<id>'): put, get, thumbs, wave, decoded, remove
+     StudioMedia   the files of a project: put, get, thumbs, wave, decoded, remove. A video belongs to the shared engine (video-engine.js, ids 'v…':
+                   the small copy on screen, the original in the export). Photos and sounds, and videos added before that ('m…'), are in IndexedDB 'studio:vmedia:<id>'
      StudioProject fromRecipe(recipe) -> v2 recipe (clips, texts, logos, audio, media);  create(recipe,{brandBase,onProgress}) -> project
    A project draws any frame from the time t (draw), seeks its video clips for export (prepare), keeps them in step for
-   the preview (syncPreview) and mixes the whole sound (audio, play). Every text animation is a pure function of t. */
+   the preview (syncPreview) and mixes the whole sound (audio, play). For the final file it hands its clips to the engine (sources, soundFor),
+   which gives draw the exact frames of the originals. Every text animation is a pure function of t. */
 (function(){
 'use strict';
 const SR=48000, KEY='studio:vmedia:', ANIM=0.35, TYPE=0.6, PREF={ok:1};
+const eng=()=>Studio.lazy('video-engine',{global:'StudioVideo'}), isV=id=>/^v[a-z0-9]{12,}$/.test(id||'');
 const idb=()=>Studio.lab.idb, db=g=>Math.pow(10,g/20), dbOf=x=>20*Math.log10(x);
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v)), num=(v,d)=>typeof v==='number'&&isFinite(v)?v:d;
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -34,8 +37,25 @@ async function decodeBlob(blob){
   try{ const ab=await blob.arrayBuffer(), d=await new OfflineAudioContext(2,1,SR).decodeAudioData(ab);
     const L=new Float32Array(d.getChannelData(0)); return {L,R:d.numberOfChannels>1?new Float32Array(d.getChannelData(1)):L.slice()}; }catch(e){ return null; }
 }
+/* a video of the shared engine: here, or from the team when this device is signed in */
+let swaps=false; const fromOrig=new Set();   // videos whose decoded sound came from the original, not the small copy
+async function engineMedia(id){
+  const E=await eng(); if(!swaps){ swaps=true; E.on('proxy',swapCopy); }
+  if(!await E.here(id)) try{ const C=await Studio.lab.cloud(); if(C.signedInHere&&C.signedInHere()) E.useCloud(C); }catch(e){}
+  const m=await E.meta(id)||{}, url=await E.screenUrl(id), el=videoEl(url); await Promise.race([once(el,'loadeddata',10000),once(el,'error',10000)]);
+  if(!el.videoWidth) throw new Error('This video cannot be opened here.');
+  return {id,url,el,meta:{id,name:m.name||id,type:'video',dur:m.dur||(isFinite(el.duration)?el.duration:0),w:m.w||el.videoWidth,h:m.h||el.videoHeight,fps:m.fps||30,audio:m.audio!==false}};
+}
+async function swapCopy(id){   // the small copy is ready: the preview goes over to it where it stands
+  const p=cache.get(id), e=p&&await p.catch(()=>null); if(!e) return; const u=await (await eng()).screenUrl(id).catch(()=>null); if(!u||u===e.url) return;
+  const el=videoEl(u); await Promise.race([once(el,'loadeddata',10000),once(el,'error',10000)]); if(!el.videoWidth) return;
+  const back=once(el,'seeked',2000); el.currentTime=e.el.currentTime; await back; const old=e.el; e.el=el; e.url=u; old.pause(); setTimeout(()=>{ old.removeAttribute('src'); old.load(); },2000);
+}
 const Media={
-  async put(file){
+  isEngine:isV,
+  async put(file,o){
+    if(typeOf(file)==='video'){ const m=await (await eng()).add(file,o); if(m.loose) throw new Error('This device has no room to keep the file.'); cache.delete(m.id);
+      return {id:m.id,name:file.name||m.name,type:'video',dur:m.dur,w:m.w,h:m.h,fps:m.fps}; }
     const type=typeOf(file), id='m'+Date.now().toString(36)+Math.random().toString(36).slice(2,6), r=await readMeta(file,type,id);
     const ok=await idb().put(KEY+id,file); if(ok==null){ URL.revokeObjectURL(r.url); throw new Error('This device has no room to keep the file.'); }
     cache.set(id,Promise.resolve({id,blob:file,url:r.url,el:r.el,meta:r.meta})); return r.meta;
@@ -46,6 +66,7 @@ const Media={
       const url=urlMedia.get(id);
       if(url){ try{ const r=await fetch(url); if(!r.ok) throw new Error('HTTP '+r.status); const b=await r.blob(), nm=decodeURIComponent(url.split('?')[0].split('/').pop()||id), f=new File([b],nm,{type:b.type||''});
           const m=await readMeta(f,typeOf(f),id); return {id,blob:f,url:m.url,el:m.el,meta:m.meta}; }catch(e){ cache.delete(id); return null; } }
+      if(isV(id)){ try{ return await engineMedia(id); }catch(e){ cache.delete(id); return null; } }
       const blob=await idb().get(KEY+id); if(!blob) { cache.delete(id); return null; }
       try{ const r=await readMeta(blob,typeOf(blob),id); return {id,blob,url:r.url,el:r.el,meta:r.meta}; }catch(e){ cache.delete(id); return null; }
     })());
@@ -63,8 +84,9 @@ const Media={
     })();
     thumbCache.set(key,p); return p;
   },
-  decoded(id){   // the whole sound of a file at 48 kHz: {L,R} or null (no sound / cannot decode)
-    if(!decCache.has(id)) decCache.set(id,(async()=>{ const m=await Media.get(id); return m&&m.meta.type!=='image'?decodeBlob(m.blob):null; })());
+  decoded(id,full){   // the whole sound of a file at 48 kHz: {L,R} or null (no sound / cannot decode). full = from the original, for the final file
+    if(!isV(id)){ if(!decCache.has(id)) decCache.set(id,(async()=>{ const m=await Media.get(id); return m&&m.meta.type!=='image'?decodeBlob(m.blob):null; })()); return decCache.get(id); }
+    if(!decCache.has(id)||full&&!fromOrig.has(id)) decCache.set(id,(async()=>{ try{ const E=await eng(); await Media.get(id); const orig=full||await E.here(id), d=await E.sound(id,{screen:!full}); if(orig) fromOrig.add(id); return d; }catch(e){ decCache.delete(id); if(full) throw e; return null; } })());
     return decCache.get(id);
   },
   async wave(id,n){
@@ -75,7 +97,8 @@ const Media={
     waveCache.set(key,p); return p;
   },
   async remove(id){
-    const m=cache.get(id)&&await cache.get(id).catch(()=>null); if(m&&m.url) URL.revokeObjectURL(m.url);
+    const m=cache.get(id)&&await cache.get(id).catch(()=>null); if(m&&m.url&&!isV(id)) URL.revokeObjectURL(m.url);
+    if(isV(id)) return void cache.delete(id);   // the engine's files are shared with your other designs: never taken away here
     cache.delete(id); decCache.delete(id); for(const c of [thumbCache,waveCache]) for(const k of [...c.keys()]) if(k.startsWith(id+'|')) c.delete(k);
     await idb().del(KEY+id);
   }
@@ -160,6 +183,7 @@ function drawText(ctx,tx,t){
 }
 
 /* ======================= project ======================= */
+const mixC=new Map(), loadMix=(M,base)=>{ if(!mixC.has(base)) mixC.set(base,StudioReelAudio.load(M,base).catch(()=>{ mixC.delete(base); return null; })); return mixC.get(base); };   // shared, so a second copy of a project (an export) loads no sound twice
 let actx=null; const live=new Set();
 const audioCtx=()=>{ if(!actx){ const C=window.AudioContext||window.webkitAudioContext; actx=new C(); } if(actx.state==='suspended') actx.resume(); return actx; };
 
@@ -193,7 +217,7 @@ async function create(recipe0,opt){
     for(const id of w.r) if(!reels.has(id)){
       const base=brandBase+'reels/'+id+'/'; reels.set(id,null);
       jobs.push(job(StudioReel.load(base).then(async rl=>{ reels.set(id,rl);
-        mixes.set(id,StudioReelAudio.load(rl.M,base).catch(()=>null)); await mixes.get(id); },()=>{ reels.delete(id); })));
+        mixes.set(id,loadMix(rl.M,base)); await mixes.get(id); },()=>{ reels.delete(id); })));
     }
     for(const id of w.g) if(!logoE.has(id)){ logoE.set(id,null); jobs.push(job(logoImg(id).then(e=>{ logoE.set(id,e||false); },()=>{ logoE.set(id,false); }))); }
     for(const id of w.m) if(!media.has(id)){ media.set(id,null);
@@ -207,11 +231,13 @@ async function create(recipe0,opt){
   const entry=id=>media.get(id)||null;
   P.starts=()=>starts.slice();
   P.missing=()=>{ const w=wanted(), out=[]; for(const id of w.m) if(media.get(id)===false) out.push(id); return out; };
+  P.retry=id=>{ if(media.get(id)===false) media.delete(id); };   // a missing file was added again: look for it at the next update()
   P.clipAt=t=>{ const n=recipe.clips.length; if(!n||t<0||t>P.duration+1e-6) return null;
     let i=n-1; for(let k=0;k<n;k++) if(t<starts[k]+lens[k]-1e-9&&lens[k]>0){ i=k; break; }
     if(lens[i]<=0) return null; const c=recipe.clips[i]; return {clip:c,index:i,start:starts[i],local:(c.in||0)+Math.min(lens[i],t-starts[i])}; };
 
   function cover(ctx,src,sw,sh,zoom){ const s=Math.max(P.W/sw,P.H/sh)*(zoom||1), w=sw*s, h=sh*s; ctx.drawImage(src,(P.W-w)/2,(P.H-h)/2,w,h); }
+  function coverFrame(ctx,f){ const s=Math.max(P.W/f.w,P.H/f.h), w=f.w*s, h=f.h*s; f.draw(ctx,0,0,f.w,f.h,(P.W-w)/2,(P.H-h)/2,w,h); }
   function dark(ctx,msg){ ctx.fillStyle='#14110f'; ctx.fillRect(0,0,P.W,P.H);
     if(msg){ ctx.fillStyle='#bdb6ad'; ctx.font='600 56px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.direction='ltr'; ctx.fillText(msg,P.W/2,P.H/2); } }
   const logoRect=lg=>{ const e=logoE.get(lg.asset); if(!e) return null; const w=num(lg.w,280), h=w*e.h/e.w; return {x:lg.x-w/2,y:lg.y-h/2,w,h}; };
@@ -231,6 +257,7 @@ async function create(recipe0,opt){
         else { ctx.setTransform(k,0,0,k,0,0); const e=entry(c.media);
           if(!e) dark(ctx,'Missing on this device');
           else if(c.kind==='photo'){ const l=lens[a.index]; cover(ctx,e.el,e.meta.w,e.meta.h,c.motion==='zoom'?1+0.08*clamp((t-a.start)/(l||1),0,1):1); }
+          else if(o.get){ const f=o.get(c.id); if(f) coverFrame(ctx,f); }
           else if(e.el.readyState>=2&&e.el.videoWidth) cover(ctx,e.el,e.el.videoWidth,e.el.videoHeight,1);
           else dark(ctx); }
       }
@@ -240,7 +267,22 @@ async function create(recipe0,opt){
     } finally{ ctx.restore(); }
   };
 
-  // export: put the video clip at t on the exact frame before drawing
+  /* the final file: every video clip as a source of the engine, open only while it is on screen. fps = the fastest clip's own (30 with only reels and photos) */
+  const infoOf=async e=>e.info||(e.info=isV(e.id)?{fps:e.meta.fps,audio:e.meta.audio}:await eng().then(E=>E.probe(e.blob)).then(i=>({fps:i.fps,audio:i.audio}),()=>({fps:30,audio:true})));
+  async function clipVid(c){ const e=entry(c.media); if(!e||e.meta.type!=='video') return null; const i=await infoOf(e);
+    return {vid:{id:e.id,name:e.meta.name,w:e.meta.w,h:e.meta.h,dur:e.meta.dur,fps:i.fps,audio:i.audio,in:c.in||0,out:c.out!=null?c.out:e.meta.dur,loop:false,mute:!!c.mute,vol:1},blob:isV(e.id)?undefined:e.blob}; }
+  P.sources=async()=>{ const list=[]; for(let i=0;i<recipe.clips.length;i++){ const c=recipe.clips[i]; if(c.kind!=='video'||lens[i]<=0) continue; const v=await clipVid(c); if(v) list.push({key:c.id,i,...v}); }
+    const fps=list.length?(await eng()).rate(Math.max(...list.map(s=>s.vid.fps||30))):P.fps, g=t=>Math.round(t*fps)/fps;   // each clip starts on a frame of the final video, so none is shown twice or skipped
+    for(const s of list){ s.start=g(starts[s.i]); s.len=g(starts[s.i]+lens[s.i])-s.start; } return {fps,list}; };
+  /* its sound: a single untouched clip passes through as it is, anything else is mixed once from the originals */
+  const audible=()=>recipe.audio.filter(a=>!a.mute), ownOnly=()=>!audible().length&&!(recipe.master&&typeof recipe.master==='object')&&!recipe.clips.some(c=>c.kind==='reel');
+  P.soundFor=(list,preview)=>{ const c=recipe.clips[0], s=list[0]; if(recipe.clips.length===1&&s&&ownOnly()&&!c.mute&&!c.db&&s.vid.audio) return {audio:[{key:s.key,vid:s.vid,start:0,blob:s.blob}]};
+    if(preview) return {pcm:()=>P.audio()}; return {pcm:at=>mix({full:true,at})}; };
+  P.moves=t=>{ const a=P.clipAt(t); return !!a&&a.clip.kind==='reel'; };   // only coded reels get motion blur: a camera clip has its own
+  P.part=t=>{ const a=P.clipAt(t); return a?a.index:-1; };
+  P.exact=async t=>{ const a=P.clipAt(t), v=a&&a.clip.kind==='video'?await clipVid(a.clip):null; if(!v) return {close(){}}; const r=await (await eng()).still(v.vid,a.local-(a.clip.in||0),{blob:v.blob}); return {get:k=>k===a.clip.id?r.src:null,close:r.close}; };   // one frame from the original (cover picture)
+
+  // paused preview: put the video clip at t on the exact frame before drawing
   async function seekTo(el,target){
     target=clamp(target,0,Math.max(0,(el.duration||target)-0.001));
     if(!el.paused) el.pause();
@@ -279,18 +321,22 @@ async function create(recipe0,opt){
   const add=(dst,src,at,gain,from,to,fade)=>{   // sum src[from..to] into dst at sample 'at' with a gain and optional linear fades (seconds)
     const n=Math.min(to-from,dst[0].length-at); if(n<=0) return; const fi=Math.round((fade&&fade.in||0)*SR), fo=Math.round((fade&&fade.out||0)*SR), tot=to-from;
     for(let i=0;i<n;i++){ let g=gain; if(fi&&i<fi) g*=i/fi; if(fo&&tot-i<fo) g*=Math.max(0,(tot-i)/fo); dst[0][at+i]+=src.L[from+i]*g; dst[1][at+i]+=src.R[from+i]*g; } };
-  async function mix(){
+  async function mix(o){
+    o=o||{}; const own=ownOnly();
     const N=Math.round(P.duration*SR), sum=[new Float64Array(N),new Float64Array(N)]; let lufsT=-14, ceil=-1.5, hasReel=false;
     for(let i=0;i<recipe.clips.length;i++){ const c=recipe.clips[i], at=Math.round(starts[i]*SR), len=Math.round(lens[i]*SR); if(len<=0) continue;
       if(c.kind==='reel'){ const m=await mixes.get(c.reel); if(!m||!m.renderRaw) continue; const raw=m.renderRaw({mix:c.mix||{},duck:c.duck!==false}), from=Math.round((c.in||0)*SR);
         add(sum,raw,at,1,from,Math.min(raw.L.length,from+len)); const M=reels.get(c.reel).M.master; if(M&&!hasReel){ lufsT=M.lufs; ceil=M.ceiling==null?-1.5:M.ceiling; hasReel=true; } }
-      else if(c.kind==='video'&&!c.mute){ const d=await Media.decoded(c.media); if(!d) continue; const from=Math.round((c.in||0)*SR); add(sum,d,at,db(c.db||0),from,Math.min(d.L.length,from+len)); } }
+      else if(c.kind==='video'&&!c.mute){ const d=await Media.decoded(c.media,o.full); if(!d) continue; const v0=o.at&&o.at(c.id), from=Math.round((v0==null?c.in||0:v0)*SR); add(sum,d,at,db(c.db||0),from,Math.min(d.L.length,from+len)); } }
     const MS=recipe.master; if(MS&&typeof MS==='object'){ lufsT=num(MS.lufs,lufsT); ceil=num(MS.ceiling,ceil); }   // 2.38.0: a template can carry its brand's loudness
-    for(const a of recipe.audio){ if(a.mute) continue; const d=await Media.decoded(a.media); if(!d) continue;
+    for(const a of recipe.audio){ if(a.mute) continue; const d=await Media.decoded(a.media,o.full); if(!d) continue;
       const from=Math.round((a.in||0)*SR), to=Math.min(d.L.length,a.out!=null?Math.round(a.out*SR):d.L.length); if(to<=from) continue;
       add(sum,d,Math.round((a.start||0)*SR),db(a.db||0),from,to,{in:a.fadeIn,out:a.fadeOut}); }
-    // master like reel-audio: integrated loudness, then the soft-knee ceiling
-    const cur=StudioReelAudio.lufs(sum[0],sum[1],SR), g=isFinite(cur)?db(lufsT-cur):1, c=db(ceil), kn=0.8*c, w=0.2*c, L=new Float32Array(N), R=new Float32Array(N); let pk=0;
+    // master like reel-audio: integrated loudness, then the soft-knee ceiling. Only your own clips: their own loudness stays, the ceiling is there just for a peak that would clip
+    let top=0; if(own) for(const ch of sum) for(let i=0;i<N;i++){ const a=Math.abs(ch[i]); if(a>top) top=a; }
+    if(own&&top<=1){ const L=Float32Array.from(sum[0]), R=Float32Array.from(sum[1]); return {L,R,sampleRate:SR,lufs:StudioReelAudio.lufs(L,R,SR),peakDb:top>0?dbOf(top):-Infinity}; }
+    if(own) ceil=-0.3;
+    const cur=own?-Infinity:StudioReelAudio.lufs(sum[0],sum[1],SR), g=isFinite(cur)?db(lufsT-cur):1, c=db(ceil), kn=0.8*c, w=0.2*c, L=new Float32Array(N), R=new Float32Array(N); let pk=0;
     const lim=x=>{ x*=g; const a=Math.abs(x); return a>kn?Math.sign(x)*(kn+w*Math.tanh((a-kn)/w)):x; };
     for(let i=0;i<N;i++){ const l=lim(sum[0][i]), r=lim(sum[1][i]); L[i]=l; R[i]=r; pk=Math.max(pk,Math.abs(l),Math.abs(r)); }
     return {L,R,sampleRate:SR,lufs:StudioReelAudio.lufs(L,R,SR),peakDb:pk>0?dbOf(pk):-Infinity};
