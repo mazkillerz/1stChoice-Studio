@@ -24,7 +24,7 @@ Start state: Studio **3.71.0** (0f44a88). Lead branch `claude/zealous-lovelace-n
 | 3 | Create: video layers, controls, slots, Got Talent, save | ve-create · 8082 | high | **merged** |
 | 4 | Video editor on the engine | ve-editor · 8083 | medium | **merged** |
 | 5 | Saved, calendar, Post now, team assets | ve-hub · 8081 | medium | **merged**, `video-e2e` = template → team → partner gets the MP4 |
-| 6 | Story tool pages | ve-tools · 8083 | medium | building |
+| 6 | Story tool pages | ve-tools · 8083 | medium | **merged** |
 | 7 | Phase 2: Board | ve-board · 8082 | high | **merged** |
 | 8 | Review, What's New, skill, main | lead | high | |
 
