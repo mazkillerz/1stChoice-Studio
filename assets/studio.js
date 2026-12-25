@@ -1010,6 +1010,7 @@ function signInNote(){ const d=devWord(), ios=/iPhone|iPad|iPod/.test(navigator.
   return 'You stay signed in on this '+d+'. Tip: add Studio to your home screen so it never forgets.'; }
 /* 2.59.0: one line for how far a team save got ("Sending photo 1 of 2 · 40%"), shared by the tool pages, Create and Video */
 function saveWord(x){ if(!x) return 'Saving to the team…'; const pc=x.pct>0&&x.pct<1?' · '+Math.round(x.pct*100)+'%':'';
+  if(x.text) return x.text;   /* video */
   if(x.retry) return 'The connection dropped. Trying again ('+x.retry+' of 3)…';   // 3.47.0
   if(x.step==='photo') return (x.n>1?'Sending photo '+x.i+' of '+x.n:'Sending the photo')+pc+'…';
   if(x.step==='cover') return 'Sending the cover'+pc+'…'; if(x.step==='video') return 'Sending the video'+pc+'…'; if(x.step==='check') return 'Checking it arrived…'; if(x.step==='resume') return 'The connection was cut off. Trying again…'; return 'Saving to the team…'; }
@@ -1369,6 +1370,14 @@ const groundField=(when,label)=>({id:'gfx',type:'seg',in:'style',label:label||'B
   more:[{id:'gfxs',type:'seg',in:'style',label:'Strength',default:'medium',cols:3,when:{...(when||{}),field:'gfx',is:GROUNDS.filter(g=>g.v!=='plain').map(g=>g.v)},options:[{v:'soft',l:'Soft'},{v:'medium',l:'Medium'},{v:'strong',l:'Strong'}]}]});
 const BLURS=new WeakMap();   // photo -> blurred tiny copies for h.backdrop
 let pieceTap=null;   /* bsr-board: set by Studio.renderer.pieces() while it cuts a page into Board layers */
+/* video: a photo box can hold a video (p.vid; p.img is its poster at the video's shape, so every measure works as for a photo). VIDF gives the
+   frame to draw now: the playing one in the preview, the exporter's in an export; null = the poster (covers, thumbnails, Board pieces). */
+let VIDF=null, VBLUR=null, VGROUND=null;
+const isVidFile=f=>!!f&&(/^video\//.test(f.type||'')||(!f.type&&/\.(mp4|mov|m4v|webm|3gp)$/i.test(f.name||'')));
+/* a patterned ground costs most of a frame: painted once, then copied 1:1 (the same pixels) while a video plays or is made */
+function vidGround(ctx,color,kind,strength,scale){ const w=Math.round(W*scale), hh=Math.round(H*scale), key=[color,kind,strength,w,hh].join('|');
+  if(!VGROUND||VGROUND.key!==key){ const c=VGROUND?VGROUND.c:document.createElement('canvas'); c.width=w; c.height=hh; const x=c.getContext('2d'); x.scale(scale,scale); x.fillStyle=color; x.fillRect(0,0,W,H); groundFx(x,kind,color,W,H,strength); VGROUND={key,c}; }
+  ctx.drawImage(VGROUND.c,0,0,W,H); }
 let framePass=false;   // set by renderPage() while it draws a frame-only PNG (see the end of makeHelpers)
 function makeHelpers(ctx,S,preview,reg,scale,off,perPage){
   off=off||0;   // first photo of the current page (carousels)
@@ -1393,7 +1402,7 @@ function makeHelpers(ctx,S,preview,reg,scale,off,perPage){
     get tok(){ return tokens(tokFormat(W,H)); },   // tokens (mega w1): the brand's design tokens for this canvas, read-only
     phrase(key){ return (B.phrases&&B.phrases[key])||''; },
     /* fill the whole story with a ground colour and its Background finish (groundFx); kind 'plain' = just the colour */
-    ground(color,kind,strength){ (reg.grounds||(reg.grounds=[])).push(color); ctx.fillStyle=color; ctx.fillRect(0,0,W,H); groundFx(ctx,kind,color,W,H,strength); },
+    ground(color,kind,strength){ (reg.grounds||(reg.grounds=[])).push(color); if(VIDF&&kind&&kind!=='plain'){ vidGround(ctx,color,kind,strength,scale); return; }/* video */ ctx.fillStyle=color; ctx.fillRect(0,0,W,H); groundFx(ctx,kind,color,W,H,strength); },
     photoAspect(i,opt){const p=S.photos[ix(i,opt)];return p&&p.img?p.img.width/p.img.height:1.5;},
     photo(i,x,y,w,hh,opt){
       opt=opt||{}; const p=S.photos[ix(i,opt)], rot=(opt.rot||0)*Math.PI/180;   // rot: degrees, around the box centre
@@ -1407,7 +1416,9 @@ function makeHelpers(ctx,S,preview,reg,scale,off,perPage){
         p.ox=Math.max(-mx,Math.min(mx,p.ox)); p.oy=Math.max(-my,Math.min(my,p.oy));
         ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality='high';
         if(p.flip){ ctx.translate(2*(x+w/2+p.ox),0); ctx.scale(-1,1); }   // Flip (1.33.0): mirrored around the photo's own centre, so dragging still moves it the same way
-        ctx.drawImage(preview?prev(im):sharp(im,dw*scale,dh*scale),x+w/2+p.ox-dw/2,y+hh/2+p.oy-dh/2,dw,dh);
+        const vf=p.vid&&VIDF?VIDF(p,ix(i,opt)):null;   /* video */
+        if(vf) vf.draw(ctx,0,0,vf.w,vf.h,x+w/2+p.ox-dw/2,y+hh/2+p.oy-dh/2,dw,dh);
+        else ctx.drawImage(preview?prev(im):sharp(im,dw*scale,dh*scale),x+w/2+p.ox-dw/2,y+hh/2+p.oy-dh/2,dw,dh);
         if(hasFx(p.fx)) photoFx(ctx,p.fx,x+w/2+p.ox-dw/2,y+hh/2+p.oy-dh/2,dw,dh);
       } else if(preview&&!pieceTap){
         ctx.fillStyle='#d8d6d1'; ctx.fillRect(x,y,w,hh); ctx.fillStyle='#8b8882'; ctx.font='800 '+Math.max(28,Math.min(56,w/8))+'px "'+B.fonts.body+'"'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('+',x+w/2,y+hh/2);
@@ -1424,7 +1435,10 @@ function makeHelpers(ctx,S,preview,reg,scale,off,perPage){
       opt=opt||{}; const p=S.photos[ix(i,opt)];
       if(!p||!p.img){ if(preview){ ctx.fillStyle='#d8d6d1'; ctx.fillRect(x,y,w,hh); } return; }
       const sw=Math.max(8,Math.round(w/(opt.blur||28))), sh=Math.max(8,Math.round(hh/(opt.blur||28)));
-      let m=BLURS.get(p.img); if(!m){ m={}; BLURS.set(p.img,m); } const key=sw+'x'+sh;
+      const vf=p.vid&&VIDF?VIDF(p,ix(i,opt)):null;   /* video: the backdrop moves too, never kept */
+      let m=vf?{}:BLURS.get(p.img); if(!m){ m={}; BLURS.set(p.img,m); } const key=sw+'x'+sh;
+      if(vf){ if(!VBLUR) VBLUR=[0,1].map(()=>document.createElement('canvas')); const [mid,c]=VBLUR, k=Math.max(sw/vf.w,sh/vf.h)*4, dw=vf.w*k, dh=vf.h*k; mid.width=sw*4; mid.height=sh*4; c.width=sw; c.height=sh;
+        const mx=mid.getContext('2d'); mx.imageSmoothingQuality='high'; vf.draw(mx,0,0,vf.w,vf.h,(mid.width-dw)/2,(mid.height-dh)/2,dw,dh); const cx=c.getContext('2d'); cx.imageSmoothingQuality='high'; cx.drawImage(mid,0,0,sw,sh); m[key]=c; }
       if(!m[key]){ const im=prev(p.img), k=Math.max(sw/im.width,sh/im.height), mid=document.createElement('canvas'), c=document.createElement('canvas');
         mid.width=sw*4; mid.height=sh*4; const mx=mid.getContext('2d'); mx.imageSmoothingQuality='high'; mx.drawImage(im,(mid.width-im.width*k*4)/2,(mid.height-im.height*k*4)/2,im.width*k*4,im.height*k*4);
         c.width=sw; c.height=sh; const cx=c.getContext('2d'); cx.imageSmoothingQuality='high'; cx.drawImage(mid,0,0,sw,sh); mid.width=mid.height=0; m[key]=c; }
@@ -1659,6 +1673,7 @@ async function tool(cfg){
   const nav=document.querySelector('nav.top');
   if(nav){ nav.classList.add('tool-top');
     nav.insertAdjacentHTML('beforeend',`<span class="ttl" aria-hidden="true">${esc(cfg.title)}</span><div class="top-actions"><button type="button" class="icon-btn snap-btn" id="snapBtn" aria-pressed="false" aria-label="Snap to guides" title="Snap to guides">${ICON.magnet}<span aria-hidden="true">Snap</span></button>${H===1920||(cfg.fields||[]).some(f=>f.frame)?`<button type="button" class="icon-btn frame-btn" id="frameBtn" aria-pressed="false" aria-label="${esc(cfg.frameLabel||'Story frame')}" title="${esc(cfg.frameTip||'Story frame: see what Instagram covers')}">${ICON.igframe}</button>`:''}<button type="button" class="icon-btn" id="undo" aria-label="Undo" title="Undo" disabled>${ICON.undo}</button><button type="button" class="icon-btn" id="redo" aria-label="Redo" title="Redo" disabled>${ICON.redo}</button></div>`); }
+  const PICK=cfg.noVideo?'image/*,.heic,.heif':'image/*,video/*,.heic,.heif';   /* video */
   let html=`<h1 class="page-title">${esc(cfg.title)}</h1>
   <div class="stage" id="stage">
     <div class="banner slim-bar queue-bar" id="queueBar" role="region" aria-label="Photos still waiting" hidden><span class="slim-txt" id="queueTxt">Photos still waiting</span><span class="banner-btns"><button type="button" class="mini solid" id="queueGo">Continue</button><button type="button" class="icon-btn" id="queueClear" aria-label="Clear the waiting photos" title="Clear the waiting photos">${ICON.close}</button></span></div><div class="banner slim-bar resume-bar" id="resumeBar" role="region" aria-label="Unsaved changes" hidden><span class="slim-txt" id="resumeTxt" dir="auto">Your unsaved changes are back</span><span class="banner-btns"><button type="button" class="mini" id="resumeSaved">Saved version</button><button type="button" class="icon-btn" id="resumeX" aria-label="Close" title="Close">${ICON.close}</button></span></div><div class="banner slim-bar" id="draftBar" role="region" aria-label="Unfinished story" hidden><span class="slim-txt" id="draftTxt">Unfinished story here</span><span class="banner-btns"><button type="button" class="mini solid" id="draftGo">Continue</button><button type="button" class="icon-btn" id="draftFresh" aria-label="Start fresh" title="Start fresh">${ICON.close}</button></span></div><div class="banner slim-bar last-bar" id="lastBar" role="region" aria-label="Your last layout" hidden><span class="slim-txt" id="lastTxt">Same layout as last time?</span><span class="banner-btns"><button type="button" class="mini solid" id="lastGo">Use it</button><button type="button" class="icon-btn" id="lastNo" aria-label="Not now" title="Not now">${ICON.close}</button></span></div>
@@ -1777,7 +1792,7 @@ async function tool(cfg){
     <button type="button" class="tab save" id="barSave">${ICON.download}<span>Save</span></button>
   </nav>
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-  <input type="file" id="pick" accept="image/*,.heic,.heif" hidden aria-hidden="true" tabindex="-1">`;
+  <input type="file" id="pick" accept="${PICK}" hidden aria-hidden="true" tabindex="-1">`;
   app.innerHTML=html; app.classList.add('tool'); document.body.classList.add('tool-page');
   const $=id=>document.getElementById(id);
   const view=$('view'), vctx=view.getContext('2d');
@@ -1811,6 +1826,7 @@ async function tool(cfg){
     else if(!openName) parentName=null;
     syncSheetNav(parentName?2:1);
     openName=n; el.classList.add('open'); el.removeAttribute('inert'); document.body.classList.add('sheet-open');
+    if(n==='photo'&&VP) VP.panel(true);   /* video */
     if(n==='layers'){ paintLayers(); if(hasStickers) emojiStickers(); }   // the emoji stickers start loading before the Sticker tap
     el.querySelectorAll('.gsegs .grow').forEach(r=>{ const b=r.querySelector('[aria-pressed="true"]'); if(b) r.scrollLeft=Math.max(0,b.offsetLeft-r.offsetLeft-48); });   // 2.10.0: the chosen finish is in view
     document.querySelectorAll('#bar [data-open]').forEach(b=>{ const on=b.dataset.open===n; b.setAttribute('aria-expanded',String(on)); b.classList.toggle('on',on); });
@@ -1979,7 +1995,7 @@ async function tool(cfg){
   function slotsUI(){
     let s=''; const off=photoOffset(), n=slotCount();
     for(let j=0;j<n;j++){ const i=off+j, p=S.photos[i], real=p.img&&!p.sample;
-      s+=`<label class="slot${real?' has':''}${i===S.active&&n>1?' active':''}" data-slot="${i}">${real?`<img alt=""${p.flip?' class="flip"':''} src="${p.thumb}">`:'<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>'}<span>${real?'Change':(n>1?'Photo '+(j+1):'Add photo')}</span><input type="file" accept="image/*,.heic,.heif" data-file="${i}" aria-label="${real?'Change photo':'Add photo'}${n>1?' '+(j+1):''}"></label>`; }
+      s+=`<label class="slot${real?' has':''}${i===S.active&&n>1?' active':''}" data-slot="${i}">${real?`<img alt=""${p.flip?' class="flip"':''} src="${p.thumb}">${p.vid&&VP?VP.badge(p):''}`:'<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>'}<span>${real?'Change':p.want==='video'?'Add video':(n>1?'Photo '+(j+1):'Add photo')}</span><input type="file" accept="${PICK}" data-file="${i}" aria-label="${real?(p.vid?'Change video':'Change photo'):p.want==='video'?'Add video':'Add photo'}${n>1?' '+(j+1):''}"></label>`; }
     let realN=0; for(let j=0;j<n;j++){ const p=S.photos[off+j]; if(p&&p.img&&!p.sample) realN++; }
     $('swapRow').hidden=realN<2;
     $('slots').innerHTML=n?s:PG?'<p class="small">This '+PN.one+' has no photo. Change it in Style → This '+PN.one+'.</p>'
@@ -2014,7 +2030,21 @@ async function tool(cfg){
     else slotDrag=null; });
   $('slots').addEventListener('pointercancel',()=>{ if(slotDrag){ clearTimeout(slotDrag.timer); slotDrag.el.classList.remove('lift'); slotDrag.el.style.transform=''; slotDrag=null; } });
   $('slots').addEventListener('contextmenu',e=>{ if(e.target.closest('.slot')) e.preventDefault(); });
+  /* ---- video: the parts that need the video tools are in assets/video-photos.js, loaded with the first video ---- */
+  let VP=null, vpP=null, VIDX=null, ticking=false;   // VIDX: the exporter's frames, only while it draws one
+  const vidTools=()=>vpP||(vpP=Promise.all([lazy('video-engine',{global:'StudioVideo'}),lazy('video-photos',{css:1,global:'StudioVideoPhotos'})]).then(([,X])=>VP=X.init({S,W,H,view,host:$('phone'),still:RENDER,tool:cfg.id,
+    reg:()=>reg,busy:()=>!!raf,isPhone,shown:()=>!isPhone()||openName==='photo',used:photoUsed,many:()=>slotCount()>1,pages:pageCount,withPage,draw,clone,render,commit:scheduleCommit,status,toast,freeSharp,
+    source:f=>{ VIDX=f; },tick(){ ticking=true; try{ draw(vctx,true); } finally{ ticking=false; } },
+    changed(){ slotsUI(); if(PG) refreshThumbs(); }, words:()=>{ if(!saving) syncSaveOpts(); },
+    put(i,p){ const fx=S.photos[i]&&S.photos[i].fx; photoStyleNow(); S.photos[i]={...p,...(fx?{fx}:{})}; S.active=i; $('result').hidden=true; if(PG) refreshThumbs(); syncUI(); render(); }})).catch(e=>{ vpP=null; throw e; }));
+  const hasVid=()=>!!VP&&S.photos.some((p,i)=>p.vid&&photoUsed(i));
+  /* the videos of a recipe as photo objects, in slots (a draft, a saved design); returns how many could not be found */
+  async function vidSlots(r,slots){ const l=(r.photos||[]).map((p,i)=>p&&p.vid?[i,p.vid]:null).filter(Boolean); if(!l.length) return 0; let lost=0; try{ await vidTools(); }catch(_){ return l.length; }
+    for(const [i,v] of l) try{ slots[i]=await VP.photoOf(v); }catch(e){ console.warn('video',e); lost++; } return lost; }
+  const vidLost=n=>{ if(n) toast(n>1?n+' videos could not be opened here. Add them again.':'The video could not be opened here. Add it again.',6000); };
   async function setPhoto(i,file){
+    if(isVidFile(file)){ if(cfg.noVideo){ status('This one takes pictures only. Pick a photo.'); return; } status('Getting your video ready…',60000);
+      try{ await vidTools(); }catch(_){ status('Could not load the video tools. Check the connection.'); return; } return VP.addFile(i,file); }
     if(!isPhotoFile(file)){ status('That is not a photo. Try a JPG, PNG or HEIC.'); return; }
     if(isHeic(file)) status('Opening your iPhone photo…',10000);
     try{
@@ -2037,7 +2067,7 @@ async function tool(cfg){
       paintPager(); status(fs.length+' photos added across the '+PN.many+'.'); }
     e.target.value=''; });
   $('ctaPhoto').addEventListener('click',()=>pickPhoto(nextEmpty()));
-  function syncCta(){ const n=slotCount(); $('pick').multiple=!!PG||n>1; const off=photoOffset(); let any=false; for(let i=0;i<n;i++){ const p=S.photos[off+i]; if(!p||!p.img||p.sample) any=true; } const was=$('ctaPhoto').hidden; $('ctaPhoto').hidden=!any; if(was!==!any) fit(); $('ctaPhoto').querySelector('span').textContent=n>1||PG?'Add your photos':'Add your photo';
+  function syncCta(){ const n=slotCount(); $('pick').multiple=!!PG||n>1; const off=photoOffset(); let any=false; for(let i=0;i<n;i++){ const p=S.photos[off+i]; if(!p||!p.img||p.sample) any=true; } const was=$('ctaPhoto').hidden; $('ctaPhoto').hidden=!any; if(was!==!any) fit(); $('ctaPhoto').querySelector('span').textContent=n>1||PG?'Add your photos':S.photos[off]&&S.photos[off].want==='video'?'Add your video':'Add your photo';
     const real=S.photos.some((p,i)=>photoUsed(i)&&p.img&&!p.sample);
     $('hint').textContent=noPhotoStyle()?(cfg.noPhotoHint||'No photo needed. Tap a word to change it.'):real?'Drag text or photos to move them. Tap text to edit it.':(cfg.sampleNote||'Example photos. Add yours in Photo.'); }
   function nextEmpty(){ const off=photoOffset(); for(let j=0;j<slotCount();j++){ const p=S.photos[off+j]; if(p.sample||!p.img) return off+j; } return S.active; }
@@ -2046,7 +2076,7 @@ async function tool(cfg){
   document.addEventListener('dragenter',e=>{if([...(e.dataTransfer?.types||[])].includes('Files')){dd++;$('drop').hidden=false;}});
   document.addEventListener('dragleave',()=>{dd=Math.max(0,dd-1);if(!dd)$('drop').hidden=true;});
   document.addEventListener('dragover',e=>e.preventDefault());
-  document.addEventListener('drop',e=>{e.preventDefault();dd=0;$('drop').hidden=true;const fs=[...(e.dataTransfer?.files||[])].filter(isPhotoFile);const t=slotTargets(nextEmpty());fs.slice(0,t.length).forEach((f,k)=>setPhoto(t[k],f));});
+  document.addEventListener('drop',e=>{e.preventDefault();dd=0;$('drop').hidden=true;const fs=[...(e.dataTransfer?.files||[])].filter(f=>isPhotoFile(f)||(!cfg.noVideo&&isVidFile(f)));const t=slotTargets(nextEmpty());fs.slice(0,t.length).forEach((f,k)=>setPhoto(t[k],f));});
 
   /* ---- syncing the controls with the state ---- */
   /* 2.45.0: open a folded choice grid (fold:N) for good: on "More …", or when the chosen choice sits in the folded part */
@@ -2076,7 +2106,7 @@ async function tool(cfg){
   /* whole photos (contain) can't zoom, so the slider hides for them */
   function syncZoom(){ const p=S.photos[S.active], real=p&&p.img&&!p.sample, box=reg.find(r=>r.photo===S.active); $('zoomRow').hidden=!real||cfg.noZoom||!!(box&&box.mode==='contain'); if(p) $('zoom').value=p.zoom; document.querySelectorAll('.slot').forEach(l=>l.classList.toggle('active',+l.dataset.slot===S.active&&slotCount()>1)); syncFlip(); syncLook(); }
   /* Flip (1.33.0): mirrors the chosen photo left to right in its box; p.flip is kept in the recipe only when on */
-  function syncFlip(){ const p=S.photos[S.active], real=!!(p&&p.img&&!p.sample&&photoUsed(S.active)); if($('cutRow')) syncCut(real); $('photoTip').hidden=!real; $('flipRow').hidden=!real; $('photoFlip').setAttribute('aria-pressed',String(real&&!!p.flip)); $('looks')?.classList.toggle('flip',real&&!!p.flip); }
+  function syncFlip(){ const p=S.photos[S.active], real=!!(p&&p.img&&!p.sample&&photoUsed(S.active)); if($('cutRow')) syncCut(real&&!p.vid); if(VP){ VP.panel(); $('photoTip').textContent='Drag the '+(real&&p.vid?'video':'photo')+' in the preview to move it.'; $('fitBtn').textContent=real&&p.vid?'Reset video':'Reset photo'; }/* video */ $('photoTip').hidden=!real; $('flipRow').hidden=!real; $('photoFlip').setAttribute('aria-pressed',String(real&&!!p.flip)); $('looks')?.classList.toggle('flip',real&&!!p.flip); }
   /* remove background (BSR Part 7): the shared sheet (assets/cutout-ui.js, the same as Create, the Board and Team assets); it runs Auto at
      once, so Done is one tap. The photo before the cut-out is kept (p.cutPrev) with the sheet's settings (p.cutEdit), so the button turns
      into Edit cut-out and reopens the sheet where it was left; Original + Done puts the photo back. Undo works as for any photo change. */
@@ -2122,13 +2152,14 @@ async function tool(cfg){
   function draw(ctx,preview,scale,thumb){
     const r=[]; ctx.save(); if(scale) ctx.scale(scale,scale); ctx.clearRect(0,0,W,H);
     const h=makeHelpers(ctx,S,preview,r,scale||1,photoOffset(),perPage);
-    cfg.draw(h,{style:S.style,count:S.count,value,preview:preview&&!thumb,page:S.page,pages:S.P.length,pageValue,pagePhotos:pagePhotoCount}); drawExtras(h);
-    if(thumb){ ctx.restore(); return; }
+    const vf0=VIDF; VIDF=!VP||thumb?null:preview?VP.frame:VIDX;   /* video */
+    try{ cfg.draw(h,{style:S.style,count:S.count,value,preview:preview&&!thumb,page:S.page,pages:S.P.length,pageValue,pagePhotos:pagePhotoCount}); drawExtras(h); } finally{ VIDF=vf0; }
+    if(thumb){ ctx.restore(); return r; }
     if(preview&&S.sel){ const b=r.find(x=>x.id===S.sel&&!x.hidden&&!x.empty); if(b){ ctx.save(); ctx.lineWidth=4; ctx.setLineDash([16,10]); ctx.strokeStyle='#3d6bff'; if(b.rot){ ctx.translate(b.cx,b.cy); ctx.rotate(b.rot); ctx.strokeRect(-b.rw/2-12,-b.rh/2-12,b.rw+24,b.rh+24); } else ctx.strokeRect(b.x-12,b.y-12,b.w+24,b.h+24); ctx.restore(); } }
     if(preview&&dragging) drawGuides(ctx);
     if(preview&&lift&&lift.on){ ctx.save(); r.forEach(b=>{ if(b.photo===lift.i){ ctx.fillStyle='rgba(255,255,255,.35)'; ctx.fillRect(b.x,b.y,b.w,b.h); ctx.setLineDash([18,12]); ctx.lineWidth=6; ctx.strokeStyle='rgba(61,107,255,.9)'; ctx.strokeRect(b.x+3,b.y+3,b.w-6,b.h-6); }
       if(b.photo!=null&&b.photo===lift.over){ ctx.setLineDash([]); ctx.lineWidth=12; ctx.strokeStyle='#3d6bff'; ctx.strokeRect(b.x+6,b.y+6,b.w-12,b.h-12); } }); ctx.restore(); }
-    ctx.restore(); if(preview){ const had=!S.sel||reg.some(x=>x.id===S.sel&&!x.empty); reg=r; paintLayers(); if(!had&&r.some(x=>x.id===S.sel&&!x.empty)) syncInspector(); }   // a just-added layer: its edit bar can now show every tab
+    ctx.restore(); if(preview&&!ticking){ const had=!S.sel||reg.some(x=>x.id===S.sel&&!x.empty); reg=r; paintLayers(); if(!had&&r.some(x=>x.id===S.sel&&!x.empty)) syncInspector(); if(VP) VP.sync(); }   // a just-added layer: its edit bar can now show every tab
   }
   /* ---- alignment guides: while dragging, the story's safe zones show and snap lines appear ---- */
   const SAFE=cfg.safe||(H===1920?{top:250,bottom:300}:null);
@@ -2161,7 +2192,7 @@ async function tool(cfg){
     const p0=S.P[0];
     return {v:2,tool:cfg.id,brand:B.id,style:S.style,count:S.count,pp:perPage,page:S.page,values:clone(p0.values),layers:clone(p0.layers),extras:clone(p0.extras),
       ...(PG?{pages:clone(S.P)}:{}),
-      photos:S.photos.map(p=>({zoom:+p.zoom.toFixed(4),ox:Math.round(p.ox*10)/10,oy:Math.round(p.oy*10)/10,has:!!(p.img&&!p.sample),...(hasFx(p.fx)?{fx:{look:p.fx.look||'',light:+p.fx.light||0}}:{}),...(p.flip?{flip:true}:{})}))};
+      photos:S.photos.map(p=>({zoom:+p.zoom.toFixed(4),ox:Math.round(p.ox*10)/10,oy:Math.round(p.oy*10)/10,has:!!(p.img&&!p.sample),...(hasFx(p.fx)?{fx:{look:p.fx.look||'',light:+p.fx.light||0}}:{}),...(p.flip?{flip:true}:{}),...(p.vid?{vid:p.vid}:p.want&&!(p.img&&!p.sample)?{want:p.want}:{})}))};   /* video: vid; want = an empty box made for a video */
   }
   /* slots: optional photo objects to put in each slot (null = keep what's there) */
   function applyRecipe(r,slots){
@@ -2174,7 +2205,8 @@ async function tool(cfg){
     S.P.forEach(pp=>{ extraN=pp.extras.reduce((m,x)=>Math.max(m,+(String(x.id).replace(/\D/g,''))||0),extraN); }); assetN=Math.max(assetN,extraN);
     /* older carousels kept 1 photo per slide; map them onto today's layout */
     const oldPP=PG?(r.pp||1):perPage; if(oldPP!==perPage){ const map=i=>Math.floor(i/oldPP)*perPage+i%oldPP, rp2=[], sl2=[]; (r.photos||[]).forEach((x,i)=>{ rp2[map(i)]=x; }); if(slots) slots.forEach((x,i)=>{ if(x) sl2[map(i)]=x; }); r={...r,photos:rp2}; slots=slots?sl2:slots; }
-    (r.photos||[]).forEach((rp,i)=>{ if(!S.photos[i]||!rp) return; if(slots&&slots[i]) S.photos[i]={...slots[i]}; Object.assign(S.photos[i],{zoom:rp.zoom||1,ox:rp.ox||0,oy:rp.oy||0}); if(hasFx(rp.fx)) S.photos[i].fx={...rp.fx}; else delete S.photos[i].fx; if(rp.flip) S.photos[i].flip=true; else delete S.photos[i].flip; });
+    (r.photos||[]).forEach((rp,i)=>{ if(!S.photos[i]||!rp) return; if(slots&&slots[i]) S.photos[i]={...slots[i]}; Object.assign(S.photos[i],{zoom:rp.zoom||1,ox:rp.ox||0,oy:rp.oy||0}); if(hasFx(rp.fx)) S.photos[i].fx={...rp.fx}; else delete S.photos[i].fx; if(rp.flip) S.photos[i].flip=true; else delete S.photos[i].flip;
+      const q=S.photos[i]; if(rp.vid&&q.vid&&q.vid.id===rp.vid.id) q.vid={...rp.vid}; if(rp.want) q.want=rp.want; else delete q.want; });   /* video */
     S.sel=null;
   }
   function famsOf(r){ const fams=new Set(); (r.pages||[r]).forEach(pp=>Object.values(pp.layers||{}).forEach(l=>{ if(l&&l.font) fams.add(l.font); })); return fams; }
@@ -2186,7 +2218,7 @@ async function tool(cfg){
   /* ---- undo / redo: a snapshot after every pause in editing ---- */
   const hist={stack:[],i:-1,timer:0,ready:false};
   function snap(){ return {json:JSON.stringify(recipe()),photos:S.photos.map(p=>({...p}))}; }
-  function same(a,b){ return a&&b&&a.json===b.json&&a.photos.every((p,i)=>p.img===b.photos[i].img); }
+  function same(a,b){ return a&&b&&a.json===b.json&&a.photos.every((p,i)=>p.img===b.photos[i].img||(!!p.vid&&!!b.photos[i].vid)); }   // video: the poster may follow later; the recipe says which video
   function scheduleCommit(){ if(!hist.ready) return; clearTimeout(hist.timer); hist.timer=setTimeout(()=>{ hist.timer=0; commit(); },450); }
   function commit(){
     if(pts.size) return scheduleCommit();                      // still dragging
@@ -2250,7 +2282,7 @@ async function tool(cfg){
   async function loadDraft(x){
     const d=x.d, pfx=d.pfx||x.key, slots=[];
     for(let i=0;i<(d.keys||[]).length;i++){ const k=d.keys[i]; if(!k) continue; const blob=await idb.get(pfx+':'+k); if(blob){ try{ slots[i]=await photoFromBlob(blob,k,true); }catch(_){ continue; }   /* a photo the phone can no longer read is skipped; the rest of the draft still opens */ slots[i].draftSaved=pfx; if(design&&d.paths&&d.paths[i]){ slots[i].path=d.paths[i]; slots[i].changed=false; } } }   // r6-resume: a photo that is already in the team keeps its file
-    const r=JSON.parse(d.json); await fontsOf(r); applyRecipe(r,slots);
+    const r=JSON.parse(d.json); const lost=await vidSlots(r,slots);/* video */ await fontsOf(r); applyRecipe(r,slots); vidLost(lost);
     draftId=x.id; draftPfx=pfx; dirty=true; if(!design) linkMeta=d.link||null; if(!design&&d.idea) ideaKeep(d.idea); if(!design&&d.post) postKeep(d.post); if(!design&&d.series){ seriesKeep(d.series); serLoad(); }
     if(!design&&!d.link&&new URLSearchParams(location.search).get('draft')!==x.id) history.replaceState(null,'',location.pathname+'?draft='+x.id);
   }
@@ -2334,7 +2366,10 @@ async function tool(cfg){
        a template again always made a new design. Now only "Keep the photos" switched off (or updating an opened template) makes a template. */
     const photosNow=hasPhotosNow(), keep=(o.keep!=null?o.keep:(design?design.kind!=='template'||asNew:true))&&photosNow, r=recipe();
     const kindOut=(photosNow&&o.keep===false)||(!asNew&&isTpl())?'template':'design';
-    const photos=keep?await Promise.all(S.photos.map(async(p,i)=>{ if(!photoUsed(i)||!p.img||p.sample) return null; if(p.path&&!p.changed&&sameRow) return {path:p.path}; return {blob:await photoBlob(p),remake:()=>imgBlob(p)}; })):[];   // remake: 3.47.0
+    /* video: the videos go first (each once, full quality), then the small clip that plays in Saved; the design's row goes last. A template keeps an empty box for a video */
+    if(kindOut==='template') r.photos.forEach(p=>{ if(p.vid){ delete p.vid; p.want='video'; } });
+    let play=null; if(keep&&hasVid()) play=await VP.toTeam({C,brand:B.id,author:whoNow(),say:t=>{ if(o.onProgress) o.onProgress({text:t}); }});
+    const photos=keep?await Promise.all(S.photos.map(async(p,i)=>{ if(!photoUsed(i)||!p.img||p.sample||p.vid) return null; if(p.path&&!p.changed&&sameRow) return {path:p.path}; return {blob:await photoBlob(p),remake:()=>imgBlob(p)}; })):[];   // remake: 3.47.0
     const tags=cleanTags(o.tags||(design?design.tags:[])), sc=saveCols(B,folder,tags,design&&!asNew?design.legacy:[]), cols=sc.collections;
     const thumb=await thumbBlob();
     /* 2.61.0: a new design keeps the id of a try that did not finish, so tapping Save again updates that row instead of making a copy */
@@ -2342,7 +2377,7 @@ async function tool(cfg){
     /* 3.47.0: baseSig = the design's content when it was opened here: the save stops if someone else saved it since (asked below) */
     if(serCap!=null&&SER&&capSt.caption===serCap){ const c=serCaption(SER,name); if(c){ capSt={caption:c.caption,tags:capSt.tags,dirty:true}; serCap=c.caption; capSum(); } }   /* bsr-series: {topic} = the name saved */
     const sid=o.series!==undefined?o.series:SER&&(asNew||seriesPending())?SER.id:undefined;   /* bc-work: the Save sheet's Series (null takes it out; undefined leaves it) */
-    const args={series_id:sid,id:target,newId:target?undefined:retryNew,brand:B.id,tool:cfg.id,name,kind:kindOut,recipe:campaignStamp(cfg.id,r),photos,thumb,thumbRemake:()=>thumbBlob(240),collections:cols,tags,tagCols:sc.tagCols,author:whoNow(),format:fmtNow(),baseSig:sameRow&&designSig||undefined,force:!!o.force,onProgress:x=>{ if(o.onProgress) o.onProgress(x); }};
+    const args={series_id:sid,id:target,newId:target?undefined:retryNew,brand:B.id,tool:cfg.id,name,kind:kindOut,recipe:campaignStamp(cfg.id,r),photos,...(play?{play}:{}),thumb,thumbRemake:()=>thumbBlob(240),collections:cols,tags,tagCols:sc.tagCols,author:whoNow(),format:fmtNow(),baseSig:sameRow&&designSig||undefined,force:!!o.force,onProgress:x=>{ if(o.onProgress) o.onProgress(x); }};
     let id; try{ id=await teamSend(C,args); }   // 2.62.0 outbox, 2.66.0 write-ahead
     catch(err){ if(err&&err.queued){ markSaved(); queuedId=args.id||args.newId; designSig=null; }   // kept: its content is not known here until it is sent
       if(err&&err.code==='conflict'){ const pick=await conflictAsk({name:design&&design.name||name,who:err.who,at:err.at});
@@ -2409,7 +2444,7 @@ async function tool(cfg){
     $('photosRow').hidden=imgDone; $('teamOnly').hidden=imgDone||teamDone||!on;   // only offered once Phone + Team is chosen
     $('alsoTeam').hidden=!imgDone||on||teamDone; $('seeSaved').hidden=!teamDone||$('teamStatus').classList.contains('wait');   // 2.62.0: a save still waiting to go is not in Saved yet
     $('savePlan').hidden=!(imgDone||teamDone);   // 2.4.0: once something is saved, one tap puts it on the calendar
-    syncSaveAll();
+    syncSaveAll(); if(VP) VP.words();   /* video */
   }
   /* the place picked for this save: an opened design's own folder + tags; a new one (or a template used as a start) by placeStart */
   function pickDefaultCols(){ if(fp) placeReset(); }
@@ -2513,12 +2548,14 @@ async function tool(cfg){
   /* 2.5.2 (owner: "make it work across everything, e.g. a photo story"): a NEW story with edits not saved as a picture asks too
      (Save / Leave, kept in Continue editing / Discard). A saved design asks Update / Discard as before. */
   const draftUnsaved=()=>!design&&!RENDER_FRAME&&!!draftId&&dirty&&!imgDone;
-  const needAsk=()=>!RENDER_FRAME&&(designDirty()||draftUnsaved());
+  const vidBusy=()=>!!(window.StudioVideoJobs&&StudioVideoJobs.busy());   /* video: one is being made */
+  const needAsk=()=>!RENDER_FRAME&&(designDirty()||draftUnsaved()||vidBusy());
   function guardSync(){ const d=needAsk(); if(d===leaveGuard) return; leaveGuard=d;
     if(d) NAV.push('tool-leave',()=>{ leaveGuard=false; if(!needAsk()) return; const dl=leavePrompt(ROOT+'index.html'); if(dl) dl.addEventListener('close',()=>setTimeout(guardSync,400)); });
     else NAV.drop('tool-leave'); }
   const designDirty=()=>!!design&&baseJson!==null&&curJson()!==baseJson;
   function leavePrompt(href){
+    if(vidBusy()){ StudioVideoJobs.ask().then(ok=>{ if(!ok){ guardSync(); return; } if(designDirty()||draftUnsaved()) leavePrompt(href); else { leaving=true; leaveTo(href); } }); return null; }
     if(!design) return leaveDraftPrompt(href);
     const d=dialog(`<div class="dlg-body"><h3 dir="auto">Save your changes to “${esc(design.name)}”?</h3><p class="small">You changed this saved design. Update it for the team, or leave it as it was. Your changes can stay on this ${devWord()} too.</p>
       <div class="status" id="lvSt" role="status"></div>
@@ -2564,9 +2601,9 @@ async function tool(cfg){
     if(d.tool!==cfg.id){ location.replace(toolPage(d.tool)+'?design='+id+(ready?'&go=1':'')); return false; }
     const slots=[];
     if(d.kind!=='template') await Promise.all((r.photoPaths||[]).map(async(p,i)=>{ if(!p) return; try{ const ph=await photoFromBlob(await C.download(p)); ph.path=p; ph.changed=false; slots[i]=ph; }catch(_){ } }));
-    await fontsOf(r); applyRecipe(r,slots);
+    const lost=d.kind!=='template'?await vidSlots(r,slots):0;/* video */ await fontsOf(r); applyRecipe(r,slots);
     design={id:d.id,name:d.name,kind:d.kind,collections:d.collectionNames,series_id:d.series_id||null,...designPlace(B,d)}; serLoad(); designAt=d.updated_at||null; designSig=d.sig||null; if(!isTpl()) $('teamOn').checked=true; pickDefaultCols(); showDesignBar();   /* r3-save: an opened design starts on Phone + Team */ status(''); markSaved(); capLoad(d);   // captions (mega)
-    if(!ready&&!RENDER_FRAME&&new URLSearchParams(location.search).get('saved')!=='1') await resumeDesign(d);   // r6-resume: unsaved edits from this device come back
+    if(!ready&&!RENDER_FRAME&&new URLSearchParams(location.search).get('saved')!=='1') await resumeDesign(d); vidLost(lost);   // r6-resume: unsaved edits from this device come back
     if(d.kind!=='template'&&!RENDER_FRAME) healCover(C,d,thumbBlob);   // a blank cover is redrawn quietly (saved-versions, mega)
     if(ready&&d.kind!=='template'){
       const dl=dialog(`<div class="dlg-body"><h3>${esc(d.name)}</h3><p class="small">Ready to save, exactly as it was.</p>
@@ -3070,7 +3107,7 @@ async function tool(cfg){
   function done(title,txt){ $('doneBox').hidden=!title; if(title){ $('doneTitle').textContent=title; $('doneTxt').textContent=txt||''; } capDoneSync(); }   // capDoneSync: captions (mega)
   /* Save all pages (1.9.0): paged tools save every page in one go, named <design>-01.png, -02.png… (the design's name, else the
      tool and the time); a phone gets one share sheet with all of them, a computer one ZIP (assets/batch.js). Cancel stops before anything is saved. */
-  function saveAllLabel(){ return !PG?'Save to '+(devWord()==='phone'?'my phone':'this device'):pageCount()>1?'Save all '+pageCount()+' '+PN.many:'Save '+PN.one; }
+  function saveAllLabel(){ if(hasVid()){ const t=VP.label(); if(t) return t; }/* video */ return !PG?'Save to '+(devWord()==='phone'?'my phone':'this device'):pageCount()>1?'Save all '+pageCount()+' '+PN.many:'Save '+PN.one; }
   function syncSaveAll(){ if(!PG) return; if(!saving) $('saveThis').hidden=pageCount()<2||$('save').hidden; if(!imgDone&&!$('teamOn').checked) $('saveTxt').textContent=saveAllLabel();
     const zipped=!inClaude&&!matchMedia('(pointer:coarse)').matches&&!isPhone();   // a computer gets one ZIP (see save())
     $('photosRow').textContent=pageCount()>1?(zipped?'All '+pageCount()+' '+PN.many+', full quality, in one ZIP.':'All '+pageCount()+' '+PN.many+', full quality, one picture each.'):'Full quality.'; }
@@ -3237,6 +3274,7 @@ async function tool(cfg){
     if(team&&needCol()){ nudgeCols(); return; }   // r3-save: the team needs a collection first
     /* the picture is already in Photos: the switch is on, so this tap only adds it to the team */
     if(imgDone&&team&&only==null){ $('save').disabled=true; const ok=await runTeamSave(); $('save').disabled=false; if(ok){ $('teamOn').checked=false; $('teamOnly').dataset.off='1'; } syncSaveOpts(); return; }
+    if(hasVid()){ const l=only!=null?[only]:[...Array(pageCount()).keys()]; if(VP.pages(l).length) return saveVideos(l,team); }   /* video */
     /* the image first (phones only allow the share sheet straight after a tap), the team save right after */
     imgDone=false; savedNow=false; $('saveOpts').hidden=true; $('teamOnly').hidden=true; $('save').hidden=true; if(PG) $('saveThis').hidden=true;
     /* 2.60.0 (save round): the team save starts as soon as the picture is made, side by side with the share sheet (it used to wait until
@@ -3248,6 +3286,20 @@ async function tool(cfg){
     if(team&&await (teamP||runTeamSave(imgDone))){ teamOk=true; $('teamOn').checked=false; $('teamOnly').dataset.off='1'; }
     $('save').hidden=false; if(PG) $('saveThis').hidden=false; $('saveOpts').hidden=false; syncSaveOpts(); syncQueue();
     if(teamOk) autoNext();
+  }
+  /* video: the pages are kept as they are now, then made in the background (assets/video-jobs.js): you can go on editing. Pages without a video are the usual PNG. */
+  async function saveVideos(list,team){
+    if(saving) return; saving=true; syncQueue(); const sel=S.sel; S.sel=null; openSheet('save'); done(null); status(''); $('result').hidden=true; const was=JSON.stringify(recipe());
+    const lock=on=>{ ['save','barSave'].forEach(k=>{ $(k).disabled=on; }); $('saveOpts').hidden=on; $('save').hidden=on; if(PG) $('saveThis').hidden=on; if(on) $('teamOnly').hidden=true; }; lock(true); progress(.04,'Getting your video ready…'); let made=null, teamOk=!team;
+    try{ if(!(await hdWait(t=>progress(.04,t)))){ status('The HD pictures did not arrive on this '+devWord()+'. Check the connection, then tap Save again.'); return; } await saveFonts();
+      const stamp=new Date(), base=PG?batchBase(stamp):'', z2=n=>String(n).padStart(2,'0');
+      made=await VP.make(list,{name:design?design.name:$('teamName').dataset.touched&&$('teamName').value||defaultName(),stamp,sizes:[EXPORT_SCALE,1.5,1],page:renderPage,fileName:(pg,ext)=>PG?base+'-'+z2(pg+1)+'.'+ext:fname(ext,null,0,stamp),saveLog,onEnd:ok=>{ if(!ok){ imgDone=false; syncSaveOpts(); } setTimeout(guardSync,0); }});
+      progress(null); if(team) teamOk=await runTeamSave(true);
+      made.start(); imgDone=JSON.stringify(recipe())===was; savedNow=true; keepLast(); $('lastBar').hidden=true; if(qTotal){ qSaved=true; keepQueue(); }
+      if(team&&teamOk){ $('teamOn').checked=false; $('teamOnly').dataset.off='1'; } }
+    catch(e){ console.warn(e); if(made) made.free(); status(e&&e.plain?e.message:'Could not get the video ready. Close other apps or tabs and try again.'); return; }
+    finally{ saving=false; progress(null); lock(false); S.sel=sel&&reg.some(r=>r.id===sel)?sel:null; syncSaveOpts(); syncQueue(); render(); setTimeout(guardSync,60); }
+    if(!team&&isPhone()&&!queue.length) closeSheet('save'); if(teamOk) autoNext();
   }
   $('save').addEventListener('click',()=>doSave());
   /* computer (1.15.0): the dock repeats the Save button while the Save card is out of sight; a click brings the card up
@@ -3319,7 +3371,7 @@ async function tool(cfg){
   function removePage(at){ S.P.splice(at,1); S.photos.splice(at*perPage,perPage); while(S.photos.length<nPhotos) S.photos.push(blankPhoto()); }
   function movePage(from,to){ if(to<0||to>=S.P.length||from===to) return; const pg=S.P[from], ph=S.photos.slice(from*perPage,from*perPage+perPage); removePage(from); insertPage(to,pg,ph); S.page=to; paintPager(); goPage(to); }
   function dupPage(at){ if(S.P.length>=PG.max) return status('A '+PN.set+' can have up to '+PG.max+' '+PN.many+'.'); const pg=clone(S.P[at]); pg.extras.forEach(x=>{ const n=Math.max(assetN,extraN)+1; assetN=extraN=n; const nid=(x.type==='asset'?'asset':x.type==='comp'?'comp':'extra')+n; if(pg.layers[x.id]){ pg.layers[nid]=pg.layers[x.id]; delete pg.layers[x.id]; } x.id=nid; });
-    insertPage(at+1,pg,S.photos.slice(at*perPage,at*perPage+perPage).map(p=>({...p}))); paintPager(); goPage(at+1); status(UC(PN.one)+' '+(at+1)+' duplicated.'); }
+    insertPage(at+1,pg,S.photos.slice(at*perPage,at*perPage+perPage).map(p=>p.vid?VP.twin(p):{...p})); paintPager(); goPage(at+1); status(UC(PN.one)+' '+(at+1)+' duplicated.'); }
   function deletePage(at){ if(S.P.length<=PG.min) return status('A '+PN.set+' needs at least '+PG.min+' '+(PG.min===1?PN.one:PN.many)+'.'); removePage(at); paintPager(); goPage(Math.min(at,S.P.length-1)); status(UC(PN.one)+' deleted. Undo brings it back.'); }
   /* add a slide: pick its type (or duplicate this one); panoramas add 2 or 3 slides that share one wide photo */
   function addMenu(){
@@ -3452,7 +3504,10 @@ async function tool(cfg){
      each page's picture from here, drawn by the same renderPage() as Save, so the pixels are the same as opening it and saving */
   if(q.get('render')==='1') Studio.renderer={ok:design?design.kind!=='template':!!draftId,missing:cfg.allowSamples?[]:missingPhotos(),pages:pageCount(),W,H,
     async page(pg,max){ await assetsHD(); await saveFonts();   // the same waits as Save
-      for(const K of [EXPORT_SCALE,1.5,1]){ if(max&&K>max) continue; const blob=await renderPage(pg,K,true); if(blob) return {blob,K}; } return null; }};   // the same steps down as Save
+      for(const K of [EXPORT_SCALE,1.5,1]){ if(max&&K>max) continue; const blob=await renderPage(pg,K,true); if(blob) return {blob,K}; } return null; },   // the same steps down as Save
+    /* video: a page with a video also comes as its finished MP4; page() is then its cover picture */
+    kind:pg=>hasVid()&&VP.pages([pg]).length?'video':'image',
+    async video(pg,x){ if(!hasVid()||!VP.pages([pg]).length) return null; await assetsHD(); await saveFonts(); return VP.job(pg).run(x); }};
   /* bsr-board: Board's "Add from Studio" rebuilds this design as Board layers. pieces(pg,K) draws page pg once and cuts it in drawing
      order: the tool's own drawing between two layers is one picture ('pic'), every photo is its file + crop ('photo', not drawn), every
      layer is its own see-through picture with its box ('layer'; a text layer also gives its words, font, size and colour). */

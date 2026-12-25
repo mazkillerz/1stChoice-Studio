@@ -85,7 +85,7 @@ Studio.tool({
   id:'highlight', title:'Highlight covers', fileName:'highlight', frameLabel:'Circle crop', frameTip:'Circle crop: what Instagram shows of a cover', seeAll:'circles',
   safe:{top:0,bottom:0},
   pages:{min:1,max:12,start:4}, pageNoun:{one:'cover',many:'covers',set:'set of covers'},
-  photos:{count:1}, sampleNote:'A photo cover fills the whole circle. Keep the important part in the middle.',
+  photos:{count:1}, noVideo:true, sampleNote:'A photo cover fills the whole circle. Keep the important part in the middle.',
   pagePhotos:value=>value('kind')==='photo'?1:0, quickKind:'photo',
   stylesTitle:'All covers',
   styles:[

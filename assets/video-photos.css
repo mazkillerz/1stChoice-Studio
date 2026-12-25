@@ -1,0 +1,8 @@
+/* videos in the photo boxes of the tool pages (video-photos.js) */
+@import url("video-layers.css");   /* the play + sound button, the same as in Create */
+.vp-ctl{z-index:3}
+.vp-top{bottom:auto;top:10px}   /* a post: its words sit at the bottom, right to the edge */
+@media (max-width:820px){body.sheet-open .vp-ctl{right:auto;left:calc(100% + 6px);bottom:0;top:auto;flex-direction:column}}   /* a sheet is open: the design is small, so the buttons stand beside it, never on the words */
+.slot .vp-len{position:absolute;top:12px;inset-inline-end:12px;padding:2px 7px;border-radius:var(--r-pill);background:rgba(0,0,0,.62);color:#fff;font:600 var(--fs-xs) var(--sans);font-variant-numeric:tabular-nums;pointer-events:none}
+.vp-row{margin-top:var(--sp-3)}
+:root .slots:has(+ .vp-row:not([hidden])) .slot.has.active{border-color:var(--accent)}   /* which video the controls below are for */
