@@ -1,0 +1,10 @@
+/* the "making your video" pill: under the top bar, over the design, never over the controls */
+.vj{position:fixed;z-index:58;top:calc(var(--top-h) + var(--safe-t) + 8px);left:50%;transform:translateX(-50%);width:min(calc(100vw - 24px),420px);display:flex;align-items:center;gap:10px;min-height:60px;padding:6px 6px 6px 12px;border-radius:var(--r-l);background:var(--raised);color:var(--fg);border:1px solid var(--line);box-shadow:var(--shadow)}
+.vj-ring{flex:none;width:32px;height:32px;border-radius:50%;background:conic-gradient(var(--accent) var(--p,0%),var(--chip) 0);-webkit-mask:radial-gradient(circle,transparent 10px,#000 11px);mask:radial-gradient(circle,transparent 10px,#000 11px)}
+.vj-ok{flex:none;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok);font-weight:600}
+.vj[data-state="fail"] .vj-ok{background:color-mix(in srgb,var(--danger) 16%,transparent);color:var(--danger)}
+.vj-t{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.3}
+.vj-t b{font-weight:600;font-size:var(--fs-m);font-variant-numeric:tabular-nums}
+.vj-t i{font-style:normal;font-size:var(--fs-xs);color:var(--muted)}
+.vj-go{flex:none;min-height:var(--tap);padding:0 18px;border-radius:var(--r-pill);border:0;background:var(--accent);color:var(--on-accent);font:600 var(--fs-m) var(--sans);cursor:pointer}
+.vj-x{flex:none;width:var(--tap);height:var(--tap);border-radius:50%;border:0;background:none;color:var(--muted);display:flex;align-items:center;justify-content:center;cursor:pointer}

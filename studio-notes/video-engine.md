@@ -4,7 +4,7 @@ One engine, `assets/video-engine.js` = `StudioVideo` (`await Studio.lazy('video-
 ## Quality rule (never lower it)
 - The original file is kept as it is and is the only source of an export. It is encoded once: at the final export.
 - The proxy (540 short side) is for the screen only. Never export from it, except the small "play in Saved" preview.
-- 1080×1920 / 1080×1350 / 1080×1080, the source's frame rate (≤ 60), H.264 High, 16 Mbps at 30 fps and 24 Mbps at 60, AAC ≥ 192 kbps. Never upscale the file's own pixels on purpose; downscale in high quality steps.
+- 1080×1920 / 1080×1350 / 1080×1080, the source's frame rate (≤ 60), H.264 High, 28 Mbps at 30 fps and 36 at 60 (20 / 30 when it's longer than 30 s), AAC ≥ 192 kbps. Never upscale the file's own pixels on purpose; downscale in high quality steps.
 - One untouched sound goes through without re-encoding.
 
 ## Ids and layers
@@ -23,10 +23,12 @@ One engine, `assets/video-engine.js` = `StudioVideo` (`await Studio.lazy('video-
     poster(id,t,short)          -> canvas · thumbs(id,n,h) -> [canvas]
     player(vid)                 -> {el, play(), pause(), set(vid), seek(t), sound(on), destroy()}   el = <video>, width/height set
     originalBlob(id,{onProgress}) (from the device, else the team) · proxyBlob(id) · cloudBlob(id) (what goes up)
-    exportVideo({W,H,dur,fps?,sources:[{key,vid}],draw(ctx,t,get),audio:[{vid,start}],pcm?,preview?,onProgress,signal}) -> {blob,fps,codec,audio,bitrate,ms}
+    exportVideo({W,H,dur,fps?,sources:[{key,vid}],draw(ctx,t,get),audio:[{key,vid,start}],pcm?,preview?,onProgress,signal}) -> {blob,W,H,dur,fps,codec,audio,bitrate,ms}
         get(key) -> null | {w,h,draw(ctx,sx,sy,sw,sh,dx,dy,dw,dh)}   the source's frame at t, upright
-    jobs.start({name,run(onProgress,signal)->{blob}|[files],fileName,onDone})   the floating progress pill: never blocks, Cancel, asks before leaving, Save at the end
-    cloud adapter: StudioVideo.useCloud(C)
+    on('proxy',id=>…) · here(id) · toTeam(ids,{C,brand,author,library,onProgress,signal})   uploads what a design uses, each once; call before the design's row is saved
+    useCloud(C)
+    assets/video-jobs.js (`Studio.lazy('video-jobs',{css:true,global:'StudioVideoJobs'})`): StudioVideoJobs.start({name,run(onProgress,signal)->{blob}|[files],fileName,onDone})   the floating progress pill: never blocks, Cancel, asks before leaving, Save at the end
+    add() throws {code:'long',dur}: ask "Use the first 60 seconds?" and call add(file,{cut:true}); other errors have plain words in e.message.
 
 ## Cloud API (`assets/cloud.js`)
     C.videoSave({id,brand,meta,blob,proxy,poster,library,onProgress})   parts first, checked, then the row; does nothing when it's already up
@@ -35,3 +37,7 @@ One engine, `assets/video-engine.js` = `StudioVideo` (`await Studio.lazy('video-
     C.storageUse() -> {bytes,videoBytes,videos,limit}   limit from CFG.storageLimit (1 GB)
 Files: `<brand>/videos/<id>/orig-00.part … , proxy.mp4, poster.jpg`. Row in `videos` (id text primary key). Nothing deletes a video.
 Recipe of a design with video: `recipe.video={path,dur,w,h}` = the small finished preview (`<brand>/<design id>/play-<stamp>.mp4`), `designs()` selects it as `d.video`.
+
+## Pieces built on it (reuse, never a second version)
+- `assets/video-layers.js` = `StudioVideoLayers` (Konva; Create and the Board share it): `init(BD,{…})`, `addFile(file,{slot})`, `isVid(n)`, `playPage(on)`, `hasVideo(frame)`, `pageLength(frame)`, `planFrame(frame)` → the `exportVideo` options. Still layers are flattened to pictures once per run, so an export draws only pictures + video frames.
+- `assets/video-controls.js` = `StudioVideoControls.mount(host,{vid,player,onChange(vid,{live}),onReplace})`: trim scrubber, sound, loop. The same panel in Create, the Board, the story tools.
