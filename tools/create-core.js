@@ -217,11 +217,12 @@ function fitAnchors(){ const want=S.anchors||[], n=tr.nodes(); if(n.length!==1||
 function hitAt(p){ const sh=main.getIntersection(p); if(!sh) return {empty:true};   // the design only: the selection box never hides what's under it
   const f=activeFrame(); let n=sh; while(n&&n.getParent()&&n.getParent()!==f) n=n.getParent();
   if(!n||n.getParent()!==f||n.hasName('frame-bg')) return {empty:true}; if(isLocked(n)) return {empty:true,locked:n}; return {node:through(n,p,f)||n}; }
-/* a tap on the see-through part of a picture (inside a drawn frame) goes to what is under it, when there is something */
+/* a tap on the see-through part of a picture (inside a drawn frame) goes to the photo, video or empty spot right under it */
 function clearAt(n,p){ if(kind(n)!=='asset'||!hasAlpha(n)) return false; const el=n.image(), q=n.getAbsoluteTransform().copy().invert().point(p), c=n.crop(), cw=c&&c.width||el.width, ch=c&&c.height||el.height; if(q.x<0||q.y<0||q.x>n.width()||q.y>n.height()) return true;
   try{ if(!clearAt.x){ const cv=document.createElement('canvas'); cv.width=cv.height=1; clearAt.x=cv.getContext('2d',{willReadFrequently:true}); } const x=clearAt.x; x.clearRect(0,0,1,1); x.drawImage(el,(c&&c.x||0)+q.x/n.width()*cw,(c&&c.y||0)+q.y/n.height()*ch,1,1,0,0,1,1); return x.getImageData(0,0,1,1).data[3]<16; }catch(_){ return false; } }
 function through(n,p,f){ if(!clearAt(n,p)) return null; const list=items(f).filter(k=>k.zIndex()<n.zIndex()&&k.visible()&&!isLocked(k)).sort((a,b)=>b.zIndex()-a.zIndex());
-  for(const k of list){ const r=k.getClientRect({skipShadow:true}); if(p.x<r.x||p.y<r.y||p.x>r.x+r.width||p.y>r.y+r.height) continue; if(clearAt(k,p)) continue; const q=k.getAbsoluteTransform().copy().invert().point(p), sw=k.getAttr('slot')?k.getAttr('slotW'):k.width&&k.width(), sh=k.getAttr('slot')?k.getAttr('slotH'):k.height&&k.height(); if((k.getAttr('slot')||kind(k)==='image'||kind(k)==='asset'||kind(k)==='rect')&&(q.x<0||q.y<0||q.x>sw||q.y>sh)) continue; return k; } return null; }
+  const pg=frameBg(f).getClientRect(), whole=r=>r.width>pg.width*.95&&r.height>pg.height*.95;   // a page-size background photo is not what a tap on a sticker means
+  for(const k of list){ const r=k.getClientRect({skipShadow:true}); if(p.x<r.x||p.y<r.y||p.x>r.x+r.width||p.y>r.y+r.height) continue; if(whole(r)) return null; if(clearAt(k,p)) continue; const q=k.getAbsoluteTransform().copy().invert().point(p), sw=k.getAttr('slot')?k.getAttr('slotW'):k.width&&k.width(), sh=k.getAttr('slot')?k.getAttr('slotH'):k.height&&k.height(); if(!k.getAttr('slot')&&kind(k)!=='image') return null; if((q.x<0||q.y<0||q.x>sw||q.y>sh)) continue; return k; } return null; }
 BD.hitAt=hitAt;
 function inTr(sh){ let p=sh; while(p){ if(p===tr) return true; p=p.getParent&&p.getParent(); } return false; }
 

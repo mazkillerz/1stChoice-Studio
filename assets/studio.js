@@ -2089,7 +2089,7 @@ async function tool(cfg){
       paintPager(); status(fs.length+' photos added across the '+PN.many+'.'); }
     e.target.value=''; });
   $('ctaPhoto').addEventListener('click',()=>pickPhoto(nextEmpty()));
-  function syncCta(){ const n=slotCount(); $('pick').multiple=!!PG||n>1; const off=photoOffset(); let any=false; for(let i=0;i<n;i++){ const p=S.photos[off+i]; if(!p||!p.img||p.sample) any=true; } const was=$('ctaPhoto').hidden; $('ctaPhoto').hidden=!any; if(was!==!any) fit(); $('ctaPhoto').querySelector('span').textContent=n>1||PG?'Add your photos':S.photos[off]&&S.photos[off].want==='video'?'Add your video':'Add your photo';
+  function syncCta(){ const n=slotCount(); $('pick').multiple=!!PG||n>1; const off=photoOffset(); let any=false; for(let i=0;i<n;i++){ const p=S.photos[off+i]; if(!p||!p.img||p.sample) any=true; } const was=$('ctaPhoto').hidden; $('ctaPhoto').hidden=!any; if(was!==!any) fit(); $('ctaPhoto').querySelector('span').textContent=S.photos[off]&&S.photos[off].want==='video'?'Add your video':cfg.noVideo?(n>1||PG?'Add your photos':'Add your photo'):n>1||PG?'Add photos or videos':'Add a photo or video';
     const real=S.photos.some((p,i)=>photoUsed(i)&&p.img&&!p.sample);
     $('hint').textContent=noPhotoStyle()?(cfg.noPhotoHint||'No photo needed. Tap a word to change it.'):real?'Drag text or photos to move them. Tap text to edit it.':(cfg.sampleNote||'Example photos. Add yours in Photo.'); }
   function nextEmpty(){ const off=photoOffset(); for(let j=0;j<slotCount();j++){ const p=S.photos[off+j]; if(p.sample||!p.img) return off+j; } return S.active; }
@@ -3518,7 +3518,7 @@ async function tool(cfg){
           if(more.length||carry.length){ queue=more.concat(carry); qCarry=carry.length; qTotal=queue.length+1; qPos=1; qSaved=false; await keepFiles(); keepQueue(); } } }
       flush(); if(draftNext) writeDraft(false);   // the picked photos go into the draft now, not after the 800 ms wait: leaving at once keeps them (1.48.0)
       quickReady=true; if(qTotal) showReady(false,...queueNote()); else showReady(fs.length>1); syncQueue(); }
-    else status('That photo did not come through. Tap Add your photo.'); }
+    else status('That photo did not come through. Tap Add a photo or video.'); }
   /* a style that needs no photo, opened fresh: ready as it is, so Save works in one tap (like Quick start) until the first edit */
   else if(noPhotoStyle()&&!design&&!draftId) quickReady=true;
   /* 2.6.0 Same as last time: the layout of the last picture saved here (moved or edited words, stickers, logos, photo looks)
