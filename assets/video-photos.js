@@ -64,11 +64,11 @@ function init(T){ const S=T.S, W=T.W, H=T.H, $=id=>document.getElementById(id);
   function drop(k){ const e=P.get(k); if(!e) return; e.dead=true; e.live=false; P.delete(k); if(e.pl) e.pl.destroy(); }
   /* after every full drawing: what is on the page now plays, the rest waits */
   function sync(){ if(T.still) return; const now=new Set(), start=[];
-    for(const r of T.reg()){ const p=r.photo!=null&&S.photos[r.photo]; if(!p||!p.vid||now.has(p.vk)) continue; now.add(p.vk); let e=P.get(p.vk); if(e&&e.id!==p.vid.id){ drop(p.vk); e=null; }
+    for(const r of T.reg()){ const p=r.photo!=null&&S.photos[r.photo]; if(!p||!p.vid||p.lost||now.has(p.vk)) continue; now.add(p.vk); let e=P.get(p.vk); if(e&&e.id!==p.vid.id){ drop(p.vk); e=null; }
       if(!e){ e={id:p.vid.id,vid:p.vid}; P.set(p.vk,e); } if(e.vid!==p.vid){ const was=JSON.stringify(e.vid); e.vid=p.vid; if(e.pl&&!e.held&&was!==JSON.stringify(p.vid)){ e.pl.set(e.vid); if(!e.pl.playing) run(e); } } e.used=Date.now(); if(!e.live){ e.live=true; start.push(e); } }
     P.forEach((e,k)=>{ if(!now.has(k)&&e.live){ e.live=false; e.waits=false; if(e.pl) e.pl.pause(); } });
     start.forEach(e=>e.pl?run(e):open(e)); [...P].filter(([,e])=>!e.live).sort((a,b)=>b[1].used-a[1].used).slice(3).forEach(([k])=>drop(k));
-    S.photos.forEach((p,i)=>{ if(p.vid&&T.used(i)) freshCover(p); }); paint(); told(); }
+    S.photos.forEach((p,i)=>{ if(p.vid&&!p.lost&&T.used(i)) freshCover(p); }); paint(); told(); }
   /* the words on the Save sheet follow when a video comes, goes or changes length */
   let toldT=0, toldK=''; function told(){ const k=S.P.length+S.photos.map((p,i)=>p.vid&&T.used(i)?i+':'+lenOf(p.vid).toFixed(2):'').join(); if(k===toldK) return; toldK=k; clearTimeout(toldT); toldT=setTimeout(T.words,60); }
   function setPlaying(v){ playing=!!v; live().forEach(e=>{ e.waits=false; run(e); }); paint(); }
@@ -86,7 +86,7 @@ function init(T){ const S=T.S, W=T.W, H=T.H, $=id=>document.getElementById(id);
   /* ---------- the Photo sheet: trim, sound and loop under the boxes (the shared panel) ---------- */
   const row=document.createElement('div'); row.className='field vp-row'; row.id='vidRow'; row.hidden=true; $('slots').after(row); let vcm=null;
   const close=()=>{ if(vcm){ if(vcm.m) vcm.m.destroy(); vcm=null; row.innerHTML=''; } };
-  function panel(opened){ const p=S.photos[S.active], on=!!(p&&p.vid&&T.used(S.active)); row.hidden=!on; if(!on) return close(); if(!T.shown()) return;
+  function panel(opened){ const p=S.photos[S.active], on=!!(p&&p.vid&&!p.lost&&T.used(S.active)); row.hidden=!on; if(!on) return close(); if(!T.shown()) return;
     if(opened&&T.many()) requestAnimationFrame(()=>{ const b=row.closest('.sheet-body'), sl=$('slots'); if(b) b.scrollTop+=sl.getBoundingClientRect().top-b.getBoundingClientRect().top-4; });   // several boxes: straight to the video's own controls
     if(vcm&&vcm.vk===p.vk){ if(vcm.m) vcm.m.set(p.vid); return; } close(); const me=vcm={vk:p.vk,m:null}, at=()=>S.photos.find(q=>q.vk===me.vk), e=()=>P.get(me.vk); let want=null, busy=false;
     L_controls().then(VC=>{ if(vcm!==me||!at()) return; me.m=VC.mount(row,{vid:at().vid,player:{get el(){ const x=e(); return x&&x.pl?x.pl.el:null; },get playing(){ const x=e(); return !!(x&&x.pl&&x.pl.playing); },
@@ -118,8 +118,8 @@ function init(T){ const S=T.S, W=T.W, H=T.H, $=id=>document.getElementById(id);
     return {free(){ jobs.length=0; },start(){ const h=J.start({name:o.name,run:async(prog,signal)=>{ const files=[]; let done=0;
           for(const x of jobs){ if(x.file){ files.push(x.file); continue; } const r=await x.j.run({signal,onProgress:(p,w)=>prog((done+p*x.j.dur)/total,w)}); done+=x.j.dur; x.r={size:r.W+'×'+r.H+' '+Math.round(r.fps)+' fps',kb:Math.round(r.blob.size/1024)}; files.push(new File([r.blob],x.name,{type:'video/mp4'})); }
           return {files}; },
-        onDone(){ const v=jobs.filter(x=>x.r).map(x=>x.r); log('made',{size:v.map(x=>x.size).join(', '),kb:v.reduce((a,x)=>a+x.kb,0)}); o.onEnd(true); }});
-      h.promise.catch(e=>{ if(!(e&&e.name==='AbortError')) log('failed',{err:String(e&&e.message||e).slice(0,160)}); o.onEnd(false); }); return h; }}; }
+        onDone(){ const v=jobs.filter(x=>x.r).map(x=>x.r); log('made',{size:v.map(x=>x.size).join(', '),kb:v.reduce((a,x)=>a+x.kb,0)}); o.onEnd(); },onSaved:o.onSaved,onGone:o.onEnd});
+      h.promise.catch(e=>{ if(!(e&&e.name==='AbortError')) log('failed',{err:String(e&&e.message||e).slice(0,160)}); o.onEnd(); }); return h; }}; }
   /* the team: the originals (each once), then the small clip that plays in Saved */
   async function toTeam(o){ const ids=[...new Set(S.photos.filter((p,i)=>p.vid&&T.used(i)).map(p=>p.vid.id))], say=(t,p)=>o.say(t+(p>0&&p<1?' '+Math.round(p*100)+'%':'')+'…'); if(!o.C.videoSave) throw plain('Videos can’t go to the team yet. Save it to your phone for now.');
     const pg=every().find(n=>on(n).length), j=pg!=null?job(pg,snap(),{W:Math.min(540,W),preview:true}):null; say('Sending your video');
