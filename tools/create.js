@@ -20,6 +20,7 @@ const I={
   size:svg('<path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/>'),arrange:svg('<rect x="3" y="3" width="11" height="11" rx="2"/><rect x="10" y="10" width="11" height="11" rx="2"/>'),
   dup:svg('<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>'),trash:svg('<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 15h10l1-15"/>'),
   more:svg('<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>'),crop:svg('<path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/>'),
+  video:svg('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10.5 9.4v5.2l4.3-2.6z" fill="currentColor"/>'),
   photo:svg('<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>'),swap:svg('<path d="M17 3l4 4-4 4"/><path d="M3 7h18"/><path d="M7 21l-4-4 4-4"/><path d="M21 17H3"/>'),
   several:svg('<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/><path d="M15 5h4v4M5 15v4h4"/>'),all:svg('<rect x="3" y="3" width="18" height="18" rx="3" stroke-dasharray="3 3"/>'),
   page:svg('<rect x="5" y="2" width="14" height="20" rx="2"/>'),group:svg('<rect x="3" y="3" width="18" height="18" rx="3" stroke-dasharray="4 3"/><rect x="7" y="7" width="5" height="5" rx="1"/><rect x="12" y="12" width="5" height="5" rx="1"/>'),
@@ -42,6 +43,11 @@ const I={
 let toastT=0;
 function toast(t,ms){ const el=$('crToast'); el.textContent=t; el.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>{ el.hidden=true; },ms||3200); }
 BD.toast=toast;
+/* video everywhere: videos are ordinary photo layers with a player (assets/video-layers.js, loaded when a design has one) */
+const VL=()=>window.StudioVideoLayers, isVid=n=>!!(n&&n.getAttr&&n.getAttr('vid')), hasVid=f=>!!VL()&&VL().hasVideo(f), vidPages=l=>l.filter(hasVid), isVidFile=f=>!!f&&(/^video\//.test(f.type||'')||(!f.type&&/\.(mp4|mov|m4v|webm|3gp)$/i.test(f.name||'')));
+const mmss=s=>Math.floor(Math.round(s)/60)+':'+String(Math.round(s)%60).padStart(2,'0'), vidBusy=()=>!!(window.StudioVideoJobs&&StudioVideoJobs.busy());
+BD.videoOpts={toast,busy:t=>BD.busy(t),still:RENDER,host:$('crMain'),fillSlot:(g,id,vid)=>CR.fillSlotWith(g,id,vid)};
+async function addVideo(file,o){ let V; try{ BD.busy('Getting your video ready…'); V=await BD.videos(); }catch(_){ BD.busy(null); toast('Could not load the video tools. Check the connection.'); return null; } return V.addFile(file,o); }
 function openMenu(anchor,entries){ const m=$('crMenuBox'); m.innerHTML=entries.map((e,i)=>e==='-'?'<div class="sep"></div>':e.head?`<div class="hd">${esc(e.head)}</div>`:`<button type="button" role="menuitem" data-i="${i}">${e.check!=null?(e.check?'✓ ':'<span style="width:12px;display:inline-block"></span>'):''}${esc(e.label)}</button>`).join('');
   const wasOpen=!m.hidden; m.hidden=false; if(!wasOpen) Studio.nav.push('crMenu',()=>{ m.hidden=true; });   /* r3-nav: Back closes the menu first */
   const r=anchor.getBoundingClientRect(), mr=m.getBoundingClientRect(); m.style.left=Math.max(8,Math.min(r.left,innerWidth-mr.width-8))+'px'; m.style.top=Math.max(8,Math.min(r.bottom+6,innerHeight-mr.height-8))+'px';
@@ -113,13 +119,14 @@ function paintCtx(){ const el=$('crCtx'), list=sel(); let h='';
   else if(list.length===1&&!S.multi){ const n=list[0], locked=U.isLocked(n);
     h=cx('done',I.check,'',{cls:'done',aria:'Done (deselect)'});
     if(locked) h+=`<span class="cx-info">Locked</span>`+cx('unlock',I.unlock,'Unlock');
-    else { if(isSlot(n)) h+=cx('slot',I.photo,'Add photo');
+    else { if(isSlot(n)) h+=n.getAttr('media')==='video'?cx('slot',I.video,'Add video'):cx('slot',I.photo,'Add photo');
+      if(isVid(n)) h+=cx('video',I.video,'Video');
       if(textsIn(n).length) h+=cx('words',I.words,'Words');
       if(colorTargets(n).length) h+=cx('color',I.color,'Colour');
       if(CR.canSwap(n)) h+=cx('swap',I.swap,'Swap');
       if(textsIn(n).length) h+=cx('font',I.font,'Font');
       if(kind(n)==='asset'&&BD.hasAlpha(n)) h+=cx('sticker',I.img,'Sticker');
-      if(isPhoto(n)) h+=cx('crop',I.crop,'Crop')+cx('replace',I.swap,'Replace')+(BD.hasAlpha(n)?cx('sticker',I.img,'Sticker'):'')+(cutOn()?cx('cutout',I.photo,'Cut out',{aria:'Remove background'}):'');
+      if(isPhoto(n)) h+=cx('crop',I.crop,'Crop')+cx('replace',I.swap,'Replace')+(!isVid(n)&&BD.hasAlpha(n)?cx('sticker',I.img,'Sticker'):'')+(cutOn()&&!isVid(n)?cx('cutout',I.photo,'Cut out',{aria:'Remove background'}):'');
       h+=cx('size',I.size,'Size')+cx('arrange',I.arrange,'Arrange')+cx('dup',I.dup,'Duplicate')+cx('del',I.trash,'Delete',{cls:'danger'})+cx('more',I.more,'More'); } }
   else { h=cx('done',I.check,'',{cls:'done',aria:'Done (deselect)'})+`<span class="cx-info">${list.length} selected</span>`;
     if(S.multi) h+=cx('multi',I.several,'Done selecting',{pressed:true});
@@ -128,13 +135,13 @@ function paintCtx(){ const el=$('crCtx'), list=sel(); let h='';
   el.innerHTML=h; }
 $('crCtx').addEventListener('click',e=>{ const b=e.target.closest('[data-x]'); if(!b) return; const a=b.dataset.x, n=sel()[0];
   const run={done:()=>{ BD.setMulti(false); BD.select([]); },multi:()=>{ BD.setMulti(!S.multi); paintCtx(); if(S.multi) toast('Tap things to add or remove them.'); },all:()=>BD.selectAll(),
-    page:()=>openPage(),bg:()=>openPageBg(),unlock:()=>BD.act.lock(false),slot:()=>pickInto(n),words:()=>openWords(),color:()=>openColor(),font:()=>openFont(),
+    page:()=>openPage(),bg:()=>openPageBg(),unlock:()=>BD.act.lock(false),slot:()=>pickInto(n),video:()=>openVideo(),words:()=>openWords(),color:()=>openColor(),font:()=>openFont(),
     crop:()=>startCrop(n),cutout:()=>cutRun(n),swap:()=>openSwap(),replace:()=>{ st.replaceTarget=n; $('crReplace').click(); },size:()=>openSize(),arrange:()=>openArrange(),dup:()=>BD.act.duplicate(),del:()=>BD.act.del(),
     sticker:()=>openSticker(),group:()=>BD.act.group(),more:()=>moreMenu(b)};
   if(run[a]) run[a](); });
 function moreMenu(anchor){ const list=sel(), n=list[0]; const e=[];
   if(list.length===1&&isPhoto(n)) e.push({label:'Fill the page',run:()=>BD.act.fillPage(n)});
-  if(list.length===1&&(isPhoto(n)||kind(n)==='asset')&&!isSlot(n)) e.push({label:'Image to layers · Try it',run:()=>layersRun(n)});   /* bc-layers */
+  if(list.length===1&&(isPhoto(n)||kind(n)==='asset')&&!isSlot(n)&&!isVid(n)) e.push({label:'Image to layers · Try it',run:()=>layersRun(n)});   /* bc-layers */
   if(list.some(x=>kind(x)==='group')) e.push({label:'Ungroup',run:()=>BD.act.ungroup()});
   if(list.length>1) e.push({label:'Group',run:()=>BD.act.group()});
   e.push({label:'Flip',run:()=>BD.act.flip()},{label:'Lock',run:()=>BD.act.lock(true)},{label:'Hide',run:()=>{ list.forEach(x=>BD.act.hide(x)); }});
@@ -289,15 +296,25 @@ function paintTS(body,texts){ const el=body.querySelector('#fTS'); if(!el) retur
     const u=e.target.closest('[data-ts]'); if(!u) return; const x=tStyles().find(y=>y.id===u.dataset.ts); if(!x) return;
     await useTextStyle(all,x.st); paintTS(body,all); toast('“'+x.name+'” is on. Tap undo to bring the old look back.'); }); }
 
+/* Video: trim, sound, loop (the shared panel, assets/video-controls.js) */
+let vcm=null;
+async function openVideo(){ const n=sel()[0]; if(!isVid(n)) return; const id=n.id();
+  if(vcm&&vcm.id===id&&sheet&&sheet.name==='video'){ vcm.m.set(n.getAttr('vid')); return; }   // undo, or another change of the same video: the panel stays put
+  const body=selSheet('video','Video','<div id="crVc"></div>',openVideo); let VC; try{ VC=await Studio.lazy('video-controls',{css:true,global:'StudioVideoControls'}); }catch(_){ toast('Could not load the video tools. Check the connection.'); return; }
+  const host=body.querySelector('#crVc'); if(!host||!host.isConnected||!sheet||sheet.name!=='video') return; const now=()=>BD.main.findOne('#'+id), pl=()=>VL().handle(now()||n);
+  vcm={id,m:VC.mount(host,{vid:n.getAttr('vid'),player:{get el(){ return pl().el; },hold:()=>pl().hold(),seek:t=>pl().seek(t),free:()=>pl().free(),hear:()=>pl().hear()},onChange:(v,o)=>{ if(now()) VL().handle(now()).set(v,o); }})}; requestAnimationFrame(padForSheet); }
+
 /* Size: bigger / smaller, turn, see-through, corners */
 function openSize(){ const list=sel().filter(n=>!U.isLocked(n)); if(!list.length) return; const n=list[0], f=BD.activeFrame();
   const corners=list.length===1&&(kind(n)==='rect'||isPhoto(n)||isSlot(n));
   const cr0=corners?(isSlot(n)?n.getAttr('slotR')||0:(Array.isArray(n.cornerRadius())?n.cornerRadius()[0]:n.cornerRadius()||0)):0;
+  const shaped=corners&&kind(n)!=='rect', maskOf=()=>n.getAttr('mask')||(n.getAttr('mask')==null&&cornersNow()>0?'round':''), cornersNow=()=>isSlot(n)?n.getAttr('slotR')||0:(Array.isArray(n.cornerRadius())?n.cornerRadius()[0]:n.cornerRadius()||0);
   const body=selSheet('size','Size',`<div class="cr-row"><span class="lbl">Size</span><input type="range" id="sK" min="0.1" max="4" step="0.01" value="1"><output id="sKo">100%</output></div>
     <div class="cr-row"><span class="lbl">Turn</span><input type="range" id="sR" min="-180" max="180" step="1" value="${Math.round(n.rotation())}"><output id="sRo">${Math.round(n.rotation())}°</output></div>
     <div class="cr-row"><span class="lbl"></span><div class="cr-seg" id="sRb"><button type="button" data-r="-15">↺ 15°</button><button type="button" data-r="0">Straight</button><button type="button" data-r="15">↻ 15°</button></div></div>
     <div class="cr-row"><span class="lbl">Opacity</span><input type="range" id="sO" min="0.05" max="1" step="0.05" value="${n.opacity()}"></div>
-    ${corners?`<div class="cr-row"><span class="lbl">Corners</span><input type="range" id="sC" min="0" max="400" step="2" value="${Math.round(cr0)}"></div>`:''}`,openSize);
+    ${shaped?`<div class="cr-row cr-shapes"><span class="lbl" id="sMl">Shape</span><div class="cr-seg" id="sM" role="group" aria-labelledby="sMl">${StudioShapes.LIST.map(x=>`<button type="button" data-m="${x.id}" aria-label="${x.label}" title="${x.label}" aria-pressed="${maskOf()===x.id}">${StudioShapes.icon(x,26)}</button>`).join('')}</div></div>`:''}
+    ${corners?`<div class="cr-row" id="sCr"${n.getAttr('mask')?' hidden':''}><span class="lbl">Corners</span><input type="range" id="sC" min="0" max="400" step="2" value="${Math.round(cr0)}"></div>`:''}`,openSize);
   let base;
   const snapBase=()=>{ base=list.map(x=>({x,r:U.prect(x,f),s:{x:x.scaleX(),y:x.scaleY()},fs:x.fontSize?x.fontSize():0,w:x.width(),h:x.height(),k:kind(x)})); }; snapBase();
   const centre=o=>{ const r=U.prect(o.x,f); o.x.x(o.x.x()+(o.r.x+o.r.width/2)-(r.x+r.width/2)); o.x.y(o.x.y()+(o.r.y+o.r.height/2)-(r.y+r.height/2)); };
@@ -306,7 +323,13 @@ function openSize(){ const list=sel().filter(n=>!U.isLocked(n)); if(!list.length
   body.querySelector('#sR').oninput=e=>{ const v=+e.target.value; body.querySelector('#sRo').textContent=v+'°'; base.forEach(o=>{ o.x.rotation(v); centre(o); }); after(); };
   body.querySelector('#sRb').onclick=e=>{ const b=e.target.closest('[data-r]'); if(!b) return; const d=+b.dataset.r; base.forEach(o=>{ o.x.rotation(d===0?0:o.x.rotation()+d); centre(o); }); body.querySelector('#sR').value=Math.round(n.rotation()); body.querySelector('#sRo').textContent=Math.round(n.rotation())+'°'; after(); BD.changed(); snapBase(); };
   body.querySelector('#sO').oninput=e=>{ list.forEach(x=>x.opacity(+e.target.value)); after(); };
-  if(corners) body.querySelector('#sC').oninput=e=>{ const v=+e.target.value; if(isSlot(n)){ n.setAttr('slotR',v); const bg=n.findOne(c=>c.getAttr('role')==='bg'); if(bg) bg.cornerRadius(v); } else n.cornerRadius(v); after(); };
+  const round=v=>{ if(isSlot(n)){ n.setAttr('slotR',v); const bg=n.findOne(c=>c.getAttr('role')==='bg'); if(bg) bg.cornerRadius(v); } else n.cornerRadius(v); };
+  const markM=()=>body.querySelectorAll('#sM button').forEach(b=>b.setAttribute('aria-pressed',String(maskOf()===b.dataset.m)));
+  if(corners) body.querySelector('#sC').oninput=e=>{ round(+e.target.value); if(shaped) markM(); after(); };
+  if(shaped) body.querySelector('#sM').onclick=e=>{ const b=e.target.closest('[data-m]'); if(!b) return; const m=b.dataset.m, d=StudioShapes.of(m), slot=isSlot(n), w=slot?n.getAttr('slotW'):n.width(), h=slot?n.getAttr('slotH'):n.height(), mask=d&&d.d?m:undefined;
+    n.setAttr('mask',mask); round(m==='round'?(mask?0:cornersNow()||Math.round(Math.min(w,h)*.1)):0);
+    if(d&&d.sq&&Math.abs(w-h)>1){ const o=U.prect(n,f), q=Math.min(w,h); if(slot){ n.setAttrs({slotW:q,slotH:q}); const bg=n.findOne(c=>c.getAttr('role')==='bg'); if(bg) bg.setAttrs({width:q,height:q}); } else { n.setAttrs({width:q,height:q}); BD.applyCrop(n); } const r=U.prect(n,f); n.x(n.x()+o.x+o.width/2-r.x-r.width/2); n.y(n.y()+o.y+o.height/2-r.y-r.height/2); }
+    if(slot) BD.laySlot(n); else BD.prepPic(n); body.querySelector('#sC').value=Math.round(cornersNow()); body.querySelector('#sCr').hidden=!!mask; markM(); after(); BD.changed(); snapBase(); requestAnimationFrame(padForSheet); };
   body.querySelectorAll('input').forEach(i=>i.addEventListener('change',()=>{ BD.changed(); snapBase(); if(i.id==='sK'){ i.value=1; body.querySelector('#sKo').textContent='100%'; } })); }
 
 /* Arrange: layer order, align, spread out, flip */
@@ -421,14 +444,20 @@ async function addText(){ const f=BD.activeFrame(); if(!f) return; await BD.ensu
   const n=BD.make.text(CR.write(),{fontFamily:BD.displayFont(),fontSize:Math.round(fsize(f).w*.11),fill:CR.colors().ink}); BD.place(n); openWords(); }
 function photoTapped(){ const n=sel()[0]; st.pickTarget=isSlot(n)?n:null; $('crPick').click(); }
 function pickInto(slot){ st.pickTarget=slot; $('crPick').click(); }
-$('crPick').addEventListener('change',async e=>{ const files=[...e.target.files].filter(L.isPhotoFile); e.target.value=''; if(!files.length) return;
-  let target=st.pickTarget; st.pickTarget=null; const rest=[]; BD.busy(files.length>1?'Adding '+files.length+' photos…':'Adding the photo…');
-  try{ for(const file of files){ const slot=target&&target.getStage()?target:CR.emptySlot(BD.activeFrame()); target=null;
+/* photos and videos, from the picker, a drop or a paste: into the tapped spot, then the page's empty spots, else on the page */
+async function addFiles(list){ const files=[...list].filter(f=>L.isPhotoFile(f)||isVidFile(f)); if(!files.length){ if(list.length) toast('That is not a photo or a video.'); return; }
+  let target=st.pickTarget; st.pickTarget=null; const rest=[], shots=files.filter(f=>!isVidFile(f)).length, say=()=>shots&&BD.busy(shots>1?'Adding '+shots+' photos…':'Adding the photo…'); say();
+  try{ for(const file of files){ const vid=isVidFile(file), slot=target&&target.getStage()?target:CR.emptySlot(BD.activeFrame(),vid?'video':''); target=null;
+      if(vid){ await addVideo(file,{slot}); say(); continue; }
       if(slot){ try{ await CR.fillSlot(slot,file); }catch(_){ toast('Could not open '+(file.name||'that photo')+'.'); } } else rest.push(file); }
     if(rest.length) await BD.addPhotos(rest); }
-  finally{ BD.busy(null); } });
-$('crReplace').addEventListener('change',async e=>{ const file=e.target.files[0]; e.target.value=''; const n=st.replaceTarget; st.replaceTarget=null; if(!file||!n||!n.getStage()) return;
-  BD.busy('Replacing the photo…'); try{ const id=await BD.addPhotoFile(file), im=BD.IMGS.get(id); n.setAttrs({imgId:id,cropZ:1,focX:.5,focY:.5}); n.image(im.el); BD.applyCrop(n); BD.main.batchDraw(); BD.changed(); }catch(_){ toast('Could not open that photo.'); } finally{ BD.busy(null); } });
+  finally{ BD.busy(null); } }
+for(const id of ['crPick','crPickV']) $(id).addEventListener('change',e=>{ const files=[...e.target.files]; e.target.value=''; addFiles(files); });
+document.addEventListener('dragover',e=>{ if(e.dataTransfer&&[...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
+document.addEventListener('drop',e=>{ const f=e.dataTransfer&&[...e.dataTransfer.files]; if(!f||!f.length) return; e.preventDefault(); if(!st.ready||document.querySelector('dialog[open]')) return; const r=BD.wrap.getBoundingClientRect(), h=BD.hitAt({x:e.clientX-r.left,y:e.clientY-r.top}); st.pickTarget=h.node&&isSlot(h.node)?h.node:null; addFiles(f); });
+document.addEventListener('paste',e=>{ const f=e.clipboardData&&[...e.clipboardData.files]; if(!f||!f.length||!st.ready||/^(INPUT|TEXTAREA)$/.test((e.target||{}).tagName||'')||document.querySelector('dialog[open]')) return; e.preventDefault(); const n=sel()[0]; st.pickTarget=isSlot(n)?n:null; addFiles(f); });
+$('crReplace').addEventListener('change',async e=>{ const file=e.target.files[0]; e.target.value=''; const n=st.replaceTarget; st.replaceTarget=null; if(!file||!n||!n.getStage()) return; if(isVidFile(file)){ await addVideo(file,{replace:n}); return; }
+  BD.busy('Replacing the photo…'); try{ const id=await BD.addPhotoFile(file), im=BD.IMGS.get(id), was=isVid(n); n.setAttrs({imgId:id,vid:undefined,cropZ:1,focX:.5,focY:.5}); if(was&&n.getAttr('label')==='Video') n.setAttr('label','Photo'); n.image(im.el); BD.applyCrop(n); if(was){ BD.prepPic(n); BD.select([n]); BD.emitDoc(); } BD.main.batchDraw(); BD.changed(); }catch(_){ toast('Could not open that photo.'); } finally{ BD.busy(null); } });
 function startCrop(n){ if(!n) return; closeSheet(true); Studio.nav.drop('crCrop'); Studio.nav.push('crCrop',()=>{ $('crCrop').hidden=true; BD.endCrop(); }); BD.startCrop(n); $('crCrop').hidden=false; $('crCropZ').value=n.getAttr('cropZ')||1; paintCtx(); }
 $('crCropZ').oninput=e=>BD.cropZoom(+e.target.value); BD.on('cropz',z=>{ $('crCropZ').value=z; });
 $('crCropDone').onclick=()=>{ $('crCrop').hidden=true; Studio.nav.drop('crCrop'); BD.endCrop(); };
@@ -452,6 +481,7 @@ function openAdd(){ reopen=null; const SS=Studio.series, kit=!!(SER&&!serAll), a
   const groups={}; asShown.forEach(a=>{ (groups[a.group||'Brand']=groups[a.group||'Brand']||[]).push(a); });
   const tile=(attr,img,label)=>`<button type="button" class="asset-tile" ${attr} title="${esc(label)}">${img}<span dir="auto">${esc(label)}</span></button>`;
   const body=openSheet('add','Add',`<div class="cr-jump">${[['els','Elements'],['assets','Assets'],['shapes','Shapes'],['lines','Lines'],['icons','Icons'],['stickers','Stickers'],['emoji','Emoji']].map(([i,l])=>`<button type="button" data-j="${i}">${l}</button>`).join('')}</div>
+    <div class="cr-pv"><button type="button" class="cr-btn" data-photo="1">${I.photo} Photo</button><button type="button" class="cr-btn" data-video="1">${I.video} Video</button></div>
     <div class="cr-rec" id="crRec" hidden><span class="lbl">Recent</span><div class="cr-rec-row" id="crRecRow"></div></div>
     <span class="lbl" id="j-els">Elements</span><div class="comp-grid cr-els" data-fold="4" data-noun="elements">${els.map(e=>`<button type="button" class="comp-tile cr-el" data-el="${e.id}"><span class="im" data-prev="${e.id}"></span><span dir="auto">${esc(e.label)}</span></button>`).join('')}</div>
     ${SER?SS.kitBar(SER,serAll):''}<span class="lbl" id="j-assets">Team</span><div class="asset-grid"><button type="button" class="asset-tile" data-team="1">${I.plus}<span>Add or browse</span></button></div>
@@ -481,8 +511,9 @@ function openAdd(){ reopen=null; const SS=Studio.series, kit=!!(SER&&!serAll), a
     if(d.grp!==undefined){ const on=b.getAttribute('aria-expanded')!=='true'; b.setAttribute('aria-expanded',String(on)); b.nextElementSibling.hidden=!on; return; }
     if(d.j){ const t=body.querySelector('#j-'+d.j); if(t) body.scrollTo({top:t.offsetTop-56,behavior:'smooth'}); return; }
     if(d.photo){ closeSheet(); photoTapped(); return; }
+    if(d.video){ closeSheet(); const n=sel()[0]; st.pickTarget=isSlot(n)?n:null; $('crPickV').click(); return; }
     if(d.team){ closeSheet();   /* r3-assets: a team asset comes in as an ordinary image layer (stored like any photo) */
-      try{ const T=await Studio.lazy('teamassets',{css:1,global:'StudioTeamAssets'}); T.open({brand:B.id,mode:'pick',onPick:async r=>{ BD.busy('Adding the picture…'); try{ const blob=await T.blobOf(r); await BD.addPhotos([new File([blob],(r.name||'asset')+'.png',{type:'image/png'})]); }catch(_){ toast('Could not add that picture. Check your connection.'); } finally{ BD.busy(null); } }}); }catch(_){ toast('Team assets did not open.'); } return; }
+      try{ const T=await Studio.lazy('teamassets',{css:1,global:'StudioTeamAssets'}); T.open({brand:B.id,mode:'pick',onPick:async r=>{ if(r&&(r.video||r.kind==='video')){ BD.busy('Getting your video ready…'); try{ await (await BD.videos()).addId(r.video&&r.video.id||r.id); }catch(_){ toast('Could not add that video. Check your connection.'); } finally{ BD.busy(null); } return; } BD.busy('Adding the picture…'); try{ const blob=await T.blobOf(r); await BD.addPhotos([new File([blob],(r.name||'asset')+'.png',{type:'image/png'})]); }catch(_){ toast('Could not add that picture. Check your connection.'); } finally{ BD.busy(null); } }}); }catch(_){ toast('Team assets did not open.'); } return; }
     if(!(d.el||d.asset||d.shape||d.stroke||d.icon||d.emoji||d.sticker)) return;
     const k=['el','asset','shape','stroke','icon','sticker','emoji'].find(x=>d[x]); addRecent({k,id:d[k]});
     closeSheet(true);
@@ -503,7 +534,7 @@ function openSwap(){ const n=sel()[0]; if(!CR.canSwap(n)) return; const cur=n.ge
   body.addEventListener('click',async e=>{ const b=e.target.closest('[data-sticker]'); if(!b||b.dataset.sticker===cur) return; const m=sel()[0]; if(m) await CR.swapSticker(m,b.dataset.sticker); }); }
 
 /* Layers: what's on this page, top first */
-const kindIcon=n=>{ const k=kind(n); return k==='text'?I.text:k==='image'||k==='asset'?I.img:k==='group'?I.grp:k==='line'||k==='icon'?I.line:I.shape; };
+const kindIcon=n=>{ const k=kind(n); return k==='text'?I.text:isVid(n)?I.video:k==='image'||k==='asset'?I.img:k==='group'?I.grp:k==='line'||k==='icon'?I.line:I.shape; };
 function openLayers(){ reopen=null; openSheet('layers','Layers',`<div class="cr-layers" id="crLy"></div><p class="small">Tap one to rename or move it.</p>`,{tool:true,dock:true}); paintLayerList(); }
 /* the name box: kept on Enter, leaving it, or closing the sheet; an empty name goes back to the automatic one */
 const lyKeep=inp=>{ const n=BD.main.findOne('#'+inp.closest('[data-id]').dataset.id); if(!n) return; const v=inp.value.trim();
@@ -646,7 +677,9 @@ async function applyTeam(id,mode){ Studio.folders.tplUse('team:'+id,B&&B.id); BD
   catch(err){ console.error(err); toast('Could not open that template.'); } finally{ BD.busy(null); } }
 async function addDocNodes(doc){ const ids=new Set(); (doc.nodes||[]).forEach(o=>BD.collectImgs(o,ids)); await Promise.all([...ids].map(BD.getImg));
   const nodes=(doc.nodes||[]).map(o=>BD.rebuild(o,true)); nodes.forEach(n=>BD.main.add(n)); BD.main.find('Image').forEach(n=>BD.applyFx(n)); await BD.fontsInDoc(); fixMissingPhotos(); return nodes.filter(isFrame); }
-function fixMissingPhotos(){ BD.main.find(n=>kind(n)==='image'&&!BD.IMGS.get(n.getAttr('imgId'))).forEach(n=>{ const g=CR.slotFromImage(n), p=n.getParent(), z=n.zIndex(); p.add(g); g.zIndex(z); n.destroy(); }); }
+/* a video this device no longer has is an empty video spot again, never a broken layer */
+function fixMissingVideos(){ if(BD.main.find(n=>isVid(n)&&!BD.IMGS.get(n.getAttr('imgId'))).length){ fixMissingPhotos(isVid); toast('A video is not on this '+L.devWord()+' any more. Tap its spot to add it again.',5000); BD.emitDoc(); } }
+function fixMissingPhotos(only){ BD.main.find(n=>kind(n)==='image'&&(!only||only(n))&&!BD.IMGS.get(n.getAttr('imgId'))).forEach(n=>{ const g=CR.slotFromImage(n), p=n.getParent(), z=n.zIndex(); p.add(g); g.zIndex(z); n.destroy(); }); }
 function afterBuild(made){ rulesSeen(); BD.showPage(made&&made.length?made[0]:frames()[0]); touch(); BD.changed(); BD.emitDoc(); paintPages(); }
 function makePages(size){ const s=sizeOf(size), out=[]; for(let i=0;i<(s.pages||1);i++){ const f=BD.makeFrame(0,0,s.w,s.h,{label:s.pages?'Slide '+(frames().length+1):s.label,fill:'#FFFFFF'}); if(s.round) f.setAttr('round',1); out.push(f); } return out; }
 function startBlank(size){ clearAll(); afterBuild(makePages(size)); }
@@ -665,7 +698,7 @@ BD.onSaved=d=>{ if(!S.id||!st.dirty) return; const key=DKEY(); st.draftKey=key;
   const idea=st.design?null:Studio.ideaPending(), post=st.design?null:Studio.postPending(), series=st.design||!Studio.series?null:Studio.series.pending();   // 2.48.0 / 2.56.0 / bsr-series: what it was made for
   if(L.store(key,{board:S.id,at:Date.now(),imgs:d.imgs||[],name:S.name,pages:frames().length,...(link?{link}:{}),...(idea?{idea}:{}),...(post?{post}:{}),...(series?{series}:{})})===null){ toast('This phone is out of room for drafts. Remove old ones in Continue editing.',6000); return; }
   clearTimeout(st.thumbT); st.thumbT=setTimeout(draftThumb,1200); };
-function draftThumb(){ const f=frames()[0]; if(!f||!st.draftKey) return; try{ const s=fsize(f), c=BD.renderFrame(f,Math.min(1,400/s.h)); L.idb.put(st.draftKey+':thumb',c.toDataURL('image/jpeg',.72)); c.width=c.height=0; }catch(_){} }
+async function draftThumb(){ const f=frames()[0]; if(!f||!st.draftKey) return; if(hasVid(f)) await VL().ready(f); if(!st.draftKey||!f.getStage()) return; try{ const s=fsize(f), c=BD.renderFrame(f,Math.min(1,400/s.h)); L.idb.put(st.draftKey+':thumb',c.toDataURL('image/jpeg',.72)); c.width=c.height=0; }catch(_){} }
 function syncUndo(){ $('crUndo').disabled=!BD.canUndo(); $('crRedo').disabled=!BD.canRedo(); }
 $('crUndo').onclick=()=>BD.undo(); $('crRedo').onclick=()=>BD.redo();
 BD.on('history',syncUndo);
@@ -680,7 +713,7 @@ async function blobOf(id){ let b=st.blobs.get(id); if(!b){ try{ b=await L.idb.ge
   return (await redrawOf(id,b&&b.type==='image/png'))||b||null; }
 async function redrawOf(id,png){ const im=BD.IMGS.get(id); if(!im||!im.el) return null;
   const c=document.createElement('canvas'); c.width=im.w; c.height=im.h; c.getContext('2d').drawImage(im.el,0,0); const out=await L.canvasBlob(c,png?'image/png':'image/jpeg',.95); c.width=c.height=0; return out; }
-const usedImgs=doc=>[...BD.collectImgs({k:doc.nodes||[]},new Set())].filter(id=>!String(id).startsWith('brand:'));
+const usedImgs=doc=>[...BD.collectImgs({k:doc.nodes||[]},new Set())].filter(id=>!/^(brand|vid):/.test(id)), usedVids=doc=>VL()?VL().used(doc):[];
 function templateDoc(doc){ const swap=o=>{ (o.k||[]).forEach((k,i)=>{ if(k.c==='Image'&&k.a&&k.a.kind==='image'&&!String(k.a.imgId||'').startsWith('brand:')){ const n=BD.rebuild(k), g=CR.slotFromImage(n); o.k[i]=BD.toObj(g); n.destroy(); g.destroy(); } else swap(k); }); };
   doc=JSON.parse(JSON.stringify(doc)); swap({k:doc.nodes}); return doc; }
 /* saved-versions (mega): the cover waits for every photo to decode and every font to load (it used to be drawn black over a photo that was still decoding) */
@@ -707,11 +740,11 @@ async function teamSave1(o){ o=o||{};
   /* 2.65.0 (save round): no signal on a device signed in to the team: go on, the save waits in the outbox */
   let mem; try{ mem=await L.ensureMember('Saved designs are shared with your team.'); }catch(e){ if(e&&e.offline&&C.signedInHere&&C.signedInHere()) mem=true; else throw e; }
   if(!mem) throw new Error('Not saved to the team: sign in first.');
-  let doc=JSON.parse(BD.docJson()); const imgs0=usedImgs(doc);
+  let doc=JSON.parse(BD.docJson()); const imgs0=usedImgs(doc), vids0=usedVids(doc);
   /* an opened design whose photos were all removed is still that design: update it, not a new template */
   /* 2.5.0: a design without photos is still a design (it used to become a template, so every re-save made a new design).
      A template only from "Save as a team template", "Update the template", or "Keep the photos" switched off. */
-  const tpl=o.kind==='template'||(o.keep===false&&imgs0.length>0);
+  const tpl=o.kind==='template'||(o.keep===false&&imgs0.length+vids0.length>0);
   const kindOut=tpl?'template':'design';
   let asNew=!!o.asNew||!st.design||(st.design.kind!==kindOut);
   if(tpl) doc=templateDoc(doc);
@@ -722,12 +755,16 @@ async function teamSave1(o){ o=o||{};
   const sameRow=!asNew&&!!st.design&&target===st.design.id;
   const photos=await Promise.all(imgs.map(async id=>{ const p=st.paths.get(id); if(p&&sameRow) return {path:p}; const b=await blobOf(id), png=!!b&&b.type==='image/png';
     return b?{blob:b,remake:()=>redrawOf(id,png)}:BD.IMGS.get(id)?{remake:()=>redrawOf(id)}:null; }));   // remake: 3.45.1
+  /* the videos first (each once, full quality), then the small clip that plays in Saved; the design's row goes last */
+  let play=o.play||null; if(!tpl&&vids0.length&&!play){ if(!C.videoSave) throw new Error('Videos can’t go to the team yet. Save it to your phone for now.'); const say=(t,p)=>{ if(o.onProgress) o.onProgress({text:t+(p>0&&p<1?' '+Math.round(p*100)+'%':'')+'…'}); }, V=window.StudioVideo;
+    say('Sending your video'); await V.toTeam(vids0,{C,brand:B.id,author:whoNow(),onProgress:x=>say(x.step==='ready'?'Getting your video ready':x.n>1?'Sending video '+x.i+' of '+x.n:'Sending your video',x.pct)});
+    const f=vidPages(frames())[0]; if(f) try{ play=o.play=await VL().playClip(f,{onProgress:p=>say('Making the preview',p)}); }catch(e){ console.warn('video preview',e); } }
   const F=Studio.folders, tags=F.cleanTags(o.tags||(st.design?st.design.tags:[])), sc=F.saveCols(B,folder,tags,st.design&&!asNew?st.design.legacy:[]), cols=sc.collections;
   /* 2.65.0: a new design keeps the id of a try that did not finish (never a copy); a save with no signal waits in the outbox */
   if(!target&&!crRetry) crRetry=L.newDesignId?L.newDesignId():null;
   /* 3.45.1: baseSig = the design's content when it was opened here: the save stops if someone else saved it since (asked below) */
   const sid=o.series!==undefined?o.series:SER&&(asNew||Studio.series.pending())?SER.id:undefined;   // bc-work: null takes it out, undefined leaves it
-  const args={series_id:sid,id:target,newId:target?undefined:crRetry||undefined,brand:B.id,tool:TOOL,name,kind:kindOut,recipe:Studio.campaignStamp(TOOL,{v:1,kind:'board',doc,imgs}),photos,thumb:await thumbBlob(),thumbRemake:()=>thumbBlob(240),collections:cols,tags,tagCols:sc.tagCols,author:whoNow(),format:docFormat(doc),baseSig:sameRow&&st.designSig||undefined,force:!!o.force,onProgress:o.onProgress};
+  const args={series_id:sid,id:target,newId:target?undefined:crRetry||undefined,brand:B.id,tool:TOOL,name,kind:kindOut,recipe:Studio.campaignStamp(TOOL,{v:1,kind:'board',doc,imgs}),photos,...(play?{play}:{}),thumb:await thumbBlob(),thumbRemake:()=>thumbBlob(240),collections:cols,tags,tagCols:sc.tagCols,author:whoNow(),format:docFormat(doc),baseSig:sameRow&&st.designSig||undefined,force:!!o.force,onProgress:o.onProgress};
   let id; try{ id=await L.teamSend(C,args); }   // 2.66.0: write-ahead (a save cut off by leaving is finished next time)
   catch(err){ if(err&&err.queued){ crQueued=args.id||args.newId; st.designSig=null; }
     if(err&&err.code==='conflict'&&L.conflictAsk){ const pick=await L.conflictAsk({name:st.design&&st.design.name||name,who:err.who,at:err.at});
@@ -754,7 +791,7 @@ const designDirty=()=>!!st.design&&st.base!=null&&curJson()!==st.base;
 let leaveGuard=false;
 /* 2.5.2: a NEW design with edits not saved as a picture asks too (Save / Leave, kept in Continue editing / Discard) */
 const draftUnsaved=()=>!st.design&&!RENDER&&!!S.id&&st.dirty&&!st.imgSaved;
-const needAsk=()=>!RENDER&&(designDirty()||draftUnsaved());
+const needAsk=()=>!RENDER&&(designDirty()||draftUnsaved()||vidBusy());
 function guardSync(){ const d=needAsk(); if(d===leaveGuard||!Studio.nav) return; leaveGuard=d;
   if(d) Studio.nav.push('cr-leave',()=>{ leaveGuard=false; if(!needAsk()) return; const dl=leavePrompt(document.querySelector('.cr-back').href); if(dl) dl.addEventListener('close',()=>setTimeout(guardSync,400)); });
   else Studio.nav.drop('cr-leave'); }
@@ -766,7 +803,8 @@ function leaveDraftPrompt(href){ const d=L.dialog(`<div class="dlg-body"><h3>Lea
   d.querySelector('#lvDrop').onclick=()=>{ st.leaving=true; const k=st.draftKey||(S.id?DKEY():null); S.id=null; if(k) L.removeDraft(k); L.leaveTo(href); };
   return d; }
 function syncSaved(){ guardSync(); $('crSaved').textContent=st.design?(designDirty()?'Not saved to the team':(st.design.kind==='template'?'Team template':'Saved to the team')):''; }
-function leavePrompt(href){ if(!st.design) return leaveDraftPrompt(href); const d=L.dialog(`<div class="dlg-body"><h3 dir="auto">Save your changes to “${esc(st.design.name)}”?</h3><p class="small">You changed this saved design. Update it for the team, or leave it as it was.</p>
+function leavePrompt(href){ if(vidBusy()){ StudioVideoJobs.ask().then(ok=>{ if(!ok){ guardSync(); return; } if(designDirty()||draftUnsaved()) leavePrompt(href); else { st.leaving=true; L.leaveTo(href); } }); return null; }
+  if(!st.design) return leaveDraftPrompt(href); const d=L.dialog(`<div class="dlg-body"><h3 dir="auto">Save your changes to “${esc(st.design.name)}”?</h3><p class="small">You changed this saved design. Update it for the team, or leave it as it was.</p>
     <div class="status" id="lvSt" role="status"></div>
     <div class="dlg-actions col"><button type="button" class="btn" id="lvUpd">Update “${esc(st.design.name)}”</button><button type="button" class="btn ghost" id="lvDis">Discard changes</button><button type="button" class="link" id="lvLeave">Leave, keep my changes here</button><button type="button" class="link" id="lvKeep">Keep editing</button></div></div>`);
   d.querySelector('#lvKeep').onclick=()=>d.close();
@@ -782,10 +820,10 @@ addEventListener('pagehide',()=>{ if(S.id) BD.saveNow(); });
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='hidden'&&S.id&&st.dirty) BD.saveNow(); });   // r6-resume: iOS often skips pagehide
 /* r6-resume: this saved design (or template) has a draft on this device: its edits are put back at once, with one slim offer to go back to the saved version */
 function draftOf(id){ return L.listDrafts(B.id,TOOL).find(x=>x.d.link&&x.d.link.id===id&&x.d.board); }
-async function resumeDesign(id){ const x=draftOf(id); if(!x||!(await BD.openStored(x.d.board))) return;
+async function resumeDesign(id){ const x=draftOf(id); if(!x||!(await BD.openStored(x.d.board))) return; fixMissingVideos();
   st.dirty=true; st.draftKey=x.key; const newer=!!(st.designAt&&x.d.link.at&&String(st.designAt)!==String(x.d.link.at));
   $('resumeTxt').textContent=newer?'Your unsaved changes are back (the saved version was updated since)':'Your unsaved changes are back'; $('resumeBar').hidden=false; }
-async function resumeUnlinked(id){ const x=draftOf(id); if(!x||!(await BD.openStored(x.d.board))) return;   // the saved design did not open (offline, deleted): the edits are still here
+async function resumeUnlinked(id){ const x=draftOf(id); if(!x||!(await BD.openStored(x.d.board))) return; fixMissingVideos();   // the saved design did not open (offline, deleted): the edits are still here
   st.dirty=true; st.draftKey=x.key; st.linkMeta=x.d.link; toast('Your unsaved changes are back. The saved design could not be opened.',5000); }
 $('resumeX').onclick=()=>{ $('resumeBar').hidden=true; };
 $('resumeSaved').onclick=async()=>{ if(!st.design) return; st.leaving=true; try{ if(S.id) await BD.saveNow(); }catch(_){} location.replace(location.pathname+'?design='+encodeURIComponent(st.design.id)+'&saved=1'); };   // the draft stays in Continue editing until the person removes it
@@ -794,6 +832,7 @@ async function openDesign(id,ready){
   BD.busy('Opening the saved design…');
   try{ const C=await L.cloud(); const d=await C.getDesign(id); if(d.tool!==TOOL){ location.replace(L.toolPage(d.tool)+'?design='+id+(ready?'&go=1':'')); return 'away'; }
     const r=(await Studio.campaignRecipe(d))||{}, imgs=r.imgs||[], paths=r.photoPaths||[];   // campaigns (mega w2)
+    if(JSON.stringify(r.doc||'').includes('"vid:')){ BD.busy('Getting the video…'); try{ await BD.videos(); if(C.videoGet) StudioVideo.useCloud(C); }catch(_){} }
     if(d.kind!=='template') await Promise.all(imgs.map(async(img,i)=>{ const p=paths[i]; if(!p) return; try{ const blob=await C.download(p); const el=await L.loadFile(blob); BD.IMGS.set(img,{el,w:el.width,h:el.height}); st.blobs.set(img,blob); st.paths.set(img,p); }catch(_){} }));
     clearAll(); await addDocNodes(r.doc||{nodes:[]}); S.id=null; S.name=d.name; S.imgs=new Set(imgs);
     BD.showPage(frames()[0]); BD.resetHistory();
@@ -827,6 +866,7 @@ function rulesRun(){ const host=$('rulesHost'); if(!host) return;
   StudioRules.mount(host,{collect:async()=>rulesDesigns(await rulesBook()),scope:()=>st.design?st.design.id:'draft:'+(S.id||'new')}).run(); }
 
 function fname(n,total,at){ const d=at||new Date(), z=x=>String(x).padStart(2,'0'); return (B.id+'-create').replace(/[^a-z0-9-]+/gi,'-')+'-'+d.getFullYear()+z(d.getMonth()+1)+z(d.getDate())+'-'+z(d.getHours())+z(d.getMinutes())+z(d.getSeconds())+(total>1?'-'+n:'')+'.png'; }
+const saveWord=l=>{ const n=l.length, v=vidPages(l).length; return !v?(frames().length>1?'Save '+n+' pages':'Save image'):v<n?'Save':n>1?'Save '+n+' videos':'Save video'; };
 function openSave(){ reopen=null; const fs=frames(); if(!fs.length){ toast('Add a page first.'); return; }
   const many=fs.length>1; altMode=null;
   const body=openSheet('save','Save',`<div class="cr-save" style="display:flex;flex-direction:column;gap:14px">
@@ -844,8 +884,8 @@ function openSave(){ reopen=null; const fs=frames(); if(!fs.length){ toast('Add 
       <button type="button" class="mini" id="crTeamOnly">Only save to the team</button>
     </div>
     <div id="rulesHost" hidden></div><!-- rules (mega): the brand check lines; hidden = no height -->
-    <button type="button" class="btn" id="crGo">${many?'Save '+fs.length+' pages':'Save image'}</button>
-    <p class="small">Full quality: ${fs.map(f=>fsize(f)).map(s=>s.w*2+'×'+s.h*2).filter((v,i,a)=>a.indexOf(v)===i).join(', ')} PNG, lossless.</p>
+    <button type="button" class="btn" id="crGo">${saveWord(fs)}</button>
+    <p class="small" id="crQ">Full quality: ${fs.map(f=>fsize(f)).map(s=>s.w*2+'×'+s.h*2).filter((v,i,a)=>a.indexOf(v)===i).join(', ')} PNG, lossless.</p>
     <div class="cr-status" id="crSt" role="status" aria-live="polite"></div>
     <div class="cr-result" id="crRes" hidden></div>
     <div class="cr-team">
@@ -856,7 +896,8 @@ function openSave(){ reopen=null; const fs=frames(); if(!fs.length){ toast('Add 
     </div></div>`);
   /* 2.5.0: the page pictures are drawn after the sheet has slid up, one per frame (drawing 7 at once blocked the slide-in) */
   if(many){ let k=0; const next=()=>{ if(k>=fs.length||!sheet||sheet.name!=='save') return; const f=fs[k++]; try{ const s=fsize(f), c=BD.renderFrame(f,112/s.w), im=body.querySelector(`[data-pth="${f.id()}"]`); if(im) im.src=c.toDataURL('image/jpeg',.7); c.width=c.height=0; }catch(_){} requestAnimationFrame(next); }; setTimeout(next,280); }
-  const hasPhotos=usedImgs(JSON.parse(BD.docJson())).length>0; $('crKeep').checked=hasPhotos; $('crKeep').disabled=!hasPhotos; if(st.design&&!isTplOpen()) $('crTeamOn').checked=true;   // r3-save: a new design starts on My phone; an opened saved design starts on Phone + Team (Update)
+  const dj=JSON.parse(BD.docJson()), hasV=usedVids(dj).length>0, hasPhotos=hasV||usedImgs(dj).length>0; if(hasV) $('crKeep').nextSibling.textContent=usedImgs(dj).length?' Keep the photos and videos (off = a template)':' Keep the video (off = a template)'; $('crKeep').checked=hasPhotos; $('crKeep').disabled=!hasPhotos; if(st.design&&!isTplOpen()) $('crTeamOn').checked=true;   // r3-save: a new design starts on My phone; an opened saved design starts on Phone + Team (Update)
+  if(hasV) $('crAsTpl').textContent='Save as a team template (no photos or videos)';
   $('crTName').value=st.design?st.design.name:defaultName();
   /* bsr-saved (3.50.0): the shared folder + tags picker; an opened design starts with its own, a new one by its shape (story / post) */
   const FO=Studio.folders, fmtNow=()=>docFormat(JSON.parse(BD.docJson()))||'story';
@@ -867,6 +908,7 @@ function openSave(){ reopen=null; const fs=frames(); if(!fs.length){ toast('Add 
     fp.set(p.folder,p.tags,st.design?st.design.tags:[]); fp.setSeries(serPick!==undefined?serPick:SER?SER.id:Studio.series.pending()||(st.design&&st.design.series_id)||null,serPick!==undefined); }; st.placeReset=placeReset;
   $('crPlace').innerHTML=fp.html(); st.fp=fp;
   const checked=()=>many?[...body.querySelectorAll('#crPP input:checked')].map(i=>BD.main.findOne('#'+i.dataset.f)).filter(Boolean):fs;
+  const pngQ=$('crQ').textContent;
   const short=n=>{ n=String(n||''); return n.length>22?n.slice(0,21)+'…':n; };
   const needCol=()=>$('crTeamOn').checked&&!fp.folder();
   let syncing=false;
@@ -875,7 +917,8 @@ function openSave(){ reopen=null; const fs=frames(); if(!fs.length){ toast('Add 
     document.querySelectorAll('#crWhere [data-where]').forEach(b=>b.setAttribute('aria-checked',String(b.dataset.where===(on?'team':'me'))));
     if($('crAsNew')) $('crAsNew').checked=nw;
     if($('crAlt')) $('crAlt').textContent=nw?(isTplOpen()?'Update the template':'Update “'+short(d.name)+'”'):'Save as a copy';
-    $('crGo').textContent=!on?(many?'Save '+checked().length+' pages':'Save image'):!f?'Pick a folder':upd?'Update “'+short(d.name)+'”':'Save to “'+short(f)+'”';
+    const l=checked(), nv=vidPages(l).length, np=l.length-nv; if(vidPages(fs).length) $('crQ').textContent=nv?(np||nv>1?nv+(nv>1?' videos':' video')+(np?' + '+np+(np>1?' pictures':' picture'):'')+' · ':'')+'Full quality · '+mmss(Math.max(...vidPages(l).map(f=>VL().pageLength(f)))):pngQ;
+    $('crGo').textContent=!on?saveWord(l):!f?'Pick a folder':upd?'Update “'+short(d.name)+'”':'Save to “'+short(f)+'”';
     $('crGo').setAttribute('aria-disabled',String(needCol())); $('crGo').classList.toggle('is-need',needCol()); };
   const nudge=()=>{ syncT(); const c=$('crCols'); c.classList.remove('nudge'); void c.offsetWidth; c.classList.add('nudge'); setTimeout(()=>c.classList.remove('nudge'),1200); try{ navigator.vibrate&&navigator.vibrate(30); }catch(_){}
     try{ $('crHint').scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}); }catch(_){} };
@@ -894,7 +937,9 @@ function openSave(){ reopen=null; const fs=frames(); if(!fs.length){ toast('Add 
   $('crPlan').onclick=async()=>{ const p=$('crPlan'); p.disabled=true; try{ const fmt=docFormat(JSON.parse(BD.docJson()))||'story', d=st.design, im=body.querySelector('#crRes img');
       const it=await Studio.planDesign(d?{id:d.id,name:d.name,tool:TOOL,format:fmt,thumb:im&&im.src||null,caption:d.caption||'',hashtags:d.hashtags||[]}:{title:$('crTName').value||defaultName(),format:fmt});
       if(it) p.textContent='On the calendar ✓'; }finally{ p.disabled=false; } };
-  $('crGo').onclick=async()=>{ const list=checked(); if(needCol()){ nudge(); return; } if(!list.length){ line('Pick at least one page.'); return; } const team=!!($('crTeamOn')&&$('crTeamOn').checked); let h=null; await saveImages(list,team?{beforeShare:()=>{ h=startTeam(opts()); }}:null); planShow(); if(team){ await runTeam(opts(),h); seen(); } };
+  $('crGo').onclick=async()=>{ const list=checked(); if(needCol()){ nudge(); return; } if(!list.length){ line('Pick at least one page.'); return; } const team=!!($('crTeamOn')&&$('crTeamOn').checked); let h=null;
+    if(vidPages(list).length){ if(team){ await runTeam(opts()); seen(); } if(await saveVideos(list,team)&&!team) closeSheet(); return; }   // the video is made while you carry on; the pill counts and hands it over
+    await saveImages(list,team?{beforeShare:()=>{ h=startTeam(opts()); }}:null); planShow(); if(team){ await runTeam(opts(),h); seen(); } };
   if($('crAlt')) $('crAlt').onclick=async()=>{ altMode=wantsNew()?'upd':'new'; placeReset(); if(!(await setWhere('team'))) return; syncT(); $('crGo').click(); };
   /* 3.45.1 (double tap): a tap while a team save of this page runs (st.team) does nothing; a picture still finishing does not block it */
   $('crTeamOnly').onclick=()=>{ if(st.team) return; if(needCol()){ nudge(); return; } runTeam(opts()).then(seen); };
@@ -907,13 +952,26 @@ function line(t,ok,spin,again){ const el=$('crSt'); if(!el) return; el.classList
   if(again){ const b=el.querySelector('#crRetryBtn'); if(b) b.onclick=()=>{ if(st.saving) return; again(); }; } }
 /* 2.65.0: a team save can start early (side by side with the share sheet) and be shown later: startTeam() keeps its last progress */
 function startTeam(o){ const h={last:null,show:null}; st.team=(st.team||0)+1; h.p=teamSave({...o,onProgress:x=>{ h.last=x; if(h.show) h.show(x); }}); h.p.catch(()=>{}).then(()=>{ st.team--; }); return h; }
-async function runTeam(o,h){ st.saving=true; h=h||startTeam(o); const word=x=>L.saveWord?L.saveWord(x):'Saving to the team…';
+async function runTeam(o,h){ st.saving=true; h=h||startTeam(o); const word=x=>x&&x.text?x.text:L.saveWord?L.saveWord(x):'Saving to the team…';
   h.show=x=>line(word(x),false,true); line(h.last?word(h.last):o.kind==='template'?'Saving the team template…':'Saving to the team…',false,true);
   try{ const r=await h.p; if(st.fp) st.fp.remember();
     line((r.kind==='template'?'Saved as a team template: “'+r.name+'”':'Saved to the team as “'+r.name+'”')+(r.folder?' in “'+r.folder+'”':''),true); L.celebrate&&L.celebrate(); }
   catch(err){ if(err&&err.queued) line(err.message,'wait');
     else { const t=L.saveText?L.saveText(err):(err&&err.message)||'Couldn’t save. Try again.'; line(t,false,false,/^(Not saved\.|Pick a folder)/.test(t)?null:()=>runTeam(o)); } }   // 3.45.1: plain words + Try again
   finally{ st.saving=false; } }
+/* a design with a video: its pages are kept as they are now, then made one after the other in the background (assets/video-jobs.js) */
+async function saveVideos(list,quiet){ if(st.saving) return false; st.saving=true; const btn=$('crGo'); if(btn) btn.disabled=true; if(!quiet) line('Getting your video ready…',false,true);
+  try{ const J=await Studio.lazy('video-jobs',{css:true,global:'StudioVideoJobs'}), stamp=new Date(), sig=BD.docJson(), jobs=[]; let total=0;
+    for(const [i,f] of list.entries()){ const nm=fname(i+1,list.length,stamp); if(hasVid(f)){ const j=await VL().snapshot(f); jobs.push({j,name:nm.replace(/\.png$/,'.mp4'),d:j.dur}); total+=j.dur; } else jobs.push({file:new File([(await BD.exportFrame(f,{scale:2,type:'image/png'})).blob],nm,{type:'image/png'})}); }
+    const log=(res,o)=>{ if(L.saveLog) L.saveLog({at:+stamp,tool:'create',job:'video',res,ms:Date.now()-stamp,pages:list.length,...(o||{})}); };
+    const h=J.start({name:defaultName(),run:async(prog,signal)=>{ VL().rest(true); const files=[]; let done=0;
+        try{ for(const x of jobs){ if(x.file){ files.push(x.file); continue; } const r=await x.j.run({signal,onProgress:(p,w)=>prog((done+p*x.d)/total,w)}); done+=x.d; x.r=r; files.push(new File([r.blob],x.name,{type:'video/mp4'})); } } finally{ VL().rest(false); }
+        return {files}; },
+      onDone:()=>{ const v=jobs.filter(x=>x.r); log('made',{size:v.map(x=>x.r.W+'×'+x.r.H+' '+Math.round(x.r.fps)+' fps').join(', '),kb:Math.round(v.reduce((a,x)=>a+x.r.blob.size,0)/1024)}); jobs.forEach(x=>x.j&&x.j.free()); if(BD.docJson()===sig){ st.imgSaved=true; } setTimeout(guardSync,0); }});
+    h.promise.catch(e=>{ if(e&&e.name==='AbortError') jobs.forEach(x=>x.j&&x.j.free()); else log('failed',{err:String(e&&e.message||e).slice(0,160)}); setTimeout(guardSync,0); }); setTimeout(guardSync,60); if(!quiet) line('');
+    return true; }
+  catch(err){ console.warn(err); line(err&&err.plain?err.message:'Could not get the video ready. Close other apps or tabs and try again.',false,false,()=>saveVideos(list,quiet)); return false; }
+  finally{ st.saving=false; if(btn) btn.disabled=false; } }
 async function saveImages(list,opt){ if(st.saving) return; st.saving=true; const btn=$('crGo'); if(btn) btn.disabled=true; const keep=S.sel.slice(); BD.select([],{quiet:true});
   const files=[], stamp=new Date(), sizes=[]; let low=false;
   const plog=(res,err)=>{ if(L.saveLog) L.saveLog({at:+stamp,tool:'create',job:'picture',res,ms:Date.now()-stamp,size:sizes.join(', ')||undefined,kb:files.length?Math.round(files.reduce((a,x)=>a+x.size,0)/1024):undefined,pages:list.length,err}); };   // 3.45.1: export size, for Settings → Save log
@@ -959,11 +1017,14 @@ async function startRender(draft,design){ let ok=false;
   catch(err){ console.warn(err); ok=false; }
   S.id=null; st.ready=false; BD.select([],{quiet:true});   // no id: the editor can never save a draft from this frame
   const fs=frames(), s=fs[0]?fsize(fs[0]):{w:1080,h:1920};
-  const lost=design&&!draft?[...(S.imgs||[])].filter(id=>!String(id).startsWith('brand:')&&!BD.IMGS.get(id)).length   // a team photo that did not download
+  const lost=design&&!draft?[...(S.imgs||[])].filter(id=>!/^(brand|vid):/.test(id)&&!BD.IMGS.get(id)).length   // a team photo that did not download
     :BD.main.find(n=>kind(n)==='image'&&!BD.IMGS.get(n.getAttr('imgId'))).length;   // a photo no longer on this device
   Studio.renderer={ok:ok&&fs.length>0,missing:lost?['photo']:[],pages:fs.length,W:s.w,H:s.h,
     async page(pg,max){ const f=frames()[pg]; if(!f) return null; if(document.fonts&&document.fonts.ready) await document.fonts.ready;
-      try{ const r=await BD.exportFrame(f,{scale:max&&max<2?max:2,type:'image/png'}); return {blob:r.blob,K:r.scale}; }catch(_){ return null; } }}; }
+      try{ const r=await BD.exportFrame(f,{scale:max&&max<2?max:2,type:'image/png'}); return {blob:r.blob,K:r.scale}; }catch(_){ return null; } },
+    /* video everywhere: a page with a video also comes as its finished MP4; page() is then its cover picture */
+    kind:pg=>hasVid(frames()[pg])?'video':'image',
+    async video(pg,x){ const f=frames()[pg]; if(!f||!hasVid(f)) return null; const j=await VL().snapshot(f); try{ return await j.run(x); } finally{ j.free(); } }}; }
 
 /* bsr-settings (3.51.0): Import a Claude Design board (`import`) and Moving stories (`motion`) were never used: archived with their files in
    _archive/create-import-and-motion (2026-12-19)/. A design made with a moving story keeps its enter/motion settings on its layers;
@@ -978,7 +1039,7 @@ async function startRender(draft,design){ let ok=false;
   if(Studio.series&&(Studio.series.pending()||q.get('series'))) serLoad();   // bsr-series
   /* r6-resume: a draft that belongs to a saved design opens through the design, so it stays linked and Save says Update */
   const dx=draft&&L.listDrafts(B.id,TOOL).find(d=>d.id===draft), dsg=design||(dx&&dx.d.link&&dx.d.link.id)||null;
-  if(draft&&!(dsg&&!design)){ if(dx&&dx.d.board&&await BD.openStored(dx.d.board)){ st.dirty=true; st.draftKey=dx.key; if(dx.d.idea) Studio.ideaKeep(dx.d.idea); if(dx.d.post) Studio.postKeep(dx.d.post); if(dx.d.series&&Studio.series) Studio.series.keep(dx.d.series); } else toast('That unfinished design is no longer on this '+L.devWord()+'.'); }
+  if(draft&&!(dsg&&!design)){ if(dx&&dx.d.board&&await BD.openStored(dx.d.board)){ fixMissingVideos(); st.dirty=true; st.draftKey=dx.key; if(dx.d.idea) Studio.ideaKeep(dx.d.idea); if(dx.d.post) Studio.postKeep(dx.d.post); if(dx.d.series&&Studio.series) Studio.series.keep(dx.d.series); } else toast('That unfinished design is no longer on this '+L.devWord()+'.'); }
   if(!S.id&&dsg){ const r=await openDesign(dsg,q.get('go')==='1'&&!!design); if(r==='away') return;
     if(q.get('saved')==='1') history.replaceState(null,'',location.pathname+'?design='+encodeURIComponent(dsg));
     else if(r===true&&!(q.get('go')==='1')) await resumeDesign(dsg);

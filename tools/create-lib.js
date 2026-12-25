@@ -138,10 +138,19 @@ function dots(n,active,o){ o=o||{}; const c=C(), r=o.r||9, gap=o.gap||28, g=grou
   for(let i=0;i<n;i++) g.add(circle({r:i===active?r*1.15:r,x:i*gap,y:0,fill:i===active?(o.on||c.ink):(o.off||c.soft),label:'Dot '+(i+1)})); return g; }
 function typing(o){ o=o||{}; const c=C(), g=group('typing',o.label||'Typing…'); g.add(box({width:170,height:96,cornerRadius:[46,46,46,13],fill:o.bg||c.bubble,label:'Bubble'}));
   [0,1,2].forEach(i=>g.add(circle({r:11,x:50+i*35,y:48,fill:o.dot||'#8E8E93',opacity:[1,.7,.45][i],label:'Dot'}))); if(rtl()) g.getChildren()[0].cornerRadius([46,46,13,46]); return g; }
-function slot(w,h,o){ o=o||{}; const c=C(), g=group('slot',o.label||'Photo spot',{slot:1,slotR:o.r||0,slotW:w,slotH:h});
-  g.add(box({role:'bg',width:w,height:h,cornerRadius:o.r||0,fill:o.fill||c.panel,label:'Photo spot'}));
-  const s=Math.round(Math.min(w,h)*.22); const ic=icon('camera',s,o.ink||c.grey,{x:Math.round(w/2-s/2),y:Math.round(h/2-s/2),opacity:.55,role:'mark'}); if(ic){ ic.strokeWidth(1.6); g.add(ic); }
-  return g; }
+/* a spot for a photo or a video. media: 'video' = drawn with a play mark and "Add video" (it still takes a photo); mask = the shape it is cut to (photo-shapes.js) */
+function slot(w,h,o){ o=o||{}; const c=C(), vid=o.media==='video', g=group('slot',o.label||(vid?'Video spot':'Photo spot'),{slot:1,slotR:o.r||0,slotW:w,slotH:h,media:vid?'video':undefined,mask:o.mask||undefined});
+  g.add(box({role:'bg',width:w,height:h,cornerRadius:o.r||0,fill:o.fill||c.panel,label:vid?'Video spot':'Photo spot'}));
+  const s=Math.round(Math.min(w,h)*.22); if(vid){ g.add(new Konva.Path({id:uid(),name:'obj',kind:'path',role:'mark',label:'Play',data:PLAY,fill:o.ink||c.grey,scaleX:s/24,scaleY:s/24,opacity:.6}));
+      g.add(new Konva.Text({id:uid(),name:'obj',kind:'hint',role:'hint',label:'Hint',text:'Add video',fontFamily:'system-ui',fontStyle:'600',fontSize:Math.max(18,Math.round(s*.24)),align:'center',width:w,fill:o.ink||c.grey,opacity:.85})); laySlot(g); return g; }
+  const ic=icon('camera',s,o.ink||c.grey,{x:Math.round(w/2-s/2),y:Math.round(h/2-s/2),opacity:.55,role:'mark'}); if(ic){ ic.strokeWidth(1.6); g.add(ic); }
+  if(o.mask) laySlot(g); return g; }
+const PLAY='M12 0A12 12 0 1 0 12 24A12 12 0 1 0 12 0ZM9.2 6.4C9.2 5.7 10 5.3 10.6 5.7L18 11.2C18.5 11.6 18.5 12.4 18 12.8L10.6 18.3C10 18.7 9.2 18.3 9.2 17.6Z';
+function maskBox(ctx,shape){ const p=StudioShapes.path(shape.getParent()&&shape.getParent().getAttr('mask'),shape.width(),shape.height()); if(!p){ Konva.Rect.prototype._sceneFunc.call(shape,ctx); return; } const c=ctx._context; c.fillStyle=shape.fill(); c.fill(p); }
+/* put a spot's mark (and hint) back in the middle, and draw its box in its shape */
+function laySlot(g){ const w=g.getAttr('slotW'), h=g.getAttr('slotH'), m=role(g,'mark'), t=role(g,'hint'), bg=role(g,'bg'); if(bg) bg.sceneFunc(g.getAttr('mask')?maskBox:undefined); if(!m) return; const s=m.scaleX()*24, th=t?t.fontSize()*1.9:0;
+  m.position({x:Math.round((w-s)/2),y:Math.round((h-s-th)/2)}); if(t) t.setAttrs({x:0,width:w,y:Math.round((h-s-th)/2+s+t.fontSize()*.7)}); }
+BD.laySlot=laySlot;
 function panel(w,h,o){ o=o||{}; return box({width:w,height:h,cornerRadius:o.r!=null?o.r:56,fill:o.fill||C().panel,label:o.label||'Panel'}); }
 function blob(w,h,o){ o=o||{}; const d=(BD.SHAPES.find(s=>s.id==='blob')||{}).path; return new Konva.Path({id:uid(),name:'obj',kind:'path',data:d,fill:o.fill||C().blob,scaleX:w/100,scaleY:h/100,strokeScaleEnabled:false,label:o.label||'Blob'}); }
 function divider(w,o){ o=o||{}; return new Konva.Line({id:uid(),name:'obj',kind:'line',points:[0,0,w,0],stroke:o.color||C().soft,strokeWidth:o.width||4,lineCap:'round',hitStrokeWidth:30,dash:o.dash||undefined,label:o.label||'Divider'}); }
@@ -172,6 +181,7 @@ CR.ELEMENTS=[
   {id:'panel',label:'Rounded panel',make:w=>panel(Math.round(w*.8),Math.round(w*.8))},
   {id:'blob',label:'Blob',make:w=>blob(Math.round(w*.6),Math.round(w*.5))},
   {id:'slot',label:'Photo spot',make:w=>slot(Math.round(w*.7),Math.round(w*.7),{r:40})},
+  {id:'slot-video',label:'Video spot',make:w=>slot(Math.round(w*.7),Math.round(w*.7),{r:40,media:'video'})},
   {id:'bubble',label:'Chat bubble',make:()=>bubble(write())},
   {id:'bubble-me',label:'Chat bubble (you)',make:()=>bubble(write(),{side:'end'})},
   {id:'typing',label:'Typing dots',make:()=>typing()},
@@ -191,19 +201,21 @@ CR.addElement=async function(id,at){ const e=CR.element(id); if(!e) return null;
   await Promise.all([BD.ensureFont(BD.bodyFont(),'800'),BD.ensureFont(BD.bodyFont(),'600'),BD.ensureFont(BD.displayFont(),'')]);
   const f=at?BD.frameAt(at):BD.targetFrame(), w=f?U.fsize(f).w:1080; const n=e.make(w); if(!n) return null;
   /* elements are made for a 1080-wide design; smaller or bigger frames scale them */
-  if(w!==1080&&!['panel','blob','slot','divider','divider-dash'].includes(id)){ const k=w/1080; n.scale({x:k,y:k}); }
+  if(w!==1080&&!['panel','blob','slot','slot-video','divider','divider-dash'].includes(id)){ const k=w/1080; n.scale({x:k,y:k}); }
   return BD.place(n,{frame:f,at}); };
 
 /* ---------- photo spots: a photo dropped in takes the spot's place, size and corners ---------- */
 CR.isSlot=n=>!!(n&&n.getAttr&&n.getAttr('slot'));
 CR.fillSlot=async function(g,file){ if(!CR.isSlot(g)) return null; const id=await BD.addPhotoFile(file); return CR.fillSlotWith(g,id); };
-CR.fillSlotWith=function(g,imgId){ const w=g.getAttr('slotW'), h=g.getAttr('slotH'), r=g.getAttr('slotR')||0;
-  const n=BD.make.image(imgId,w,h); n.setAttrs({x:g.x(),y:g.y(),rotation:g.rotation(),scaleX:g.scaleX(),scaleY:g.scaleY(),cornerRadius:r,label:'Photo',fromSlot:{w,h,r,label:g.getAttr('label')}});
+CR.fillSlotWith=function(g,imgId,vid){ const w=g.getAttr('slotW'), h=g.getAttr('slotH'), r=g.getAttr('slotR')||0, media=g.getAttr('media'), mask=g.getAttr('mask');
+  const n=BD.make.image(imgId,w,h); n.setAttrs({x:g.x(),y:g.y(),rotation:g.rotation(),scaleX:g.scaleX(),scaleY:g.scaleY(),cornerRadius:r,label:vid?'Video':'Photo',fromSlot:{w,h,r,label:g.getAttr('label'),...(media?{media}:{}),...(mask?{mask}:{})}});
+  if(vid) n.setAttr('vid',vid); if(mask) n.setAttr('mask',mask); if(vid||mask) BD.prepPic(n);
   const p=g.getParent(), z=g.zIndex(); p.add(n); n.zIndex(z); g.destroy(); BD.applyCrop(n); BD.applyFx(n); BD.select([n]); BD.changed(); BD.emitDoc(); return n; };
-/* a photo that came from a spot can go back to an empty spot (used when saving a team template) */
-CR.slotFromImage=function(n){ const s=n.getAttr('fromSlot')||{w:Math.round(n.width()),h:Math.round(n.height()),r:n.cornerRadius()||0};
-  const g=slot(s.w,s.h,{r:s.r,label:s.label||'Photo spot'}); g.setAttrs({x:n.x(),y:n.y(),rotation:n.rotation(),scaleX:n.scaleX(),scaleY:n.scaleY()}); return g; };
-CR.emptySlot=function(frame){ const fs=frame?[frame]:U.frames(); for(const f of fs){ const s=f.find(n=>CR.isSlot(n)&&n.visible())[0]; if(s) return s; } return null; };
+/* a photo or video goes back to an empty spot (saving a team template; a video that is gone): its own size, corners and shape now */
+CR.slotFromImage=function(n){ const vid=!!n.getAttr('vid'), f=n.getAttr('fromSlot'), s=f||{}, label=s.label&&!(vid&&s.label==='Photo spot')?s.label:undefined;
+  const g=slot(f&&Math.abs(f.w-n.width())<1?f.w:Math.round(n.width()),f&&Math.abs(f.h-n.height())<1?f.h:Math.round(n.height()),{r:n.cornerRadius()||0,label,media:vid?'video':s.media,mask:n.getAttr('mask')}); g.setAttrs({x:n.x(),y:n.y(),rotation:n.rotation(),scaleX:n.scaleX(),scaleY:n.scaleY()}); return g; };
+/* the spot a new photo / video goes into: one made for it first, then any */
+CR.emptySlot=function(frame,media){ const fs=frame?[frame]:U.frames(); for(const f of fs){ const l=f.find(n=>CR.isSlot(n)&&n.visible()), s=l.find(n=>(n.getAttr('media')==='video')===(media==='video'))||l[0]; if(s) return s; } return null; };
 
 /* ---------- previews of elements and icons for the trays (drawn once, kept) ---------- */
 const PREV=new Map();

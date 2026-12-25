@@ -47,7 +47,7 @@ const fsize=f=>({w:f.getAttr('fw')||1080,h:f.getAttr('fh')||1920});
 function wrect(n){ return n.getClientRect({relativeTo:stage,skipShadow:true}); }
 function unionRect(list){ if(!list.length) return null; let a=Infinity,b=Infinity,c=-Infinity,d=-Infinity; list.forEach(n=>{ const r=n.getClientRect?wrect(n):n; a=Math.min(a,r.x); b=Math.min(b,r.y); c=Math.max(c,r.x+r.width); d=Math.max(d,r.y+r.height); }); return {x:a,y:b,width:c-a,height:d-b}; }
 function frameOf(n){ let p=n; while(p&&p!==main){ if(isFrame(p)) return p; p=p.getParent&&p.getParent(); } return null; }
-function nameOf(n){ const l=n.getAttr('label'); if(l) return l; const k=kind(n); if(k==='text'){ const t=(n.text()||'').replace(/\s+/g,' ').trim(); return t.slice(0,28)||'Text'; }
+function nameOf(n){ const l=n.getAttr('label'); if(l) return l; const k=kind(n); if(k==='text'){ const t=(n.text()||'').replace(/\s+/g,' ').trim(); return t.slice(0,28)||'Text'; } if(k==='image'&&n.getAttr('vid')) return 'Video';
   return ({rect:'Box',ellipse:'Circle',path:'Shape',icon:'Icon',line:'Line',image:'Photo',asset:'Picture',group:'Group'})[k]||'Layer'; }
 const prect=(n,f)=>n.getClientRect({relativeTo:f||frameOf(n),skipShadow:true});   // box in page units
 BD.util={kind,isFrame,isObj,isLocked,frames,items,fsize,wrect,unionRect,frameOf,nameOf,frameBg,uid,clamp,AR,prect};
@@ -62,12 +62,15 @@ function loadHD(id,a,v){ if(HD.has(id)) return HD.get(id);
   const p=loadEl(L.assetUrl(a)).then(el=>{ v.el=el; v.w=el.width; v.h=el.height; v.hd=true; main.find(n=>n.getAttr&&n.getAttr('imgId')===id).forEach(n=>{ if(n.image){ n.image(el); applyFx(n); } }); main.batchDraw(); }).catch(()=>{});
   HD.set(id,p); return p; }
 async function getImg(id,opt){ opt=Object.assign({preview:!!BD.previewOnly},typeof opt==='object'?opt:{}); if(IMGS.has(id)){ const v=IMGS.get(id); if(!opt.preview&&!v.hd&&v.asset) loadHD(id,v.asset,v); return v; }
-  try{ if(String(id).startsWith('brand:')){ const a=L.brandAssets().find(x=>x.id===id.slice(6)); if(!a) return null;
+  try{ if(String(id).startsWith('vid:')){ const v=await (await BD.videos()).picture(id.slice(4)); if(v) IMGS.set(id,v); return v; }
+    if(String(id).startsWith('brand:')){ const a=L.brandAssets().find(x=>x.id===id.slice(6)); if(!a) return null;
       let el=null; if(a.prev){ try{ el=await loadEl(L.assetPrevUrl(a)); }catch(_){} }
       if(!el){ el=await loadEl(L.assetUrl(a)); const v={el,w:el.width,h:el.height,hd:true}; IMGS.set(id,v); return v; }
       /* sizes from the HD file's shape: the light copy has the same proportions */
       const v={el,w:el.width,h:el.height,asset:a,hd:false}; IMGS.set(id,v); if(!opt.preview) loadHD(id,a,v); return v; }
     const blob=await L.idb.get('bimg:'+id); if(!blob) return null; const el=await L.loadFile(blob); const v={el,w:el.width,h:el.height}; IMGS.set(id,v); return v; }catch(_){ return null; } }
+/* videos (assets/video-layers.js): loaded the first time a design has one, never for a design without */
+let vidP=null; BD.videos=()=>vidP||(vidP=Promise.all([Studio.lazy('video-engine',{global:'StudioVideo'}),Studio.lazy('video-layers',{css:true,global:'StudioVideoLayers'})]).then(([,V])=>{ V.init(BD,BD.videoOpts||{}); return V; }).catch(e=>{ vidP=null; throw e; }));
 /* before saving: every brand picture on the pages is the HD file */
 async function hdReady(){ await Promise.all(main.find('Text').map(t=>{ if(t.getAttr('fillTex')&&!t.fillPatternImage()) texApply(t); return t._texP; }).filter(Boolean)); const ids=new Set(); main.find('Image').forEach(n=>{ const id=n.getAttr('imgId'); if(id) ids.add(id); });
   await Promise.all([...ids].map(id=>{ const v=IMGS.get(id); return v&&v.asset&&!v.hd?loadHD(id,v.asset,v):null; })); }
@@ -100,7 +103,10 @@ function stkScene(ctx,shape){ const o=shape.getAttr('stk'), sh=!!shape.getAttr('
   if(!src||!(o&&o.col&&o.w>0||sh)){ Konva.Image.prototype._sceneFunc.call(shape,ctx); return; }
   const nc=ctx._context, m=nc.getTransform(), px=Math.hypot(m.a,m.b)||1, r=o&&o.col?Math.max(0,Math.min(Studio.sticker.PAD,o.w||0)):0;
   nc.save(); nc.translate(-r,-r); Studio.sticker.draw(nc,{src,pic:src,w:shape.width(),hh:shape.height(),r,col:r>0?o.col:null,shadow:sh,px,preview:!BD.rendering}); nc.restore(); }
-function prepPic(n){ if(!n||n.getClassName()!=='Image') return; const on=!!(n.getAttr('stk')||n.getAttr('stkShadow')); n.sceneFunc(on?stkScene:undefined); n.hitFunc(on?Konva.Image.prototype._hitFunc:undefined); }
+/* a photo cut to a shape (attr mask, assets/photo-shapes.js) */
+function maskScene(ctx,shape){ const c=ctx._context; c.save(); StudioShapes.clip(c,shape.getAttr('mask'),0,shape.width(),shape.height()); Konva.Image.prototype._sceneFunc.call(shape,ctx); c.restore(); }
+function prepPic(n){ if(!n||n.getClassName()!=='Image') return; if(n.getAttr('vid')&&window.StudioVideoLayers) return StudioVideoLayers.prep(n);
+  if(n.getAttr('mask')&&window.StudioShapes){ n.sceneFunc(maskScene); n.hitFunc(Konva.Image.prototype._hitFunc); return; } const on=!!(n.getAttr('stk')||n.getAttr('stkShadow')); n.sceneFunc(on?stkScene:undefined); n.hitFunc(on?Konva.Image.prototype._hitFunc:undefined); }
 BD.hasAlpha=hasAlpha; BD.prepPic=prepPic;
 
 /* ---------- text: right-to-left for Arabic, and an optional coloured box behind the words ---------- */
@@ -268,7 +274,7 @@ function bake(n){ if(cut&&cut.n===n) return cutSide(); const k=kind(n), sx=Math.
   if(k==='text'){ if(/middle-(left|right)/.test(a)){ n.width(Math.max(30,n.width()*sx)); n.setAttr('autoW',false); n.wrap('word'); } else { n.fontSize(Math.max(6,n.fontSize()*sy)); if(!n.getAttr('autoW')) n.width(Math.max(30,n.width()*sx)); } n.scale({x:1,y:1}); if(n.getAttr('autoW')) n.width(undefined); return; }
   if(k==='rect'||k==='image'){ n.width(Math.max(4,n.width()*sx)); n.height(Math.max(4,n.height()*sy)); n.scale({x:1,y:1}); if(k==='image') applyCrop(n); return; }
   if(n.getAttr('slot')&&/(top|bottom)-center|middle-(left|right)/.test(a)){ const bg=n.findOne(c=>c.getAttr('role')==='bg'), w=Math.max(20,n.getAttr('slotW')*sx), h=Math.max(20,n.getAttr('slotH')*sy);
-    n.scale({x:1,y:1}); n.setAttrs({slotW:Math.round(w),slotH:Math.round(h)}); if(bg) bg.setAttrs({width:w,height:h}); const m=n.findOne(c=>c.getAttr('role')==='mark'); if(m){ const ms=m.scaleX()*24; m.position({x:(w-ms)/2,y:(h-ms)/2}); } return; }
+    n.scale({x:1,y:1}); n.setAttrs({slotW:Math.round(w),slotH:Math.round(h)}); if(bg) bg.setAttrs({width:w,height:h}); if(BD.laySlot) BD.laySlot(n); return; }
   if(k==='line'){ n.points(n.points().map((v,i)=>i%2?v:v*sx)); n.scale({x:1,y:1}); } }
 tr.on('transform',()=>{ tr.nodes().forEach(bake); paintUI(); emit('geom'); });
 tr.on('transformend',()=>{ cut=null; clearGuides(); changed(); emit('geom'); });
@@ -378,7 +384,7 @@ act.gap=(px,base)=>{ base=base||act.gapBase(); if(base.length<2) return; const a
 act.flip=()=>{ S.sel.filter(n=>!isLocked(n)).forEach(n=>{ const f=activeFrame(), r=prect(n,f), c=r.x+r.width/2; n.scaleX(-n.scaleX()); const r2=prect(n,f); n.x(n.x()+c-(r2.x+r2.width/2)); }); tr.forceUpdate(); changed(); };
 act.nudge=(dx,dy)=>{ S.sel.filter(n=>!isLocked(n)).forEach(n=>{ n.x(n.x()+dx); n.y(n.y()+dy); }); tr.forceUpdate(); paintUI(); changed(); };
 /* a photo covers the whole page */
-act.fillPage=n=>{ n=n||S.sel[0]; if(!n||kind(n)!=='image') return; const f=activeFrame(), s=fsize(f); n.setAttrs({x:0,y:0,rotation:0,scaleX:1,scaleY:1,width:s.w,height:s.h,cornerRadius:0}); applyCrop(n); n.moveToBottom(); frameBg(f).moveToBottom(); select([n]); changed(); emit('doc'); };
+act.fillPage=n=>{ n=n||S.sel[0]; if(!n||kind(n)!=='image') return; const f=activeFrame(), s=fsize(f); n.setAttrs({x:0,y:0,rotation:0,scaleX:1,scaleY:1,width:s.w,height:s.h,cornerRadius:0,mask:undefined}); applyCrop(n); prepPic(n); n.moveToBottom(); frameBg(f).moveToBottom(); select([n]); changed(); emit('doc'); };
 BD.act=act;
 
 /* ---------- photo crop mode: drag the photo inside its box, pinch or slider for its size ---------- */
@@ -408,6 +414,7 @@ function rebuild(o,fresh){ const a=Object.assign({},o.a); if(fresh&&a.id) a.id=u
   if(o.c==='Image'){ const im=IMGS.get(a.imgId); if(im) n.image(im.el); if(a.kind!=='asset') applyCrop(n); }
   if(o.c==='Text') prepText(n);
   if(o.c==='Image') prepPic(n);
+  if(a.slot&&a.mask&&BD.laySlot) BD.laySlot(n);
   if(isFrame(n)){ const s=fsize(n); n.setAttrs({clipX:0,clipY:0,clipWidth:s.w,clipHeight:s.h}); }
   return n; }
 BD.toObj=toObj; BD.rebuild=rebuild; BD.collectImgs=collectImgs;
@@ -443,7 +450,7 @@ BD.scheduleSave=scheduleSave; BD.saveNow=saveNow; BD.openStored=openStored;
 /* ---------- exporting: lossless PNG at 2×, stepping down to 1.5× / 1× only if the device runs out of memory ---------- */
 const MAX_PX=16777216;
 /* big photos are shrunk in halves to the size they're drawn at, so they stay sharp (never enlarged) */
-function sharpen(f,scale){ const undo=[]; f.find('Image').forEach(n=>{ const im=IMGS.get(n.getAttr('imgId')); if(!im||!n.isVisible()) return; const c=n.crop(), sc=n.getAbsoluteScale(), k=scale/stage.scaleX();
+function sharpen(f,scale){ const undo=[]; f.find('Image').forEach(n=>{ const im=IMGS.get(n.getAttr('imgId')); if(!im||im.vid||!n.isVisible()) return; const c=n.crop(), sc=n.getAbsoluteScale(), k=scale/(n.getStage()||stage).scaleX();
     const tw=n.width()*Math.abs(sc.x)*k, th=n.height()*Math.abs(sc.y)*k, cw=c.width||im.w, ch=c.height||im.h; if(cw<tw*2.2||ch<th*2.2) return;
     const r=Math.max(tw/cw,th/ch)*1.15, sw=Math.round(im.w*r), sh=Math.round(im.h*r); if(sw<8||sh<8) return; let cv; try{ cv=L.stepDown(im.el,sw,sh); }catch(_){ return; }
     const rx=cv.width/im.w, ry=cv.height/im.h; undo.push([n,n.image(),{...c}]); n.image(cv); n.crop({x:c.x*rx,y:c.y*ry,width:cw*rx,height:ch*ry}); });
@@ -456,6 +463,7 @@ function renderFrame(f,scale){ const s=fsize(f), vis=f.visible(), sel=tr.nodes()
    so a saved picture never has a stand-in font or a blank photo. The cover (create.js thumbReady) uses it too. */
 function settle(){ const w=[...IMGS.values()].map(i=>i&&i.el&&typeof i.el.decode==='function'?i.el.decode().catch(()=>{}):null);
   try{ if(document.fonts&&document.fonts.ready) w.push(Promise.resolve(document.fonts.ready).catch(()=>{})); }catch(_){}
+  if(window.StudioVideoLayers) w.push(StudioVideoLayers.ready().catch(()=>{}));   // a video's cover picture
   return Promise.race([Promise.all(w),new Promise(r=>setTimeout(r,4000))]); }
 BD.settle=settle;
 async function exportFrame(f,opt){ opt=opt||{}; await hdReady(); await settle(); const s=fsize(f), want=opt.scale||2;
