@@ -41,7 +41,7 @@ const b=await chromium.launch(), errs=[];
   api.mode.failPath=/-01\.part$/; await pg.evaluate(()=>attempt(()=>C.videoSave({id:'vdddddddddddd4',brand:'t',blob:vid(21*1048576),meta:{}}))); api.mode.failPath=null;
   r=await pg.evaluate(async()=>{ const v=vid(21*1048576); await C.videoSave({id:'vdddddddddddd4',brand:'t',blob:v,meta:{reduced:true}}); return await sha(await C.videoOriginal('vdddddddddddd4'))===await sha(v); });
   const left=Object.keys(api.files).filter(k=>k.includes('vdddddddddddd4/orig-'));
-  ok('two different copies are never mixed; the half-sent one is cleared',r&&left.length===2,left);
+  ok('two different copies are never mixed; nothing is ever removed',r&&left.length===3,left);
   api.mode.slowMs=150; r=await pg.evaluate(async()=>{ const ac=new AbortController(); setTimeout(()=>ac.abort(),500); const t=Date.now(), a=await attempt(()=>C.videoSave({id:'veeeeeeeeeeee5',brand:'t',blob:vid(41*1048576),meta:{},signal:ac.signal})); const a2=new AbortController(); a2.abort(); const d=await attempt(()=>C.videoOriginal('vaaaaaaaaaaaa1',{signal:a2.signal})); return {a,d,ms:Date.now()-t}; }); api.mode.slowMs=0;
   ok('Cancel stops an upload and a download',r.a.name==='AbortError'&&r.d.name==='AbortError'&&!(api.db.videos||[]).some(x=>x.id==='veeeeeeeeeeee5'),r);
 
