@@ -30,8 +30,10 @@ One engine, `assets/video-engine.js` = `StudioVideo` (`await Studio.lazy('video-
 
 ## Cloud API (`assets/cloud.js`)
     C.videoSave({id,brand,meta,blob,proxy,poster,library,onProgress})   parts first, checked, then the row; does nothing when it's already up
+        library: true or {name,tags,author} · also takes author, signal · meta.reduced = made smaller than the file · onProgress({pct,sent,total}) · errors have plain words and a code: 'novideo' (no migration), 'full', 'net'/'slow'/'busy'/'signin' (try again: e.later), 'video'
     C.videoGet(id) -> row|null · C.videoList(brand,{library:true}) · C.videoLibrary(id,on,{name,tags,author}) · C.videoArchive(id) / C.videoRestore(id)
     C.videoProxyUrl(id) -> signed URL · C.videoProxy(id) -> Blob · C.videoOriginal(id,{onProgress,signal}) -> Blob (parts joined)
     C.storageUse() -> {bytes,videoBytes,videos,limit}   limit from CFG.storageLimit (1 GB)
-Files: `<brand>/videos/<id>/orig-00.part … , proxy.mp4, poster.jpg`. Row in `videos` (id text primary key). Nothing deletes a video.
+Files: `<brand>/videos/<id>/orig-<key>-00.part … , proxy.mp4, poster.jpg` (`key` = a print of the bytes, in the row as `part_key`: two different copies are never joined). Row in `videos` (id text primary key). Nothing deletes a video. `videoList(brand,{archived:true})` = the ones put away.
 Recipe of a design with video: `recipe.video={path,dur,w,h}` = the small finished preview (`<brand>/<design id>/play-<stamp>.mp4`), `designs()` selects it as `d.video`.
+Saving one: `saveDesign({…,play:{blob,dur,w,h}})`. No `play` = the preview already in `recipe.video` stays (put it back in the recipe you send); a preview over 25 MB or that fails to send is left out and the design still saves.

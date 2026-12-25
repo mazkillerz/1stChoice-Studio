@@ -51,21 +51,25 @@ function timedFetch(input,init){ init=init||{}; const url=String(input&&input.ur
    bytes keep moving, but an upload that STOPS moving (Safari parks a page's uploads when the share sheet or another app takes over, the
    signal drops) is stopped after STALL_MS and tried again, instead of a spinner that never ends. Progress goes to upProg (the Save sheet). */
 const STALL=()=>+CFG.stallMs||25000, REPLY=()=>+CFG.replyMs||45000; let upProg=null;
+const pathProg=new Map();   // videos: progress (and a stop) of ONE file, by its path, so a video going up in the background never moves the Save sheet's progress
 function xhrFetch(url,init,m){ return new Promise((resolve,reject)=>{
+  const own=pathProg.size?[...pathProg].find(([p])=>url.endsWith('/'+p)):null, prog=v=>{ const f=own?own[1].prog:upProg; if(f) try{ f(v); }catch(_){} };
+  if(own&&own[1].signal&&own[1].signal.aborted){ const e=new Error('The upload was stopped'); e.name='AbortError'; reject(e); return; }
   const x=new XMLHttpRequest(); let last=Date.now(), sent=false, over=false;
   const end=()=>{ over=true; clearInterval(iv); document.removeEventListener('visibilitychange',vis); };
   const vis=()=>{ if(document.visibilityState==='visible') last=Math.max(last,Date.now()-STALL()+8000); };   // back from another app: 8 s to show it is still moving
   const iv=setInterval(()=>{ if(over||document.visibilityState==='hidden') return; if(Date.now()-last>(sent?REPLY():STALL())){ end(); try{ x.abort(); }catch(_){} const e=new Error('The upload stopped moving (timed out)'); e.name='AbortError'; e.stalled=true; reject(e); } },1000);
   document.addEventListener('visibilitychange',vis);
   try{ x.open(m,url,true); new Headers(init.headers||{}).forEach((v,k)=>{ try{ x.setRequestHeader(k,v); }catch(_){} }); x.responseType='blob'; }catch(e){ end(); reject(e); return; }
-  if(x.upload){ x.upload.onprogress=e=>{ last=Date.now(); if(e.lengthComputable&&upProg) try{ upProg(e.loaded/Math.max(1,e.total)); }catch(_){} };
-    x.upload.onload=()=>{ sent=true; last=Date.now(); if(upProg) try{ upProg(1); }catch(_){} }; }
+  if(x.upload){ x.upload.onprogress=e=>{ last=Date.now(); if(e.lengthComputable) prog(e.loaded/Math.max(1,e.total)); };
+    x.upload.onload=()=>{ sent=true; last=Date.now(); prog(1); }; }
   x.onload=()=>{ if(over) return; end(); const h=new Headers();
     String(x.getAllResponseHeaders()||'').trim().split(/[\r\n]+/).forEach(l=>{ const i=l.indexOf(':'); if(i>0) try{ h.append(l.slice(0,i).trim(),l.slice(i+1).trim()); }catch(_){} });
     const st=x.status>=200&&x.status<=599?x.status:500; resolve(new Response(st===204||st===304?null:x.response,{status:st,statusText:x.statusText||'',headers:h})); };
   x.onerror=()=>{ if(over) return; end(); reject(new TypeError('Load failed')); };
   x.onabort=()=>{ if(over) return; end(); const e=new Error('The upload was stopped'); e.name='AbortError'; reject(e); };
   x.ontimeout=x.onerror;
+  if(own&&own[1].signal) own[1].signal.addEventListener('abort',()=>{ try{ x.abort(); }catch(_){} },{once:true});
   try{ x.send(init.body); }catch(e){ end(); reject(e); }
 }); }
 /* is this error the connection (offline, or too slow), not the cloud saying no? */
@@ -91,6 +95,9 @@ function words(code){ const d=devWord(); return ({
   empty:'The picture did not leave this '+d+'. Try again.',
   verify:'The picture did not arrive in full. Try again.',
   busy:'The team storage is busy right now. Try again in a minute.',
+  video:'The video could not be read on this '+d+'. Add it again, then save.',
+  novideo:'Videos can’t be kept in the team yet. They switch on once the owner updates the database.',
+  full:'The team storage is almost full, so this video was not sent. It stays on this '+d+'. See Settings.',
   conflict:'Someone else saved this design after you opened it.'})[code]||'Couldn’t save. Try again.'; }
 const rawText=e=>{ try{ return (String(e&&(e.message||e.error)||e)+(e&&e.statusCode?' ['+e.statusCode+']':e&&e.status?' ['+e.status+']':'')).slice(0,200); }catch(_){ return '?'; } };
 function mkErr(code,cause,x){ const e=new Error(words(code)); e.code=code; e.plain=true;
@@ -217,18 +224,20 @@ function recipeWords(r){ const out=new Set(); const skip={photoPaths:1,imgs:1,me
 async function designWords(ids){ ids=(ids||[]).slice(0,20); if(!ids.length) return {}; const c=await client();
   const r=await c.from('designs').select('id,recipe').in('id',ids); if(r.error) return {};
   const o={}; (r.data||[]).forEach(d=>{ o[d.id]=(d.recipe&&(d.recipe.words||recipeWords(d.recipe)))||''; }); return o; }
+/* the small finished preview of a design with video (recipe.video={path,dur,w,h}); null = a picture */
+const playOf=r=>r&&r.video&&typeof r.video==='object'&&typeof r.video.path==='string'?r.video:null;
 async function designs(brand){
   const c=await client();
   const q=s=>c.from('designs').select(s).eq('brand',brand).order('updated_at',{ascending:false}), TAIL=',author,review,review_by,review_at,caption,hashtags,campaign_id,format,design_collections(collection_id)';
   /* 3.50.0: tags (a database from before the folders migration has no tags column: the same list without them) */
-  let r=await q(DESIGN_COLS+',words:recipe->>words,tags,series_id,shared_at,archived_at'+TAIL);   /* bc-live: boards shared with the team */
-  if(r.error&&missing(r.error)) r=await q(DESIGN_COLS+',words:recipe->>words,tags,series_id'+TAIL);   /* bsr-series: series_id (no column yet: the list without it) */
-  if(r.error&&missing(r.error)) r=await q(DESIGN_COLS+',words:recipe->>words,tags'+TAIL);
-  if(r.error&&missing(r.error)) r=await q(DESIGN_COLS+',words:recipe->>words'+TAIL);
+  let r=await q(DESIGN_COLS+',words:recipe->>words,video:recipe->video,tags,series_id,shared_at,archived_at'+TAIL);   /* bc-live: boards shared with the team */
+  if(r.error&&missing(r.error)) r=await q(DESIGN_COLS+',words:recipe->>words,video:recipe->video,tags,series_id'+TAIL);   /* bsr-series: series_id (no column yet: the list without it) */
+  if(r.error&&missing(r.error)) r=await q(DESIGN_COLS+',words:recipe->>words,video:recipe->video,tags'+TAIL);
+  if(r.error&&missing(r.error)) r=await q(DESIGN_COLS+',words:recipe->>words,video:recipe->video'+TAIL);
   if(r.error) r=await q(DESIGN_COLS+TAIL);
   if(r.error&&missing(r.error)) r=await q(DESIGN_COLS+',design_collections(collection_id)');
   fail(r.error,'Saved designs');
-  return r.data.filter(d=>!d.archived_at).map(d=>({review:null,caption:null,hashtags:null,author:null,campaign_id:null,format:null,series_id:null,...d,tags:Array.isArray(d.tags)?d.tags:[],words:typeof d.words==='string'?d.words:'',collections:(d.design_collections||[]).map(x=>x.collection_id)}));
+  return r.data.filter(d=>!d.archived_at).map(d=>({review:null,caption:null,hashtags:null,author:null,campaign_id:null,format:null,series_id:null,...d,video:playOf({video:d.video}),tags:Array.isArray(d.tags)?d.tags:[],words:typeof d.words==='string'?d.words:'',collections:(d.design_collections||[]).map(x=>x.collection_id)}));
 }
 /* sig (3.45.1): the content as opened, taken before a shipped layout is read into the recipe (the save's conflict check compares it) */
 async function getDesign(id){ const c=await client(); const {data,error}=await c.from('designs').select('*,design_collections(collection_id,collections(name,created_at))').eq('id',id).single(); fail(error,'Open design'); data.sig=recipeSig(data.recipe); await siteDoc(data.recipe); data.collectionNames=(data.design_collections||[]).map(x=>x.collections&&x.collections.name).filter(Boolean);
@@ -257,6 +266,12 @@ function sniff(b){ if(!b||b.length<12) return ''; const at=(i,s)=>[...s].every((
   if(b[0]===0xFF&&(b[1]&0xE0)===0xE0) return 'audio/mpeg';
   if(at(0,'GIF8')) return 'image/gif';
   return ''; }
+/* a video file by its first bytes ('' = not one). Its own check: sniff() reads every 'ftyp' that is not a photo as a voice note */
+const VIDEO_TYPES=['video/mp4','video/quicktime','video/webm'];
+function sniffVideo(b){ if(!b||b.length<12) return ''; const t=(i,n)=>String.fromCharCode(...b.subarray(i,i+n));
+  if(t(4,4)==='ftyp'){ const br=t(8,4); return /^(M4A|M4B|hei|hev|mif|msf|avi)/.test(br)?'':br==='qt  '?'video/quicktime':'video/mp4'; }
+  if(/^(moov|mdat|wide|free|skip)$/.test(t(4,4))) return 'video/quicktime';   // an old camera file without a type at the start
+  return b[0]===0x1A&&b[1]===0x45&&b[2]===0xDF&&b[3]===0xA3?'video/webm':''; }
 const within=(pr,ms,what)=>{ let t=0; return Promise.race([pr,new Promise((_,rej)=>{ t=setTimeout(()=>rej(new Error((what||'read')+' timed out')),ms); })]).finally(()=>clearTimeout(t)); };
 /* the bytes of a Blob, three ways (Safari can fail one and not another); null when none gives all of them */
 async function readBytes(blob,notes){
@@ -278,7 +293,7 @@ async function shrink(ab,type,notes){ let src=null; try{ src=await decodeImage(n
   finally{ try{ if(src&&src.close) src.close(); }catch(_){} }
   return null; }
 /* prepare(file,{remake,what}) → {bytes,type,size,how}. file: a Blob/File, an ArrayBuffer, or an earlier {bytes,type} (the outbox).
-   what: 'photo' | 'cover' | 'voice' (the words when it fails). Throws a plain error; nothing has been sent at that point. */
+   what: 'photo' | 'cover' | 'voice' | 'video' (the words when it fails; only 'video' takes a video file). Throws a plain error; nothing has been sent at that point. */
 async function prepare(file,o){ o=o||{}; const notes=o.notes||[]; let bad='';
   const look=async(src,how)=>{
     if(!src) return null; let ab=null, said='';
@@ -287,6 +302,9 @@ async function prepare(file,o){ o=o||{}; const notes=o.notes||[]; let bad='';
     else if(typeof Blob!=='undefined'&&src instanceof Blob){ said=src.type||''; if(!(src.size>0)){ notes.push(how+' empty'); return null; } ab=await readBytes(src,notes); }
     if(!ab||!ab.byteLength){ notes.push(how+' unreadable'); return null; }
     said=String(said).split(';')[0].trim().toLowerCase(); if(said==='image/jpg') said='image/jpeg'; if(said==='audio/x-m4a') said='audio/mp4';
+    if(o.what==='video'){ const vt=sniffVideo(new Uint8Array(ab,0,Math.min(16,ab.byteLength)));
+      if(!vt){ notes.push(how+' is not a video'); return null; } if(ab.byteLength>LIMIT()){ notes.push(how+' too big '+ab.byteLength); return null; }
+      return {bytes:ab,type:vt,size:ab.byteLength,how}; }
     const seen=sniff(new Uint8Array(ab,0,Math.min(16,ab.byteLength))); let type=seen||said;
     if(/^image\//.test(type)||/^image\//.test(said)){ if(!/^image\/(jpeg|png|webp)$/.test(seen)){ notes.push(how+' is '+(seen||said||'?')); bad=bad||'type'; return null; } type=seen; }
     if(!TYPES().includes(type)){ notes.push(how+' type '+(type||'?')); bad=bad||'type'; return null; }
@@ -296,7 +314,7 @@ async function prepare(file,o){ o=o||{}; const notes=o.notes||[]; let bad='';
   let out=await look(file,'file');
   if(!out&&o.remake){ let b=null; try{ b=await within(Promise.resolve().then(o.remake),30000,'remake'); }catch(e){ notes.push('remake '+String(e&&e.message||e).slice(0,40)); } out=await look(b,'remade'); }
   if(out){ if(notes.length) out.notes=notes.join('; '); return out; }
-  throw mkErr(bad||(o.what==='cover'?'cover':o.what==='voice'?'voice':'picture'),null,{notes:notes.join('; ')});
+  throw mkErr(bad||(o.what==='cover'?'cover':o.what==='voice'?'voice':o.what==='video'?'video':'picture'),null,{notes:notes.join('; ')});
 }
 /* send prepared bytes as a fresh in-memory copy (never a Blob read back from the phone's storage). Up to 3 tries on a dropped connection,
    a stall or a busy server (1 s, then 3 s apart); a sign-in that ran out is renewed once; a file the cloud got empty is sent once more as
@@ -304,6 +322,7 @@ async function prepare(file,o){ o=o||{}; const notes=o.notes||[]; let bad='';
 let rawOnly=false;
 async function putFile(path,f,o){ o=o||{}; const c=await client(), t0=Date.now(); let error=null, renewed=false, raw=rawOnly, tries=0;
   for(let a=0;a<3;a++){
+    if(o.signal&&o.signal.aborted) break;
     if(a){ if(o.onRetry) try{ o.onRetry(a+1); }catch(_){} await sleep(a===1?1000:3000); }
     if(typeof navigator!=='undefined'&&navigator.onLine===false){ error=error||Object.assign(new Error('offline'),{offline:true}); break; }
     tries++; const body=raw?f.bytes.slice(0):new Blob([f.bytes],{type:f.type});
@@ -394,7 +413,7 @@ async function pruneVersions(designId){
   if(old.length) await c.from('design_versions').delete().in('id',old);
 }
 /* 3.45.1: null when the versions could not be read: the caller then removes nothing (a version must never lose its pictures) */
-async function versionFiles(designId){ try{ return (await versions(designId)).flatMap(v=>[v.thumb_path,...(v.photo_paths||[])]).filter(Boolean); }catch(_){ return null; } }
+async function versionFiles(designId){ try{ return (await versions(designId)).flatMap(v=>[v.thumb_path,(playOf(v.recipe)||{}).path,...(v.photo_paths||[])]).filter(Boolean); }catch(_){ return null; } }
 async function keepAsVersion(prev,author){
   const c=await client();
   const {data,error}=await c.from('design_versions').insert({design_id:prev.id,name:prev.name,recipe:prev.recipe,thumb_path:prev.thumb_path,photo_paths:prev.photo_paths||[],author:prev.author||author||null}).select('id').single();
@@ -435,6 +454,9 @@ async function prepareDesign(o){ const out={...o}; delete out.thumbRemake;
       if(o.kind==='template'){ out.photos.push(null); continue; }
       const f=await prepare(src,{remake:p.remake,what:'photo'}); out.photos.push({bytes:f.bytes,type:f.type,size:f.size,how:f.how,notes:f.notes}); } }
   const t=await prepare(o.thumb,{remake:o.thumbRemake,what:'cover'}); out.thumb={bytes:t.bytes,type:t.type,size:t.size,how:t.how,notes:t.notes};
+  /* o.play {blob,dur,w,h}: the small finished preview of a design with video. One that can't be read or is too big is left out: the design saves without it */
+  if(o.play){ try{ const v=await prepare(o.play.blob||o.play,{what:'video'}); out.play={bytes:v.bytes,type:v.type,size:v.size,how:v.how,notes:v.notes,dur:o.play.dur,w:o.play.w,h:o.play.h}; }
+    catch(_){ delete out.play; if(o.recipe){ out.recipe={...o.recipe}; delete out.recipe.video; } } }
   return out; }
 /* bc-live: writing a self-saving board only when the row is still the one it was compared with (updated_at), in one step on the server */
 async function putIf(c,x,at,rev){ const r=await c.from('designs').update(x).eq('id',x.id).eq('updated_at',at).select('id'); if(r.error||(r.data||[]).length) return r;
@@ -446,7 +468,7 @@ async function saveDesign1(o){
   const c=await client(); const id=o.id||o.newId||uid(); const base=o.brand+'/'+id+'/';
   let rowSent=false;   // once the row was sent its files stay, even if the answer never came back (the row may be saved and point at them)
   const paths=[], fresh=[], sent={}; let verId=null, colErr=null, at=null;
-  /* 2.59.0: o.onProgress({step:'photo'|'cover'|'check'|'design', i, n, pct, retry}) so the Save sheet can say how far it got */
+  /* 2.59.0: o.onProgress({step:'photo'|'cover'|'video'|'check'|'design', i, n, pct, retry}) so the Save sheet can say how far it got */
   const tell=x=>{ if(o.onProgress) try{ o.onProgress(x); }catch(_){} };
   /* 3.45.1 (two people, one design): someone else saved this design after it was opened here (o.baseSig = its content then). Asked
      before anything is sent; "Update anyway" sends o.force. A save kept on this device and sent later always goes (o.force: the last
@@ -456,7 +478,7 @@ async function saveDesign1(o){
     if(r.error) throw saveErr(pgErr(r));
     if(r.data&&recipeSig(r.data.recipe)!==o.baseSig) throw mkErr('conflict',null,{who:r.data.author||null,at:r.data.updated_at||null}); }
   /* every file is read and checked before the first one is sent: a picture that cannot be read stops the save here, with nothing half done */
-  const p2=await prepareDesign(o);
+  const p2=await prepareDesign(o), rec={...p2.recipe}; if(p2.play||!playOf(rec)||!rec.video.path.startsWith(base)) delete rec.video;   // the preview of another design (Save as new) is not this one's
   const send=async(path,f,x)=>{ tell({...x,pct:0}); upProg=v=>tell({...x,pct:v});
     try{ await putFile(path,f,{trace:o.trace,onRetry:n=>tell({...x,pct:0,retry:n})}); sent[path]=f; return path; } finally{ upProg=null; } };
   try{
@@ -469,10 +491,13 @@ async function saveDesign1(o){
       }
     }
     const thumb=await send(base+'thumb-'+uid().slice(0,8)+extOf(p2.thumb.type),p2.thumb,{step:'cover'}); fresh.push(thumb);
+    /* the play file: a failure here never stops the save (the design is kept, without its preview) */
+    if(p2.play){ const v=p2.play, vp=base+'play-'+uid().slice(0,8)+(v.type==='video/webm'?'.webm':'.mp4');
+      try{ await send(vp,v,{step:'video'}); delete sent[vp]; fresh.push(vp); await confirmFiles(base,{[vp]:v},(p,f)=>putFile(p,f,{trace:o.trace})); rec.video={path:vp,dur:v.dur||null,w:v.w||null,h:v.h||null}; }catch(_){ delete rec.video; } }
     /* the files are confirmed in the cloud (all there, at full size) BEFORE the design points at them */
     tell({step:'check'}); const conf=await confirmFiles(base,sent,(p,f)=>putFile(p,f,{trace:o.trace})); if(o.trace) o.trace.push({f:'arrived',ok:true,res:conf});
     tell({step:'design'});
-    const row={id,brand:o.brand,tool:o.tool,name:o.name.trim(),kind:o.kind||'design',schema_version:o.recipe.v||1,recipe:{...o.recipe,photoPaths:paths,words:recipeWords(o.recipe)},thumb_path:thumb,photo_paths:paths.filter(Boolean)};
+    const row={id,brand:o.brand,tool:o.tool,name:o.name.trim(),kind:o.kind||'design',schema_version:o.recipe.v||1,recipe:{...rec,photoPaths:paths,words:recipeWords(o.recipe)},thumb_path:thumb,photo_paths:paths.filter(Boolean)};
     /* the design as it was is kept as a version first (a read that fails stops the save: an update never loses the one it replaces) */
     if(o.id){ let pr=await c.from('designs').select('id,name,recipe,thumb_path,photo_paths,author,updated_at').eq('id',id).maybeSingle();
       if(pr.error&&missing(pr.error)) pr=await c.from('designs').select('id,name,recipe,thumb_path,photo_paths').eq('id',id).maybeSingle();   // before the author column
@@ -503,7 +528,7 @@ async function saveDesign1(o){
     /* tidy: files in this design's folder that the new version and every kept version don't use, and that are older than 10 minutes
        (3.45.1: a save of the same design running on another phone right now is never tidied away). No list of versions = no tidy. */
     const vf=await versionFiles(id);
-    if(vf){ const keep=new Set([...row.photo_paths,thumb,...vf]), old=Date.now()-600000;
+    if(vf){ const keep=new Set([...row.photo_paths,thumb,(rec.video||{}).path,...vf]), old=Date.now()-600000;
       try{ await removeFiles((await listFull(base)).filter(f=>!keep.has(f.path)&&f.at&&f.at<old).map(f=>f.path)); }catch(_){} }
   }catch(err){ if(errKind(err)==='signin') await deadSession(c);   // asked for again by the editor (ensureMember); the save waits on the phone
     if(!rowSent){ try{ await removeFiles(fresh); }catch(_){} if(verId){ try{ await c.from('design_versions').delete().eq('id',verId); }catch(_){} } } throw saveErr(err); }   // a failed save leaves nothing behind (unless the row may already be in)
@@ -521,7 +546,7 @@ async function restoreVersion(designId,versionId,author){
   else { const {error}=await c.from('designs').update(patch).eq('id',designId); fail(error,'Restore'); }
   await pruneVersions(designId);
   try{ const base=cur.brand+'/'+designId+'/', vf=await versionFiles(designId), old=Date.now()-600000;   // 3.45.1: no list of versions = no tidy; nothing younger than 10 minutes
-    if(vf){ const keep=new Set([v.thumb_path,...(v.photo_paths||[]),cur.thumb_path,...(cur.photo_paths||[]),...vf].filter(Boolean));
+    if(vf){ const keep=new Set([v.thumb_path,(playOf(v.recipe)||{}).path,(playOf(cur.recipe)||{}).path,...(v.photo_paths||[]),cur.thumb_path,...(cur.photo_paths||[]),...vf].filter(Boolean));
       await removeFiles((await listFull(base)).filter(f=>!keep.has(f.path)&&f.at&&f.at<old).map(f=>f.path)); } }catch(_){}
   return designId;
 }
@@ -553,7 +578,7 @@ async function duplicateDesign(id,newName){
   const copy=async p=>{ if(!p) return null; if(SHIPPED(p)) return p; const np=base+p.split('/').pop(); const {error}=await c.storage.from(CFG.bucket).copy(p,np); return error?null:np; };
   const photoPaths=[]; for(const p of (d.recipe.photoPaths||[])) photoPaths.push(await copy(p));
   const thumb=await copy(d.thumb_path);
-  const recipe={...d.recipe,photoPaths};
+  const recipe={...d.recipe,photoPaths}, pv=playOf(recipe); if(pv){ const np=await copy(pv.path); if(np) recipe.video={...pv,path:np}; else delete recipe.video; }
   const row={id:nid,brand:d.brand,tool:d.tool,name:newName||(d.name+' (copy)'),kind:d.kind,schema_version:d.schema_version,recipe,thumb_path:thumb,photo_paths:photoPaths.filter(Boolean)};
   let {error}=await c.from('designs').insert(d.tags.length?{...row,tags:d.tags}:row);   // 3.50.0: the copy keeps the tags
   if(error&&d.tags.length&&missing(error)) ({error}=await c.from('designs').insert(row));
@@ -740,7 +765,7 @@ async function setSeries(what,id,seriesId){ const t=SERIES_TABLES[what]; if(!t) 
   const {error}=await c.from(t).update(patch).eq('id',id); seriesOff(error); fail(error,'Series'); }
 /* everything of one series: designs (episodes + templates, newest first), calendar items (by day) and ideas */
 async function seriesItems(brand,sid){ const c=await client();
-  const dq=x=>c.from('designs').select(DESIGN_COLS+',caption,hashtags,format,tags,series_id'+x).eq('brand',brand).eq('series_id',sid).order('created_at',{ascending:false});
+  const dq=x=>c.from('designs').select(DESIGN_COLS+',caption,hashtags,format,video:recipe->video,tags,series_id'+x).eq('brand',brand).eq('series_id',sid).order('created_at',{ascending:false});
   let dr=await dq(',archived_at'); if(dr.error&&missing(dr.error)) dr=await dq(''); if(dr.data) dr.data=dr.data.filter(d=>!d.archived_at);   /* bc-live: not a board that was put away */
   if(dr.error&&missing(dr.error)) dr={data:[],error:null}; fail(dr.error,'Series');
   const cal=await rows(c.from('calendar_items').select('*').eq('brand',brand).eq('series_id',sid).order('day'),'Series');
@@ -762,11 +787,100 @@ const wipOk=e=>{ if(missing(e)) return false; fail(e,'Unfinished work'); return 
 async function wipPut(l){ const c=await client(); return wipOk((await c.from('work_in_progress').upsert(l)).error); }
 async function wipDone(ids){ const c=await client(); return wipOk((await c.from('work_in_progress').update({archived_at:new Date().toISOString()}).in('id',ids)).error); }
 async function wipSeen(dev){ const c=await client(); return wipOk((await c.from('work_in_progress').update({seen_at:new Date().toISOString()}).eq('device',dev).is('archived_at',null)).error); }
+/* ---------- videos (table videos, 20261225120000_videos.sql). The contract: studio-notes/video-engine.md ----------
+   A video goes up once, as it is: cut in 20 MB pieces read one at a time (a long clip is never whole in memory), then the small copy and
+   the poster, then the row, last, so a row always means "all of it is there". A second try skips the pieces that already arrived.
+   Nothing here deletes a video (only half-sent pieces no video uses). Before the migration: lists are empty, reads are null and videoSave says so in plain words (code 'novideo'). */
+const PART=20*MB, VID=/^v[a-z0-9]{12,}$/, vidRows=new Map();   // rows seen on this page: a design asks for the same video many times
+const vidDir=(brand,id)=>brand+'/videos/'+id+'/', two=n=>String(n).padStart(2,'0');
+const partPath=(r,i)=>vidDir(r.brand,r.id)+'orig-'+r.part_key+'-'+two(i)+'.part';
+const vidKeep=r=>{ if(r) vidRows.set(r.id,r); return r||null; };
+const gone=signal=>{ if(signal&&signal.aborted){ const e=new Error('Stopped'); e.name='AbortError'; throw e; } };
+/* one answer about the videos table: an error in plain words, a missing table as code 'novideo' */
+function vidFail(r,quiet){ const e=pgErr(r); if(!e) return false; if(missing(e)){ if(quiet) return true; throw mkErr('novideo',e); } throw saveErr(e); }
+/* the original's bytes, told apart: size + first and last 64 KB. A copy that was made smaller comes out different on every device, so its
+   pieces carry this key and two half-sent copies can never be joined into one broken file */
+async function vidKey(blob){ let h=0x811c9dc5; for(const s of [blob.slice(0,65536),blob.slice(Math.max(0,blob.size-65536))]){ const ab=await readBytes(s,[]); if(!ab) throw mkErr('video'); for(const x of new Uint8Array(ab)){ h^=x; h=Math.imul(h,0x01000193); } }
+  return blob.size.toString(36)+(h>>>0).toString(36).padStart(7,'0'); }
+async function videoGet(id){ if(!VID.test(id||'')) return null; const hit=vidRows.get(id); if(hit) return hit; const c=await client(); const r=await c.from('videos').select('*').eq('id',id).maybeSingle(); return vidFail(r,true)?null:vidKeep(r.data); }
+/* the brand's videos, newest first. {library:true}: only the ones kept as team assets; {archived:true}: the ones put away instead */
+async function videoList(brand,o){ o=o||{}; const c=await client(); let q=c.from('videos').select('*').eq('brand',brand); if(o.library) q=q.eq('library',true);
+  q=o.archived?q.not('archived_at','is',null):q.is('archived_at',null); const r=await q.order('created_at',{ascending:false}); return vidFail(r,true)?[]:(r.data||[]).map(vidKeep); }
+async function vidPatch(id,p){ const c=await client(); const r=await c.from('videos').update({...p,updated_at:new Date().toISOString()}).eq('id',id).select('*').maybeSingle(); vidFail(r); if(!r.data) throw mkErr('other',null,{raw:'no video row '+id}); return vidKeep(r.data); }
+const vidTags=t=>[...new Set((t||[]).map(x=>String(x||'').replace(/\s+/g,' ').trim()).filter(Boolean))];
+/* in or out of the team's assets; name, tags and author only when given */
+async function videoLibrary(id,on,x){ x=x||{}; const p={library:on!==false}; if(on!==false) p.archived_at=null; if(x.name!=null) p.name=String(x.name).trim(); if(x.tags) p.tags=vidTags(x.tags); if(x.author) p.author=x.author; return vidPatch(id,p); }
+const videoArchive=id=>vidPatch(id,{archived_at:new Date().toISOString()});
+const videoRestore=id=>vidPatch(id,{archived_at:null});
+/* how much of the team storage is used. bytes null = not known (no connection, or the function is not there yet) */
+async function storageUse(){ const limit=+CFG.storageLimit||1024*MB, none={bytes:null,videoBytes:null,videos:null,limit};
+  try{ const c=await client(); const {data,error}=await c.rpc('studio_storage_use'); if(error||!data||typeof data!=='object'||data.bytes==null) return none;
+    return {bytes:+data.bytes||0,videoBytes:+data.video_bytes||0,videos:+data.videos||0,limit}; }catch(_){ return none; } }
+const vidBusy=new Map();   // one upload per video at a time on this page
+/* resolves the row. meta {name,w,h,dur,fps,audio,reduced}; blob = what the team keeps (the original); proxy, poster: Blobs or null;
+   library true (or {name,tags,author}): also a team asset. onProgress({pct,sent,total}); signal stops it (what arrived is kept for the next try) */
+function videoSave(o){ const k=o&&o.id, was=vidBusy.get(k)||Promise.resolve(); const run=was.catch(()=>{}).then(()=>videoSave1(o)); vidBusy.set(k,run); const end=()=>{ if(vidBusy.get(k)===run) vidBusy.delete(k); }; run.then(end,end); return run; }
+async function videoSave1(o){ const {id,brand,blob,signal}=o, m=o.meta||{}, lib=o.library?(typeof o.library==='object'?o.library:{}):null;
+  if(!VID.test(id||'')||!brand) throw mkErr('video',null,{raw:'bad video id'});
+  gone(signal); const c=await client(); vidRows.delete(id); let have; try{ have=await videoGet0(c,id); }catch(e){ throw saveErr(e); }
+  const inLib=async row=>lib&&(!row.library||row.archived_at)?videoLibrary(id,true,{name:lib.name,tags:lib.tags,author:lib.author||o.author}):row;
+  if(have) return inLib(have);
+  if(!blob||!(blob.size>0)) throw mkErr('video',null,{raw:'no file'});
+  const n=Math.ceil(blob.size/PART), dir=vidDir(brand,id), row={id,brand,part_key:await vidKey(blob)}, notes=[];
+  const type=sniffVideo(new Uint8Array(await readBytes(blob.slice(0,16),notes)||new ArrayBuffer(0)))||String(blob.type||'').split(';')[0]||'video/mp4';
+  const sizeOf=i=>Math.min(PART,blob.size-i*PART), there=new Map((await listFull(dir)).map(f=>[f.path,f.size])), todo=[];
+  for(let i=0;i<n;i++) if(there.get(partPath(row,i))!==sizeOf(i)) todo.push(i);
+  const left=todo.reduce((s,i)=>s+sizeOf(i),0)+((o.proxy&&o.proxy.size)||0)+((o.poster&&o.poster.size)||0), use=await storageUse();
+  if(use.bytes!=null&&use.bytes+left>use.limit*.97) throw mkErr('full',null,{use});
+  let done=blob.size-todo.reduce((s,i)=>s+sizeOf(i),0); const tell=x=>{ if(o.onProgress) try{ o.onProgress({pct:Math.min(1,(done+x)/blob.size),sent:Math.round(done+x),total:blob.size}); }catch(_){} };
+  const put=async(path,f,prog)=>{ gone(signal); pathProg.set(path,{prog,signal}); try{ return await putFile(path,f,{trace:o.trace,signal}); }catch(e){ gone(signal); throw e; } finally{ pathProg.delete(path); } };
+  const sendPart=async(i,prog)=>{ gone(signal); const ab=await readBytes(blob.slice(i*PART,i*PART+sizeOf(i)),notes); if(!ab||ab.byteLength!==sizeOf(i)) throw mkErr('video',null,{raw:notes.join('; ')});
+    await put(partPath(row,i),{bytes:ab,type:'application/octet-stream',size:ab.byteLength,how:'part'},prog); };
+  /* pieces of a copy that is not the one the row points at (a half-sent try with other bytes): never part of any video */
+  const strays=async key=>{ try{ await removeFiles((await listFull(dir)).map(f=>f.path).filter(p=>/\/orig-[a-z0-9]+-\d+\.part$/.test(p)&&!p.startsWith(dir+'orig-'+key+'-'))); }catch(_){} };
+  try{ tell(0);
+    for(const i of todo){ await sendPart(i,v=>tell(v*sizeOf(i))); done+=sizeOf(i); tell(0); }
+    /* the small copy and the poster: nice to have. One that can't be read is left out (the original plays instead); no connection stops here */
+    const extra=async(b,name,what)=>{ if(!b) return null; let f; try{ f=await prepare(b,{what}); }catch(_){ return null; } const p=dir+name+(f.type==='video/webm'?'.webm':what==='video'?'.mp4':extOf(f.type));
+      try{ await put(p,f); return p; }catch(e){ if(e.later||e.name==='AbortError') throw e; return null; } };
+    const proxy=await extra(o.proxy,'proxy','video'), poster=await extra(o.poster,'poster','cover');
+    const all={}; for(let i=0;i<n;i++) all[partPath(row,i)]={size:sizeOf(i),i};
+    await confirmFiles(dir,all,(p,f)=>sendPart(f.i)); gone(signal);
+    Object.assign(row,{name:(lib&&lib.name)||m.name||null,w:m.w||null,h:m.h||null,dur:m.dur||null,fps:m.fps||null,audio:!!m.audio,bytes:blob.size,parts:n,part_type:type,proxy_path:proxy,poster_path:poster,
+      reduced:!!(m.reduced||o.reduced),library:!!lib,tags:vidTags(lib&&lib.tags),author:(lib&&lib.author)||o.author||null});
+    for(let a=0;;a++){ const r=await c.from('videos').insert(row).select('*').maybeSingle();
+      if(!r.error){ await strays(row.part_key); return vidKeep(r.data||row); }
+      if(r.error.code==='23505'){ const x=await videoGet0(c,id); if(x){ await strays(x.part_key); return inLib(x); } }   // another phone got there first (or my own answer was lost): that one is the video
+      const e=pgErr(r); if(missing(e)) throw mkErr('novideo',e); if(a>1||!(netErr(e)||errKind(e)==='busy')) throw saveErr(e); await sleep(a?3000:1000); }
+  }catch(e){ if(e&&e.name==='AbortError'&&signal&&signal.aborted) throw e; const x=saveErr(e); if(x.code==='verify'||x.code==='empty') x.message=x.message.replace('picture','video'); throw x; } }
+async function videoGet0(c,id){ const r=await c.from('videos').select('*').eq('id',id).maybeSingle(); vidFail(r); return vidKeep(r.data); }
+async function videoProxyUrl(id){ const r=await videoGet(id); return r&&r.proxy_path?fileUrl(r.proxy_path):null; }
+/* one file, read as it comes in: stops when nothing arrives for a while (not after a fixed time: a big piece on slow data takes long) */
+async function pull(path,want,o){ let err=null;
+  for(let a=0;a<3;a++){ gone(o.signal); if(a){ o.prog(0); await sleep(a===1?1000:3000); }
+    const url=await fileUrl(path); if(!url){ err=new TypeError('Load failed'); continue; }
+    const ac=new AbortController(), stop=()=>ac.abort(); let last=Date.now(); const iv=setInterval(()=>{ if(Date.now()-last>STALL()+5000) ac.abort(); },1000); if(o.signal) o.signal.addEventListener('abort',stop);
+    try{ const res=await fetch(url,{signal:ac.signal}); if(!res.ok){ urlCache.delete(path); err=Object.assign(new Error('Video: '+res.status),{status:res.status}); if(res.status<500&&a) break; continue; }
+      const chunks=[]; let got=0;
+      if(res.body&&res.body.getReader){ const rd=res.body.getReader(); for(;;){ const {done,value}=await rd.read(); if(done) break; last=Date.now(); chunks.push(value); got+=value.length; o.prog(got); } }
+      else { const ab=await res.arrayBuffer(); chunks.push(ab); got=ab.byteLength; o.prog(got); }
+      if(want==null||got===want) return new Blob(chunks); err=Object.assign(new Error('Video: short '+got+'/'+want),{name:'TypeError'}); }
+    catch(e){ gone(o.signal); err=e; }
+    finally{ clearInterval(iv); if(o.signal) o.signal.removeEventListener('abort',stop); } }
+  throw saveErr(err); }
+async function videoProxy(id){ const r=await videoGet(id); if(!r||!r.proxy_path) return null; const b=await pull(r.proxy_path,null,{prog(){}}); return new Blob([b],{type:/\.webm$/.test(r.proxy_path)?'video/webm':'video/mp4'}); }
+/* the original, its pieces joined again. null = the team does not have it */
+async function videoOriginal(id,o){ o=o||{}; const r=await videoGet(id); if(!r) return null; const out=[]; let done=0;
+  const tell=x=>{ if(o.onProgress) try{ o.onProgress({pct:Math.min(1,(done+x)/r.bytes),got:done+x,total:r.bytes}); }catch(_){} };
+  for(let i=0;i<r.parts;i++){ const want=Math.min(PART,r.bytes-i*PART); out.push(await pull(partPath(r,i),want,{signal:o.signal,prog:tell})); done+=want; tell(0); }   // PART never changes: the pieces already stored are cut by it
+  return new Blob(out,{type:r.part_type||'video/mp4'}); }
+/* ---------- /videos ---------- */
 window.StudioCloud={_lockSkips:()=>lockSkips,_rawOnly:()=>rawOnly,checkUpload,prepareFile:prepare,prepareDesign,putFile,plainError:saveErr,errWords:words,recipeSig,sniff,client,designsNamed,session,sessionState,signedInHere,netErr,user,isMember,checkMember,sendCode,verifyCode,signInTeam,signOut,onAuth,get teamEmail(){ return CFG.teamEmail; },members,addMember,removeMember,
   collections,ensureCollections,renameCollection,deleteCollection,setDesignCollections,setDesignTags,
   designs,getDesign,saveDesign,renameDesign,touchUsed,deleteDesign,duplicateDesign,fileUrl,fileUrls,download,
   designWords,versions,restoreVersion,setThumb,setReview,setCaption,calendar,saveCalendarItem,deleteCalendarItem,comments,addComment,resolveComment,phrases,suggestPhrase,setPhraseStatus,campaigns,saveCampaign,deleteCampaign,setCampaign,teamAssetsReady,teamAssets,saveTeamAsset,updateTeamAsset,updateTeamAssetPicture,removeTeamAsset,restoreTeamAsset,ideas,saveIdea,updateIdea,linkIdea,linkPost,deleteIdea,ideaNotes,addIdeaNote,archiveIdeaNote,restoreIdeaNote,archivedIdeas,archiveIdea,restoreIdea,markIdeaSeen,archiveIdeaVoice,kpiMonths,saveKpiMonth,setFormat,
-  seriesList,getSeries,saveSeries,archiveSeries,seriesAddAsset,setSeries,seriesItems,seriesCover,seriesTemplateFrom/* bsr-series */,wipList,wipPut,wipDone,wipSeen/* bc-work */};
+  seriesList,getSeries,saveSeries,archiveSeries,seriesAddAsset,setSeries,seriesItems,seriesCover,seriesTemplateFrom/* bsr-series */,wipList,wipPut,wipDone,wipSeen/* bc-work */,
+  videoSave,videoGet,videoList,videoLibrary,videoArchive,videoRestore,videoProxyUrl,videoProxy,videoOriginal,storageUse/* videos */};
 /* bc-live: boards shared with the team (designs.shared_at / archived_at) and what live editing needs (lab/board-share.js, lab/board-live.js) */
 const SHARE_SWITCH='Sharing switches on once the owner updates the database.';
 const shareOff=e=>{ if(missing(e)) throw Object.assign(new Error(SHARE_SWITCH),{plain:true,missing:true}); };

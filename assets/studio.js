@@ -1012,7 +1012,7 @@ function signInNote(){ const d=devWord(), ios=/iPhone|iPad|iPod/.test(navigator.
 function saveWord(x){ if(!x) return 'Saving to the team…'; const pc=x.pct>0&&x.pct<1?' · '+Math.round(x.pct*100)+'%':'';
   if(x.retry) return 'The connection dropped. Trying again ('+x.retry+' of 3)…';   // 3.47.0
   if(x.step==='photo') return (x.n>1?'Sending photo '+x.i+' of '+x.n:'Sending the photo')+pc+'…';
-  if(x.step==='cover') return 'Sending the cover'+pc+'…'; if(x.step==='check') return 'Checking it arrived…'; if(x.step==='resume') return 'The connection was cut off. Trying again…'; return 'Saving to the team…'; }
+  if(x.step==='cover') return 'Sending the cover'+pc+'…'; if(x.step==='video') return 'Sending the video'+pc+'…'; if(x.step==='check') return 'Checking it arrived…'; if(x.step==='resume') return 'The connection was cut off. Trying again…'; return 'Saving to the team…'; }
 const newDesignId=()=>(crypto.randomUUID?crypto.randomUUID():'x'+Date.now().toString(36)+Math.random().toString(36).slice(2));
 /* 2.59.0: Safari can run out of picture memory and then never answers toBlob: give up after 20 s (null = "could not make it").
    3.47.0: toBlob that gives nothing (or an empty file) is tried once more the other way (toDataURL), for a canvas up to the size of a
@@ -4258,6 +4258,7 @@ async function home(){
       +setSwitch('haptics',ICON.device,'Haptics','A small buzz on taps',hapticsOn())
       +setRow('savecheck',ICON.cloudok,'Check team saving','Tests the sign-in and an upload')
       +(standalone()?'':setRow('install',ICON.install,'Install Studio','Opens like an app'))
+      +(member?teamStoreRow():'')   /* ve-cloud */
       +`<div class="act-row set-row set-info" id="setStore">${ICON.folder||ICON.device}<span class="set-txt"><b>Storage on this ${devWord()}</b><small id="setStoreSub">Unfinished stories and pins stay here</small></span></div>`;
     if(g==='about') return setRow('new',ICON.sparkle,'What’s new','',wnNew())
       +setRow('welcome',ICON.play,'Welcome tour','A quick intro')
@@ -4266,6 +4267,34 @@ async function home(){
       +setRow('lab',ICON.lab,'Experimental','For testing (passcode)')
       +`<p class="small set-foot">Studio ${esc(VERSION)}</p>`;
     return ''; }
+  /* ---------- ve-cloud: team storage (C.storageUse): a row in Settings → App, a small sheet, and one quiet line on Home from 75% full.
+     Home asks at most once a day per device, when it is idle; the last answer is kept in studio:teamStore:<brand> {at,bytes,videoBytes,videos,limit} */
+  const TS_KEY='studio:teamStore:'+B.id, TS_NOTE='studio:teamStoreNote:'+B.id, TS_WARN=75, TS_MIN=80*1048576;   // a one-minute video is about 80 MB
+  const TS_IC=svg('<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',20);
+  const tsSize=b=>b>=1073741824?(Math.round(b/107374182.4)/10)+' GB':b>0&&b<1048576?'Under 1 MB':Math.round(b/1048576)+' MB', tsPct=u=>Math.min(100,Math.floor(u.bytes/u.limit*100));
+  const tsLine=u=>tsSize(u.bytes)+' of '+tsSize(u.limit)+(tsPct(u)>=TS_WARN?' · getting full':''), tsLast=()=>{ const u=store(TS_KEY); return u&&u.bytes!=null&&u.limit?u:null; };
+  const tsBar=(u,h)=>{ const p=u?tsPct(u):0; return `<span class="ts-bar" aria-hidden="true" style="display:block;height:${h}px;margin-top:6px;border-radius:99px;background:var(--line);overflow:hidden"><i style="display:block;height:100%;width:${u?Math.max(2,p):0}%;border-radius:inherit;background:var(${p>=TS_WARN?'--danger':'--accent'})"></i></span>`; };
+  const tsInner=u=>`<b>Team storage</b><small${u&&tsPct(u)>=TS_WARN?' style="color:var(--danger)"':''}>${u?tsLine(u):'Checking…'}</small>${tsBar(u,4)}`;
+  const teamStoreRow=()=>`<button type="button" class="act-row set-row" data-set="teamstore">${TS_IC}<span class="set-txt">${tsInner(tsLast())}</span></button>`;
+  async function tsAsk(){ let u=null; try{ await getCloud(); u=C.storageUse?await C.storageUse():null; }catch(_){} const ok=u&&u.bytes!=null;
+    store(TS_KEY,{...(ok?u:tsLast()||{}),at:Date.now()}); return ok?u:null; }
+  function tsFill(row){ tsAsk().then(u=>{ if(!row||!row.isConnected) return; const t=row.querySelector('.set-txt'); if(u) t.innerHTML=tsInner(u); else if(!tsLast()) t.querySelector('small').textContent=navigator.onLine===false?'No connection':'Could not check now'; }); }
+  function openTeamStore(){ const body=u=>{ if(!u) return '<p>Could not check now. Try again in a moment.</p>'; const n=Math.max(0,Math.floor((u.limit*.97-u.bytes)/TS_MIN));
+      return `<p style="margin:0"><b>${tsSize(u.bytes)} of ${tsSize(u.limit)} used</b></p>${tsBar(u,8)}
+        <p style="margin:var(--sp-3) 0 0">Videos use ${tsSize(u.videoBytes||0)}. ${n?'There is room for about '+n+' more one-minute video'+(n===1?'':'s')+'.':'There is no room for another one-minute video.'}</p>
+        <p class="small" style="margin:var(--sp-2) 0 0">Nothing is ever deleted. When it gets close to full, Studio warns you here.</p>`; };
+    const d=dialog(`<div class="dlg-body"><h3 id="tsH">Team storage</h3><div data-ts aria-live="polite">${tsLast()?body(tsLast()):'<p>Checking…</p>'}</div><div class="dlg-actions"><button type="button" class="btn" data-x>Done</button></div></div>`,'ts-dlg');
+    d.setAttribute('aria-labelledby','tsH'); d.querySelector('[data-x]').onclick=()=>d.close();
+    tsAsk().then(u=>{ if(d.isConnected&&(u||!tsLast())) d.querySelector('[data-ts]').innerHTML=body(u); }); return d; }
+  /* Home: one slim line, dismissed per 5% step on this device */
+  function tsNote(){ const old=$('storeNote'), hero=document.querySelector('#homeView .hero'), u=tsLast(), p=u?tsPct(u):0, step=Math.floor(p/5)*5; if(old) old.remove();
+    if(!hero||p<TS_WARN||step<=(+store(TS_NOTE)||0)) return;
+    const el=document.createElement('section'); el.className='pack-banner'; el.id='storeNote'; el.setAttribute('aria-label','Team storage'); el.style.flexWrap='nowrap'; el.style.paddingBlock='0';
+    el.innerHTML=`<button type="button" class="pb-txt" style="border:0;background:none;padding:12px 0;min-height:48px;justify-content:center;color:inherit;font:500 var(--fs-m) var(--sans);text-align:start;cursor:pointer">Team storage is ${p}% full. See Settings.</button><button type="button" class="pb-x" aria-label="Dismiss">${ICON.close}</button>`;
+    hero.after(el); el.querySelector('.pb-txt').onclick=()=>{ haptic('tick'); openTeamStore(); }; el.querySelector('.pb-x').onclick=()=>{ haptic('tick'); store(TS_NOTE,step); el.remove(); }; }
+  setTimeout(()=>(window.requestIdleCallback||(f=>setTimeout(f,300)))(async()=>{ try{ await loading; }catch(_){} const u=store(TS_KEY);
+    if(!member||!C||navigator.onLine===false||(u&&Date.now()-u.at<864e5)) return; if(await tsAsk()) tsNote(); }),4000);
+  /* ---------- /ve-cloud ---------- */
   function openSettings(){
     const acc=me?setRow('account',ICON.user,'Account',esc((C&&me.email===C.teamEmail?'Team login':me.email||'Signed in')+' · sign out')):setRow('account',ICON.user,'Sign in','Your team’s designs');
     const d=dialog(`<div class="dlg-body set"><div class="lib-head"><h3 id="setH">Settings</h3><button type="button" class="mini" data-x>Done</button></div>
@@ -4288,6 +4317,7 @@ async function home(){
     d.querySelector('[data-back]').onclick=()=>{ haptic('tick'); d.close(); if(!(from&&from.isConnected&&from.open)) NAV.idle(()=>openSettings()); };
     const all=()=>{ d.close(); if(from&&from.isConnected&&from.open) from.close(); };   // an action that opens its own page or sheet: both sheets go
     if(g==='app'&&navigator.storage&&navigator.storage.estimate) navigator.storage.estimate().then(s=>{ const el=d.querySelector('#setStoreSub'); if(!el||!s||!s.usage) return; const mb=s.usage/1048576; el.textContent=(mb<1?'Under 1 MB':Math.round(mb)+' MB')+' used · unfinished stories and pins stay here'; },()=>{});
+    if(g==='app') tsFill(d.querySelector('[data-set="teamstore"]'));   /* ve-cloud */
     if(g==='team'&&member&&C&&C.members) C.members().then(m=>{ const box=d.querySelector('#setMembers'); if(!box||!m||!m.length) return;
       box.innerHTML=`<h4 class="set-gl">On the team (${m.length})</h4><ul class="set-team">${m.map(x=>`<li><span dir="auto">${esc(x.name||x.email.split('@')[0])}</span><small>${x.role==='owner'?'Owner':'Member'}</small></li>`).join('')}</ul>${owner?'<p class="small">Add or remove people in Account.</p>':''}`; },()=>{});
     d.querySelector('.set-list').addEventListener('click',e=>{
@@ -4299,6 +4329,7 @@ async function home(){
       if(a==='remind'){ const on=b.getAttribute('aria-checked')!=='true'; b.setAttribute('aria-checked',String(on)); remindSet(on).then(()=>{ const sm=b.querySelector('small'); if(sm&&d.isConnected) sm.textContent=remindSub(); }); return; }   /* 2.11.0 */
       if(a==='haptics'){ const on=b.getAttribute('aria-checked')!=='true'; hapticsSet(on); b.setAttribute('aria-checked',String(on)); if(on) haptic('tick'); return; }
       if(a==='previews'){ openPreviews(b); return; }
+      if(a==='teamstore'){ openTeamStore(); return; }   /* ve-cloud */
       if(a==='new') d.addEventListener('close',()=>NAV.idle(()=>{ location.href=ROOT+'whats-new.html'; }),{once:true});   /* r6-nav: after the sheets' own history steps, so Back lands on the hub */
       all();
       if(a==='account') $('acct').click(); else if(a==='welcome') openWelcome(); else if(a==='savecheck') openSaveCheck(); else if(a==='lab') openLab(); else if(a==='phrases') pbOpen(); else if(a==='teamassets') taOpen(); else if(a==='brandkit') bkOpen();
@@ -4386,6 +4417,7 @@ async function home(){
     flags.list().forEach(f=>a.push({kind:'action',id:'act:flag-'+f.id,title:(f.on?'Turn off preview: ':'Try preview: ')+f.label,sub:f.sub,keys:'preview try beta new feature '+f.label+' '+f.sub,icon:ICON.sparkle,run:()=>{ flags.set(f.id,!f.on); location.reload(); }}));
     a.push({kind:'setting',id:'act:phrasebook',title:'Phrasebook',sub:'Approved lines, suggest a new one',keys:'phrasebook phrases words lines suggest approve arabic wording',icon:ICON.text||ICON.sparkle,run:pbOpen});
     a.push({kind:'setting',id:'act:remind',title:remindOn()?'Turn off post reminders':'Turn on post reminders',sub:'A badge and a note before today’s planned posts',keys:'remind reminders reminder notification notify badge planned posts calendar alert',icon:ICON.bell,run:()=>{ remindSet(!remindOn()).then(()=>hubToast(remindOn()?'Post reminders are on':'Post reminders are off')); }});   /* 2.11.0 */
+    if(member) a.push({kind:'setting',id:'act:teamstore',title:'Team storage',sub:'How much room is left for videos',keys:'storage space room full videos used limit gb mb',icon:TS_IC,run:()=>openTeamStore()});   /* ve-cloud */
     a.push({kind:'setting',id:'act:savecheck',title:'Check team saving',sub:'Test the sign-in and a tiny upload; copy a report',keys:'check test team saving save upload cloud not saving stuck loading problem report debug iphone save log no content provided',icon:ICON.cloudok,run:()=>openSaveCheck()});   /* 2.67.0 */
     a.push({kind:'action',id:'act:all-tools',title:'All tools',sub:'Pin or unpin tools on your home screen',keys:'pin unpin star favourite favorite library tools home',icon:ICON.grid,run:openLibrary});
     a.push({kind:'setting',id:'act:brand-kit',title:'Brand kit',sub:'Logo, colours, fonts and approved words',keys:'brand kit colours colors hex fonts logo words phrases approved assets looks palette',icon:ICON.paint,run:bkOpen});   /* brandpage */
@@ -4426,7 +4458,7 @@ async function home(){
   /* the cloud's code ships with the app (sw.js), but a first visit with no signal may not have it: Home still works, Saved says so */
   async function getCloud(){ if(C) return C; try{ const c=await cloud(); await c.client(); C=c; }catch(_){ throw Object.assign(new Error('No connection. Check your internet and try again.'),{offline:true}); }
     C.onAuth(authChanged); return C; }
-  try{ await getCloud(); }catch(_){}
+  try{ await getCloud(); if(C.signedInHere&&C.signedInHere()) tsNote(); }catch(_){}   /* ve-cloud: from the last answer kept here */
   async function refreshAccount(){
     const st=C.sessionState?await C.sessionState():{session:await C.session()}; me=st.session&&st.session.user;
     if(!me&&st.offline) throw Object.assign(new Error(st.slow?'The connection is too slow right now. Try again in a moment.':'No connection. Check your internet and try again.'),{offline:true});   // the sign-in is kept; it only could not be refreshed
