@@ -46,7 +46,7 @@ for(const [N,vp,touch] of [['phone: ',{width:390,height:844},true],['computer: '
   const miss=await pg.evaluate(()=>({missing:[...VD.missing()],dur:VD.dur(),txt:document.querySelector('.vt-miss')&&document.querySelector('.vt-miss').textContent}));
   ok(N+'the clip loads from its url: not missing, 29.7 s',miss.missing.length===0&&!miss.txt&&near(miss.dur,29.73,0.1),miss);
   ok(N+'the timeline shows the logo block',await pg.locator('.vt-blk.vt-logo').count()===1);
-  ok(N+'no "yours stay on this device" note for a clip that comes with the brand kit',await pg.evaluate(()=>!VD.hasOwnFiles()));
+  ok(N+'no "yours stay on this device" note for a clip that comes with the brand kit',await pg.evaluate(()=>!VD.staysHere().length&&!VD.clipIds().length));
 
   // the logo is drawn (pixels in its box differ from the same frame without it; nothing differs far away from it)
   const dr=await pg.evaluate(async()=>{ const P=VD.st.P, W=540, c1=document.createElement('canvas'), c2=document.createElement('canvas'); c1.width=c2.width=W; c1.height=c2.height=960;

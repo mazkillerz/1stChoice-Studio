@@ -172,25 +172,23 @@ for(const scheme of ['light','dark'].filter(part)){
   ok(N+'team save stores tool video with a v2 recipe: the reel clip with its words and mix; URL has ?design=; status "Saved to the team"',saved.n===1&&saved.tool==='video'&&saved.name==='Winter test'&&saved.r.v===2&&saved.r.kind==='video'&&saved.r.clips.length===1&&saved.r.clips[0].reel==='winter-cat'&&saved.r.clips[0].texts.headline==='Cold all winter'&&saved.r.clips[0].mix.hood.mute===true&&saved.r.clips[0].mix.music.db===-6&&saved.r.clips[0].duck===true&&/design=/.test(saved.url)&&saved.status==='Saved to the team',{...saved,r:undefined});
   first[scheme]=saved.id;
 
-  /* Save video: the real MP4 */
-  await pg.tap('#vsGo'); await pg.waitForSelector('dialog[open] .progress',{timeout:15000});
-  const f1=await filled(pg);
-  const txts=new Set(); let lastTxt='';
-  for(let i=0;i<600;i++){ const t=await pg.evaluate(()=>{ const e=document.getElementById('vsTxt'); return e?e.textContent:(document.querySelector('dialog[open] h3')||{}).textContent; }); if(t&&t!==lastTxt){ txts.add(t); lastTxt=t; }
-    if(await pg.evaluate(()=>!!window.__videoLast)) break; await wait(200); }
-  await pg.waitForFunction(()=>!!window.__videoLast,null,{timeout:240000});
-  const last=await pg.evaluate(()=>window.__videoLast); await pg.waitForSelector('#vsOut',{timeout:15000});
-  const f2=await filled(pg), dn=await pg.evaluate(()=>({h:document.querySelector('dialog[open] h3').textContent,btn:document.getElementById('vsOut').textContent,txt:document.querySelector('dialog[open]').innerText}));
-  ok(N+'while making: progress text changes ("Frame N of M"), no filled button',[...txts].some(t=>/Frame \d+ of \d+/.test(t))&&txts.size>=3&&f1===0,{f1,sample:[...txts].slice(0,4)});
-  ok(N+'the MP4 is real: >100 kB, video/mp4, frames, mode',last.size>100000&&/mp4/.test(last.type)&&last.frames===300&&/webcodecs|recorder/.test(last.mode),last);
-  ok(N+'done: "Your video is ready", one filled "Share or save" (touch), the file name',dn.h==='Your video is ready'&&dn.btn==='Share or save'&&f2===1&&/Winter-test \d{8}-\d{4}\.mp4/.test(dn.txt),{f2,btn:dn.btn,txt:dn.txt.slice(0,80)});
-  /* 3.6.0: a cover picture from the frame under the playhead, full quality (2160×3840 PNG) */
+  /* 3.6.0: a cover picture from the frame under the playhead, full quality (2160×3840 PNG); in the Save sheet since the video is made beside your work */
   const cb=await pg.evaluate(()=>{ const b=document.getElementById('vsCover'); const r=b&&b.getBoundingClientRect(); return b?{t:b.textContent.replace(/\s+/g,' ').trim(),h:r.height,cls:b.className}:null; });
-  ok(N+'done: a "Save cover picture" button (not filled, >= 44px) with the frame time',!!cb&&/^Save cover picture frame at \d+:\d\d$/.test(cb.t)&&cb.h>=44&&!/\bbtn\b/.test(cb.cls),cb);
+  ok(N+'a "Save cover picture" button (not filled, >= 44px) with the frame time',!!cb&&/^Save cover picture frame at \d+:\d\d$/.test(cb.t)&&cb.h>=44&&!/\bbtn\b/.test(cb.cls),cb);
   await pg.tap('#vsCover'); await pg.waitForFunction(()=>!!window.__videoCover,null,{timeout:30000}).catch(()=>{});
   const cv=await pg.evaluate(()=>({c:window.__videoCover,st:(document.getElementById('vsCovSt')||{}).textContent}));
   ok(N+'the cover picture is a 2160×3840 PNG and says so',!!cv.c&&cv.c.w===2160&&cv.c.h===3840&&cv.c.type==='image/png'&&cv.c.size>20000&&/2160×3840 PNG/.test(cv.st),cv);
-  await pg.tap('#vsClose');
+
+  /* Save video: the real MP4, made beside your work */
+  await pg.tap('#vsGo'); await pg.waitForSelector('.vj b',{timeout:15000}); await pg.waitForFunction(()=>!document.querySelector('dialog[open]'),null,{timeout:5000}).catch(()=>{});
+  const f1=await pg.evaluate(()=>!document.querySelector('dialog[open]')), txts=new Set();
+  for(let i=0;i<1200;i++){ txts.add(await pg.evaluate(()=>document.querySelector('.vj b').textContent)); if(await pg.evaluate(()=>!!window.__videoLast)) break; await wait(200); }
+  await pg.waitForFunction(()=>!!window.__videoLast,null,{timeout:240000});
+  const last=await pg.evaluate(()=>window.__videoLast), dn=await pg.evaluate(()=>{ const p=document.querySelector('.vj'), g=p.querySelector('.vj-go'); return {txt:p.innerText,btn:g&&g.textContent,h:g&&g.getBoundingClientRect().height}; });
+  ok(N+'while making: the sheet is gone and the pill counts',f1&&[...txts].filter(t=>/Making your video · \d+%/.test(t)).length>=3,[...txts].slice(0,5));
+  ok(N+'the MP4 is real: >100 kB, video/mp4, frames, mode',last.size>100000&&/mp4/.test(last.type)&&last.frames===300&&/webcodecs|ffmpeg/.test(last.mode),last);
+  ok(N+'done: "Your video is ready" with Save',/Your video is ready/.test(dn.txt)&&dn.btn==='Save'&&dn.h>=44,dn);
+  await pg.tap('.vj-x'); await pg.tap('.vj-x');
   ok(N+'no errors during the whole run',errs.length===0,errs.slice(0,3));
 
   /* reopen the saved design */

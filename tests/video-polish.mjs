@@ -203,26 +203,24 @@ for(const scheme of ['light','dark']){
   await ctx.close();
 }
 
-/* ---- save sheet: estimate, amber note, a slow device ---- */
+/* ---- save sheet: amber note, the pill ---- */
 for(const heavy of [false,true]){
   const N=(heavy?'heavy reel':'normal reel')+' save sheet: ';
   const {ctx,pg,errs}=await newPage({width:390,height:844},heavy?'dark':'light',true,{heavy});
   await pg.goto(BASE+'tools/video.html'); await ready(pg);
   await pg.tap('#vdSave'); await pg.waitForSelector('dialog[open] #vsGo');
-  await pg.waitForFunction(()=>/About \d+ (s|min)/.test((document.getElementById('vsEst')||{}).textContent||''),null,{timeout:30000});
   const s=await pg.evaluate(()=>{ const h=document.getElementById('vsHeavy'), cs=h&&getComputedStyle(h), d=document.querySelector('dialog[open]'); const probe=document.createElement('i'); probe.style.background='var(--vd-warn-bg)'; document.body.appendChild(probe); const warn=getComputedStyle(probe).backgroundColor; probe.remove();
-    return {est:document.getElementById('vsEst').textContent,heavyHidden:h.hidden||h.getBoundingClientRect().height===0,heavyTxt:h.textContent,amber:cs&&cs.backgroundColor===warn,bench:window.__videoBench,sw:d.scrollWidth<=d.clientWidth+1,txt:d.innerText}; });
-  ok(N+'the estimate shows under Save video ("About N s|min on this phone")',/^About \d+ (s|min) on this phone$/.test(s.est),s.est);
-  ok(N+(heavy?'the heavy note shows, amber':'no heavy note for a light reel'),heavy?(!s.heavyHidden&&s.heavyTxt==='This video takes longer to save (3D). Keep Studio open.'&&s.amber):(s.heavyHidden||s.heavyTxt==='This video takes a while to save. Keep Studio open.'),{hidden:s.heavyHidden,amber:s.amber,t:s.heavyTxt});
+    return {heavyHidden:h.hidden||h.getBoundingClientRect().height===0,heavyTxt:h.textContent,amber:cs&&cs.backgroundColor===warn,sw:d.scrollWidth<=d.clientWidth+1,txt:d.innerText}; });
+  ok(N+(heavy?'the heavy note shows, amber':'no heavy note for a light reel'),heavy?(!s.heavyHidden&&s.heavyTxt==='This video takes longer to save (3D). Keep Studio open.'&&s.amber):s.heavyHidden,{hidden:s.heavyHidden,amber:s.amber,t:s.heavyTxt});
   ok(N+'exactly one filled button, nothing clipped sideways',(await filledIn(pg,'dialog[open]'))===1&&s.sw);
-  ok(N+'the benchmark measured real draw times',s.bench&&s.bench.draw>0&&s.bench.sub===(s.bench.draw>250?2:4),s.bench);
   if(!heavy){
-    /* progress shows time left */
-    await pg.tap('#vsGo'); await pg.waitForSelector('dialog[open] .progress',{timeout:15000});
+    /* it is made beside your work: the sheet closes, the pill counts and says how long is left; × stops it */
+    await pg.tap('#vsGo'); await pg.waitForSelector('.vj b',{timeout:15000});
     let left='';
-    for(let i=0;i<300&&!left;i++){ left=await pg.evaluate(()=>{ const e=document.getElementById('vsTxt'); const m=e&&e.textContent.match(/Frame \d+ of \d+ · About \d+ (s|min) left/); return m?m[0]:''; }); if(!left) await wait(150); }
-    ok(N+'while making: "Frame N of M · About N s left"',!!left,left);
-    await pg.tap('#vsCancel').catch(()=>{}); await pg.waitForTimeout(800);
+    for(let i=0;i<300&&!left;i++){ left=await pg.evaluate(()=>{ const m=document.querySelector('.vj').innerText.match(/Making your video · \d+%[\s\S]*About \d+ (seconds|min) left/); return m?m[0]:document.querySelector('.vj').dataset.state==='done'?'done':''; }); if(!left) await wait(150); }
+    ok(N+'while making: the pill says "Making your video · N%" and the time left',/About/.test(left),left);
+    await pg.tap('.vj-x'); await pg.tap('.vj-dlg [data-s]'); await pg.waitForFunction(()=>!StudioVideoJobs.busy(),null,{timeout:8000}).catch(()=>{});
+    ok(N+'× and Stop ends it, the pill goes',await pg.evaluate(()=>!StudioVideoJobs.busy()&&document.querySelector('.vj').hidden));
   }
   ok(N+'no console errors',errs.length===0,errs.slice(0,3));
   await ctx.close();
@@ -265,7 +263,7 @@ for(const scheme of ['light','dark']){
   await pg.fill('#vdName','تجربة'); await openBar(pg,true,'text'); await pg.tap('[data-addtxt]'); await pg.waitForSelector('#vdTx'); await pg.fill('#vdTx','حتى في البرد'); await pg.waitForTimeout(300); await pg.tap('#vdShX'); await pg.waitForTimeout(200);
   const ar=await pg.evaluate(()=>{ const t=document.querySelector('#vtTexts .vt-t'); const cs=getComputedStyle(t); return {ub:cs.unicodeBidi,dir:t.getAttribute('dir'),rtl:t.matches(':dir(rtl)'),txt:t.textContent}; });
   ok(N+'an Arabic text bar on the timeline reads right-to-left (dir=auto, plaintext bidi)',ar.dir==='auto'&&ar.rtl&&/plaintext/.test(ar.ub),ar);
-  await pg.tap('#vdSave'); await pg.waitForSelector('dialog[open] #vsGo'); await pg.waitForFunction(()=>/About/.test((document.getElementById('vsEst')||{}).textContent||''),null,{timeout:30000});
+  await pg.tap('#vdSave'); await pg.waitForSelector('dialog[open] #vsGo'); await pg.waitForTimeout(400);
   const sv=await pg.evaluate(()=>{ const d=document.querySelector('dialog[open]'); return {sw:d.scrollWidth<=d.clientWidth+1,page:document.documentElement.scrollWidth<=innerWidth}; });
   ok(N+'the Save sheet fits 360px, one filled button',sv.sw&&sv.page&&(await filledIn(pg,'dialog[open]'))===1,sv);
   ok(N+'no console errors',errs.length===0,errs.slice(0,3));

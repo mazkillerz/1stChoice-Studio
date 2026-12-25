@@ -285,7 +285,7 @@ for(const scheme of ['light','dark'].filter(part)){
 
   /* missing media */
   const ids=Object.keys(re.media);
-  await pg.evaluate(async ids=>{ for(const id of ids) await StudioMedia.remove(id); },ids);
+  await pg.evaluate(async ids=>{ for(const id of ids){ await StudioMedia.remove(id); for(const k of ['vid','vidp','vidm','vidc']) await Studio.lab.idb.del('studio:'+k+':'+id); } },ids);
   await pg.goto(BASE+'tools/video.html?design='+saved.id); await ready(pg); await pg.waitForTimeout(800);
   const mi=await pg.evaluate(()=>({n:document.querySelectorAll('#vtClips .vt-blk.missing').length,txt:[...document.querySelectorAll('.vt-miss')].map(e=>e.textContent),bg:getComputedStyle(document.querySelector('.vt-clip.missing')).backgroundImage.slice(0,40),a:document.querySelectorAll('#vtAudios .vt-audio.missing').length,err:window.__video().drawErr}));
   ok(N+'missing files: striped “Missing on this phone” blocks, the rest still loads',mi.n===2&&mi.txt.every(t=>t==='Missing on this phone')&&/gradient/.test(mi.bg)&&mi.a===2&&!mi.err,mi);
@@ -361,9 +361,9 @@ for(const scheme of ['light','dark'].filter(part)){
     await pg.tap('#vdSave'); await pg.waitForSelector('dialog[open] #vsGo'); const noMiss=await pg.evaluate(()=>!document.getElementById('vsGo').disabled);
     const f0=await filledIn(pg,'dialog[open]'); ok(N+'Save sheet of a project: one filled button, Save video enabled, MP4 · 1080×1920 · 6 s',noMiss&&f0===1&&/MP4 · 1080×1920 · 6 s/.test(await pg.evaluate(()=>document.querySelector('dialog[open]').innerText)),f0);
     await pg.tap('#vsGo'); await pg.waitForFunction(()=>!!window.__videoLast,null,{timeout:240000});
-    const last=await pg.evaluate(()=>window.__videoLast); await pg.waitForSelector('#vsOut',{timeout:15000});
-    ok(N+'the export finishes: frames = duration × 30 (180), a real MP4',last.frames===Math.round(last.duration*30)&&last.frames===180&&last.size>50000&&/mp4/.test(last.type),last);
-    ok(N+'done: one filled "Share or save" button',await pg.evaluate(()=>document.getElementById('vsOut').textContent)==='Share or save'&&(await filledIn(pg,'dialog[open]'))===1);
+    const last=await pg.evaluate(()=>window.__videoLast); await pg.waitForSelector('.vj[data-state="done"]',{timeout:15000});
+    ok(N+'the export finishes: frames = duration × the clip’s own rate, a real MP4',last.fps===30&&last.frames===180&&last.size>50000&&/mp4/.test(last.type),last);
+    ok(N+'done: the pill has one Save button',await pg.evaluate(()=>/Your video is ready/.test(document.querySelector('.vj').innerText)&&document.querySelector('.vj .vj-go').textContent==='Save'&&!document.querySelector('dialog[open]')));
     ok(N+'export run: no errors',errs.length===0,errs.slice(0,3));
     await ctx.close();
   }

@@ -2,14 +2,15 @@
    This file: state, opening/new/saved projects, the preview (draw, pick and drag text), playing, saving, the debug panel.
    video-tl.js = the timeline; video-ui.js = the bottom bar, the context bar and every sheet. All share window.VD.
    Brand-agnostic: reels, words and colours come from the brand kit. A saved video is a normal Saved design (tool 'video') that holds
-   settings only (docs/reels.md, "Projects"); the files you add stay on this device (assets/reel-project.js, IndexedDB). */
+   settings only (docs/reels.md, "Projects"). Your clips belong to the shared video engine (assets/video-engine.js): small copy on screen, the
+   original in the finished video, and up to the team with the save. Photos and sounds stay on this device (assets/reel-project.js). */
 (function(){
 const L=Studio.lab, esc=L.esc, $=id=>document.getElementById(id);
 const TOOL='video', SAFE_KEY='studio:video:safe';
 const q=new URLSearchParams(location.search);
 const V=window.VD={L,esc,$,q,TOOL};
 const st=V.st={cap:0,check:true,B:null,P:null,R:null,reels:{},reelP:{},mixP:{},sel:null,t:0,playing:false,h:null,p0:0,t0:0,raf:0,pps:100,pad:195,
-  design:null,base:'',clean:'',ready:false,busy:false,leaving:false,sup:null,safe:false,last:0,sheet:null,drawMs:0,skip:0,cssW:0,draftId:null,drawErr:'',loadErr:'',audioErr:'',log:[],solo:null};
+  design:null,base:'',clean:'',ready:false,sending:false,leaving:false,sup:null,safe:false,last:0,sheet:null,drawMs:0,skip:0,cssW:0,draftId:null,drawErr:'',loadErr:'',audioErr:'',log:[],solo:null};
 const clone=V.clone=o=>JSON.parse(JSON.stringify(o));
 const svg=(d,s,x)=>`<svg width="${s||20}" height="${s||20}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"${x||''}>${d}</svg>`;
 const I=V.I={
@@ -57,7 +58,8 @@ V.uid=(prefix)=>{ const R=st.R, all=[...R.clips,...R.texts,...(R.logos||[]),...R
 V.empty=()=>!st.R||!st.R.clips.length;
 const cur=V.cur=()=>JSON.stringify(st.R);
 const nameNow=V.nameNow=()=>$('vdName').value.trim()||st.defName||'Video';
-V.hasOwnFiles=()=>{ const own=id=>!((st.R.media[id]||{}).url); return !!(st.R&&(st.R.clips.some(c=>(c.kind==='video'||c.kind==='photo')&&own(c.media))||st.R.audio.some(a=>own(a.media)))); };   // files that come with the brand kit (media with a url) are not "yours"
+V.clipIds=R=>[...new Set((R||st.R).clips.filter(c=>c.kind==='video'&&StudioMedia.isEngine(c.media)).map(c=>c.media))];   // your clips the engine keeps: these go to the team
+V.staysHere=()=>{ const own=id=>id&&!((st.R.media[id]||{}).url)&&!StudioMedia.isEngine(id), c=k=>st.R.clips.some(x=>x.kind===k&&own(x.media)); return [c('photo')&&'photos',st.R.audio.some(a=>own(a.media))&&'sounds',c('video')&&'older clips'].filter(Boolean); };   // files the team doesn't get yet
 V.missing=()=>{ try{ return st.P?new Set(st.P.missing()||[]):new Set(); }catch(_){ return new Set(); } };
 
 /* ---------- reels of the brand kit: loaded on demand, kept by id ---------- */
@@ -192,7 +194,7 @@ function tickFrame(){
   paint(); if(st.drawMs>40) st.skip=1; st.raf=requestAnimationFrame(tickFrame);
 }
 function play(){
-  if(!st.ready||st.busy||V.empty()) return;
+  if(!st.ready||V.empty()) return;
   stopSolo();
   if(st.t>=dur()-0.5/fps()) st.t=0;
   st.playing=true; st.skip=0; if(sizeCv()) drawNow(); startClock(st.t); setPlayUI(); cancelAnimationFrame(st.raf);
@@ -275,10 +277,11 @@ function draftThumb(){   // the frame at the playhead (the reel's poster at 0), 
   try{ if(!thC){ thC=document.createElement('canvas'); thC.width=180; thC.height=320; }
     const t=st.t>0.05?st.t:posterT(); st.P.draw(thC.getContext('2d'),Math.min(t,Math.max(0,dur()-0.5/fps())),{preview:true}); return thC.toDataURL('image/jpeg',.7); }catch(_){ return null; }
 }
+const newDraftId=()=>{ st.draftId=Date.now().toString(36)+Math.random().toString(36).slice(2,5); };
 function writeDraft(force){
   clearTimeout(saveT); saveT=0; if(RENDER||!st.ready||!(force||H.unsaved)) return; H.unsaved=false;
   if(!st.draftId){ if(st.design) return;   // a saved design opened from the team is not a draft
-    st.draftId=Date.now().toString(36)+Math.random().toString(36).slice(2,5); try{ history.replaceState(null,'',location.pathname+'?draft='+st.draftId); }catch(_){} }
+    newDraftId(); try{ history.replaceState(null,'',location.pathname+'?draft='+st.draftId); }catch(_){} }
   const key=draftKey(st.draftId), rec={video:st.R,name:$('vdName').value.trim(),at:Date.now(),design:st.design?st.design.id:null,pfx:key};
   if(st.design) rec.base=st.base;
   else { const idea=Studio.ideaPending(), post=Studio.postPending(); if(idea) rec.idea=idea; if(post) rec.post=post; const ser=Studio.series.pending(); if(ser) rec.series=ser; }   // 2.48.0 / 2.56.0: the idea or planned post it was made for
@@ -381,7 +384,7 @@ V.placeSel=placeSel;
 (function(){
   const box=$('vdMenuBox'); let menuNav=false;
   const shut=()=>{ box.hidden=true; if(menuNav){ menuNav=false; Studio.nav.drop('vdMenu'); } };
-  const items=()=>[{label:'New video',run:()=>newVideo()},{label:'All saved designs',run:()=>{ if(st.ready&&cur()!==st.clean&&st.design){ leavePrompt(L.ROOT+'index.html#saved'); } else { st.leaving=true; location.href=L.ROOT+'index.html#saved'; } }}];
+  const items=()=>[{label:'New video',run:()=>newVideo()},{label:'All saved designs',run:()=>{ if(st.ready&&cur()!==st.clean&&st.design){ leavePrompt(L.ROOT+'index.html#saved'); } else goAway(()=>{ st.leaving=true; location.href=L.ROOT+'index.html#saved'; }); }}];
   $('vdMenu').addEventListener('click',e=>{
     const its=items(); box.innerHTML=its.map((m,i)=>`<button type="button" role="menuitem" data-i="${i}">${esc(m.label)}</button>`).join(''); box.hidden=false;
     if(!menuNav){ menuNav=true; Studio.nav.push('vdMenu',()=>{ menuNav=false; box.hidden=true; }); }   /* r3-nav */
@@ -394,7 +397,7 @@ V.placeSel=placeSel;
   box.addEventListener('keydown',e=>{ if(e.key==='Escape'){ shut(); $('vdMenu').focus(); } });
 })();
 function newVideo(){
-  const go=()=>{ draftNow(); st.leaving=true; location.href=location.pathname+'?new=1'; };
+  const go=()=>goAway(()=>{ draftNow(); st.leaving=true; location.href=location.pathname+'?new=1'; });
   if(!st.ready||cur()===st.clean||V.empty()||st.draftId||!st.design) return go();   // an unfinished video is kept on this device; only edits to a saved design ask first
   const d=L.dialog(`<div class="dlg-body"><h3>Start a new video?</h3><p class="small">Your edits are not saved. ${st.design?'Update the saved video first to keep them.':'Save to the team first to keep them.'}</p>
     <div class="dlg-actions col"><button type="button" class="btn" id="nvGo">Start a new video</button><button type="button" class="link" id="nvKeep">Keep editing</button></div></div>`);
@@ -403,6 +406,8 @@ function newVideo(){
 V.newVideo=newVideo;
 
 /* ---------- leaving ---------- */
+/* a video still being made asks first (assets/video-jobs.js) */
+function goAway(fn){ const J=window.StudioVideoJobs; if(!J||!J.busy()) return fn(); J.ask().then(ok=>{ if(ok) setTimeout(fn,60); }); }
 function leavePrompt(href){
   const nm=st.design.name;
   const d=L.dialog(`<div class="dlg-body"><h3 dir="auto">Save your changes to “${esc(nm)}”?</h3><p class="small">You changed this saved video. Update it for the team, or leave it as it was.</p>
@@ -410,15 +415,15 @@ function leavePrompt(href){
     <div class="dlg-actions col"><button type="button" class="btn" id="lvUpd">Update “${esc(nm)}”</button><button type="button" class="btn ghost" id="lvDis">Discard changes</button><button type="button" class="link" id="lvKeep">Keep editing</button></div></div>`);
   d.tabIndex=-1;
   d.querySelector('#lvKeep').onclick=()=>d.close();
-  d.querySelector('#lvDis').onclick=()=>{ st.leaving=true; L.leaveTo(href); };
+  d.querySelector('#lvDis').onclick=()=>goAway(()=>{ st.leaving=true; L.leaveTo(href); });
   d.querySelector('#lvUpd').onclick=async()=>{ d.querySelectorAll('button').forEach(b=>b.disabled=true); d.querySelector('#lvSt').textContent='Updating…';
-    try{ await teamSave({keepCols:true}); st.leaving=true; L.leaveTo(href); }
+    try{ await teamSave({keepCols:true,onProgress:x=>{ d.querySelector('#lvSt').textContent=sendWord(x); }}); goAway(()=>{ st.leaving=true; L.leaveTo(href); }); }
     catch(err){ if(err&&err.queued){ st.leaving=true; if(V.toast) V.toast(err.message); setTimeout(()=>L.leaveTo(href),900); return; }   // 3.45.1: kept on this phone, it goes by itself
       d.querySelector('#lvSt').textContent=L.saveText?L.saveText(err):err.message; d.querySelectorAll('button').forEach(b=>b.disabled=false); } };
   return d;
 }
 $('vdBack').addEventListener('click',e=>{ if(st.ready&&st.design&&cur()!==st.base){ e.preventDefault(); leavePrompt(e.currentTarget.href); } });
-addEventListener('beforeunload',e=>{ if(!st.leaving&&(st.busy||(st.ready&&!st.draftId&&!RENDER&&cur()!==st.clean))){ e.preventDefault(); e.returnValue=''; } });
+addEventListener('beforeunload',e=>{ if(!st.leaving&&(st.sending||(st.ready&&!st.draftId&&!RENDER&&cur()!==st.clean))){ e.preventDefault(); e.returnValue=''; } });
 addEventListener('pagehide',()=>{ stopAudio(); stopSolo(); draftNow(); });
 
 /* ---------- team save ---------- */
@@ -432,8 +437,27 @@ async function thumbBlob(tw){
   try{ await st.P.prepare(t); st.P.draw(c.getContext('2d'),t,{preview:false}); }catch(err){ V.fail(err,'thumb'); }
   return L.canvasBlob(c,'image/jpeg',.85).finally(()=>{ c.width=c.height=0; });
 }
-async function teamSave(o){
-  o=o||{};
+/* your clips first (each once), so a partner can open and finish the video on another phone; then a small copy for Saved to play */
+const pct=p=>p>0&&p<1?' · '+Math.round(p*100)+'%':'';
+function sendWord(x){ if(!x) return L.saveWord(x); const of=x.n>1?' '+x.i+' of '+x.n:'';
+  return x.step==='ready'?'Getting '+(of?'clip'+of:'your clip')+' ready'+pct(x.pct)+'…':x.step==='video'?'Sending '+(of?'clip'+of:'your clip')+pct(x.pct)+'…':x.step==='play'?'Getting it ready for Saved'+pct(x.pct)+'…':L.saveWord(x); }
+const snapshot=was=>StudioProject.create(JSON.parse(was),{brandBase:st.B.base});   // a copy of its own: what you edit meanwhile doesn't change it
+async function sendClips(C,R,tell){
+  const ids=V.clipIds(R); if(!ids.length||!C.videoSave) return; const up=st.up||(st.up=new Set());
+  try{ const E=await Studio.lazy('video-engine',{global:'StudioVideo'}); E.useCloud(C); let author; try{ author=window.StudioWho?StudioWho.author():(L.store('studio:who')||{}).name; }catch(_){}
+    await E.toTeam(ids,{C,brand:st.B.id,author:author||undefined,onProgress:tell}); ids.forEach(i=>up.add(i)); }
+  catch(err){ if(err&&err.offline&&ids.every(i=>up.has(i))) return;   // they are up already: the save itself waits in the outbox
+    if(!st.draftId) newDraftId(); writeDraft(true); V.fail(err,'clips');
+    const off=err&&err.offline||navigator.onLine===false;
+    throw Object.assign(new Error((off?'Your clips could not be sent. Check your internet and try again.':L.saveText(err))+' Your video is kept on this '+L.devWord()+'.'),{plain:true,cause:err}); }
+}
+async function playCopy(was,tell){   // 540 wide, for watching in Saved only
+  if(st.play&&st.play.was===was) return st.play.play;
+  try{ const P=await snapshot(was), r=await StudioReelExport.run({reel:P,preview:true,W:540,H:Math.round(540*P.H/P.W/2)*2,onProgress:p=>tell({step:'play',pct:p})}); const play={blob:r.blob,dur:r.dur,w:r.W,h:r.H}; st.play={was,play}; return play; }
+  catch(err){ V.log('play copy',String(err&&err.message||err)); return null; }   // Saved shows the picture then
+}
+async function teamSave(o){ if(st.sending) throw Object.assign(new Error('Still saving to the team. One moment.'),{plain:true}); st.sending=true; try{ return await teamSaveNow(o||{}); } finally{ st.sending=false; } }
+async function teamSaveNow(o){
   /* r3-save → bsr-saved: the team needs a folder (an opened design keeps its own) */
   /* bsr-saved (3.50.0): one folder (always picked in the sheet) + optional tags */
   const F=Studio.folders, folder=o.folder||(st.design&&st.design.folder)||null;
@@ -443,22 +467,23 @@ async function teamSave(o){
   /* 2.65.0 (save round): no signal on a device signed in to the team: the save waits in the outbox; a new video keeps its id between tries */
   let mem; try{ mem=await L.ensureMember('Saved designs are shared with your team.'); }catch(e){ if(e&&e.offline&&C.signedInHere&&C.signedInHere()) mem=true; else throw e; }
   if(!mem) throw new Error('Not saved to the team: sign in first.');
-  const name=nameNow(), recipe=clone(st.R); recipe.v=2; recipe.kind='video'; recipe.brand=st.B.id;
+  const name=nameNow(), was=cur(), recipe=JSON.parse(was), tell=x=>{ if(o.onProgress) try{ o.onProgress(x); }catch(_){} }, thumb=await thumbBlob(); recipe.v=2; recipe.kind='video'; recipe.brand=st.B.id;
+  let play; if(C.videoSave){ await sendClips(C,recipe,tell); play=await playCopy(was,tell); tell(null); }
   const target=st.design?st.design.id:null; if(!target&&!st.retryId&&L.newDesignId) st.retryId=L.newDesignId();
   /* 3.45.1: baseSig = the video's content when it was opened here: the save stops if someone else saved it since (asked below) */
   const sid=o.series!==undefined?o.series:st.design?undefined:Studio.series.pending()||undefined;   // bc-work: null takes it out, undefined leaves it
-  const args={series_id:sid,id:target,newId:target?undefined:st.retryId||undefined,brand:st.B.id,tool:TOOL,name,kind:'design',recipe,photos:[],thumb:await thumbBlob(),thumbRemake:()=>thumbBlob(240),collections:cols,tags,tagCols:sc.tagCols,format:'story',baseSig:target&&st.designSig||undefined,force:!!o.force,onProgress:o.onProgress};
+  const args={series_id:sid,id:target,newId:target?undefined:st.retryId||undefined,brand:st.B.id,tool:TOOL,name,kind:'design',recipe,photos:[],thumb,...(play?{play}:{}),thumbRemake:()=>thumbBlob(240),collections:cols,tags,tagCols:sc.tagCols,format:'story',baseSig:target&&st.designSig||undefined,force:!!o.force,onProgress:o.onProgress};
   let id; try{ id=await L.teamSend(C,args); }   // 2.66.0: write-ahead + outbox
   catch(err){ if(err&&err.queued) st.designSig=null;
     if(err&&err.code==='conflict'&&L.conflictAsk){ const pick=await L.conflictAsk({name:st.design&&st.design.name||name,who:err.who,at:err.at});
-      if(pick==='force') return teamSave({...o,force:true});
-      if(pick==='copy'){ const keep=st.design; st.design=null; try{ $('vdName').value=name+' (copy)'; return await teamSave({...o,force:false,folder,tags}); }catch(e){ if(!st.design) st.design=keep; throw e; } }
+      if(pick==='force') return teamSaveNow({...o,force:true});
+      if(pick==='copy'){ const keep=st.design; st.design=null; try{ $('vdName').value=name+' (copy)'; return await teamSaveNow({...o,force:false,folder,tags}); }catch(e){ if(!st.design) st.design=keep; throw e; } }
       throw new Error('Not saved.'); }
     throw err; }
   st.retryId=null;
   let fr=null; try{ fr=await C.getDesign(id); st.designSig=fr.sig||null; }catch(_){ st.designSig=null; }   // its content now (a read that fails is not a failed save)
   if(o.series===null) try{ sessionStorage.removeItem('studio:ser:'+location.pathname); }catch(_){}
-  st.design={id,name,series_id:sid!==undefined?sid:fr&&fr.series_id||(st.design&&st.design.series_id)||null,collections:cols,folder,tags,legacy:fr&&fr.collectionList?fr.collectionList.filter(c=>!F.folderFor(st.B,c.name)):[]}; st.base=cur(); history.replaceState(null,'',location.pathname+'?design='+id); syncStatus(); if(st.draftId) writeDraft(true);
+  st.design={id,name,series_id:sid!==undefined?sid:fr&&fr.series_id||(st.design&&st.design.series_id)||null,collections:cols,folder,tags,legacy:fr&&fr.collectionList?fr.collectionList.filter(c=>!F.folderFor(st.B,c.name)):[]}; st.base=was; history.replaceState(null,'',location.pathname+'?design='+id); syncStatus(); if(st.draftId) writeDraft(true);
   Studio.ideaBack(id,C);   // 2.43.0: made from an idea
   return id;
 }
@@ -466,43 +491,38 @@ V.teamSave=teamSave;
 
 /* ---------- Save sheet ---------- */
 function fileName(){ const d=new Date(), z=n=>String(n).padStart(2,'0'); return (slug($('vdName').value)||slug(st.defName)||'video')+' '+d.getFullYear()+z(d.getMonth()+1)+z(d.getDate())+'-'+z(d.getHours())+z(d.getMinutes())+'.mp4'; }
-/* how long saving takes: draw 3 frames at full size (and seek the clips), times frames and sub-frames; rounded to 10 s / 1 min */
-const estText=s=>s<90?'About '+Math.max(10,Math.round(s/10)*10)+' s':'About '+Math.max(2,Math.round(s/60))+' min';
-const leftText=s=>s<60?'About '+Math.max(5,Math.round(s/5)*5)+' s left':'About '+Math.ceil(s/60)+' min left';
-async function benchmark(){
-  const P=st.P, total=dur(), cv=document.createElement('canvas'); cv.width=P.W||1080; cv.height=P.H||1920; const cx=cv.getContext('2d'), D=[], Pr=[];
-  for(const f of [.2,.5,.8]){ const t=Math.max(0,Math.min(total-0.05,total*f)), a=performance.now();
-    try{ await P.prepare(t); }catch(_){} const b=performance.now(); P.draw(cx,t,{}); const c=performance.now(); Pr.push(b-a); D.push(c-b); }
-  cv.width=cv.height=0; try{ await P.prepare(st.t); }catch(_){}
-  const med=a=>a.slice().sort((x,y)=>x-y)[1]; return {draw:med(D),prep:med(Pr)};
-}
-const mb=n=>n>=1e6?(n/1e6).toFixed(1)+' MB':Math.max(1,Math.round(n/1e3))+' kB';
 /* 3.6.0: a cover picture for Instagram, from the frame under the playhead (the last frame shown counts as the end).
    Full quality like every Studio picture: 2× the video size as PNG, then 1.5×, then 1× if the device can't make it. */
 const clockOf=t=>{ t=Math.max(0,Math.floor(t)); return Math.floor(t/60)+':'+String(t%60).padStart(2,'0'); };
 const coverAt=()=>Math.max(0,Math.min(dur()-0.5/fps(),st.t||0));
 async function coverBlob(t){
-  const P=st.P, W=P.W||1080, H=P.H||1920; try{ await P.prepare(t); }catch(_){}
+  const P=st.P, W=P.W||1080, H=P.H||1920, X=await P.exact(t); try{   // the clip's frame from its original, never the small copy
   for(const k of [2,1.5,1]){ const cv=document.createElement('canvas'); cv.width=Math.round(W*k); cv.height=Math.round(H*k);
-    try{ const cx=cv.getContext('2d'); if(!cx) throw new Error('no canvas'); P.draw(cx,t,{});
+    try{ const cx=cv.getContext('2d'); if(!cx) throw new Error('no canvas'); P.draw(cx,t,{get:X.get});
       const b=await L.canvasBlob(cv,'image/png'); cv.width=cv.height=0; if(b&&b.size>1000) return {blob:b,k,w:Math.round(W*k),h:Math.round(H*k)}; }catch(_){ cv.width=cv.height=0; } }
+  } finally{ X.close(); }
   throw new Error('This '+L.devWord()+' could not make the picture.');
 }
+/* the video is made beside your work: the pill under the top bar counts, and Save is there at the end (assets/video-jobs.js) */
+async function makeVideo(was,name,fileName,note){
+  const J=await Studio.lazy('video-jobs',{css:true,global:'StudioVideoJobs'});
+  J.start({name,fileName,note:note||'',run:async(tell,signal)=>{ const P=await snapshot(was); return StudioReelExport.run({reel:P,signal,onProgress:(p,i,n,w)=>tell(p,w)}); },
+    onDone:r=>{ window.__videoLast={size:r.blob.size,type:r.blob.type,mode:r.mode,frames:r.frames,fps:r.fps,audio:r.audio,bitrate:r.bitrate,duration:r.dur}; st.clean=was; }});
+}
+V.makeVideo=makeVideo;
 async function openSave(){
-  if(!st.ready||st.busy||V.empty()) return;
+  if(!st.ready||V.empty()) return; if(st.sending) return V.toast('Still saving to the team. One moment.');
   pause(); stopSolo();
   const d=L.dialog('<div class="dlg-body vd-save-d" id="vsBody"></div>','vd-dlg'); d.tabIndex=-1; d.focus();
-  const body=d.querySelector('#vsBody'), ctl={ac:null,url:null,lock:null,est:null,sub:undefined,team:false,fp:null,teamNote:''};   // r3-save: nothing is chosen for a new video; an opened one starts on Phone + Team
+  const body=d.querySelector('#vsBody'), ctl={team:false,fp:null,teamNote:''};   // r3-save: nothing is chosen for a new video; an opened one starts on Phone + Team
   if(st.design) ctl.team=true;
   const touchy=matchMedia('(pointer:coarse)').matches, ic=d=>`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`,
     deviceIc=ic('<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/>'), usersIc=ic('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8"/><path d="M18 14.3a6.5 6.5 0 0 1 3.5 5.7"/>');
   let sup={mode:'none'}; try{ sup=await (st.sup||(st.sup=StudioReelExport.support())); }catch(_){}
-  d.addEventListener('cancel',e=>{ if(st.busy){ e.preventDefault(); if(ctl.ac) ctl.ac.abort(); } });
-  d.addEventListener('close',()=>{ if(ctl.url) setTimeout(()=>URL.revokeObjectURL(ctl.url),60000); });
   const bind=(id,fn)=>{ const b=body.querySelector('#'+id); if(b) b.onclick=fn; };
   function ready(msg){
     const total=dur(), W=st.P.W||1080, H=st.P.H||1920, miss=[...V.missing()], size=`MP4 · ${W}×${H} · ${Math.round(total)} s`;
-    const heavy=V.lay().some(x=>x.c.kind==='reel'&&st.reels[x.c.reel]&&st.reels[x.c.reel].M.heavy), hasVid=st.R.clips.some(c=>c.kind==='video');
+    const heavy=V.lay().some(x=>x.c.kind==='reel'&&st.reels[x.c.reel]&&st.reels[x.c.reel].M.heavy), clips=V.clipIds().length&&(!window.StudioCloud||!!window.StudioCloud.videoSave), stays=V.staysHere();
     const noGo=sup.mode==='none'||miss.length>0||total<=0;
     body.innerHTML=`<h3>Save</h3>
       <div class="save-where"><span class="lbl" id="vsWhereLbl">Save to</span><div class="sw-seg" id="vsWhere" role="radiogroup" aria-labelledby="vsWhereLbl">
@@ -511,14 +531,15 @@ async function openSave(){
       <div class="team-box" id="vsTeamBox" hidden style="display:flex;flex-direction:column;gap:10px">
         <div class="fp-host" id="vsPlace"></div></div><!-- bsr-saved: one folder + optional tags -->
       <button type="button" class="btn" id="vsGo"${noGo?' disabled':''}><span id="vsGoTxt">Save video</span><small><bdi>${size}</bdi></small></button>
-      <p class="vd-note" id="vsEst" role="status"></p>
       <p class="vd-note warn" id="vsHeavy"${heavy?'':' hidden'}>This video takes longer to save (3D). Keep Studio open.</p>
-      ${sup.mode==='recorder'?`<p class="vd-note">This browser makes the video in real time (<bdi>${Math.round(total)}</bdi> s)${hasVid?' and it may stutter where your clips play':''}. Keep Studio open.</p>`:''}
-      ${sup.mode==='none'?'<p class="vd-note" role="status">This browser can’t make videos. Open Studio in Chrome, or in Safari on iOS 17 or newer.</p>':''}
+      ${sup.mode==='ffmpeg'?`<p class="vd-note">This browser takes longer to make a video. Keep Studio open.</p>`:''}
+      ${sup.mode==='none'?'<p class="vd-note" role="status">This browser can’t make videos. Open Studio in Chrome or Safari, with the newest update.</p>':''}
       ${miss.length?`<p class="vd-note" role="status">${miss.length===1?'A file is':'Some files are'} missing on this ${L.devWord()}. Add ${miss.length===1?'it':'them'} again on the timeline first.</p>`:''}
       <button type="button" class="link" id="vsTeam">Only save the edits to the team (no video)</button>
-      <p class="vd-note">The team keeps your clips’ order, words and sound settings, not the video.</p>
-      ${V.hasOwnFiles()?`<p class="vd-note" id="vsOwn">Your clips, photos and sounds stay on this ${L.devWord()}; the team gets your edits.</p>`:''}
+      <p class="vd-note">${clips?'The team gets your clips and edits, so a partner can open and finish it.':'The team keeps your clips’ order, words and sound settings, not the video.'}</p>
+      ${stays.length?`<p class="vd-note" id="vsOwn">${clips?`Your ${stays.join(' and ').replace(' and ',stays.length>2?', ':' and ')} stay on this ${L.devWord()}.`:`Your clips, photos and sounds stay on this ${L.devWord()}; the team gets your edits.`}</p>`:''}
+      <button type="button" class="mini vd-cover" id="vsCover"${miss.length?' disabled':''}>Save cover picture <small>frame at <bdi>${clockOf(coverAt())}</bdi></small></button>
+      <p class="vd-note" id="vsCovSt" role="status"></p>
       <div class="status" id="vsSt" role="status">${esc(msg||(st.design?(cur()!==st.base?'Not saved to the team':'Saved to the team'):''))}</div>
       <div class="dlg-actions"><button type="button" class="link" id="vsClose">Close</button></div>`;
     const short=n=>{ n=String(n||''); return n.length>22?n.slice(0,21)+'…':n; }, FO=Studio.folders;
@@ -535,12 +556,13 @@ async function openSave(){
     const nudge=()=>{ sync(); const c=body.querySelector('#vsCols'); if(!c) return; c.classList.remove('nudge'); void c.offsetWidth; c.classList.add('nudge'); setTimeout(()=>c.classList.remove('nudge'),1200); L.haptic&&L.haptic('warn'); };
     const setWhere=async w=>{ if(w!=='team'){ ctl.team=false; sync(); return false; }
       ctl.team=false; sync(); if(!(await L.ensureMember('Saved designs are shared with your team.'))){ return false; } ctl.team=true; sync(); return true; };
-    const teamNow=async()=>{ const o={folder:fp.folder(),tags:fp.tags(),series:fp.series(!st.design),onProgress:x=>{ const s=body.querySelector('#vsSt'); if(s&&L.saveWord) s.textContent=L.saveWord(x); }}; await teamSave(o); fp.remember(); ctl.teamNote='Saved to the team in “'+o.folder+'”'; return o; };
+    const teamNow=async()=>{ const o={folder:fp.folder(),tags:fp.tags(),series:fp.series(!st.design),onProgress:x=>{ const s=body.querySelector('#vsSt'); if(s) s.textContent=sendWord(x); }}; await teamSave(o); fp.remember(); ctl.teamNote='Saved to the team in “'+o.folder+'”'; return o; };
     bind('vsClose',()=>d.close());
     body.querySelector('#vsWhere').addEventListener('click',e=>{ const x=e.target.closest('[data-where]'); if(x&&x.dataset.where!==(ctl.team?'team':'me')){ L.haptic&&L.haptic('tick'); setWhere(x.dataset.where); } });
-    bind('vsGo',async()=>{ if(needCol()){ nudge(); return; }
-      if(ctl.team){ const s=body.querySelector('#vsSt'); s.textContent='Saving to the team…'; try{ await teamNow(); }catch(err){ s.textContent=L.saveText?L.saveText(err):err.message||'Could not save to the team. Try again.'; if(!(err&&err.queued)) return; } }   // 2.65.0: kept on the device = go on   // the edits first: quick, and safe if the video is stopped
-      exportIt(); });
+    bind('vsCover',saveCover);
+    bind('vsGo',async()=>{ if(needCol()){ nudge(); return; } const go=body.querySelector('#vsGo'), was=cur(), nm=nameNow(), file=fileName(); go.disabled=true;   // the video is made from the project as it is now
+      if(ctl.team){ const s=body.querySelector('#vsSt'); s.textContent='Saving to the team…'; try{ await teamNow(); }catch(err){ s.textContent=L.saveText?L.saveText(err):err.message||'Could not save to the team. Try again.'; if(!(err&&err.queued)){ go.disabled=false; return; } ctl.teamNote=s.textContent; } }   // 2.65.0: kept on the device = go on   // the edits first: quick, and safe if the video is stopped
+      try{ await makeVideo(was,nm,file,ctl.teamNote); d.close(); }catch(err){ go.disabled=false; body.querySelector('#vsSt').textContent=V.fail(err,'export'); } });
     bind('vsTeam',async()=>{
       const b=body.querySelector('#vsTeam'), s=body.querySelector('#vsSt'); if(!(await setWhere('team'))) return; if(needCol()){ nudge(); return; }
       b.disabled=true; s.textContent='Saving to the team…';
@@ -548,76 +570,14 @@ async function openSave(){
       b.disabled=false; });
     fp.mount(body.querySelector('#vsPlace')); fp.set(start.folder,start.tags,st.design?st.design.tags:[]); fp.setSeries(serNow,ser0!==undefined); sync();
     body.querySelector('#vsGo:not(:disabled)')&&body.querySelector('#vsGo').focus({preventScroll:true});
-    if(!noGo) estimate(sup,total);
   }
-  async function estimate(sup,total){
-    const put=()=>{ const e=body.querySelector('#vsEst'), hv=body.querySelector('#vsHeavy'); if(!e) return; const r=ctl.est; if(!r) return;
-      e.innerHTML=`<bdi>${estText(r.secs)}</bdi> on this ${L.devWord()}`; if(r.secs>120&&hv&&hv.hidden){ hv.textContent='This video takes a while to save. Keep Studio open.'; hv.hidden=false; } };
-    if(ctl.est) return put();
-    await wait(60);   // let the sheet paint first
-    if(!d.open) return;
-    let b={draw:0,prep:0}; try{ b=await benchmark(); } catch(err){ V.fail(err,'bench'); }
-    if(!d.open) return;
-    const frames=Math.max(1,Math.round(total*fps())), per=b.draw+b.prep; ctl.sub=per>250?2:4;   // a slow device makes 2 sub-frames (still smooth)
-    const secs=sup.mode==='recorder'?total:frames*(ctl.sub*per+10)/1000;
-    ctl.est={secs,per}; window.__videoBench={draw:b.draw,prep:b.prep,sub:ctl.sub,secs}; put();
-  }
-  async function exportIt(){
-    st.busy=true; ctl.ac=new AbortController(); const sig=ctl.ac.signal;
-    body.innerHTML=`<h3>Making your video…</h3>
-      <div class="progress"><div class="progress-bar" role="progressbar" aria-label="Making your video" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="vsRole"><i id="vsBar"></i></div><span id="vsTxt" dir="auto">Getting the sound ready…</span></div>
-      <p class="vd-note">Keep Studio open until it’s done.</p>
-      <div class="dlg-actions"><button type="button" class="mini" id="vsCancel">Cancel</button></div>`;
-    bind('vsCancel',()=>{ body.querySelector('#vsCancel').disabled=true; body.querySelector('#vsTxt').textContent='Stopping…'; ctl.ac.abort(); });
-    try{ if(navigator.wakeLock) ctl.lock=await navigator.wakeLock.request('screen'); }catch(_){}
-    try{
-      const audio=await st.P.audio();
-      if(sig.aborted) throw Object.assign(new Error('Cancelled'),{name:'AbortError'});
-      const t0=performance.now();
-      const r=await StudioReelExport.run({reel:st.P,texts:{},audio,signal:sig,sub:ctl.sub,onProgress:(f,i,n)=>{
-        const p=Math.round(Math.max(0,Math.min(1,f))*100), bar=body.querySelector('#vsBar'); if(!bar) return;
-        bar.style.width=p+'%'; body.querySelector('#vsRole').setAttribute('aria-valuenow',String(p));
-        const el=(performance.now()-t0)/1000, left=f>0.03&&el>2?leftText(el*(1-f)/f):'';
-        body.querySelector('#vsTxt').innerHTML=`<bdi>Frame ${Math.min(n,(i||0)+1)} of ${n}</bdi>${left?` · <bdi>${left}</bdi>`:''}`; }});
-      window.__videoLast={size:r.blob.size,type:r.blob.type,mode:r.mode,frames:r.frames,duration:dur()};
-      st.clean=cur(); done(r.blob);
-    }catch(err){
-      if(sig.aborted||(err&&err.name==='AbortError')){ ready('Stopped. Nothing was saved.'); }
-      else { V.fail(err,'export'); failed(err); }
-    }finally{ st.busy=false; if(ctl.lock){ try{ ctl.lock.release(); }catch(_){} ctl.lock=null; } }
-  }
-  function done(blob){
-    const name=fileName(), touch=isTouch(); ctl.url=URL.createObjectURL(blob);
-    const dl=()=>{ const a=document.createElement('a'); a.href=ctl.url; a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>a.remove(),1000); };
-    body.innerHTML=`<h3>Your video is ready</h3>
-      <p class="vd-note"><bdi dir="auto">${esc(name)}</bdi> · <bdi>${mb(blob.size)}</bdi></p>
-      ${ctl.teamNote?`<p class="vd-note ok" role="status" dir="auto">${esc(ctl.teamNote)}</p>`:''}
-      <button type="button" class="btn" id="vsOut">${touch?'Share or save':'Download'}</button>
-      <button type="button" class="mini vd-cover" id="vsCover">Save cover picture <small>frame at <bdi>${clockOf(coverAt())}</bdi></small></button>
-      <p class="vd-note" id="vsCovSt" role="status"></p>
-      <div class="dlg-actions"><button type="button" class="link" id="vsClose">Close</button></div>`;
-    bind('vsClose',()=>d.close());
-    bind('vsCover',async()=>{ const b=body.querySelector('#vsCover'), s=body.querySelector('#vsCovSt'); b.disabled=true; s.textContent='Making the picture…'; L.haptic&&L.haptic('tick');
-      try{ const t=coverAt(), r=await coverBlob(t), cname=name.replace(/\.mp4$/,'')+' cover.png'; window.__videoCover={w:r.w,h:r.h,k:r.k,type:r.blob.type,size:r.blob.size,t};
-        try{ await st.P.prepare(st.t); }catch(_){}
-        s.textContent=r.k<2?'Saved at a smaller size ('+r.w+'×'+r.h+'): this '+L.devWord()+' could not make the full size.':'Cover picture ready · '+r.w+'×'+r.h+' PNG';
-        if(touch){ const x=await L.shareFiles([new File([r.blob],cname,{type:'image/png'})]); if(x!==false){ b.disabled=false; return; } }
-        const u=URL.createObjectURL(r.blob), a=document.createElement('a'); a.href=u; a.download=cname; document.body.appendChild(a); a.click(); setTimeout(()=>{ a.remove(); URL.revokeObjectURL(u); },60000); }
-      catch(err){ s.textContent=err.message||'Could not make the picture.'; }
-      b.disabled=false; });
-    bind('vsOut',async()=>{ L.haptic&&L.haptic('tick');
-      if(touch){ const r=await L.shareFiles([new File([blob],name,{type:blob.type||'video/mp4'})]); if(r!==false) return; }
-      dl(); });
-    body.querySelector('#vsOut').focus({preventScroll:true});
-    L.celebrate&&L.celebrate();
-  }
-  function failed(err){
-    body.innerHTML=`<h3>The video did not finish</h3><p class="vd-note">Something went wrong while making it. Your edits are still here. Close other tabs or apps and try again.</p>
-      <p class="vd-note" dir="auto">${esc(String(err&&err.message||err).slice(0,120))}</p>
-      <button type="button" class="btn" id="vsGo">Try again</button>
-      <div class="dlg-actions"><button type="button" class="link" id="vsClose">Close</button></div>`;
-    bind('vsClose',()=>d.close()); bind('vsGo',()=>exportIt());
-  }
+  async function saveCover(){ const b=body.querySelector('#vsCover'), s=body.querySelector('#vsCovSt'), touch=isTouch(); b.disabled=true; s.textContent='Making the picture…'; L.haptic&&L.haptic('tick');
+    try{ const t=coverAt(), r=await coverBlob(t), cname=fileName().replace(/\.mp4$/,'')+' cover.png'; window.__videoCover={w:r.w,h:r.h,k:r.k,type:r.blob.type,size:r.blob.size,t};
+      s.textContent=r.k<2?'Saved at a smaller size ('+r.w+'×'+r.h+'): this '+L.devWord()+' could not make the full size.':'Cover picture ready · '+r.w+'×'+r.h+' PNG';
+      if(touch){ const x=await L.shareFiles([new File([r.blob],cname,{type:'image/png'})]); if(x!==false){ b.disabled=false; return; } }
+      const u=URL.createObjectURL(r.blob), a=document.createElement('a'); a.href=u; a.download=cname; document.body.appendChild(a); a.click(); setTimeout(()=>{ a.remove(); URL.revokeObjectURL(u); },60000); }
+    catch(err){ s.textContent=err.message||'Could not make the picture.'; }
+    b.disabled=false; }
   ready();
 }
 $('vdSave').addEventListener('click',()=>{ L.haptic&&L.haptic('tick'); openSave(); });

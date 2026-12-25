@@ -160,7 +160,7 @@ its sounds and its cue sheet. Work in a folder `brands/<brand>/reels/<id>/` (the
 
 Since phase 2 a saved video is a **project**: a main track of clips played one after the other, text layers on top, and
 audio tracks under it. A reel template is one kind of clip, so a project can be "my clip + the cat reel's end card".
-Recipe (`tool: 'video'`, settings only; Supabase never gets video, photo or sound files):
+Recipe (`tool: 'video'`, settings only; the clips themselves go up through the video engine):
 
 ```json
 { "v": 2, "kind": "video", "brand": "1stchoice", "size": [1080, 1920], "fps": 30,
@@ -198,8 +198,15 @@ Recipe (`tool: 'video'`, settings only; Supabase never gets video, photo or soun
 - **Mix**: reel clips keep their own mix (template rules: levels, ducking) for the part of the reel that is used; everything
   is summed and the whole video is levelled to the template's `master.lufs` (-14 LUFS, ceiling -1.5 dBFS; without any reel:
   -14 LUFS, -1.5 dBFS).
-- **Media** files stay on the device that added them (IndexedDB key `studio:vmedia:<id>`). A project opened on another
-  device shows a clear "missing on this device: add it again" placeholder for each missing file; nothing is lost.
+- **Your own clips only** (no reel, no added sound, no `master`): nothing is levelled, the clips keep their own loudness (a ceiling only
+  where a peak would clip); one untouched clip passes its sound through as it is.
+- **Export** (`assets/reel-export.js`, a thin layer over `StudioVideo.exportVideo`): the frame rate of the fastest clip (up to 60), 30 for
+  coded reels only. Motion blur is for coded reels; a camera clip is drawn once per frame from its exact original frame. It runs beside the
+  page from a copy of the project (`assets/video-jobs.js`), so edits made meanwhile don't change it.
+- **Media**: a video clip belongs to the shared engine (`studio-notes/video-engine.md`; ids `v…`): the small copy plays in the editor, the
+  export reads the original, and saving to the team sends the original once, so a partner can open and finish the project. Photos, sounds and
+  videos added before that (ids `m…`) stay on the device that added them (IndexedDB key `studio:vmedia:<id>`). A project opened where a file
+  is not found shows a clear "missing on this device: add it again" placeholder for it; nothing is lost.
   A media entry with a **`url`** (a path relative to the brand kit folder, e.g. `reels/nd-getting-ready/clip.mp4`, or a full
   address) is a file that comes with the brand kit: it is fetched on demand (never kept in IndexedDB, never precached by the service
   worker), gives thumbnails, waveform and sound like any clip, and is never "missing" unless the fetch fails.
