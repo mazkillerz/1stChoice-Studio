@@ -27,6 +27,8 @@ UI.runExport=async function(o,status){ const st=status||(t=>BD.busy(t)), IO=BD.i
   if(BD.editing()) BD.commitEdit();
   const fmt=o.fmt||'png', files=[], fname=(x,end)=>fileBase()+'-'+slug(IO.info(x).name)+'-'+stamp()+end; let smaller=false;
   try{
+    if(fmt==='mp4'){ st('Getting your video ready…'); await BD.videos(); const nm=(x,i,end)=>fname(x,(xs.length>1?'-'+(i+1):'')+end);   /* frames with a video as MP4, the others as PNG */
+      await BD.video.save(xs,{name:nm,pic:async(x,i)=>{ const n=IO.info(x), res=await IO.picture(x,{type:'image/png',scale:n.print?1:2}); return new File([n.print?await IO.withDpi(res.blob,Math.round(n.dpi*res.scale)):res.blob],nm(x,i,'.png'),{type:'image/png'}); }}); BD.busy(null); return true; }
     if(fmt==='pdf'){ const pages=[]; for(let i=0;i<xs.length;i++){ st('Making page '+(i+1)+' of '+xs.length+'…'); await wait(); const pg=await IO.pdfPage(xs[i],{bleed:o.bleed,marks:o.marks,scale:o.scale,transparent:false}); if(pg.scale<(IO.info(xs[i]).print?1:o.scale||2)) smaller=true; pages.push(pg);
         if(!o.onePdf){ st('Writing the PDF…'); files.push(new File([await IO.pdf([pages.pop()])],fname(xs[i],'.pdf'),{type:'application/pdf'})); } }
       if(o.onePdf){ st('Writing the PDF…'); files.push(new File([await IO.pdf(pages)],fileBase()+'-'+stamp()+'.pdf',{type:'application/pdf'})); } }
@@ -40,7 +42,7 @@ UI.runExport=async function(o,status){ const st=status||(t=>BD.busy(t)), IO=BD.i
     let out=files; if(o.zip&&files.length>1){ st('Packing a ZIP…'); out=[new File([await IO.zip(files.map(f=>({name:f.name,blob:f})))],fileBase()+'-'+stamp()+'.zip',{type:'application/zip'})]; }
     BD.busy(null); await deliver(out);
     toast((out.length>1?out.length+' files saved.':'Saved '+out[0].name.split('.').pop().toUpperCase()+'.')+(smaller?' (A bit smaller than asked: this device can\'t make it that big.)':''),5000); return true;
-  }catch(err){ BD.busy(null); toast(err.message||'Could not export.'); return false; } };
+  }catch(err){ BD.busy(null); toast(fmt==='mp4'&&!err.plain?'Could not get the video ready. Close other apps or tabs and try again.':err.message||'Could not export.',5000); return false; } };
 
 /* print: each frame or area is one page in the browser's own print window. Print frames keep their real size; anything else fills an A4 page.
    The pictures sit in this page (not a pop-up or a frame inside it), which is the way that also works on iPhone. */
@@ -59,34 +61,41 @@ UI.runPrint=async function(xs,status){ const st=status||(t=>BD.busy(t)), IO=BD.i
 UI.printDialog=list=>UI.exportDialog(list,null,true);
 
 UI.exportDialog=function(list,fmt0,print){ const IO=BD.io; if(BD.editing()) BD.commitEdit(); const t0=UI.exportTargets(list), fs=[...frames()], all=IO.area('board'); if(!t0.items.length){ toast(print?'Nothing to print yet.':'Nothing to export yet.'); return; }
-  let what=t0.what, fmt=print?'print':(fmt0||L.store('lab:xfmt')||'png'), scale='auto', bleed=true, marks=false, transparent=what==='selection', onePdf=true, zip=false;
-  const pre=new Set((t0.pre.length?t0.pre:fs).map(f=>f.id())), alone=fs.length===1&&BD.main.getChildren(n=>!isFrame(n)&&n.visible()).length===0;   /* one frame and nothing beside it: the whole board is that frame */
+  /* video everywhere: a frame with a video is an MP4 first; picking the video itself means its frame */
+  const vids=print?[]:fs.filter(BD.hasVid), inV=!list&&t0.sel&&BD.hasVid(t0.sel)?[...new Set(S.sel.map(n=>frameOf(n)).filter(f=>f&&BD.hasVid(f)))]:[];
+  let what=inV.length?'frames':t0.what, fmt=print?'print':(fmt0||L.store('lab:xfmt')||'png'), scale='auto', bleed=true, marks=false, transparent=what==='selection', onePdf=true, zip=false, keptFmt=null;
+  const pre=new Set((inV.length?inV:t0.pre.length?t0.pre:fs).map(f=>f.id())), alone=fs.length===1&&BD.main.getChildren(n=>!isFrame(n)&&n.visible()).length===0;   /* one frame and nothing beside it: the whole board is that frame */
   const whats=[t0.sel&&['selection','Selection'],fs.length&&['frames',fs.length===1?'Frame':'Frames'],all&&(what==='board'||!alone)&&['board','Whole board']].filter(Boolean);
   const d=L.dialog(`<div class="dlg-body exp"><h3>${print?'Print':'Export'}</h3>
     ${whats.length>1?seg('what',what,whats):''}
     <div id="exFrames"><div class="exp-list">${fs.map(f=>{ const s=fsize(f), dp=BD.units.dpiOf(f), pr=!!f.getAttr('print'); return `<label class="tg"><input type="checkbox" value="${f.id()}" ${pre.has(f.id())?'checked':''}><span dir="auto">${esc(nameOf(f))} <small>${pr?BD.units.fmt(s.w,dp,'mm')+' × '+BD.units.fmt(s.h,dp,'mm')+' mm · '+dp+' dpi':s.w+' × '+s.h+' px'}</small></span></label>`; }).join('')}</div>
     ${fs.length>1?'<div class="row"><button type="button" class="link" id="exAll">All</button><button type="button" class="link" id="exNone">None</button></div>':''}</div>
-    ${print?'':`<span class="lbl">Format</span>${seg('fmt',fmt,[['png','PNG'],['jpg','JPG'],['webp','WebP'],['pdf','PDF'],['svg','SVG']])}<p class="small fmt-note" id="exFmtNote"></p>`}
+    ${print?'':`<span class="lbl">Format</span>${seg('fmt',fmt,[...(vids.length?[['mp4','MP4']]:[]),['png','PNG'],['jpg','JPG'],['webp','WebP'],['pdf','PDF'],['svg','SVG']])}<p class="small fmt-note" id="exFmtNote"></p>`}
     <div id="exOpts"></div><p class="small" id="exInfo"></p><div class="status" id="exSt" role="status"></div>
     <div class="dlg-actions"><button type="button" class="mini" id="exNo">Cancel</button>${!print&&navigator.clipboard&&window.ClipboardItem?'<button type="button" class="mini" id="exCopy" aria-label="Copy image">Copy</button>':''}<button type="button" class="btn" id="exGo">${print?'Print':'Export'}</button></div></div>`,'wide');
   const chosen=()=>what==='selection'?[t0.sel]:what==='board'?[all]:[...d.querySelectorAll('.exp-list input:checked')].map(i=>BD.main.findOne('#'+i.value)).filter(Boolean);
-  const NOTES={png:'Sharpest.',jpg:'Smaller file.',webp:'Small, for the web.',pdf:'Print frames keep their real size.',svg:'Keeps layers, for Board, Figma, Illustrator or Canva.'};
-  function opts(){ const xs=chosen(), is=xs.map(IO.info), anyPrint=is.some(i=>i.print), anyBleed=is.some(i=>i.bleed>0); let h=''; d.querySelector('#exFrames').hidden=what!=='frames'; if(print){ info(); return; }
+  const NOTES={mp4:'A full-quality video.',png:'Sharpest.',jpg:'Smaller file.',webp:'Small, for the web.',pdf:'Print frames keep their real size.',svg:'Keeps layers, for Board, Figma, Illustrator or Canva.'};
+  /* MP4 is there for frames with a video, and the first choice; a selection or the whole board is a picture */
+  function kinds(){ const b=d.querySelector('[data-seg="fmt"][data-v="mp4"]'); if(!b) return; const can=what==='frames'&&chosen().some(BD.hasVid); b.hidden=!can; if(can&&keptFmt===null&&!fmt0) setFmt('mp4'); else if(!can&&fmt==='mp4'){ setFmt(L.store('lab:xfmt')||'png'); keptFmt=null; } }
+  function setFmt(f){ fmt=f; d.querySelectorAll('[data-seg="fmt"]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===f))); }
+  const clock=s=>Math.floor(Math.round(s)/60)+':'+String(Math.round(s)%60).padStart(2,'0');
+  function opts(){ kinds(); const xs=chosen(), is=xs.map(IO.info), anyPrint=is.some(i=>i.print), anyBleed=is.some(i=>i.bleed>0); let h=''; d.querySelector('#exFrames').hidden=what!=='frames'; if(print){ info(); return; }
     /* screen frames only: "2× (sharp)" already is 2×, so no second 2× button (1.42.0) */
     if(!anyPrint&&scale==='2') scale='auto';
-    if(fmt!=='svg'&&fmt!=='pdf') h+=`<span class="lbl">Size</span>${seg('scale',scale,anyPrint?[['auto','Print size'],['1','1×'],['2','2×'],['3','3×']]:[['auto','2× (sharp)'],['1','1×'],['3','3×']])}`;
+    if(fmt!=='svg'&&fmt!=='pdf'&&fmt!=='mp4') h+=`<span class="lbl">Size</span>${seg('scale',scale,anyPrint?[['auto','Print size'],['1','1×'],['2','2×'],['3','3×']]:[['auto','2× (sharp)'],['1','1×'],['3','3×']])}`;
     if(fmt==='pdf'&&is.some(i=>!i.print)) h+=`<span class="lbl">${anyPrint?'Screen frames':'Size'}</span>${seg('scale',scale,[['auto','2× (sharp)'],['1','1×'],['3','3×']])}`;
-    if(anyBleed) h+=`<label class="tg"><input type="checkbox" id="exBleed" ${bleed?'checked':''}><span>Include the bleed</span></label>`;
+    if(anyBleed&&fmt!=='mp4') h+=`<label class="tg"><input type="checkbox" id="exBleed" ${bleed?'checked':''}><span>Include the bleed</span></label>`;
     if(fmt==='pdf'&&anyPrint&&what==='frames') h+=`<label class="tg"><input type="checkbox" id="exMarks" ${marks?'checked':''}><span>Crop marks</span></label>`;
     if(fmt==='pdf'&&xs.length>1) h+=`<label class="tg"><input type="checkbox" id="exOne" ${onePdf?'checked':''}><span>All frames in one PDF</span></label>`;
     if(fmt==='png'||fmt==='webp'||fmt==='svg') h+=`<label class="tg"><input type="checkbox" id="exTr" ${transparent?'checked':''}><span>See-through background</span></label>`;
-    if(xs.length>1&&!(fmt==='pdf'&&onePdf)) h+=`<label class="tg"><input type="checkbox" id="exZip" ${zip?'checked':''}><span>One ZIP file</span></label>`;
-    d.querySelector('#exOpts').innerHTML=h; d.querySelector('#exFmtNote').textContent=NOTES[fmt]; info(); }
+    if(xs.length>1&&fmt!=='mp4'&&!(fmt==='pdf'&&onePdf)) h+=`<label class="tg"><input type="checkbox" id="exZip" ${zip?'checked':''}><span>One ZIP file</span></label>`;
+    d.querySelector('#exOpts').innerHTML=h; { const cp=d.querySelector('#exCopy'); if(cp) cp.hidden=fmt==='mp4'; } d.querySelector('#exFmtNote').textContent=fmt==='mp4'||!xs.some(BD.hasVid)?NOTES[fmt]:what==='frames'?'A picture of this moment.':'A picture of this moment. For a video, put it in a frame.'; info(); }
   function info(){ const xs=chosen(), out=d.querySelector('#exInfo'); d.querySelector('#exGo').disabled=!xs.length; if(!xs.length){ out.textContent='Pick at least one frame.'; return; } const i=IO.info(xs[0]), b=!print&&bleed?i.bleed:0, mm=v=>BD.units.fmt(v,i.dpi,'mm');
     if(print){ out.textContent=(xs.length>1?xs.length+' pages · ':'')+(i.print?mm(i.w)+' × '+mm(i.h)+' mm, real size':'Fitted on A4'); return; }
+    if(fmt==='mp4'){ const v=xs.filter(BD.hasVid), n=xs.length-v.length; if(!BD.video){ out.textContent=''; BD.videos().then(()=>{ if(d.isConnected&&fmt==='mp4') info(); }).catch(()=>{}); return; } const a=v.map(BD.video.info), len=clock(Math.max(...a.map(x=>x.dur))); out.textContent=v.length===1&&!n?a[0].W+' × '+a[0].H+' · '+len:v.length+(v.length>1?' videos':' video')+(n?' + '+n+(n>1?' pictures':' picture'):'')+' · up to '+len; return; }
     const sc=scale==='auto'?(i.print?1:2):+scale, w=Math.round((i.w+2*b)*sc), h=Math.round((i.h+2*b)*sc);
     out.textContent=(xs.length>1?xs.length+' frames · first: ':'')+(fmt==='svg'?'vector layers':w+' × '+h+' px')+(i.print&&fmt!=='svg'?' · '+mm(i.w+2*b)+' × '+mm(i.h+2*b)+' mm at '+Math.round(i.dpi*sc)+' dpi':''); }
-  segs(d,(k,v)=>{ if(k==='what'){ what=v; transparent=v==='selection'; opts(); } if(k==='fmt'){ fmt=v; L.store('lab:xfmt',v); opts(); } if(k==='scale'){ scale=v; info(); } });
+  segs(d,(k,v)=>{ if(k==='what'){ what=v; transparent=v==='selection'; opts(); } if(k==='fmt'){ fmt=v; keptFmt=v; if(v!=='mp4') L.store('lab:xfmt',v); opts(); } if(k==='scale'){ scale=v; info(); } });
   d.addEventListener('change',e=>{ const id=e.target.id; if(id==='exBleed') bleed=e.target.checked; if(id==='exMarks') marks=e.target.checked; if(id==='exOne'){ onePdf=e.target.checked; opts(); } if(id==='exTr') transparent=e.target.checked; if(id==='exZip') zip=e.target.checked; if(e.target.closest('.exp-list')) opts(); else info(); });
   if(fs.length>1){ d.querySelector('#exAll').onclick=()=>{ d.querySelectorAll('.exp-list input').forEach(i=>i.checked=true); opts(); }; d.querySelector('#exNone').onclick=()=>{ d.querySelectorAll('.exp-list input').forEach(i=>i.checked=false); opts(); }; }
   d.querySelector('#exNo').onclick=()=>d.close(); opts();
@@ -106,7 +115,9 @@ $('fileMenu').onclick=e=>{ const r=e.currentTarget.getBoundingClientRect(); UI.o
   {label:'Keyboard shortcuts',key:'?',run:()=>UI.shortcuts()},{label:'Delete board',danger:true,run:deleteBoard}]); };
 $('pickBoard').onchange=async e=>{ const f=e.target.files[0]; e.target.value=''; if(!f) return; try{ const id=await BD.importBoardFile(f); await BD.saveNow(); location.href='board.html?id='+id; }catch(err){ toast(err.message||'Could not open that file.'); } };
 async function dupBoard(){ await BD.saveNow(); const raw=await L.idb.get('board:'+S.id); const d=JSON.parse(raw); const id=U.uid(); d.name=S.name+' copy'; await L.idb.put('board:'+id,JSON.stringify(d)); const t=await L.idb.get('bthumb:'+S.id); if(t) await L.idb.put('bthumb:'+id,t); const list=BD.boards(); list.unshift({id,name:d.name,created:Date.now(),updated:Date.now()}); BD.saveIndex(list); location.href='board.html?id='+id; }
-UI.downloadBoard=async function(){ BD.busy('Packing the board…'); const blob=await BD.exportBoardFile(); BD.busy(null); saveBlob(blob,fileBase()+'.board'); };
+UI.downloadBoard=async function(){ BD.busy('Packing the board…'); const blob=await BD.exportBoardFile(); BD.busy(null); saveBlob(blob,fileBase()+'.board'); if(blob.left&&blob.left.length) leftOut(blob.left); };
+/* videos too big for the file: said in plain words, with what to do */
+function leftOut(l){ const far=l.filter(x=>!x.team), one=l.length===1, d=L.dialog(`<div class="dlg-body"><h3>${one?'One video is':l.length+' videos are'} not in the file</h3><p class="small">${one?'It’s':'They’re'} too big for a board file: ${l.map(x=>'<b dir="auto">'+esc(x.name)+'</b>'+(x.mb?' ('+x.mb+' MB)':'')).join(', ')}.</p><p class="small">${far.length?'Save this board to the team as well, so the video can be found when the file is opened somewhere else.':'The team has '+(one?'it':'them')+', so '+(one?'it comes':'they come')+' back when you open the file signed in.'}</p><div class="dlg-actions"><button type="button" class="btn" id="loOk">OK</button></div></div>`); d.querySelector('#loOk').onclick=()=>d.close(); }
 function deleteBoard(){ const d=L.dialog(`<div class="dlg-body"><h3>Delete “${esc(S.name)}”?</h3><p class="small">It is removed from this device. ${BD.share&&BD.share.on?'The team keeps its copy.':"It can't be undone."}</p><div class="dlg-actions"><button type="button" class="mini" id="dNo">Cancel</button><button type="button" class="btn danger" id="dYes">Delete</button></div></div>`);
   d.querySelector('#dNo').onclick=()=>d.close();
   d.querySelector('#dYes').onclick=async()=>{ const raw=await L.idb.get('board:'+S.id); try{ const others=new Set(); for(const o of BD.boards()){ if(o.id===S.id) continue; const r=await L.idb.get('board:'+o.id); if(r) (JSON.parse(r).imgs||[]).forEach(x=>others.add(x)); } const doc=JSON.parse(raw); for(const id of (doc.imgs||[])) if(!others.has(id)) await L.idb.del('bimg:'+id); }catch(_){}

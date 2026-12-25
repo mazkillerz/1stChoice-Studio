@@ -40,7 +40,7 @@ function fixNumbers(n){ const a=n.attrs; let hit=false; const set=(k,v)=>{ n.set
   return hit; }
 
 /* a locked background photo that hides everything behind it (no see-through parts) */
-function isSolid(n){ if((n.opacity()??1)<1||n.getAttr('globalCompositeOperation')&&n.globalCompositeOperation()!=='source-over') return false; if(kind(n)==='rect') return U_alpha(n.fill()); const v=BD.IMGS.get(n.getAttr('imgId')); if(!v) return false;
+function isSolid(n){ if(n.getAttr('mask')||(n.opacity()??1)<1||n.getAttr('globalCompositeOperation')&&n.globalCompositeOperation()!=='source-over') return false; if(kind(n)==='rect') return U_alpha(n.fill()); const v=BD.IMGS.get(n.getAttr('imgId')); if(!v) return false;
   if(v.solid===undefined){ try{ const c=document.createElement('canvas'); c.width=c.height=16; const x=c.getContext('2d',{willReadFrequently:true}); x.drawImage(v.el,0,0,16,16); const d=x.getImageData(0,0,16,16).data; v.solid=true; for(let i=3;i<d.length;i+=4) if(d[i]<250){ v.solid=false; break; } c.width=c.height=0; }catch(_){ v.solid=false; } } return v.solid; }
 const U_alpha=f=>{ const c=typeof f==='string'&&f?Konva.Util.colorToRGBA(f):null; return !!c&&c.a>=1; };
 

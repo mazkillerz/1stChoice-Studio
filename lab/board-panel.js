@@ -25,12 +25,13 @@ const FX=[['bright','Brightness',-100,100],['contrast','Contrast',-100,100],['sa
 const FILLABLE=['rect','ellipse','poly','star','ring','path','text','arrow','arc'];
 const STROKABLE=['rect','ellipse','poly','star','ring','path','text','line','arrow','pen','stroke','icon','image','arc'];
 const SHADOWABLE=n=>typeof n.shadowEnabled==='function';
+const isVid=U.isVid, strokes=n=>STROKABLE.includes(kind(n))&&!isVid(n);
 const n0=()=>S.sel[0];
 const weightOf=n=>{ const s=n.fontStyle()||''; const m=s.match(/\d{3}/); return m?m[0]:/bold/.test(s)?'700':'400'; };
 const italicOf=n=>/italic/.test(n.fontStyle()||'');
 const setStyle=(n,w,it)=>n.fontStyle(((it?'italic ':'')+(w||'400')).trim());
 const num=(v,d)=>Math.round((+v||0)*(d||1))/(d||1);
-const kindLabel=n=>n.getAttr('isMask')?'Mask shape':n.getAttr('comp')?(n.getAttr('compMain')?'Main component':'Component copy'):({frame:n.getAttr('print')?'Print frame':'Frame',text:'Text',arc:'Curved text',rect:'Rectangle',ellipse:'Ellipse',poly:'Polygon',star:'Star',ring:'Ring',path:'Shape',icon:'Icon',line:'Line',arrow:'Arrow',pen:'Drawing',image:'Photo',asset:'Brand asset',sticker:'Sticker',group:'Group',bool:'Combined shape',mask:'Mask',stroke:'Line',barcode:'Barcode',qr:'QR code'})[kind(n)]||'';
+const kindLabel=n=>n.getAttr('isMask')?'Mask shape':n.getAttr('comp')?(n.getAttr('compMain')?'Main component':'Component copy'):U.isVid(n)?'Video':({frame:n.getAttr('print')?'Print frame':'Frame',text:'Text',arc:'Curved text',rect:'Rectangle',ellipse:'Ellipse',poly:'Polygon',star:'Star',ring:'Ring',path:'Shape',icon:'Icon',line:'Line',arrow:'Arrow',pen:'Drawing',image:'Photo',asset:'Brand asset',sticker:'Sticker',group:'Group',bool:'Combined shape',mask:'Mask',stroke:'Line',barcode:'Barcode',qr:'QR code'})[kind(n)]||'';
 function geomOf(){ const list=S.sel; if(!list.length) return null; const n=list[0];
   if(list.length===1){ if(isFrame(n)){ const s=fsize(n); return {x:n.x(),y:n.y(),w:s.w,h:s.h,r:null}; } const p=frameOf(n), r=wrect(n); return {x:r.x-(p?p.x():0),y:r.y-(p?p.y():0),w:r.width,h:r.height,r:num(n.rotation(),10)}; }
   const r=unionRect(list), p=frameOf(n); const same=list.every(x=>frameOf(x)===p&&!isFrame(x)); return {x:r.x-(same&&p?p.x():0),y:r.y-(same&&p?p.y():0),w:r.width,h:r.height,r:null}; }
@@ -46,7 +47,8 @@ function paintProps(){ if(UI.shut('R',paintProps)) return;
   if(lockedAll){ props.innerHTML=h+`<div class="ps-locked"><p>Locked.</p><button type="button" class="mini" data-act="lock">${IC.unlock} Unlock</button></div>`; return; }
   if(tab==='effects'){ props.innerHTML=h+effectsTab(list,objs,k,all); return; }
   h+=`<div class="qa">${qa('dup','Duplicate ('+UI.mod+'+D)',IC.dup)}${qa('front','Bring to front',IC.front)}${qa('back','Send to back',IC.back2)}${objs.length?qa('flipX','Flip horizontal',IC.flipX)+qa('flipY','Flip vertical',IC.flipY):''}${qa('lock','Lock',IC.lock)}${objs.length>1?qa('group','Group ('+UI.mod+'+G)',IC.group):''}${list.some(x=>kind(x)==='group')?qa('ungroup','Ungroup',IC.group):''}${qa('del','Delete',IC.trash,'danger')}</div>`;
-  const g=geomOf(), dp=BD.units.dpiOf(n);
+  const g=geomOf(), dp=BD.units.dpiOf(n), one=list.length===1&&isVid(n);
+  if(one) h+=sec('video','Video','<div id="bdVc"></div>');
   if(objs.length) h+=sec('align','Align',`<div class="al">${['left:al','hcenter:ah','right:ar','top:at','vcenter:av','bottom:ab'].map(x=>{ const [a,i]=x.split(':'); return `<button type="button" class="ib" data-align="${a}" aria-label="Align ${a}" title="Align ${a==='hcenter'?'centre':a==='vcenter'?'middle':a}${list.length===1?' in the frame':''}">${IC[i]}</button>`; }).join('')}${list.length>2?`<button type="button" class="ib" data-dist="x" title="Space evenly across" aria-label="Space evenly across">${IC.dh}</button><button type="button" class="ib" data-dist="y" title="Space evenly down" aria-label="Space evenly down">${IC.dv}</button>`:''}</div>`);
   if(!(isFrame(n)&&list.length===1)) h+=sec('pos',list.length>1?'Selection size':'Position and size',`<div class="grid2">${ufield('X','x',g.x,dp)}${ufield('Y','y',g.y,dp)}${ufield('W','w',g.w,dp,{min:0})}${ufield('H','h',g.h,dp,{min:0})}${g.r!=null?field('↻','rot',g.r,{step:.1,title:'Rotation (degrees)',sfx:'<em>°</em>'}):''}<button type="button" class="ib ratio" data-act="ratio" aria-pressed="${!!S.lockRatio}" title="Keep proportions when typing a size" aria-label="Keep proportions">${IC.link}</button></div>${S.unit!=='px'?`<p class="hint">At ${dp} dpi${frameOf(n)&&frameOf(n).getAttr('print')?' (this print frame)':''}.</p>`:''}`);
   if(list.length===1&&kind(n)==='group') h+=flexPanel(n);
@@ -59,7 +61,7 @@ function paintProps(){ if(UI.shut('R',paintProps)) return;
   if(all&&k==='barcode'&&list.length===1) h+=barcodePanel(n);
   if(all&&k==='qr'&&list.length===1) h+=qrPanel(n);
   if(objs.length&&objs.some(x=>FILLABLE.includes(kind(x)))&&!(all&&k==='image')) h+=fillPanel(objs.filter(x=>FILLABLE.includes(kind(x))));
-  if(objs.length&&objs.some(x=>STROKABLE.includes(kind(x)))) h+=strokePanel(objs.filter(x=>STROKABLE.includes(kind(x))));
+  if(objs.some(strokes)) h+=strokePanel(objs.filter(strokes));
   if(list.length===1) h+=shapePanel(n);
   if(all&&k==='image') h+=photoPanel(list); else if(list.length===1&&k==='asset') h+=sec('photo','Picture',`<div class="row"><button type="button" class="mini" data-act="crop">${IC.crop} Crop</button><button type="button" class="link" data-act="resetCrop">Reset crop</button></div>`);
   if(list.some(x=>kind(x)==='mask')) h+=sec('mask','Mask',`<button type="button" class="mini" data-act="unmask">Release mask</button>`,{help:DBL+" to move or change what's inside. The mask shape is in the layers list."});
@@ -67,7 +69,7 @@ function paintProps(){ if(UI.shut('R',paintProps)) return;
   if(list.length===1&&k==='bool') h+=boolPanel(n);
   else if(BD.bool.can(list)) h+=sec('bool','Combine shapes',`<div class="seg2 bool-ops" role="group">${BD.bool.OPS.map(([op,l,t])=>`<button type="button" data-act="bool:${op}" title="${esc(t)}" aria-label="${esc(l)}">${IC[op]}<span>${esc(l)}</span></button>`).join('')}</div>`);
   h+=compPanel(list);
-  props.innerHTML=h;
+  props.innerHTML=h; if(one&&BD.video) BD.video.panel($('bdVc'),n);
 }
 /* flex layout (preview): stack what's inside a frame or group in a column or a row */
 function flexPanel(c){ const F=BD.flex, f=F.of(c), tag={extra:'<span class="ps-tag">Preview</span>',help:f?'Drag things inside to change the order. Locked things stay where they are.':"Stacks what's inside in a column or a row. It moves along when a text gets longer."}; if(!f&&!F.enabled()) return '';
@@ -94,7 +96,7 @@ function compPanel(list){ const C=BD.comps, n=list.length===1?list[0]:null;
     return sec('comp','Component',`<p class="hint">${m?'A copy of <b>'+esc(nameOf(m))+'</b>. Words you type here stay.':'The main component is not on this board, so this copy works like a group.'}</p><div class="row">${m?'<button type="button" class="mini" data-act="compMain">Go to main</button>':''}${ov?'<button type="button" class="mini" data-act="compReset">Reset words</button>':''}<button type="button" class="mini" data-act="compDetach">Detach</button></div>`); }
   if(C.can(list)&&!list.some(x=>x.getAttr('comp')||C.compOf(x))) return sec('comp','Component',`<button type="button" class="mini" data-act="compMake">${IC.comp} Make component</button>`,{cls:'ps-quiet',help:'Use it again and again: copies update when you change it.'});
   return ''; }
-function kindIconFor(n){ const k=n.getAttr('isMask')?'mask':kind(n); if(n.getAttr('comp')) return n.getAttr('compMain')?IC.comp:IC.compCopy; if(k==='bool') return IC[n.getAttr('boolOp')]||IC.union; return ({frame:IC.frame,text:IC.text,arc:IC.arc,rect:IC.rect,ellipse:IC.ellipse,poly:IC.poly,star:IC.star,ring:IC.ellipse,path:IC.shapes,icon:IC.icons,line:IC.line,arrow:IC.arrow,pen:IC.pen,image:IC.image,asset:IC.brand,sticker:IC.sticker,group:IC.group,mask:IC.mask,stroke:IC.line,barcode:IC.barcode,qr:IC.qr})[k]||IC.rect; }
+function kindIconFor(n){ if(isVid(n)) return IC.video; const k=n.getAttr('isMask')?'mask':kind(n); if(n.getAttr('comp')) return n.getAttr('compMain')?IC.comp:IC.compCopy; if(k==='bool') return IC[n.getAttr('boolOp')]||IC.union; return ({frame:IC.frame,text:IC.text,arc:IC.arc,rect:IC.rect,ellipse:IC.ellipse,poly:IC.poly,star:IC.star,ring:IC.ellipse,path:IC.shapes,icon:IC.icons,line:IC.line,arrow:IC.arrow,pen:IC.pen,image:IC.image,asset:IC.brand,sticker:IC.sticker,group:IC.group,mask:IC.mask,stroke:IC.line,barcode:IC.barcode,qr:IC.qr})[k]||IC.rect; }
 UI.paintProps=paintProps;
 UI.focusField=k=>{ tab='design'; paintProps(); setTimeout(()=>{ const i=props.querySelector(`input[data-k="${k}"]`); if(i){ i.focus(); i.select(); } },30); };
 
@@ -179,23 +181,25 @@ function shapePanel(n){ const k=kind(n); let b='';
   if(k==='ring') b=range('Thickness','ringRatio',Math.round((1-n.innerRadius()/n.outerRadius())*100),2,98,1,'%');
   return b?sec('shape','Shape',b):''; }
 function photoPanel(list){ const n=list[0], one=list.length===1, cr=typeof n.cornerRadius()==='number'?n.cornerRadius():0;
-  return sec('photo','Photo',(one?`<div class="row"><button type="button" class="mini" data-act="crop">${IC.crop} Crop</button><button type="button" class="mini" data-act="replace">Replace</button></div>`:'')+
+  const vid=list.some(isVid), mask=one&&n.getAttr('mask'), shaped=one&&window.StudioShapes&&(vid||mask), sh=mask||(cr?'round':'');
+  return sec('photo',vid?'Size and shape':'Photo',(one?`<div class="row"><button type="button" class="mini" data-act="crop">${IC.crop} Crop</button><button type="button" class="mini" data-act="replace">Replace</button></div>`:'')+
     `<div class="row"><button type="button" class="mini" data-act="fillFrame">Fill the frame</button><button type="button" class="mini" data-act="asBg">Make background</button></div>
-    ${range('Corners','cornerRadius',num(cr),0,Math.round(Math.min(n.width(),n.height())/2),1,'px')}
-    <div class="row"><button type="button" class="link" data-act="circle">Make it a circle</button><button type="button" class="link" data-act="resetCrop">Reset crop</button><button type="button" class="link" data-act="natural">Original size</button></div>`); }
+    ${shaped?`<div class="bv-shapes" role="group" aria-label="Shape">${StudioShapes.LIST.map(x=>`<button type="button" class="ib" data-shapeto="${x.id}" aria-label="${x.label}" title="${x.label}" aria-pressed="${sh===x.id}">${StudioShapes.icon(x,20)}</button>`).join('')}</div>`:''}
+    ${mask?'':range('Corners','cornerRadius',num(cr),0,Math.round(Math.min(n.width(),n.height())/2),1,'px')}
+    <div class="row">${shaped?'':'<button type="button" class="link" data-act="circle">Make it a circle</button>'}<button type="button" class="link" data-act="resetCrop">Reset crop</button><button type="button" class="link" data-act="natural">Original size</button></div>`); }
 function effectsTab(list,objs,k,all){ const n=objs[0]||list[0]; let h='';
   if(!objs.length) return h+'<p class="ps-note">Pick a text, shape or photo in the frame.</p>';
-  const shp=objs.every(SHADOWABLE), sh=shp&&!!n.shadowEnabled()&&n.shadowOpacity()>0&&(n.shadowBlur()||n.shadowOffsetX()||n.shadowOffsetY()||n.getAttr('shadowOn'));
+  const anyVid=objs.some(isVid), shp=objs.every(SHADOWABLE), sh=shp&&!!n.shadowEnabled()&&n.shadowOpacity()>0&&(n.shadowBlur()||n.shadowOffsetX()||n.shadowOffsetY()||n.getAttr('shadowOn'));
   h+=sec('look','Opacity and blend',`${range('Opacity','opacity',Math.round(n.opacity()*100),0,100,1,'%')}<label class="f wide"><span>Blend</span><select data-k="blend" class="b-sel">${BLENDS.map(([v,l])=>`<option value="${v}" ${(n.globalCompositeOperation()||'source-over')===v?'selected':''}>${l}</option>`).join('')}</select></label>`);
-  h+=sec('shadow',shp?'Shadow and blur':'Blur',(shp?`${toggle('shadowOn',sh,'Shadow')}${sh?`<div class="row">${swatch('shadowColor',n.shadowColor()||'#000000','Shadow colour')}</div>${range('Blur','shadowBlur',num(n.shadowBlur()),0,200,1,'px')}${range('Move X','shadowOffsetX',num(n.shadowOffsetX()),-200,200,1,'px')}${range('Move Y','shadowOffsetY',num(n.shadowOffsetY()),-200,200,1,'px')}${range('Strength','shadowOpacity',Math.round(n.shadowOpacity()*100),0,100,1,'%')}`:''}`:'')+range('Layer blur','lblur',num(n.getAttr('lblur')||0),0,80,1,'px'));
-  if(all&&(k==='image'||k==='asset')){ const fx=n.getAttr('fx')||{};
+  if(!anyVid) h+=sec('shadow',shp?'Shadow and blur':'Blur',(shp?`${toggle('shadowOn',sh,'Shadow')}${sh?`<div class="row">${swatch('shadowColor',n.shadowColor()||'#000000','Shadow colour')}</div>${range('Blur','shadowBlur',num(n.shadowBlur()),0,200,1,'px')}${range('Move X','shadowOffsetX',num(n.shadowOffsetX()),-200,200,1,'px')}${range('Move Y','shadowOffsetY',num(n.shadowOffsetY()),-200,200,1,'px')}${range('Strength','shadowOpacity',Math.round(n.shadowOpacity()*100),0,100,1,'%')}`:''}`:'')+range('Layer blur','lblur',num(n.getAttr('lblur')||0),0,80,1,'px'));
+  if(all&&!anyVid&&(k==='image'||k==='asset')){ const fx=n.getAttr('fx')||{};
     h+=sec('looks','Photo looks',`<div class="looks">${BD.LOOKS.map(l=>`<button type="button" class="look" data-look="${l.id}" aria-pressed="${lookIs(fx,l.fx)}">${esc(l.label)}</button>`).join('')}</div>`);
     h+=sec('adjust','Adjust',FX.map(([kk,l,a,b])=>range(l,'fx:'+kk,fx[kk]||0,a,b,1,'')).join('')+`<div class="row">${toggle('fx:invert',!!fx.invert,'Invert colours')}<button type="button" class="link" data-act="fxReset">Reset</button></div>`,{cls:'adjust'}); }
   return h; }
 function lookIs(fx,l){ const ks=new Set([...Object.keys(fx).filter(k=>fx[k]),...Object.keys(l)]); for(const k of ks) if((fx[k]||0)!==(l[k]||0)) return false; return true; }
 function exportTab(){ const t=UI.exportTargets(), list=t.items; if(!list.length) return '<p class="ps-note">Nothing to export yet.</p>'; const i=BD.io.info(list[0]), print=i.print, what=t.what==='selection'?'Selection':t.what==='board'?'Whole board':list.length+' frame'+(list.length===1?'':'s');
   return `<div class="ps-head"><span class="ps-ic">${IC.upload}</span><b>${what}</b><span class="ps-kind">${print?'Real size':'2×'}</span></div>`+
-    `<section class="ps"><div class="ps-b"><div class="xgrid">${[['png','PNG','Best quality'],['jpg','JPG','Smaller'],['pdf','PDF',print?'Print-ready':'Document'],['svg','SVG','Layers'],['webp','WebP','Web']].map(([f,l,s])=>`<button type="button" class="xb" data-xfmt="${f}"><b>${l}</b><small>${s}</small></button>`).join('')}</div>
+    `<section class="ps"><div class="ps-b"><div class="xgrid">${[...(t.what==='frames'&&list.some(BD.hasVid)?[['mp4','MP4','Video']]:[]),['png','PNG','Best quality'],['jpg','JPG','Smaller'],['pdf','PDF',print?'Print-ready':'Document'],['svg','SVG','Layers'],['webp','WebP','Web']].map(([f,l,s])=>`<button type="button" class="xb" data-xfmt="${f}"><b>${l}</b><small>${s}</small></button>`).join('')}</div>
       <button type="button" class="mini wide" data-act="printB">Print…</button><button type="button" class="link" data-act="exportMore">More options…</button></div></section>`; }
 
 /* ---------- reacting to edits ---------- */
@@ -306,6 +310,7 @@ props.addEventListener('click',e=>{
   const al=e.target.closest('[data-align]'); if(al){ BD.act.align(al.dataset.align); return; }
   const di=e.target.closest('[data-dist]'); if(di){ BD.act.distribute(di.dataset.dist); return; }
   const lk=e.target.closest('[data-look]'); if(lk){ const l=BD.LOOKS.find(x=>x.id===lk.dataset.look); apply(m=>{ m.setAttr('fx',Object.assign({},l.fx)); BD.applyFx(m); },{repaint:true}); return; }
+  const sp=e.target.closest('[data-shapeto]'); if(sp){ shapeTo(sp.dataset.shapeto); return; }
   const dc=e.target.closest('[data-delcolor]'); if(dc){ S.styles.colors=S.styles.colors.filter(c=>c!==dc.dataset.delcolor); BD.scheduleSave(); paintProps(); return; }
   const xf=e.target.closest('[data-xfmt]'); if(xf){ quickExport(xf.dataset.xfmt); return; }
   const b=e.target.closest('[data-act]'); if(!b) return; const a=b.dataset.act, n=n0();
@@ -334,6 +339,9 @@ props.addEventListener('click',e=>{
   if(a==='flexRemove'){ BD.flex.remove(n); paintProps(); return; }
   if(a==='flexSel'){ const p=BD.flex.parentOf(n); if(p) BD.select([p]); return; }
   if(acts[a]) acts[a](); });
+/* the shapes Create has (assets/photo-shapes.js): Square and Rounded are corners, the others an outline; a circle, heart or star makes the box square */
+function shapeTo(id){ const d=StudioShapes.of(id), cut=!!(d&&d.d); apply(m=>{ const min=Math.min(m.width(),m.height()), cr=typeof m.cornerRadius()==='number'?m.cornerRadius():0; m.setAttrs({mask:cut?id:undefined,cornerRadius:id==='round'?cr||Math.round(min*.12):0});
+    if(cut&&d.sq&&Math.abs(m.width()-m.height())>.5){ BD.photo.plain(m); const r=wrect(m); m.setAttrs({width:min,height:min}); const r2=wrect(m); U.moveByWorld(m,r.x+r.width/2-(r2.x+r2.width/2),r.y+r.height/2-(r2.y+r2.height/2)); } BD.applyCrop(m); BD.prepPic(m); BD.applyFx(m); },{repaint:true}); }
 function quickExport(fmt){ const t=UI.exportTargets(), list=t.items, print=list.some(x=>BD.io.info(x).print);
   UI.runExport({items:list,fmt,scale:null,bleed:print,marks:false,transparent:t.what==='selection',onePdf:true,zip:list.length>3}); }
 function segSet(key,v){

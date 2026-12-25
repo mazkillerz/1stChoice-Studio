@@ -111,7 +111,7 @@ ST.addBrandTemplate=async function(def){ busy('Building “'+def.label+'”…')
   let fr=null; try{ fr=await hidden(L.ROOT+'tools/create.html?render=1',w=>w.CR&&w.CR.buildTemplate&&w.BD&&w.BD.B&&w.Studio&&w.Studio.renderer); const w=fr.w;
     await w.CR.buildTemplate(def.id,{at:{x:0,y:0}}); if(w.BD.settle) await w.BD.settle();
     const doc=JSON.parse(w.BD.docJson()), ids=new Set(), blobs=new Map(); (doc.nodes||[]).forEach(o=>BD.collectImgs(o,ids));
-    for(const id of ids){ if(/^(brand|team):/.test(id)) continue; const im=w.BD.IMGS.get(id); if(!im||!im.el) continue;
+    for(const id of ids){ if(/^(brand|team|vid):/.test(id)) continue; const im=w.BD.IMGS.get(id); if(!im||!im.el) continue;
       const c=document.createElement('canvas'); c.width=im.w; c.height=im.h; c.getContext('2d').drawImage(im.el,0,0); blobs.set(id,await L.canvasBlob(c,'image/png')); c.width=c.height=0; }
     return await importDoc(doc,blobs,'“'+def.label+'”'); }
   catch(err){ console.warn(err); toast('Could not build that template. Check your connection and try again.',4200); return null; }
@@ -207,15 +207,18 @@ async function teamSave(o){ const C=await L.cloud();
   if(!mem) throw plain('Not saved to the team: sign in first.');
   if(BD.editing()) BD.commitEdit(); await BD.saveNow();
   const doc=JSON.parse(BD.docJson()), body=L.boardSig(doc); doc.name=o.name;
-  const imgs=[...BD.collectImgs({k:doc.nodes||[]},new Set())].filter(id=>!/^(brand|team):/.test(String(id)));
+  const imgs=[...BD.collectImgs({k:doc.nodes||[]},new Set())].filter(id=>!/^(brand|team|vid):/.test(String(id)));
   const link=ST.link; let asNew=!!o.asNew||!link, target=asNew?null:link.id, name=o.name;
   if(asNew&&L.sameNameCheck){ const r=await L.sameNameCheck(C,brandId(),'board',name,retryId,!!(o.asNew&&link),false);
     if(r.mode==='cancel') throw plain('Not saved.'); if(r.mode==='update'){ asNew=false; target=r.id; } else if(r.name) name=r.name; }
   const same=!asNew&&!!link&&target===link.id;
   const photos=await Promise.all(imgs.map(async id=>{ const p=same&&link.paths&&link.paths[id]; if(p) return {path:p}; const b=await blobOf(id), png=!!b&&b.type==='image/png';
     return b?{blob:b,remake:()=>redraw(id,png)}:BD.IMGS.get(id)?{remake:()=>redraw(id)}:null; }));
+  /* the videos first (each once, full quality), then the small clip that plays in Saved */
+  let play=o.play||null; if(!play&&BD.hasVid(BD.main)){ await BD.videos(); const say=(t,p)=>{ if(o.onProgress) o.onProgress({text:t+(p>0&&p<1?' '+Math.round(p*100)+'%':'')+'…'}); }; say('Sending your video');
+    await BD.video.toTeam(C,{brand:brandId(),author:who(),onProgress:x=>say(x.step==='ready'?'Getting your video ready':x.n>1?'Sending video '+x.i+' of '+x.n:'Sending your video',x.pct)}); play=o.play=await BD.video.play(p=>say('Making the preview',p)); }
   if(!target&&!retryId) retryId=L.newDesignId?L.newDesignId():null;
-  const args={series_id:o.series,id:target||undefined,newId:target?undefined:retryId||undefined,brand:brandId(),tool:'board',name,kind:'design',recipe:{v:1,kind:'board',doc,imgs},photos,
+  const args={series_id:o.series,id:target||undefined,newId:target?undefined:retryId||undefined,brand:brandId(),tool:'board',name,kind:'design',recipe:{v:1,kind:'board',doc,imgs},photos,...(play?{play}:{}),
     thumb:await thumb(),thumbRemake:()=>thumb(240),collections:[o.folder],tags:o.tags,author:who(),format:formatOf()||undefined,baseSig:same&&link.sig||undefined,force:!!o.force,onProgress:o.onProgress};
   let id; try{ id=await L.teamSend(C,args); }
   catch(err){ if(err&&err.code==='conflict'&&L.conflictAsk){ const p=await L.conflictAsk({name:link&&link.name||name,who:err.who,at:err.at});
@@ -253,7 +256,7 @@ ST.openSave=async function(){ if(saving) return; await loadLink(); const link=ST
     folder=fp.folder(); const tags=fp.tags();
     if(fs.length&&!folder){ st.textContent='Pick a folder first.'; st.className='status err'; return; }
     saving=true; d.querySelectorAll('button,input').forEach(b=>b.disabled=true); st.className='status'; st.textContent='Saving…';
-    try{ const r=await teamSave({name,folder:folder||(fs[0]||'Stories'),tags,series:fp.series(!link||!!asNew),asNew,onProgress:x=>{ if(x&&x.step) st.textContent='Saving… '+(x.pct!=null?Math.round(x.pct*100)+'%':''); }});
+    try{ const r=await teamSave({name,folder:folder||(fs[0]||'Stories'),tags,series:fp.series(!link||!!asNew),asNew,onProgress:x=>{ if(x&&x.text) st.textContent=x.text; else if(x&&x.step) st.textContent='Saving… '+(x.pct!=null?Math.round(x.pct*100)+'%':''); }});
       fp.remember(); saving=false; d.close(); L.haptic&&L.haptic('success'); toast((asNew||!link?'Saved':'Updated')+' in Saved designs · '+(folder||'')+'.',3600); return r; }
     catch(err){ saving=false; d.querySelectorAll('button,input').forEach(b=>b.disabled=false); st.className='status'+(err&&err.queued?'':' err'); st.textContent=err&&err.queued?err.message:(L.saveText?L.saveText(err):(err&&err.message)||'Couldn’t save. Try again.'); if(err&&err.queued){ d.close(); toast(err.message,5000); } } };
   d.querySelector('form').addEventListener('submit',e=>{ e.preventDefault(); go(false); });
@@ -272,14 +275,17 @@ ST.openDesign=async function(id,render){
     if(have&&was&&was.sig&&was.sig===d.sig){ if(await BD.openBoard(local)){ history.replaceState(null,'','?id='+encodeURIComponent(local)); return true; } }   // unchanged in the team: keep this device's copy (with any edits not saved yet)
     await Promise.all(imgs.map(async(img,i)=>{ const p=paths[i]; if(!p) return; pmap[img]=p; try{ const b=await C.download(p); await L.idb.put('bimg:'+img,b); BD.IMGS.delete(img); }catch(_){ lost++; } }));
     const doc={...(r.doc||{nodes:[]}),name:d.name,imgs};
-    if(render){ S.id=null; S.name=d.name; await BD.loadDocJson(JSON.stringify(doc)); S.id=null; renderer(lost); return true; }
+    if(render){ S.id=null; S.name=d.name; BD.covers=true; await BD.loadDocJson(JSON.stringify(doc)); S.id=null; renderer(lost); return true; }
     await L.idb.put('board:'+local,JSON.stringify(doc)); const list=BD.boards().filter(b=>b.id!==local); list.unshift({id:local,name:d.name,created:Date.now(),updated:Date.now(),design:id}); BD.saveIndex(list);
     await L.idb.put(LINK(local),{id,name:d.name,folder:((d.collectionNames||d.collections||[]).find(n=>folderList().includes(n)))||null,tags:d.tags||[],series_id:d.series_id||null,sig:d.sig||null,paths:pmap});
     const ok=await BD.openBoard(local); history.replaceState(null,'','?id='+encodeURIComponent(local)); return ok; }
   catch(err){ console.warn(err); if(render){ Studio.renderer={ok:false,missing:[],pages:0,W:1080,H:1920,page:async()=>null}; return true; } toast('Could not open that saved design.'); return false; }
   finally{ busy(null); } };
 function renderer(lost){ const list=()=>{ const l=[...U.frames()]; if(l.length) return l; const a=BD.io.area('board'); return a?[a]:[]; }, fs=list(), s=fs[0]?BD.io.info(fs[0]):{w:1080,h:1920};
-  Studio.renderer={ok:fs.length>0,missing:lost?['photo']:[],pages:fs.length,W:s.w,H:s.h,
-    async page(pg,max){ const f=list()[pg]; if(!f) return null; if(document.fonts&&document.fonts.ready) await document.fonts.ready;
+  Studio.renderer={ok:fs.length>0,missing:lost||BD.main.find(n=>U.isVid(n)&&n.isVisible()&&!BD.IMGS.get(n.getAttr('imgId'))).length?['photo']:[],pages:fs.length,W:s.w,H:s.h,
+    /* video everywhere: a frame with a video also comes as its finished MP4; page() is then its cover picture */
+    kind:pg=>{ const f=list()[pg]; return f&&!f.area&&BD.hasVid(f)?'video':'image'; },
+    async video(pg,x){ const f=list()[pg]; if(!f||f.area||!BD.hasVid(f)) return null; const j=await StudioVideoLayers.snapshot(f); try{ return await j.run(x); } finally{ j.free(); } },
+    async page(pg,max){ const f=list()[pg]; if(!f) return null; if(document.fonts&&document.fonts.ready) await document.fonts.ready; if(BD.hasVid(f)&&BD.video) await BD.video.ready(f);
       try{ const r=await BD.io.picture(f,{scale:max&&max<2?max:2,type:'image/png'}); return {blob:r.blob,K:r.scale}; }catch(_){ return null; } }}; }
 })();

@@ -72,10 +72,14 @@ const say=()=>({turning:'Sharing…',saving:'Saving to team…',wait:'Saving to 
 const link=()=>new URL('../tools/board.html?design='+encodeURIComponent(SH.rec.id),location.href).href;
 
 /* ---------- save: this board as it is now, through the save service ---------- */
-async function send(C,o){ const doc=docNow(), name=o.name||S.name, imgs=[...BD.collectImgs({k:doc.nodes||[]},new Set())].filter(id=>!/^(brand|team):/.test(String(id))), paths=(ST.link&&ST.link.paths)||{}; doc.name=name;
+let clip={}, told='';
+async function send(C,o){ const doc=docNow(), name=o.name||S.name, imgs=[...BD.collectImgs({k:doc.nodes||[]},new Set())].filter(id=>!/^(brand|team|vid):/.test(String(id))), paths=(ST.link&&ST.link.paths)||{}; doc.name=name;
   const photos=await Promise.all(imgs.map(async id=>{ const p=paths[id]||(SH.live&&SH.live.path(id)); if(p) return {path:p}; const b=await K.blobOf(id), png=!!b&&b.type==='image/png'; return b?{blob:b,remake:()=>K.redraw(id,png)}:null; }));
-  const rev=o.rev||U.uid()+U.uid();
-  const id=await L.teamSend(C,{id:o.id,newId:o.newId,brand:K.brandId(),tool:'board',name,kind:'design',recipe:{v:1,kind:'board',doc,imgs,rev},photos,thumb:await K.thumb(),thumbRemake:()=>K.thumb(240),
+  const rev=o.rev||U.uid()+U.uid(); let play=null, video=null;
+  /* videos: the files first (each once), then now and then a fresh small clip for Saved (a clip for every quiet save would be a lot of work for a phone) */
+  if(BD.hasVid(BD.main)){ await BD.videos(); await BD.video.toTeam(C,{brand:K.brandId(),author:me()||undefined}); const f=U.frames().find(BD.hasVid), sig=f?JSON.stringify(BD.toObj(f)):''; if(clip.sig!==sig&&(clip.id!==(o.id||o.newId)||Date.now()-clip.at>GAP)){ play=await BD.video.play(); clip={id:o.id||o.newId,sig,at:Date.now()}; }
+    if(!play&&o.id) try{ video=((await C.getDesign(o.id)).recipe||{}).video||null; }catch(_){} }
+  const id=await L.teamSend(C,{id:o.id,newId:o.newId,brand:K.brandId(),tool:'board',name,kind:'design',recipe:{v:1,kind:'board',doc,imgs,rev,...(video?{video}:{})},photos,...(play?{play}:{}),thumb:await K.thumb(),thumbRemake:()=>K.thumb(240),
     series_id:o.series,collections:o.collections,tags:o.tags,author:me()||undefined,format:K.formatOf()||undefined,baseSig:o.sig||undefined,force:!!o.force,noQueue:true,versionGap:o.keepOld?0:GAP});
   const d=await C.getDesign(id), mine=!!d.recipe&&d.recipe.rev===rev; const p={...paths}; ((d.recipe&&d.recipe.photoPaths)||[]).forEach((x,i)=>{ const im=mine&&imgs[i]; if(im&&x) p[im]=x; });
   await K.keepLink({...(ST.link||{}),id,name,folder:o.folder!==undefined?o.folder:ST.link&&ST.link.folder||null,tags:o.tags||(ST.link&&ST.link.tags)||[],...(o.series?{series_id:o.series}:{}),paths:p,sig:mine?d.sig:null,...(L.boardSig?{body:L.boardSig(doc)}:{})});
@@ -113,7 +117,7 @@ async function sync(win){ clearTimeout(t); if(!SH.on||(SH.live&&!SH.live.idle)) 
       try{ const r=await send(C,{id:SH.rec.id,sig:SH.rec.sig,keepOld:!!win}); if(my!==lid) return; Object.assign(SH.rec,{doc:r.doc,sig:r.sig,at:r.at,name:r.doc.name,pend:touched}); await keep(); win=null; if(r.mine&&!touched&&!again){ paint('saved'); return; } if(touched&&!again){ soon(SH.times.wait); return; } }
       catch(e){ touched=true; if(e&&e.code==='conflict') continue; throw e; } }
     soon(3000);
-  }catch(e){ touched=touched||!!(SH.rec&&SH.rec.pend); const off=!online()||e&&(e.offline||e.later); paint(e&&e.code==='signin'?'signin':off?'offline':'error'); if(!off) console.warn('Share',e); soon(off?15000:30000); }
+  }catch(e){ touched=touched||!!(SH.rec&&SH.rec.pend); const off=!online()||e&&(e.offline||e.later); paint(e&&e.code==='signin'?'signin':off?'offline':'error'); if(!off) console.warn('Share',e); if(e&&/^(full|novideo)$/.test(e.code)&&told!==e.code){ told=e.code; UI.toast(e.message,7000); } soon(off?15000:30000); }
   finally{ running=false; if(again&&SH.on) soon(300); } })(); }
 SH.sync=sync;
 function soon(ms){ clearTimeout(t); t=setTimeout(()=>sync(),ms); }

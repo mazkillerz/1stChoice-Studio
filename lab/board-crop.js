@@ -27,7 +27,8 @@ function read(n){ const im=picOf(n); if(!im||!im.w) return null; flat(n); const 
 /* a new window, placed so the picture itself does not move */
 function place(g,win){ const p=g.T.point({x:g.ox+(win.x-g.c.x)*g.sx,y:g.oy+(win.y-g.c.y)*g.sy}); g.n.position(p); put(g.n,g.im,win,g.sx,g.sy); }
 /* a small copy of the picture with its look on it, so a crop shows the look without filtering the full photo at every step */
-function look(n,max){ const im=picOf(n), k=Math.min(1,max/Math.max(im.w,im.h)), w=Math.max(1,Math.round(im.w*k)), h=Math.max(1,Math.round(im.h*k)); let base=im.el, made=false;
+function look(n,max){ if(U.isVid(n)&&window.StudioVideoLayers){ const s=StudioVideoLayers.source(n); if(s){ const c=document.createElement('canvas'); c.width=s.w; c.height=s.h; c.getContext('2d').drawImage(s.el,0,0,s.w,s.h); return {el:c,made:true}; } }   // a video stands still while it is cropped
+  const im=picOf(n), k=Math.min(1,max/Math.max(im.w,im.h)), w=Math.max(1,Math.round(im.w*k)), h=Math.max(1,Math.round(im.h*k)); let base=im.el, made=false;
   try{ if(k<1){ base=L.stepDown(im.el,w,h); made=true; } if(!BD.hasFx(n)) return {el:base,made};
     const t=new Konva.Image({image:base,width:w,height:h,kind:'image',fx:{...n.getAttr('fx'),vignette:0,noise:0}}); BD.applyFx(t); if(!(t.filters()||[]).length){ t.destroy(); return {el:base,made}; }
     t.cache({pixelRatio:1}); const c=BD.tidy(()=>t.toCanvas({x:0,y:0,width:w,height:h,pixelRatio:1})); t.clearCache(); t.destroy(); if(made) base.width=base.height=0; return {el:c,made:true};
@@ -108,11 +109,12 @@ function seen(){ const box=(x,y,w,h)=>{ const q=[scr(x,y),scr(x+w,y),scr(x+w,y+h
 let openedAt=0;
 UI.startCrop=n=>{ if(C) end(true); if(!isPic(n)||isLocked(n)||!n.getStage()) return; if(BD.editing()) BD.commitEdit(); if(BD.flushHist) BD.flushHist();
   const was=grab(n), g=read(n); if(!g){ n.setAttrs(was); return; }
+  if(U.isVid(n)&&BD.video){ BD.video.close(); StudioVideoLayers.handle(n).hold(); }
   C={n,im:g.im,T:g.T,ox:g.ox,oy:g.oy,sx:g.sx,sy:g.sy,px:-g.c.x*g.sx,py:-g.c.y*g.sy,win:{x:0,y:0,w:n.width(),h:n.height()},ratio:'free',was,look:look(n,1600)};
   C.base={...C.win}; C.start=JSON.stringify([C.px,C.py,C.sx,C.win]); if(n.isCached()) n.clearCache(); openedAt=Date.now(); D=null; pts.clear();
   if(innerWidth<900){ UI.panel('L',false); UI.panel('R',false); }
   UI.navOn('bCrop',true,()=>end(true)); BD.select([n]); tr.nodes([]); $('qbar').hidden=true; wrap.classList.add('cropping'); bar.hidden=false; pad.hidden=false; over.visible(true); over.moveToTop(); BD.hoverNode&&BD.hoverNode(null); tools(); seen(); draw(); };
-function end(ok){ if(!C) return; const c=C, n=c.n; C=null; D=null; UI.navOn('bCrop',false); wrap.classList.remove('cropping'); bar.hidden=true; pad.hidden=true; over.visible(false); BD.badge(true); BD.ui.batchDraw(); drop(c.look);
+function end(ok){ if(!C) return; const c=C, n=c.n; C=null; D=null; UI.navOn('bCrop',false); wrap.classList.remove('cropping'); bar.hidden=true; pad.hidden=true; over.visible(false); BD.badge(true); BD.ui.batchDraw(); drop(c.look); if(U.isVid(n)&&window.StudioVideoLayers) StudioVideoLayers.handle(n).free();
   if(!n.getStage()){ return; }   /* it was taken away under us (undo, or someone else on the board) */
   const same=c.start===JSON.stringify([c.px,c.py,c.sx,c.win]); if(!ok||same){ n.setAttrs(c.was); BD.applyCrop(n); }
   BD.applyFx(n); BD.main.batchDraw(); BD.select([n]); if(ok&&!same){ BD.changed(); BD.emitDoc(); } }
