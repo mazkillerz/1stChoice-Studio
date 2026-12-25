@@ -25,7 +25,7 @@ One engine, `assets/video-engine.js` = `StudioVideo` (`await Studio.lazy('video-
     originalBlob(id,{onProgress}) (from the device, else the team) · proxyBlob(id) · cloudBlob(id) (what goes up)
     exportVideo({W,H,dur,fps?,sources:[{key,vid}],draw(ctx,t,get),audio:[{key,vid,start}],pcm?,preview?,onProgress,signal}) -> {blob,W,H,dur,fps,codec,audio,bitrate,ms}
         get(key) -> null | {w,h,draw(ctx,sx,sy,sw,sh,dx,dy,dw,dh)}   the source's frame at t, upright
-    on('proxy',id=>…) · here(id) · toTeam(ids,{C,brand,author,library,onProgress,signal})   uploads what a design uses, each once; call before the design's row is saved
+    on('proxy',id=>…) · here(id) · near(id) (the file or its small copy) · toTeam(ids,{C,brand,author,library,onProgress,signal})   uploads what a design uses, each once; call before the design's row is saved
     useCloud(C)
     assets/video-jobs.js (`Studio.lazy('video-jobs',{css:true,global:'StudioVideoJobs'})`): StudioVideoJobs.start({name,run(onProgress,signal)->{blob}|[files],fileName,onDone})   the floating progress pill: never blocks, Cancel, asks before leaving, Save at the end
     add() throws {code:'long',dur}: ask "Use the first 60 seconds?" and call add(file,{cut:true}); other errors have plain words in e.message.
@@ -48,6 +48,9 @@ Saving one: `saveDesign({…,play:{blob,dur,w,h}})`. No `play` = the preview alr
   Still layers are flattened to pictures once per run, so an export draws only pictures + video frames; it is pixel-identical to Konva's own drawing.
   Players are kept per layer id (undo rebuilds the nodes and picks them up again) and only the page on screen plays. `n._vsrc={el,w,h}` = draw this picture instead (tests).
   Host side, three hooks (see tools/create-core.js): `getImg('vid:…')` → `(await BD.videos()).picture(id)`; `prepPic(n)` → `StudioVideoLayers.prep(n)` when `n.getAttr('vid')`; skip `im.vid` in the photo sharpening. It listens to `doc`, `page`, `history`, `changed` and needs `BD.activeFrame / main / IMGS / rebuild / toObj / applyCrop / applyFx / collectImgs / util`.
+  The Board has many frames on one canvas, so its host (`lab/board-video.js`, loaded by `BD.videos()`) also gives `which · heard · ctl · wait · idle · draw · place · ghost · under` (see the head of video-layers.js). Without them it works as in Create.
+- `lab/board-video.js` = `BD.video` (Board only): the four biggest videos on the screen play; a new video frame redraws only the piece of the canvas under it; `addFiles · addId · replace · open` (panel / phone sheet) · `moment(x)` the original's frame of now for PNG/PDF/SVG · `save(frames,{name,pic})` MP4s and pictures through the pill · `toTeam · play` · `show` (Present).
+  `BD.rendering` = covers (thumbnails, Saved, the render page), else the moment you see. `.board` files carry a video up to 25 MB (100 MB together); a bigger one stays with the team by id. Live board: `pics['vid:<id>']='video'` once the file is with the team; the file is never in the document.
 - `assets/photo-shapes.js` = `StudioShapes` (`LIST`, `path(mask,w,h)`, `clip(ctx,mask,radius,w,h)`, `icon`): attr `mask` on a photo, video or spot = an id (circle, heart, star, arch, blob) or its own outline as path data in a 100×100 box (`M…`, a template's drawn frame). Rounded / Square stay `cornerRadius`.
 - Spots: `CR.el.slot(w,h,{media:'video',mask,r})`; every spot takes a photo or a video, `media:'video'` shows a play mark and "Add video".
 - `Studio.renderer` (Create, `?render=1`): `kind(pg)` → 'image'|'video' · `video(pg,{onProgress,signal})` → the `exportVideo` result · `page(pg)` stays the picture (a video's cover frame, never black).

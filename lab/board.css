@@ -593,3 +593,4 @@
 .present-v{position:absolute;max-width:100vw;max-height:100dvh;object-fit:contain;cursor:pointer}
 @media (orientation:portrait){.present-v{width:100vw;height:100dvh}}
 .seg2 button[hidden]{display:none}
+@media (pointer:coarse){.bv-shapes{grid-template-columns:repeat(4,1fr)}.bv-shapes .ib{min-height:48px}}

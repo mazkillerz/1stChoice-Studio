@@ -58,8 +58,9 @@ function hidden(url,ready){ return new Promise((res,rej)=>{ const f=document.cre
 const rotTL=(cx,cy,w,h,deg)=>{ const a=deg*Math.PI/180, c=Math.cos(a), s=Math.sin(a); return {x:cx+(-w/2)*c-(-h/2)*s,y:cy+(-w/2)*s+(-h/2)*c}; };
 async function picNode(blob,x,y,w,h,label,lock){ const id=await BD.addPhotoFile(new File([blob],'piece.png',{type:'image/png'})); const n=BD.make.image(id,w,h);
   n.setAttrs({x,y,label,stretch:true}); BD.applyCrop(n); if(lock) n.setAttr('locked',true); return n; }
-async function photoNode(x){ if(!x.blob){ const r=BD.obj('Rect',{kind:'rect',width:x.w,height:x.h,fill:'#d8d6d1',cornerRadius:x.r||0,label:'Photo spot'}); place(r,x); return r; }
-  const id=await BD.addPhotoFile(new File([x.blob],'photo.jpg',{type:x.blob.type||'image/jpeg'})); let n;
+async function photoNode(x){ let vid=null; if(x.vid) try{ const im=await BD.getImg('vid:'+x.vid.id); if(im){ vid=x.vid; x.iw=im.w; x.ih=im.h; } }catch(_){}   /* video everywhere: a tool page's video stays a video */
+  if(!x.blob&&!vid){ const r=BD.obj('Rect',{kind:'rect',width:x.w,height:x.h,fill:'#d8d6d1',cornerRadius:x.r||0,label:'Photo spot'}); place(r,x); return r; }
+  const id=vid?'vid:'+vid.id:await BD.addPhotoFile(new File([x.blob],'photo.jpg',{type:x.blob.type||'image/jpeg'})); let n;
   if(x.mode==='contain'){ const k=Math.min(x.w/x.iw,x.h/x.ih), w=x.iw*k, h=x.ih*k; n=BD.make.image(id,w,h); n.setAttrs({label:'Photo'}); place(n,{...x,x:x.x+(x.w-w)/2,y:x.y+(x.h-h)/2,w,h}); }
   else { const base=Math.max(x.w/x.iw,x.h/x.ih), sc=base*(x.zoom||1), dw=x.iw*sc, dh=x.ih*sc, mx=Math.max(0,(dw-x.w)/2), my=Math.max(0,(dh-x.h)/2);
     const ox=Math.max(-mx,Math.min(mx,x.ox||0)), oy=Math.max(-my,Math.min(my,x.oy||0)), cw=x.w/sc, ch=x.h/sc;
@@ -67,6 +68,7 @@ async function photoNode(x){ if(!x.blob){ const r=BD.obj('Rect',{kind:'rect',wid
     n=BD.make.image(id,x.w,x.h); n.setAttrs({label:'Photo',cropZ:x.zoom||1,focX:x.iw-cw>.5?Math.max(0,Math.min(1,left/(x.iw-cw))):.5,focY:x.ih-ch>.5?Math.max(0,Math.min(1,top/(x.ih-ch))):.5,cornerRadius:x.r||0});
     if(x.flip) n.setAttr('focX',1-n.getAttr('focX'));
     BD.applyCrop(n); place(n,x); if(x.flip){ n.scaleX(-1); const p=rotTL(x.x+x.w/2,x.y+x.h/2,-x.w,x.h,x.rot||0); n.x(p.x); n.y(p.y); } }
+  if(vid){ n.setAttrs({vid:{...vid},label:'Video'}); BD.prepPic(n); }
   return n; }
 function place(n,x){ const w=x.w, h=x.h; if(x.rot){ const p=rotTL(x.x+w/2,x.y+h/2,w,h,x.rot); n.setAttrs({x:p.x,y:p.y,rotation:x.rot}); } else n.setAttrs({x:x.x,y:x.y}); }
 async function textNode(r){ const k=r.k||1, size=r.tsize*k, wt=r.twt?String(r.twt):'';

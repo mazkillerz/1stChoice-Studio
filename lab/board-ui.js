@@ -520,7 +520,7 @@ let replaceFor=null;
 UI.replacePhoto=n=>{ replaceFor=n; $('replaceImg').accept=U.isVid(n)?'video/*,image/*,.heic,.heif':'image/*,video/*,.heic,.heif'; $('replaceImg').click(); };
 $('replaceImg').onchange=async e=>{ const f=e.target.files[0]; e.target.value=''; if(!f||!replaceFor) return; const n=replaceFor; replaceFor=null;
   if(isVidFile(f)){ const V=await loadVid(); if(V) await V.replace(n,f); return; }
-  const [m]=await BD.addPhotos([f]); if(!m) return; const id=m.getAttr('imgId'); m.destroy(); n.setAttrs({imgId:id,image:BD.IMGS.get(id).el,cropZ:1,focX:.5,focY:.5,stretch:undefined,cropBox:undefined}); if(U.isVid(n)){ n.setAttrs({vid:undefined,label:'Photo'}); BD.prepPic(n); BD.emitDoc(); } BD.applyCrop(n); BD.applyFx(n); BD.select([n]); BD.changed(); };
+  const [m]=await BD.addPhotos([f]); if(!m) return; const id=m.getAttr('imgId'); m.destroy(); n.setAttrs({imgId:id,image:BD.IMGS.get(id).el,cropZ:1,focX:.5,focY:.5,stretch:undefined,cropBox:undefined}); if(U.isVid(n)){ n.setAttrs({vid:undefined,label:n.getAttr('label')===n.getAttr('vid').name.slice(0,40)?'Photo':n.getAttr('label')}); BD.prepPic(n); BD.emitDoc(); } BD.applyCrop(n); BD.applyFx(n); BD.select([n]); BD.changed(); };
 /* crop mode: board-crop.js (UI.startCrop, UI.endCrop, UI.cropping, UI.cropKey) */
 
 /* ---------- wheel: scroll to pan, pinch or Ctrl/⌘ + scroll to zoom ---------- */
