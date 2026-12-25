@@ -33,7 +33,7 @@ for(const [N,vp,touch] of [['phone: ',{width:390,height:844},true],['computer: '
   const r=await rec(pg);
   ok(N+'opens as a project: one video clip, the Omani logo, two audio tracks',r.v===2&&r.clips.length===1&&r.clips[0].kind==='video'&&r.logos.length===1&&r.logos[0].asset==='nd26-logo'&&r.audio.length===2,[r.clips.length,r.logos.length,r.audio.length]);
   ok(N+'the recipe keeps its loudness setting',r.master&&r.master.lufs===tpl.master.lufs&&r.master.ceiling===tpl.master.ceiling,r.master);
-  const miss=await pg.evaluate(()=>({missing:[...VD.missing()],dur:VD.dur(),own:VD.hasOwnFiles()}));
+  const miss=await pg.evaluate(()=>({missing:[...VD.missing()],dur:VD.dur(),own:VD.staysHere().length>0||VD.clipIds().length>0}));
   ok(N+'clip and both sounds load from the brand kit (nothing missing), 12.5 s',miss.missing.length===0&&near(miss.dur,12.47,0.1)&&!miss.own,miss);
   ok(N+'the timeline shows the logo block and both sound blocks',await pg.locator('.vt-blk.vt-logo').count()===1&&await pg.locator('.vt-blk.vt-aud, .vt-blk.vt-audio').count()>=2,
      [await pg.locator('.vt-blk.vt-logo').count(),await pg.locator('.vt-blk.vt-aud, .vt-blk.vt-audio').count()]);

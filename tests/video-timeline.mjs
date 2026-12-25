@@ -285,7 +285,7 @@ for(const scheme of ['light','dark'].filter(part)){
 
   /* missing media */
   const ids=Object.keys(re.media);
-  await pg.evaluate(async ids=>{ for(const id of ids) await StudioMedia.remove(id); },ids);
+  await pg.evaluate(async ids=>{ for(const id of ids){ await StudioMedia.remove(id); for(const k of ['vid','vidp','vidm','vidc']) await Studio.lab.idb.del('studio:'+k+':'+id); } },ids);
   await pg.goto(BASE+'tools/video.html?design='+saved.id); await ready(pg); await pg.waitForTimeout(800);
   const mi=await pg.evaluate(()=>({n:document.querySelectorAll('#vtClips .vt-blk.missing').length,txt:[...document.querySelectorAll('.vt-miss')].map(e=>e.textContent),bg:getComputedStyle(document.querySelector('.vt-clip.missing')).backgroundImage.slice(0,40),a:document.querySelectorAll('#vtAudios .vt-audio.missing').length,err:window.__video().drawErr}));
   ok(N+'missing files: striped “Missing on this phone” blocks, the rest still loads',mi.n===2&&mi.txt.every(t=>t==='Missing on this phone')&&/gradient/.test(mi.bg)&&mi.a===2&&!mi.err,mi);

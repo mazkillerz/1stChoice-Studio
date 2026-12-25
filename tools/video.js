@@ -59,7 +59,7 @@ V.empty=()=>!st.R||!st.R.clips.length;
 const cur=V.cur=()=>JSON.stringify(st.R);
 const nameNow=V.nameNow=()=>$('vdName').value.trim()||st.defName||'Video';
 V.clipIds=R=>[...new Set((R||st.R).clips.filter(c=>c.kind==='video'&&StudioMedia.isEngine(c.media)).map(c=>c.media))];   // your clips the engine keeps: these go to the team
-V.staysHere=()=>{ const own=id=>!((st.R.media[id]||{}).url)&&!StudioMedia.isEngine(id); return st.R.clips.some(c=>(c.kind==='video'||c.kind==='photo')&&own(c.media))||st.R.audio.some(a=>own(a.media)); };
+V.staysHere=()=>{ const own=id=>id&&!((st.R.media[id]||{}).url)&&!StudioMedia.isEngine(id), c=k=>st.R.clips.some(x=>x.kind===k&&own(x.media)); return [c('photo')&&'photos',st.R.audio.some(a=>own(a.media))&&'sounds',c('video')&&'older clips'].filter(Boolean); };   // files the team doesn't get yet
 V.missing=()=>{ try{ return st.P?new Set(st.P.missing()||[]):new Set(); }catch(_){ return new Set(); } };
 
 /* ---------- reels of the brand kit: loaded on demand, kept by id ---------- */
@@ -537,7 +537,7 @@ async function openSave(){
       ${miss.length?`<p class="vd-note" role="status">${miss.length===1?'A file is':'Some files are'} missing on this ${L.devWord()}. Add ${miss.length===1?'it':'them'} again on the timeline first.</p>`:''}
       <button type="button" class="link" id="vsTeam">Only save the edits to the team (no video)</button>
       <p class="vd-note">${clips?'The team gets your clips and edits, so a partner can open and finish it.':'The team keeps your clips’ order, words and sound settings, not the video.'}</p>
-      ${stays?`<p class="vd-note" id="vsOwn">${clips?`Photos, sounds and clips from before this update stay on this ${L.devWord()}.`:`Your clips, photos and sounds stay on this ${L.devWord()}; the team gets your edits.`}</p>`:''}
+      ${stays.length?`<p class="vd-note" id="vsOwn">${clips?`Your ${stays.join(' and ').replace(' and ',stays.length>2?', ':' and ')} stay on this ${L.devWord()}.`:`Your clips, photos and sounds stay on this ${L.devWord()}; the team gets your edits.`}</p>`:''}
       <button type="button" class="mini vd-cover" id="vsCover"${miss.length?' disabled':''}>Save cover picture <small>frame at <bdi>${clockOf(coverAt())}</bdi></small></button>
       <p class="vd-note" id="vsCovSt" role="status"></p>
       <div class="status" id="vsSt" role="status">${esc(msg||(st.design?(cur()!==st.base?'Not saved to the team':'Saved to the team'):''))}</div>
