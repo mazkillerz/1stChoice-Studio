@@ -19,10 +19,10 @@ Start state: Studio **3.71.0** (0f44a88). Lead branch `claude/zealous-lovelace-n
 ## Plan
 | # | Work | Branch · port | Effort | Status |
 |---|---|---|---|---|
-| 1 | Engine, proxy, export, quality test | lead · 8080 | high | building |
-| 2 | Cloud: `videos` table, upload in parts, storage meter in Settings | ve-cloud · 8081 | medium | |
-| 3 | Create: video layers, controls, slots, Got Talent, save | ve-create · 8082 | high | |
-| 4 | Video editor on the engine | ve-editor · 8083 | medium | |
+| 1 | Engine, proxy, export, quality test | lead · 8080 | high | **done** (engine, export pill, `video-engine` + `video-quality` tests) |
+| 2 | Cloud: `videos` table, upload in parts, storage meter in Settings | ve-cloud · 8081 | medium | building |
+| 3 | Create: video layers, controls, slots, Got Talent, save | ve-create · 8082 | high | building |
+| 4 | Video editor on the engine | ve-editor · 8083 | medium | building |
 | 5 | Saved, calendar, Post now, team assets | ve-hub · 8081 | medium | |
 | 6 | Story tool pages | ve-tools · 8083 | medium | |
 | 7 | Phase 2: Board | ve-board · 8082 | high | |
