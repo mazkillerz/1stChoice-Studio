@@ -1,0 +1,7 @@
+/* the play + sound button of a page with a video: bottom right, the twin of the page strip on the left */
+.vl-ctl{position:absolute;right:10px;bottom:10px;z-index:4;display:flex;gap:2px;padding:4px;border-radius:16px;background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);box-shadow:0 4px 16px rgba(0,0,0,.08)}
+.vl-ctl[hidden],.vl-ctl button[hidden]{display:none}
+.vl-ctl button{width:44px;height:44px;border:0;border-radius:12px;background:none;color:var(--fg);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;position:relative}
+.vl-ctl button::after{content:"";position:absolute;inset:-4px -1px}
+.vl-ctl button:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+@media (hover:hover){.vl-ctl button:hover{background:var(--chip)}}

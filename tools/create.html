@@ -40,7 +40,7 @@
 <nav class="cr-bar" id="crBar" aria-label="Create">
   <button type="button" class="tab" data-cr="add"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg><span>Add</span></button>
   <button type="button" class="tab" data-cr="text"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7V5h16v2"/><path d="M9 19h6"/><path d="M12 5v14"/></svg><span>Text</span></button>
-  <button type="button" class="tab" data-cr="photo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg><span>Photo</span></button>
+  <button type="button" class="tab" data-cr="photo" aria-label="Photo or video"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg><span>Photo</span></button>
   <button type="button" class="tab" data-cr="templates"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span>Templates</span></button>
   <button type="button" class="tab" data-cr="layers"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 13 9 5 9-5"/></svg><span>Layers</span></button>
   <button type="button" class="tab save" data-cr="save"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span>Save</span></button>
@@ -52,14 +52,16 @@
 </section>
 <div class="cr-menu" id="crMenuBox" role="menu" hidden></div>
 <div class="cr-toast" id="crToast" role="status" hidden></div>
-<input type="file" id="crPick" accept="image/*,.heic,.heif" multiple hidden>
-<input type="file" id="crReplace" accept="image/*,.heic,.heif" hidden>
+<input type="file" id="crPick" accept="image/*,video/*,.heic,.heif" multiple hidden>
+<input type="file" id="crPickV" accept="video/*" multiple hidden>
+<input type="file" id="crReplace" accept="image/*,video/*,.heic,.heif" hidden>
 <script src="../assets/vendor/konva.min.js"></script>
 <script src="../assets/back.js"></script>
 <script src="../assets/studio.js"></script>
 <script src="../assets/components.js"></script>
 <script src="../brands/brands.js"></script>
 <script src="../lab/board-lib.js"></script>
+<script src="../assets/photo-shapes.js"></script>
 <script src="create-core.js"></script>
 <script src="create-lib.js"></script>
 <script src="create-stickers.js"></script>
