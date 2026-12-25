@@ -9,6 +9,7 @@
    gives each file's size and time (the save checks that every file arrived before it writes the design). api.meta[path] = {size,type,at,bytes};
    api.uploads = every upload as received ({path,ct,len,size,type,status}). More knobs: mode.expired = n requests answered 401 "JWT expired"
    (uploads and design rows), mode.failRows = n design-row writes refused (500), mode.dropFiles = n uploads answered OK but not stored,
+   mode.failPath = a pattern: uploads to a path that matches are refused, mode.noVideo = the database before the videos migration, mode.usedBytes = what studio_storage_use says,
    mode.cut = n uploads stored short (half the bytes), mode.refreshDown = the sign-in can't be renewed (a new sign-in with the password works), mode.jwtDead = the cloud refuses this sign-in everywhere (and its renewal) until someone signs in with the password. IOS_EMPTY_UPLOADS (an init script) copies Safari's bug in Chromium. */
 export const SUPA=/https:\/\/[a-z0-9]+\.supabase\.co\//;
 export function seedSession(){
@@ -18,7 +19,7 @@ export function seedSession(){
 }
 const uid=()=>Math.random().toString(36).slice(2,10)+Math.random().toString(36).slice(2,10);
 /* the bucket as it is set up in Supabase (studio: private, 25 MB, these types) */
-const BUCKET_TYPES=['image/png','image/jpeg','image/webp','audio/mp4','audio/mpeg','audio/webm','audio/aac','audio/ogg'], BUCKET_MAX=25*1024*1024;
+const BUCKET_TYPES=['image/png','image/jpeg','image/webp','audio/mp4','audio/mpeg','audio/webm','audio/aac','audio/ogg','video/mp4','video/quicktime','video/webm','application/octet-stream'], BUCKET_MAX=25*1024*1024;
 /* a multipart/form-data body as parts: [{name, filename, type, body}] */
 function multipart(buf,ct){ const mm=/boundary=(?:"([^"]+)"|([^;]+))/i.exec(ct||''); if(!mm) return null; const bd=Buffer.from('--'+(mm[1]||mm[2]).trim()), parts=[];
   let i=buf.indexOf(bd);
@@ -90,7 +91,7 @@ export async function supa(ctx,o={}){
       else if(op==='not'&&val==='is.null') rows=rows.filter(r=>r[k]!=null);
       else if(op==='not'){ const mm=/^in\.\((.*)\)$/.exec(val); if(mm){ const l=mm[1].split(','); rows=rows.filter(r=>!l.includes(String(r[k]))); } } }
     return rows; };
-  const enrich=(table,r)=>{ if(table!=='designs') return r; r={...r,rev:r.recipe&&r.recipe.rev||null}; const links=T('design_collections').filter(x=>x.design_id===r.id);
+  const enrich=(table,r)=>{ if(table!=='designs') return r; r={...r,rev:r.recipe&&r.recipe.rev||null,video:r.recipe&&r.recipe.video||null}; const links=T('design_collections').filter(x=>x.design_id===r.id);
     return {...r,design_collections:links.map(x=>({collection_id:x.collection_id,collections:{name:(T('collections').find(c=>c.id===x.collection_id)||{}).name}}))}; };
   const json=(route,status,body,headers={})=>route.fulfill({status,contentType:'application/json',headers:{'access-control-allow-origin':'*','access-control-expose-headers':'*',...headers},body:body===undefined?'':JSON.stringify(body)});
   await ctx.routeWebSocket(/supabase\.co\/realtime\//,ws=>api.rt.open(ws,ctx));
@@ -108,12 +109,13 @@ export async function supa(ctx,o={}){
           const m0=api.meta[k]||{}, at=new Date(m0.at||Date.now()).toISOString();
           out.push({name:r,id:uid(),updated_at:at,created_at:at,last_accessed_at:at,metadata:{size:m0.size!=null?m0.size:api.files[k],mimetype:m0.type||'image/jpeg',cacheControl:'max-age=31536000'}}); }
         return json(route,200,out.slice(+body.offset||0,(+body.offset||0)+(+body.limit||100))); }
-      if(rest.startsWith('sign/')){ const body=req.postDataJSON()||{}; if(body.paths) return json(route,200,body.paths.map(x=>({path:x,signedURL:'/object/sign/'+x+'?t=1',error:null}))); return json(route,200,{signedURL:'/object/sign/x?t=1'}); }
+      if(m==='POST'&&rest.startsWith('sign/')){ const body=req.postDataJSON()||{}; if(body.paths) return json(route,200,body.paths.map(x=>({path:x,signedURL:'/object/sign/'+x+'?t=1',error:null}))); return json(route,200,{signedURL:'/object/'+rest+'?t=1'}); }
       if(m==='DELETE'){ const body=req.postDataJSON()||{}; (body.prefixes||[]).forEach(x=>{ for(const k of [x.replace(/^[^/]+\//,''),x]){ delete api.files[k]; delete api.meta[k]; } }); return json(route,200,[]); }
       if(m==='POST'||m==='PUT'){
         if(api.mode.stallUploads>0){ api.mode.stallUploads--; api.pending.push(route); return; }   // never answered: the page has to give up by itself
         if(api.mode.failUploads>0){ api.mode.failUploads--; return route.abort('connectionreset'); }
         const path=decodeURIComponent(rest.replace(/^[^/]+\//,'')), buf=req.postDataBuffer()||Buffer.alloc(0), ct=req.headers()['content-type']||'';
+        if(api.mode.failPath&&api.mode.failPath.test(path)) return json(route,400,{statusCode:'400',error:'refused',message:'refused by the test'});
         let bytes=buf, type=ct.split(';')[0].trim().toLowerCase();
         if(/^multipart\/form-data/i.test(ct)){ const f=(multipart(buf,ct)||[]).find(x=>x.filename!=null||x.name===''); bytes=f?f.body:Buffer.alloc(0); type=(f&&f.type||'').toLowerCase(); }
         const up={path,ct:ct.split(';')[0],len:buf.length,size:bytes.length,type}; api.uploads.push(up);
@@ -138,10 +140,14 @@ export async function supa(ctx,o={}){
       if(p.endsWith('/logout')) return json(route,204);
       return json(route,200,{});
     }
+    if(p==='/rest/v1/rpc/studio_storage_use'){ if(api.mode.noVideo) return json(route,404,{code:'PGRST202',message:'Could not find the function public.studio_storage_use without parameters in the schema cache'});
+      const l=Object.entries(api.meta), sum=x=>x.reduce((s,[,v])=>s+(v.size||0),0); return json(route,200,{bytes:api.mode.usedBytes!=null?api.mode.usedBytes:sum(l),video_bytes:sum(l.filter(([k])=>/^[^/]+\/videos\/|\/play-[^/]*$/.test(k))),videos:T('videos').length}); }
     if(p.startsWith('/rest/v1/rpc/')) return json(route,200,true);
     if(p.startsWith('/rest/v1/')){
       const table=p.slice('/rest/v1/'.length), q=[...url.searchParams.entries()], acc=req.headers()['accept']||'', single=/vnd\.pgrst\.object/.test(acc), prefer=req.headers()['prefer']||'';
       const sel=url.searchParams.get('select')||'', old=api.mode.noBoard&&/^board_/.test(table)||api.mode.noShare&&(/^board_/.test(table)||(table==='designs'&&/shared_at|archived_at/.test(sel+JSON.stringify(q)+(req.postData()||'').slice(0,400)))); if(old) return json(route,400,/^board_/.test(table)?{code:'42P01',message:'relation does not exist'}:{code:'42703',message:'column designs.shared_at does not exist'});
+      if(table==='videos'&&api.mode.noVideo) return json(route,404,{code:'PGRST205',message:"Could not find the table 'public.videos' in the schema cache"});
+      if(table==='videos'&&m==='POST'){ const r0=req.postDataJSON(); if(T(table).some(r=>r.id===r0.id)) return json(route,409,{code:'23505',message:'duplicate key value violates unique constraint'}); const r={archived_at:null,...r0,created_at:stamp()}; T(table).push(r); return json(route,201,single?r:[r]); }
       if(m==='GET'||m==='HEAD'){ let rows=filt(T(table).slice(),q).map(r=>enrich(table,r)); const by=(url.searchParams.get('order')||'').split('.'), lim=+url.searchParams.get('limit')||0; if(by[0]&&/^board_|^design/.test(table)) rows.sort((a,b)=>{ const x=a[by[0]], y=b[by[0]], c=x<y?-1:x>y?1:0; return by[1]==='desc'?-c:c; }); if(lim) rows=rows.slice(0,lim);
         if(single){ if(rows.length!==1) return json(route,406,{code:'PGRST116',message:'JSON object requested, multiple (or no) rows returned'}); return json(route,200,rows[0]); }
         return json(route,200,rows); }
