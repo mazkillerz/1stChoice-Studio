@@ -20,3 +20,4 @@
 .feed-tile.ft-drop::after{box-shadow:inset 0 0 0 3px var(--accent)}
 .feed-dragging .feed-tile:not(.planned){opacity:.55}
 @media (prefers-reduced-motion:reduce){.feed-tile.ft-lift{transition:none}}
+.feed-tile .vbadge{top:auto;bottom:4px;inset-inline-end:4px}   /* video everywhere: the reel mark keeps the top, the date the other corner */

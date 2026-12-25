@@ -71,4 +71,4 @@
 .ser-epm{flex:none;width:44px;height:48px;border:0;background:none;color:var(--muted);display:grid;place-items:center;cursor:pointer}
 .ser-sh .ser-ord{margin-inline-start:auto}
 .ser-dlg input[type=search]{width:100%;min-height:48px}
-
+.ser-th[data-vd]{position:relative}   /* video everywhere: the play mark sits on it */

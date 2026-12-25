@@ -138,7 +138,7 @@ function make(cfg){
     if(!e.id||thumbs.has(e.id)||pending.has(e.id)) return; pending.add(e.id);
     Promise.resolve().then(()=>e.thumbAsync()).catch(()=>null).then(u=>{
       pending.delete(e.id); thumbs.set(e.id,u||null); if(!u) return;
-      panel.querySelectorAll(`[data-tid="${CSS.escape(e.id)}"]`).forEach(el=>{ if(!el.firstChild) el.innerHTML=`<img src="${esc(u)}" alt="" decoding="async">`; });
+      panel.querySelectorAll(`[data-tid="${CSS.escape(e.id)}"]`).forEach(el=>{ if(!el.querySelector('img')) el.insertAdjacentHTML('afterbegin',`<img src="${esc(u)}" alt="" decoding="async">`); });
     });
   }
   const starLabel=e=>(e.pinned?'Unpin ':'Pin ')+e.title+(e.pinned?' from home':' to home');
@@ -151,7 +151,7 @@ function make(cfg){
     if(tile) pic=`<span class="us-ic" aria-hidden="true">${e.icon||(e.quick?ic('camera'):ic('next'))}</span>`;
     else if(e.thumb||e.thumbAsync){
       const u=e.thumb||thumbs.get(e.id);
-      pic=`<span class="us-th"${e.shape&&e.shape!=='story'?` data-shape="${esc(e.shape)}"`:''} data-tid="${esc(e.id||'')}" aria-hidden="true">${u?`<img src="${esc(u)}" alt="" decoding="async">`:''}</span>`;
+      pic=`<span class="us-th"${e.shape&&e.shape!=='story'?` data-shape="${esc(e.shape)}"`:''} data-tid="${esc(e.id||'')}" aria-hidden="true">${u?`<img src="${esc(u)}" alt="" decoding="async">`:''}${e.mark||''}</span>`;
       if(!u&&e.thumbAsync) want(e);
     } else pic=`<span class="us-ic" aria-hidden="true">${e.icon||''}</span>`;
     const sub=tile?'':why?whyHtml(why):e.sub?`<span class="us-s">${esc(e.sub)}</span>`:'', badge=!tile&&e.badge?`<span class="us-badge">${esc(e.badge)}</span>`:'';
