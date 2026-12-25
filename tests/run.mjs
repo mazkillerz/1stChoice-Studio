@@ -29,6 +29,7 @@ const MAP=[
   [/assets\/(video-(layers|controls)|photo-shapes)\.|tools\/create/,['video-create']],
   [/tools\/video|assets\/reel-(export|project)\.js/,['video-editor-engine','reel-export']],
   [/assets\/(cloud|config)\.js|tests\/(_supa|fakecloud)|supabase\/migrations/,['video-cloud']],
+  [/assets\/(video-(play|jobs)|render|calendar|feed|teamassets|batch)\./,['video-hub','video-e2e']],
   [/packs\/gt\//,['got-talent','video-create']],
   /* UI/UX round (3.62.0–3.71.0) */
   [/assets\/(studio|ideas|calendar|templates|search)\.(js|css)|^index\.html|tests\/_ux10/,['ux10-hub','ux10-plan','ux10-find','ux10-sheets']],

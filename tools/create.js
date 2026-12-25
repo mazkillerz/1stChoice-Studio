@@ -935,7 +935,7 @@ function openSave(){ reopen=null; const fs=frames(); if(!fs.length){ toast('Add 
   const seen=()=>{ const el=$('crSeeSaved'); if(el) el.hidden=!st.design; planShow(); };
   /* 2.4.0: Add to calendar once something is saved (the team design is linked; its frame decides Post / Story) */
   const planShow=()=>{ const p=$('crPlan'); if(p) p.hidden=false; };
-  $('crPlan').onclick=async()=>{ const p=$('crPlan'); p.disabled=true; try{ const fmt=docFormat(JSON.parse(BD.docJson()))||'story', d=st.design, im=body.querySelector('#crRes img');
+  $('crPlan').onclick=async()=>{ const p=$('crPlan'); p.disabled=true; try{ const fmt0=docFormat(JSON.parse(BD.docJson()))||'story', v1=frames().find(f=>f.find(n=>n.getAttr('vid')).length), z=v1&&fsize(v1), fmt=z&&Studio.planFormat?Studio.planFormat({tool:TOOL,format:fmt0,video:{w:z.w,h:z.h}}):fmt0, d=st.design, im=body.querySelector('#crRes img');
       const it=await Studio.planDesign(d?{id:d.id,name:d.name,tool:TOOL,format:fmt,thumb:im&&im.src||null,caption:d.caption||'',hashtags:d.hashtags||[]}:{title:$('crTName').value||defaultName(),format:fmt});
       if(it) p.textContent='On the calendar ✓'; }finally{ p.disabled=false; } };
   $('crGo').onclick=async()=>{ const list=checked(); if(needCol()){ nudge(); return; } if(!list.length){ line('Pick at least one page.'); return; } const team=!!($('crTeamOn')&&$('crTeamOn').checked); let h=null;

@@ -80,7 +80,7 @@ for(const scheme of ['light','dark']){ const N=scheme+': ';
   const app=async()=>{ await pg.click('[aria-label="Settings"]'); await pg.waitForSelector('dialog[open] .set-groups'); await pg.waitForTimeout(400); await pg.click('dialog[open] [data-set="g:app"]'); await pg.waitForSelector('dialog[open][data-group="app"]'); await pg.waitForTimeout(700); };
   const row=()=>pg.evaluate(()=>{ const r=document.querySelector('[data-set="teamstore"]'); return r&&{t:r.querySelector('small').textContent,h:r.getBoundingClientRect().height,w:parseInt(r.querySelector('.ts-bar i').style.width),sw:document.documentElement.scrollWidth<=innerWidth}; });
   await pg.goto(BASE+'index.html'); await pg.waitForTimeout(6500); ok(N+'plenty of room: nothing on Home',!(await pg.$('#storeNote')));
-  await app(); let r=await row(); ok(N+'Settings → App: Team storage, 128 MB of 1 GB, a bar',r&&r.t==='128 MB of 1 GB'&&r.w===12&&r.h>=48&&r.sw,r); await shot('row');
+  await app(); let r=await row(); ok(N+'Settings → App: Team storage, how full it is, a bar',r&&r.t==='12% full'&&r.w===12&&r.h>=48&&r.sw,r); await shot('row');
   await pg.click('[data-set="teamstore"]'); await pg.waitForSelector('.ts-dlg[open]'); await pg.waitForTimeout(500); r=await pg.textContent('.ts-dlg'); ok(N+'the sheet: used, videos, what is left',/128 MB of 1 GB used/.test(r)&&/Videos use/.test(r)&&/about 10 more one-minute videos/.test(r)&&/Nothing is ever deleted/.test(r),r); await shot('sheet');
   /* 78%: asked at most once a day */
   await pg.evaluate(()=>localStorage.setItem('fakecloud-storage',String(Math.round(1073741824*.785)))); await pg.goto(BASE+'index.html'); await pg.waitForTimeout(5500);

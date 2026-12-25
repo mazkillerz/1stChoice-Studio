@@ -4283,7 +4283,7 @@ async function home(){
   const TS_KEY='studio:teamStore:'+B.id, TS_NOTE='studio:teamStoreNote:'+B.id, TS_WARN=75, TS_MIN=80*1048576;   // a one-minute video is about 80 MB
   const TS_IC=svg('<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',20);
   const tsSize=b=>b>=1073741824?(Math.round(b/107374182.4)/10)+' GB':b>0&&b<1048576?'Under 1 MB':Math.round(b/1048576)+' MB', tsPct=u=>Math.min(100,Math.floor(u.bytes/u.limit*100));
-  const tsLine=u=>tsSize(u.bytes)+' of '+tsSize(u.limit)+(tsPct(u)>=TS_WARN?' · getting full':''), tsLast=()=>{ const u=store(TS_KEY); return u&&u.bytes!=null&&u.limit?u:null; };
+  const tsLine=u=>tsPct(u)+'% full', tsLast=()=>{ const u=store(TS_KEY); return u&&u.bytes!=null&&u.limit?u:null; };
   const tsBar=(u,h)=>{ const p=u?tsPct(u):0; return `<span class="ts-bar" aria-hidden="true" style="display:block;height:${h}px;margin-top:6px;border-radius:99px;background:var(--line);overflow:hidden"><i style="display:block;height:100%;width:${u?Math.max(2,p):0}%;border-radius:inherit;background:var(${p>=TS_WARN?'--danger':'--accent'})"></i></span>`; };
   const tsInner=u=>`<b>Team storage</b><small${u&&tsPct(u)>=TS_WARN?' style="color:var(--danger)"':''}>${u?tsLine(u):'Checking…'}</small>${tsBar(u,4)}`;
   const teamStoreRow=()=>`<button type="button" class="act-row set-row" data-set="teamstore">${TS_IC}<span class="set-txt">${tsInner(tsLast())}</span></button>`;
