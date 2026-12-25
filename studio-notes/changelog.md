@@ -13,6 +13,62 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 3.74.0 · 25 Dec 2026
+Videos on the Board.
+
+### Videos on the Board
+type: feature
+Add a video with the upload button, drop it on the board, or pick a clip from Team assets. Move, crop, turn and group it, and put words over it.
+
+### Export frames as MP4
+type: feature
+Export makes a full-quality MP4 of every frame with a video. The other frames stay pictures.
+
+## 3.73.0 · 25 Dec 2026
+Videos in the story tools.
+
+### A video where a photo goes
+type: feature
+Photo story, Restock, Collage, Offer, Carousel, Two-photo split, New place and Cinematic bars take a video in their photo boxes. Tap Add a photo or video and pick one. Trim it and set the sound in Photo, then save it as an MP4. In a Carousel only the slides with a video become videos.
+![after](assets/whatsnew/3.73.0-tools-after.jpg)
+
+## 3.72.0 · 25 Dec 2026
+Videos in your posts and stories.
+
+### Put a video in any post or story
+type: feature
+In Create, tap Photo and pick a video, just like a photo. Move it, crop it, turn it, round its corners or give it a shape. Words, stickers and frames go over it or under it. Tap Video to trim it, change the sound or turn off the loop. Clips can be up to 60 seconds.
+![after](assets/whatsnew/3.72.0-video-after.jpg)
+
+### Got Talent: Winner video
+type: feature
+Two new templates, a post and a story. Open one, tap the frame, pick the winner's video, done. Your own team templates keep their video spots too.
+
+### Save video, at full quality
+type: feature
+A design with a video saves as an MP4, made from your original file. Keep working while the little counter runs, and keep Studio open. When it's ready, tap Save.
+![after](assets/whatsnew/3.72.0-pill-after.jpg)
+
+### Videos play in Saved
+type: feature
+A design with a video has a small play badge. Tap the badge to watch it. The calendar, Post now and Save pictures work with videos too.
+
+### Clips in Team assets
+type: feature
+Add a video to Team assets once and use it in any design.
+
+### Video editor: better quality
+type: improve
+Your clips keep their own speed (30 or 60 frames) and their own loudness. A project you save to the team opens on another phone with its clips.
+
+### Team storage in Settings
+type: feature
+See how full the team's storage is. Studio tells you on Home when it gets close to full. Your videos are never deleted.
+
+### Tap through a frame
+type: fix
+Tapping inside a drawn frame now picks the photo or video behind it, not the frame.
+
 ## 3.71.0 · 24 Dec 2026
 Pull down to close.
 

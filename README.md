@@ -29,6 +29,9 @@ The bottom bar has **Add, Text, Photo, Templates, Layers, Save** on phone and co
 
 - **Long words** (1.47.0): words keep their place while you type (centred words grow from the middle) and wrap at the page edge; shorter words go back to one line. If team templates cannot load, the picker says so with **Try again**.
 
+### Videos in any design (3.72.0–3.74.0)
+In Create, the Board and the photo tools a video goes where a photo goes: pick it, move, crop, turn, round its corners or give it a shape, and put words and stickers over it. **Video** trims it, sets the sound and the loop. Templates can have video spots (Got Talent → Winner video is the first). A page with a video saves as an MP4 made from the original file (1080 wide, 30 or 60 frames, H.264 High, AAC), in the background; pages without one stay pictures. Clips can be up to 60 seconds. In Saved they show a play badge and play on a tap; Team assets keeps clips to reuse; Settings → Team storage shows how full the team's storage is. Nothing deletes a video. How it's built: `studio-notes/video-engine.md`. Uses Mediabunny (MPL-2.0) and, only where a browser can't make H.264, ffmpeg.wasm (GPL).
+
 ### Video editor
 Makes a video from your own clips and photos, text and sound, or from a reel template of the brand kit (`brands/<brand>/reels/<id>/`, formats in `docs/reels.md`), and saves an MP4 (1080×1920, with sound). It opens the first reel template ready to edit. Phone first: a big 9:16 preview, play/pause, and a timeline with a fixed playhead in the middle; scroll the timeline to scrub (pinch or the zoom buttons change the scale). Three lanes: **Clips**, **Text** and **Audio**.
 - **Add:** clips and photos from this phone (they go after the clip under the playhead), a reel template, or music and sound (placed at the playhead). In an empty video (**New video** in the name menu) one button starts you off.

@@ -1,3 +1,16 @@
+# Owner checklist: videos (Studio 3.72.0–3.74.0, 25 Dec 2026)
+
+Everyone closes and opens Studio once first (an old open copy can't show videos and could save a design without them).
+
+On an **iPhone (Safari)** and on an **Android phone (Chrome)**:
+1. Templates → Got Talent → **Winner video · Post** → tap the frame → pick a video you filmed → **Save** → **Save video**. Open it in Photos next to the original: sharpness, colours, sound in time.
+2. The same with a clip of **about 60 seconds**, Studio kept open. Note how long it takes.
+3. A **4K** or **60 fps** clip in a story.
+4. **Phone + Team**, then on the other phone: Saved → the play badge → ⋯ → **Save video**.
+If something looks wrong: Settings → Check team saving → Copy report, and tell Claude the phone's name.
+
+---
+
 # Owner checklist (round 3, Studio 2.3.0, 11 Nov 2026)
 
 1. ~~Approve the new table~~ done: `team_assets` is live (you approved it on 11 Nov; nothing existing changed).

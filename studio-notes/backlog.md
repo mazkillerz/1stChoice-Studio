@@ -2,7 +2,7 @@
 
 Ranked ideas and bugs. Score = team impact + Mazoon impact + wow − effort (each 1–5). Highest first.
 
-**Last session:** UI/UX round (24 Dec 2026, 3.62.0–3.71.0, `studio-notes/uiux-round.md`). Before that: team assets round (10 Dec 2026, owner-directed, 10 sessions 3.20.0–3.29.0 on adding team assets and the background remover; plan and status in the lessons.md section of the same name). Before that: the marathon (8 Dec 2026, `studio-notes/marathon.md`), round 8 (29 Nov 2026, 2.48.0–2.57.0).
+**Last session:** Video everywhere (25 Dec 2026, 3.72.0–3.74.0, `PROGRESS.md`). Left: try on a real iPhone and Android; photos and sounds inside a Video editor project still stay on the phone that added them; Whole photo style plays slowly in the preview; storage plan (1 GB ≈ 7–10 one-minute clips). Before that: UI/UX round (24 Dec 2026, 3.62.0–3.71.0, `studio-notes/uiux-round.md`). Before that: team assets round (10 Dec 2026, owner-directed, 10 sessions 3.20.0–3.29.0 on adding team assets and the background remover; plan and status in the lessons.md section of the same name). Before that: the marathon (8 Dec 2026, `studio-notes/marathon.md`), round 8 (29 Nov 2026, 2.48.0–2.57.0).
 **Simplify session:** every 5th minor version. The next one is 2.5.0 (2.0.0 ran the pattern review and a Simplify pass over the round).
 
 ## Next up
