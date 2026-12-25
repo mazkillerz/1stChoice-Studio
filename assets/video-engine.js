@@ -62,6 +62,7 @@ async function videoEl(url){ const v=document.createElement('video'); v.muted=tr
 
 /* ---------- keeping files on this device ---------- */
 const metas=new Map(), origs=new Map(), proxies=new Map(), making=new Map(), urls=new Map(); let cloud=null;
+const C0=async()=>cloud||(cloud=await L().cloud().catch(()=>null));   // the team's storage, on first need
 async function fingerprint(b){ const n=262144, parts=[b.slice(0,n),b.slice(Math.max(0,(b.size>>1)-n/2),(b.size>>1)+n/2),b.slice(Math.max(0,b.size-n))]; const bufs=await Promise.all(parts.map(p=>p.arrayBuffer()));
   const all=new Uint8Array(bufs.reduce((s,x)=>s+x.byteLength,0)+8); let o=0; for(const x of bufs){ all.set(new Uint8Array(x),o); o+=x.byteLength; } new DataView(all.buffer).setFloat64(o,b.size);
   const d=new Uint8Array(await crypto.subtle.digest('SHA-256',all)); return 'v'+[...d.slice(0,12)].map(x=>x.toString(16).padStart(2,'0')).join(''); }
@@ -83,10 +84,10 @@ async function add(file,o){ o=o||{}; const tell=p=>{ if(o.onProgress) try{ o.onP
   if(put==null) meta.loose=true;   // no room on the phone: it lives as long as the page
   try{ if(navigator.storage&&navigator.storage.persist) navigator.storage.persist().catch(()=>{}); }catch(_){}
   tell(1); makeProxy(id).catch(()=>{}); return meta; }
-async function meta(id){ if(metas.has(id)) return metas.get(id); let m=await idb().get(K.m(id)); if(!m&&cloud){ try{ const r=await cloud.videoGet(id); if(r) m={id,name:r.name||'Video',w:r.w,h:r.h,dur:r.dur,fps:r.fps,audio:r.audio,bytes:+r.bytes||0,type:r.part_type||'video/mp4',far:true}; }catch(_){} } if(m) metas.set(id,m); return m||null; }
+async function meta(id){ if(metas.has(id)) return metas.get(id); let m=await idb().get(K.m(id)); if(!m&&await C0()){ try{ const r=await cloud.videoGet(id); if(r) m={id,name:r.name||'Video',w:r.w,h:r.h,dur:r.dur,fps:r.fps,audio:r.audio,bytes:+r.bytes||0,type:r.part_type||'video/mp4',far:true}; }catch(_){} } if(m) metas.set(id,m); return m||null; }
 const layer=m=>({id:m.id,name:m.name,w:m.w,h:m.h,dur:m.dur,fps:m.fps,audio:!!m.audio,in:0,out:Math.min(m.dur,LIMITS.dur),loop:true,mute:false,vol:1});
 async function hereBlob(id){ if(origs.has(id)) return origs.get(id); const b=await idb().get(K.o(id)); if(b&&b.size){ origs.set(id,b); return b; } return null; }
-async function originalBlob(id,o){ const b=await hereBlob(id); if(b) return b; if(!cloud) throw err('gone','This video is not on this phone. Sign in to get it from the team.');
+async function originalBlob(id,o){ const b=await hereBlob(id); if(b) return b; if(!await C0()) throw err('gone','This video is not on this phone. Sign in to get it from the team.');
   const c=await cloud.videoOriginal(id,o||{}); if(!c) throw err('gone','This video could not be found.'); origs.set(id,c); idb().put(K.o(id),c).catch(()=>{}); return c; }
 
 /* convert a whole file to another size in one go (proxy, 1080 copy of a 4K file) */
@@ -103,15 +104,15 @@ function makeProxy(id){ if(!making.has(id)) making.set(id,(async()=>{ const have
   })().catch(e=>{ making.delete(id); throw e; })); return making.get(id); }
 let proxyTurn=Promise.resolve();
 async function proxyBlob(id){ if(await hereBlob(id)){ try{ const p=await makeProxy(id); if(p) return p; }catch(_){} return hereBlob(id); } const p=proxies.get(id)||await idb().get(K.p(id)); if(p&&p.size){ proxies.set(id,p); return p; }
-  if(!cloud) return null; const c=await cloud.videoProxy(id).catch(()=>null)||await originalBlob(id); if(c){ proxies.set(id,c); idb().put(K.p(id),c).catch(()=>{}); } return c; }
+  if(!await C0()) return null; const c=await cloud.videoProxy(id).catch(()=>null)||await originalBlob(id); if(c){ proxies.set(id,c); idb().put(K.p(id),c).catch(()=>{}); } return c; }
 /* what goes to the team: the file itself, byte for byte. Only one bigger than 1080 on its short side is copied down once, near lossless. */
 async function cloudBlob(id,o){ o=o||{}; const m=await meta(id), b=await originalBlob(id,o); if(!m||Math.min(m.w,m.h)<=LIMITS.short+8) return {blob:b,reduced:false}; const kept=await idb().get(K.c(id)); if(kept&&kept.size) return {blob:kept,reduced:true,...fitShort(m,LIMITS.short)};
   const s=fitShort(m,LIMITS.short), c=await convert(b,{...s,fps:m.fps,bitrate:m.fps>31?28e6:20e6,signal:o.signal,onProgress:o.onProgress}); await idb().put(K.c(id),c); return {blob:c,reduced:true,...s}; }
 /* send a design's videos to the team (each once) */
-async function toTeam(ids,o){ o=o||{}; const C=o.C||cloud, B=o.brand; let i=0; const list=[...new Set(ids)]; for(const id of list){ const n=i++, tell=(p,s)=>{ if(o.onProgress) o.onProgress({step:s||'video',i:n+1,n:list.length,pct:p}); }; tell(0);
+async function toTeam(ids,o){ o=o||{}; const C=o.C||await C0(), B=o.brand; let i=0; const list=[...new Set(ids)]; for(const id of list){ const n=i++, tell=(p,s)=>{ if(o.onProgress) o.onProgress({step:s||'video',i:n+1,n:list.length,pct:p}); }; tell(0);
     const row=await C.videoGet(id).catch(e=>{ if(e&&e.offline) throw e; return null; }); if(row&&!row.archived_at){ if(o.library&&!row.library) await C.videoLibrary(id,true,o.library===true?{}:o.library); continue; }
     const m=await meta(id), c=await cloudBlob(id,{signal:o.signal,onProgress:p=>tell(p*.4,'ready')}), proxy=await proxyBlob(id), pc=await poster(id,.1,480), pj=await L().canvasBlob(pc,'image/jpeg',.82); freeCanvas(pc);
-    await C.videoSave({id,brand:B,meta:{...m,...(c.reduced?{w:c.w,h:c.h}:{}),reduced:c.reduced,type:c.blob.type||m.type},blob:c.blob,proxy:proxy===c.blob?null:proxy,poster:pj,library:!!o.library,...(o.library&&o.library!==true?o.library:{}),author:o.author,signal:o.signal,onProgress:p=>tell(typeof p==='number'?p:p&&p.pct||0)}); } }
+    await C.videoSave({id,brand:B,meta:{...m,...(c.reduced?{w:c.w,h:c.h}:{}),reduced:c.reduced,type:c.blob.type||m.type},blob:c.blob,proxy:proxy===c.blob?null:proxy,poster:pj,library:o.library||false,author:o.author,signal:o.signal,onProgress:p=>tell(typeof p==='number'?p:p&&p.pct||0)}); } }
 
 /* ---------- on screen ---------- */
 async function screenUrl(id){ const p=proxies.get(id)||await idb().get(K.p(id)); if(p&&p.size) proxies.set(id,p); const b=(p&&p.size?p:null)||await hereBlob(id)||await proxyBlob(id); if(!b) throw err('gone','This video could not be found.'); const have=urls.get(id); if(have&&have.b===b) return have.u; const u=URL.createObjectURL(b); urls.set(id,{b,u}); return u; }

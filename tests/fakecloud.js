@@ -222,3 +222,42 @@ C.wipPut=async l=>{ if(off()) return false; const d=db(), T=t(d); l.forEach(r=>{
 C.wipDone=async ids=>{ if(off()) return false; const d=db(); t(d).forEach(x=>{ if(ids.includes(x.id)) x.archived_at=now(); }); put(d); return true; };
 C.wipSeen=async dev=>{ if(off()) return false; const d=db(); t(d).forEach(x=>{ if(x.device===dev) x.seen_at=now(); }); put(d); return true; };
 })();
+/* videos: table db.videos, their files in IndexedDB 'fakecloud-files' (too big for localStorage), also the play files of designs.
+   localStorage fakecloud-novideo=1: the migration is not applied (lists [], reads null, videoSave refuses with code 'novideo', storageUse bytes null).
+   fakecloud-storage=<bytes>: how much storage is used (else what the videos here add up to); fakecloud-videodelay=<ms>: a slow upload;
+   fakecloud-videocalls='[]': videoSave ids are added to it. */
+(function(){
+const C=window.StudioCloud, K='fakecloud', db=()=>JSON.parse(localStorage.getItem(K)||'{"designs":{},"files":{},"cols":{}}'), put=d=>localStorage.setItem(K,JSON.stringify(d));
+const off=()=>localStorage.getItem('fakecloud-novideo')==='1', now=()=>new Date().toISOString(), t=d=>(d.videos=d.videos||[]), GB=1073741824;
+const err=(code,m)=>Object.assign(new Error(m),{plain:true,code}), NOV=()=>err('novideo','Videos can’t be kept in the team yet. They switch on once the owner updates the database.');
+let op=null; const idb=()=>op=op||new Promise((res,rej)=>{ const r=indexedDB.open('fakecloud-files',1); r.onupgradeneeded=()=>r.result.createObjectStore('f'); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); });
+const file=async(m,...a)=>{ const d=await idb(); return new Promise((res,rej)=>{ const q=d.transaction('f',m==='get'?'readonly':'readwrite').objectStore('f')[m](...a); q.onsuccess=()=>res(q.result||null); q.onerror=()=>rej(q.error); }); };
+const urls={}, isVid=p=>/\/videos\/|\/play-/.test(p||''), urlOf=async p=>{ if(urls[p]) return urls[p]; const b=await file('get',p); return b?urls[p]=URL.createObjectURL(b):null; };
+{ const u=C.fileUrl, us=C.fileUrls, dl=C.download; C.fileUrl=async p=>isVid(p)?urlOf(p):u(p); C.fileUrls=async ps=>{ const o=await us(ps); for(const p of ps) if(isVid(p)){ const x=await urlOf(p); if(x) o[p]=x; } return o; }; C.download=async p=>isVid(p)?file('get',p):dl(p); }
+const patch=(id,p)=>{ if(off()) throw NOV(); const d=db(), r=t(d).find(x=>x.id===id); if(!r) throw err('other','Couldn’t save. Try again.'); Object.assign(r,p,{updated_at:now()}); put(d); return {...r}; };
+C.videoGet=async id=>off()?null:t(db()).find(x=>x.id===id)||null;
+C.videoList=async(brand,o)=>off()?[]:t(db()).filter(x=>x.brand===brand&&(!(o&&o.library)||x.library)&&(o&&o.archived?!!x.archived_at:!x.archived_at)).reverse();
+C.videoLibrary=async(id,on,x)=>{ x=x||{}; const p={library:on!==false}; if(on!==false) p.archived_at=null; if(x.name!=null) p.name=String(x.name).trim(); if(x.tags) p.tags=x.tags; if(x.author) p.author=x.author; return patch(id,p); };
+C.videoArchive=async id=>patch(id,{archived_at:now()}); C.videoRestore=async id=>patch(id,{archived_at:null});
+C.storageUse=async()=>{ if(off()) return {bytes:null,videoBytes:null,videos:null,limit:GB}; const l=t(db()), v=l.reduce((s,x)=>s+(x.bytes||0),0), set=localStorage.getItem('fakecloud-storage'); return {bytes:set!=null?+set:v,videoBytes:v,videos:l.length,limit:GB}; };
+C.videoSave=async o=>{ if(off()) throw NOV(); const lib=o.library?(typeof o.library==='object'?o.library:{}):null, m=o.meta||{};
+  if(localStorage.getItem('fakecloud-videocalls')!==null) localStorage.setItem('fakecloud-videocalls',JSON.stringify([...JSON.parse(localStorage.getItem('fakecloud-videocalls')||'[]'),o.id]));
+  const have=await C.videoGet(o.id); if(have) return lib&&(!have.library||have.archived_at)?C.videoLibrary(o.id,true,lib):have;
+  const u=await C.storageUse(); if(u.bytes+o.blob.size>u.limit*.97) throw err('full','The team storage is almost full, so this video was not sent. It stays on this device. See Settings.');
+  const dir=o.brand+'/videos/'+o.id+'/', T=o.blob.size, wait=+(localStorage.getItem('fakecloud-videodelay')||0);
+  for(let i=1;i<=4;i++){ if(wait) await new Promise(r=>setTimeout(r,wait/4)); if(o.signal&&o.signal.aborted) throw Object.assign(new Error('Stopped'),{name:'AbortError'}); if(o.onProgress) o.onProgress({pct:i/4,sent:T*i/4,total:T}); }
+  await file('put',o.blob,dir+'orig'); if(o.proxy) await file('put',o.proxy,dir+'proxy.mp4'); if(o.poster) await file('put',o.poster,dir+'poster.jpg');
+  const d=db(), row={id:o.id,brand:o.brand,name:lib&&lib.name||m.name||null,w:m.w||null,h:m.h||null,dur:m.dur||null,fps:m.fps||null,audio:!!m.audio,bytes:T,parts:Math.ceil(T/20971520),part_key:'fake',part_type:o.blob.type||'video/mp4',
+    proxy_path:o.proxy?dir+'proxy.mp4':null,poster_path:o.poster?dir+'poster.jpg':null,reduced:!!(m.reduced||o.reduced),library:!!lib,tags:lib&&lib.tags||[],author:(lib&&lib.author)||o.author||null,archived_at:null,created_at:now(),updated_at:now()};
+  t(d).push(row); put(d); return {...row}; };
+C.videoProxyUrl=async id=>{ const r=await C.videoGet(id); return r&&r.proxy_path?urlOf(r.proxy_path):null; };
+C.videoProxy=async id=>{ const r=await C.videoGet(id); return r&&r.proxy_path?file('get',r.proxy_path):null; };
+C.videoOriginal=async(id,o)=>{ const r=await C.videoGet(id); if(!r) return null; if(o&&o.onProgress) o.onProgress({pct:1,got:r.bytes,total:r.bytes}); return file('get',r.brand+'/videos/'+id+'/orig'); };
+/* designs: o.play {blob,dur,w,h} becomes recipe.video={path,dur,w,h}, listed as d.video, copied by Duplicate */
+const save=C.saveDesign, dup=C.duplicateDesign, list=C.designs;
+C.saveDesign=async o=>{ const id=await save(o); const base=o.brand+'/'+id+'/', had=o.recipe&&o.recipe.video; if(!o.play&&!had) return id; let v=!o.play&&had&&String(had.path||'').startsWith(base)?had:null;
+  if(o.play&&o.play.blob&&localStorage.getItem('fakecloud-playfail')!=='1'){ const p=base+'play-'+Math.random().toString(36).slice(2,10)+'.mp4'; await file('put',o.play.blob,p); v={path:p,dur:o.play.dur||null,w:o.play.w||null,h:o.play.h||null}; }
+  const d=db(), r=d.designs[id].recipe; if(v) r.video=v; else delete r.video; put(d); return id; };
+C.duplicateDesign=async(id,n)=>{ const nid=await dup(id,n), d=db(), x=d.designs[nid], v=x&&x.recipe&&x.recipe.video; if(v&&v.path){ const p=x.brand+'/'+nid+'/'+v.path.split('/').pop(), b=await file('get',v.path); x.recipe={...x.recipe}; if(b){ await file('put',b,p); x.recipe.video={...v,path:p}; } else delete x.recipe.video; put(d); } return nid; };
+C.designs=async b=>(await list(b)).map(d=>({...d,video:d.recipe&&d.recipe.video||null}));
+})();
