@@ -46,7 +46,7 @@ BD.toast=toast;
 /* video everywhere: videos are ordinary photo layers with a player (assets/video-layers.js, loaded when a design has one) */
 const VL=()=>window.StudioVideoLayers, isVid=n=>!!(n&&n.getAttr&&n.getAttr('vid')), hasVid=f=>!!VL()&&VL().hasVideo(f), vidPages=l=>l.filter(hasVid), isVidFile=f=>!!f&&(/^video\//.test(f.type||'')||(!f.type&&/\.(mp4|mov|m4v|webm|3gp)$/i.test(f.name||'')));
 const mmss=s=>Math.floor(Math.round(s)/60)+':'+String(Math.round(s)%60).padStart(2,'0'), vidBusy=()=>!!(window.StudioVideoJobs&&StudioVideoJobs.busy());
-BD.videoOpts={toast,busy:t=>BD.busy(t),still:RENDER,host:$('crMain'),fillSlot:(g,id,vid)=>CR.fillSlotWith(g,id,vid)};
+BD.videoOpts={toast,busy:t=>BD.busy(t),still:RENDER,host:$('crMain'),ghost:(ctx,n)=>{ const c=ctx._context, w=n.width(), h=n.height(), r=Math.min(w,h)*.09; c.save(); StudioShapes.clip(c,n.getAttr('mask'),n.cornerRadius(),w,h); c.fillStyle='#d8d6d1'; c.fillRect(0,0,w,h); c.fillStyle='rgba(0,0,0,.4)'; c.beginPath(); c.moveTo(w/2-r*.8,h/2-r); c.lineTo(w/2+r,h/2); c.lineTo(w/2-r*.8,h/2+r); c.fill(); c.restore(); },fillSlot:(g,id,vid)=>CR.fillSlotWith(g,id,vid)};
 async function addVideo(file,o){ let V; try{ BD.busy('Getting your video ready…'); V=await BD.videos(); }catch(_){ BD.busy(null); toast('Could not load the video tools. Check the connection.'); return null; } return V.addFile(file,o); }
 function openMenu(anchor,entries){ const m=$('crMenuBox'); m.innerHTML=entries.map((e,i)=>e==='-'?'<div class="sep"></div>':e.head?`<div class="hd">${esc(e.head)}</div>`:`<button type="button" role="menuitem" data-i="${i}">${e.check!=null?(e.check?'✓ ':'<span style="width:12px;display:inline-block"></span>'):''}${esc(e.label)}</button>`).join('');
   const wasOpen=!m.hidden; m.hidden=false; if(!wasOpen) Studio.nav.push('crMenu',()=>{ m.hidden=true; });   /* r3-nav: Back closes the menu first */
@@ -149,6 +149,7 @@ function moreMenu(anchor){ const list=sel(), n=list[0]; const e=[];
   openMenu(anchor,e); }
 BD.on('select',()=>{ paintCtx(); if(sheet&&sheet.sel){ if(!sel().length) closeSheet(); else reopenSel(); } if(sheet&&sheet.name==='layers') paintLayerList(); });
 BD.on('slot',n=>pickInto(n));
+BD.on('select',()=>{ const l=sel(); if(l.length===1&&isVid(l[0])&&!BD.IMGS.get(l[0].getAttr('imgId'))) retryVid(l[0]); });
 BD.on('dbl',n=>{ if(isSlot(n)) pickInto(n); else if(isPhoto(n)) startCrop(n); else if(textsIn(n).length) openWords(); });
 BD.on('crop',()=>paintCtx());
 
@@ -677,9 +678,14 @@ async function applyTeam(id,mode){ Studio.folders.tplUse('team:'+id,B&&B.id); BD
   try{ const C=await L.cloud(); const d=await C.getDesign(id); const doc=(d.recipe||{}).doc; if(!doc) throw new Error('empty'); if(mode==='replace') clearAll(); const made=await addDocNodes(doc); afterBuild(made); }
   catch(err){ console.error(err); toast('Could not open that template.'); } finally{ BD.busy(null); } }
 async function addDocNodes(doc){ const ids=new Set(); (doc.nodes||[]).forEach(o=>BD.collectImgs(o,ids)); await Promise.all([...ids].map(BD.getImg));
-  const nodes=(doc.nodes||[]).map(o=>BD.rebuild(o,true)); nodes.forEach(n=>BD.main.add(n)); BD.main.find('Image').forEach(n=>BD.applyFx(n)); await BD.fontsInDoc(); fixMissingPhotos(); return nodes.filter(isFrame); }
-/* a video this device no longer has is an empty video spot again, never a broken layer */
-function fixMissingVideos(){ if(BD.main.find(n=>isVid(n)&&!BD.IMGS.get(n.getAttr('imgId'))).length){ fixMissingPhotos(isVid); toast('A video is not on this '+L.devWord()+' any more. Tap its spot to add it again.',5000); BD.emitDoc(); } }
+  const nodes=(doc.nodes||[]).map(o=>BD.rebuild(o,true)); nodes.forEach(n=>BD.main.add(n)); BD.main.find('Image').forEach(n=>BD.applyFx(n)); await BD.fontsInDoc(); fixMissingPhotos(n=>!isVid(n)); fixMissingVideos(); return nodes.filter(isFrame); }
+/* a video that did not come (weak signal) keeps its place: a tap tries again, and the design can't replace the team's copy meanwhile. Only one that is
+   surely nowhere (not here, and the team answers it has none) becomes an empty video spot again. */
+const lostVids=()=>BD.main.find(n=>isVid(n)&&!BD.IMGS.get(n.getAttr('imgId')));
+async function fixMissingVideos(){ const l=lostVids(); if(!l.length||RENDER) return; const gone=new Set();
+  try{ await BD.videos(); const C=await L.cloud(); for(const id of new Set(l.map(n=>n.getAttr('imgId')))) if(!await StudioVideo.here(id.slice(4))&&C.videoGet&&await C.checkMember()&&!await C.videoGet(id.slice(4))) gone.add(id); }catch(_){}
+  if(gone.size){ fixMissingPhotos(n=>isVid(n)&&gone.has(n.getAttr('imgId'))); toast('A video is not here any more. Tap its spot to add it again.',5000); BD.emitDoc(); } else if(lostVids().length) toast('A video didn’t load. Tap it to try again.',5000); BD.main.batchDraw(); }
+let retrying=false; async function retryVid(n){ if(retrying) return; retrying=true; BD.busy('Getting the video…'); try{ await BD.getImg(n.getAttr('imgId')); if(BD.IMGS.get(n.getAttr('imgId'))){ BD.main.find(isVid).forEach(k=>BD.applyFx(k)); BD.emitDoc(); } else await fixMissingVideos(); } finally{ BD.busy(null); retrying=false; BD.main.batchDraw(); } }
 function fixMissingPhotos(only){ BD.main.find(n=>kind(n)==='image'&&(!only||only(n))&&!BD.IMGS.get(n.getAttr('imgId'))).forEach(n=>{ const g=CR.slotFromImage(n), p=n.getParent(), z=n.zIndex(); p.add(g); g.zIndex(z); n.destroy(); }); }
 function afterBuild(made){ rulesSeen(); BD.showPage(made&&made.length?made[0]:frames()[0]); touch(); BD.changed(); BD.emitDoc(); paintPages(); }
 function makePages(size){ const s=sizeOf(size), out=[]; for(let i=0;i<(s.pages||1);i++){ const f=BD.makeFrame(0,0,s.w,s.h,{label:s.pages?'Slide '+(frames().length+1):s.label,fill:'#FFFFFF'}); if(s.round) f.setAttr('round',1); out.push(f); } return out; }
@@ -741,7 +747,8 @@ async function teamSave1(o){ o=o||{};
   /* 2.65.0 (save round): no signal on a device signed in to the team: go on, the save waits in the outbox */
   let mem; try{ mem=await L.ensureMember('Saved designs are shared with your team.'); }catch(e){ if(e&&e.offline&&C.signedInHere&&C.signedInHere()) mem=true; else throw e; }
   if(!mem) throw new Error('Not saved to the team: sign in first.');
-  let doc=JSON.parse(BD.docJson()); const imgs0=usedImgs(doc), vids0=usedVids(doc);
+  if(lostVids().length) throw Object.assign(new Error('A video hasn’t loaded yet. Tap it to try again, then save.'),{plain:true});
+  let doc=JSON.parse(BD.docJson()); const sent=curJson(), imgs0=usedImgs(doc), vids0=usedVids(doc);   // sent: what goes to the team; a video takes a while, so the page may move on meanwhile
   /* an opened design whose photos were all removed is still that design: update it, not a new template */
   /* 2.5.0: a design without photos is still a design (it used to become a template, so every re-save made a new design).
      A template only from "Save as a team template", "Update the template", or "Keep the photos" switched off. */
@@ -765,7 +772,7 @@ async function teamSave1(o){ o=o||{};
   if(!target&&!crRetry) crRetry=L.newDesignId?L.newDesignId():null;
   /* 3.45.1: baseSig = the design's content when it was opened here: the save stops if someone else saved it since (asked below) */
   const sid=o.series!==undefined?o.series:SER&&(asNew||Studio.series.pending())?SER.id:undefined;   // bc-work: null takes it out, undefined leaves it
-  const args={series_id:sid,id:target,newId:target?undefined:crRetry||undefined,brand:B.id,tool:TOOL,name,kind:kindOut,recipe:Studio.campaignStamp(TOOL,{v:1,kind:'board',doc,imgs}),photos,...(play?{play}:{}),thumb:await thumbBlob(),thumbRemake:()=>thumbBlob(240),collections:cols,tags,tagCols:sc.tagCols,author:whoNow(),format:docFormat(doc),baseSig:sameRow&&st.designSig||undefined,force:!!o.force,onProgress:o.onProgress};
+  const args={series_id:sid,id:target,newId:target?undefined:crRetry||undefined,brand:B.id,tool:TOOL,name,kind:kindOut,recipe:Studio.campaignStamp(TOOL,{v:1,kind:'board',doc,imgs,...(!tpl&&vids0.length&&sameRow&&st.prevPlay?{video:st.prevPlay}:{})}),photos,...(play?{play}:{}),thumb:await thumbBlob(),thumbRemake:()=>thumbBlob(240),collections:cols,tags,tagCols:sc.tagCols,author:whoNow(),format:docFormat(doc),baseSig:sameRow&&st.designSig||undefined,force:!!o.force,onProgress:o.onProgress};
   let id; try{ id=await L.teamSend(C,args); }   // 2.66.0: write-ahead (a save cut off by leaving is finished next time)
   catch(err){ if(err&&err.queued){ crQueued=args.id||args.newId; st.designSig=null; }
     if(err&&err.code==='conflict'&&L.conflictAsk){ const pick=await L.conflictAsk({name:st.design&&st.design.name||name,who:err.who,at:err.at});
@@ -779,7 +786,8 @@ async function teamSave1(o){ o=o||{};
   (fresh.recipe.photoPaths||[]).forEach((p,i)=>{ if(p&&imgs[i]) st.paths.set(imgs[i],p); });
   for(const im of imgs){ if(!st.blobs.has(im)){ const b=await blobOf(im); if(b) st.blobs.set(im,b); } }
   { const dk=st.draftKey||(S.id?DKEY():null); if(dk) L.removeDraft(dk); st.draftKey=null; } S.id=null; st.dirty=false;   // the draft is gone even if it was never written yet (no copy left in Continue editing)
-  st.design={id,name,kind:kindOut,series_id:sid!==undefined?sid:fresh.series_id||(st.design&&st.design.series_id)||null,collections:cols,folder,tags,legacy:fresh.collectionList?fresh.collectionList.filter(c=>!F.folderFor(B,c.name)):[]}; st.designAt=fresh.updated_at||null; st.designSig=fresh.sig||null; altMode=null; markSaved(); history.replaceState(null,'',location.pathname+'?design='+id); syncSaved();
+  st.design={id,name,kind:kindOut,series_id:sid!==undefined?sid:fresh.series_id||(st.design&&st.design.series_id)||null,collections:cols,folder,tags,legacy:fresh.collectionList?fresh.collectionList.filter(c=>!F.folderFor(B,c.name)):[]}; st.designAt=fresh.updated_at||null; st.designSig=fresh.sig||null; altMode=null; st.prevPlay=(fresh.recipe||{}).video||null; st.base=sent; history.replaceState(null,'',location.pathname+'?design='+id); syncSaved();
+  if(curJson()!==sent){ touch(); BD.changed(); }   // changed while it was being sent: those changes stay here as unsaved, with their draft
   if(kindOut!=='template') Studio.ideaBack(id,C,toast);   // 2.43.0: made from an idea
   /* bsr-series: a new episode starts with the series' caption style ({topic} = the name after “·”) */
   if(SER&&asNew&&kindOut!=='template'&&C.setCaption&&!fresh.caption){ const cp=Studio.series.caption(SER,name); if(cp) try{ await C.setCaption(id,cp.caption||null,cp.tags.length?cp.tags:null); }catch(_){} }
@@ -837,7 +845,7 @@ async function openDesign(id,ready){
     if(d.kind!=='template') await Promise.all(imgs.map(async(img,i)=>{ const p=paths[i]; if(!p) return; try{ const blob=await C.download(p); const el=await L.loadFile(blob); BD.IMGS.set(img,{el,w:el.width,h:el.height}); st.blobs.set(img,blob); st.paths.set(img,p); }catch(_){} }));
     clearAll(); await addDocNodes(r.doc||{nodes:[]}); S.id=null; S.name=d.name; S.imgs=new Set(imgs);
     BD.showPage(frames()[0]); BD.resetHistory();
-    st.design={id:d.id,name:d.name,kind:d.kind,collections:d.collectionNames||[],series_id:d.series_id||null,...Studio.folders.designPlace(B,d)}; serLoad();   /* bsr-series */ st.designAt=d.updated_at||null; st.designSig=d.sig||null; markSaved();
+    st.design={id:d.id,name:d.name,kind:d.kind,collections:d.collectionNames||[],series_id:d.series_id||null,...Studio.folders.designPlace(B,d)}; serLoad();   /* bsr-series */ st.designAt=d.updated_at||null; st.designSig=d.sig||null; st.prevPlay=r.video||null; markSaved();
     if(d.kind!=='template'&&!RENDER) setTimeout(()=>L.healCover&&L.healCover(C,d,thumbBlob),600);   // a blank cover is redrawn quietly (saved-versions, mega)
     if(ready&&d.kind!=='template'){ C.touchUsed&&C.touchUsed(id); st.openSaveAfter=true; }
     return true; }
@@ -968,7 +976,8 @@ async function saveVideos(list,quiet){ if(st.saving) return false; st.saving=tru
     const h=J.start({name:defaultName(),run:async(prog,signal)=>{ VL().rest(true); const files=[]; let done=0;
         try{ for(const x of jobs){ if(x.file){ files.push(x.file); continue; } const r=await x.j.run({signal,onProgress:(p,w)=>prog((done+p*x.d)/total,w)}); done+=x.d; x.r=r; files.push(new File([r.blob],x.name,{type:'video/mp4'})); } } finally{ VL().rest(false); }
         return {files}; },
-      onDone:()=>{ const v=jobs.filter(x=>x.r); log('made',{size:v.map(x=>x.r.W+'×'+x.r.H+' '+Math.round(x.r.fps)+' fps').join(', '),kb:Math.round(v.reduce((a,x)=>a+x.r.blob.size,0)/1024)}); jobs.forEach(x=>x.j&&x.j.free()); st.vidMade=true; if(BD.docJson()===sig) st.imgSaved=true; setTimeout(guardSync,0); }});
+      onDone:()=>{ const v=jobs.filter(x=>x.r); log('made',{size:v.map(x=>x.r.W+'×'+x.r.H+' '+Math.round(x.r.fps)+' fps').join(', '),kb:Math.round(v.reduce((a,x)=>a+x.r.blob.size,0)/1024)}); jobs.forEach(x=>x.j&&x.j.free()); st.vidMade=true; setTimeout(guardSync,0); },
+      onSaved:()=>{ if(BD.docJson()===sig) st.imgSaved=true; setTimeout(guardSync,0); },onGone:()=>setTimeout(guardSync,0)});
     h.promise.catch(e=>{ if(e&&e.name==='AbortError') jobs.forEach(x=>x.j&&x.j.free()); else log('failed',{err:String(e&&e.message||e).slice(0,160)}); setTimeout(guardSync,0); }); setTimeout(guardSync,60); if(!quiet) line('');
     return true; }
   catch(err){ console.warn(err); line(err&&err.plain?err.message:'Could not get the video ready. Close other apps or tabs and try again.',false,false,()=>saveVideos(list,quiet)); return false; }
@@ -1018,8 +1027,8 @@ async function startRender(draft,design){ let ok=false;
   catch(err){ console.warn(err); ok=false; }
   S.id=null; st.ready=false; BD.select([],{quiet:true});   // no id: the editor can never save a draft from this frame
   const fs=frames(), s=fs[0]?fsize(fs[0]):{w:1080,h:1920};
-  const lost=design&&!draft?[...(S.imgs||[])].filter(id=>!/^(brand|vid):/.test(id)&&!BD.IMGS.get(id)).length   // a team photo that did not download
-    :BD.main.find(n=>kind(n)==='image'&&!BD.IMGS.get(n.getAttr('imgId'))).length;   // a photo no longer on this device
+  const lost=lostVids().length||(design&&!draft?[...(S.imgs||[])].filter(id=>!/^(brand|vid):/.test(id)&&!BD.IMGS.get(id)).length   // a team photo that did not download
+    :BD.main.find(n=>kind(n)==='image'&&!BD.IMGS.get(n.getAttr('imgId'))).length);   // a photo no longer on this device
   Studio.renderer={ok:ok&&fs.length>0,missing:lost?['photo']:[],pages:fs.length,W:s.w,H:s.h,
     async page(pg,max){ const f=frames()[pg]; if(!f) return null; if(document.fonts&&document.fonts.ready) await document.fonts.ready;
       try{ const r=await BD.exportFrame(f,{scale:max&&max<2?max:2,type:'image/png'}); return {blob:r.blob,K:r.scale}; }catch(_){ return null; } },

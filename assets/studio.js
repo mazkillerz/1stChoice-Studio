@@ -621,12 +621,12 @@ const idb={
   /* 3.47.0: a write the phone refuses (storage full: the transaction ABORTS, it never "errors") or a store that never answers (an
      iPhone bug) used to leave the caller waiting for ever; now it gives null after 15 s at most, and lastErr says why (full() = no room) */
   lastErr:'',
-  async tx(mode,fn){ let tm=0; try{ const db=await Promise.race([this.open(),new Promise((_,rej)=>{ tm=setTimeout(()=>rej(new Error('IndexedDB did not open')),8000); })]); clearTimeout(tm);
-      return await new Promise((res,rej)=>{ const t=db.transaction('files',mode), s=t.objectStore('files'); const q=fn(s); tm=setTimeout(()=>rej(new Error('IndexedDB timed out')),15000);
+  async tx(mode,fn,ms){ let tm=0; try{ const db=await Promise.race([this.open(),new Promise((_,rej)=>{ tm=setTimeout(()=>rej(new Error('IndexedDB did not open')),8000); })]); clearTimeout(tm);
+      return await new Promise((res,rej)=>{ const t=db.transaction('files',mode), s=t.objectStore('files'); const q=fn(s); tm=setTimeout(()=>rej(new Error('IndexedDB timed out')),ms||15000);
         t.oncomplete=()=>{ clearTimeout(tm); this.lastErr=''; res(q&&q.result); }; t.onerror=()=>{ clearTimeout(tm); rej(t.error); }; t.onabort=()=>{ clearTimeout(tm); rej(t.error||new Error('aborted')); }; }); }
     catch(e){ clearTimeout(tm); this.lastErr=String(e&&(e.name||e.message)||e); if(/did not open/.test(this.lastErr)) this.db=null; return null; } },
   full(){ return /quota/i.test(this.lastErr); },
-  get(k){ return this.tx('readonly',s=>s.get(k)); }, put(k,v){ return this.tx('readwrite',s=>s.put(v,k)); }, del(k){ return this.tx('readwrite',s=>s.delete(k)); }
+  get(k){ return this.tx('readonly',s=>s.get(k)); }, put(k,v,ms){ return this.tx('readwrite',s=>s.put(v,k),ms); }, del(k){ return this.tx('readwrite',s=>s.delete(k)); }
 };
 
 /* ---------- drafts: unfinished stories kept on this phone, a LIST per tool ----------
