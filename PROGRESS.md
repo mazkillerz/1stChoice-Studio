@@ -26,7 +26,10 @@ Start state: Studio **3.71.0** (0f44a88). Lead branch `claude/zealous-lovelace-n
 | 5 | Saved, calendar, Post now, team assets | ve-hub · 8081 | medium | **merged**, `video-e2e` = template → team → partner gets the MP4 |
 | 6 | Story tool pages | ve-tools · 8083 | medium | **merged** |
 | 7 | Phase 2: Board | ve-board · 8082 | high | **merged** |
-| 8 | Review, What's New, skill, main | lead | high | |
+| 8 | Review, What's New, skill, main | lead | high | **done** |
 
 ## Log
 - 25 Dec: audit done, plan written.
+- 25 Dec: engine, cloud (migration applied), Create, Video editor, hub, Board, story tools merged. Reviewer found 15 points: all fixed except an old cached copy of Studio (everyone reopens it once).
+- 25 Dec: 246 suites: 235 passed first. After the fixes only `calendar`, `bsr-series`, `calpick`, `simplify245`, `highlight` fail, the same on the version before (3.71.0); `bc-live` flakes on both. 3.72.0–3.74.0 on main.
+- **Left:** the phone list in `studio-notes/owner-checklist.md` (real iPhone + Android, a first real upload to the team); those five old suites; photos and sounds of a Video editor project still stay on their phone; storage plan.
