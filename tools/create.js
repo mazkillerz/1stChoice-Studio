@@ -148,6 +148,7 @@ function moreMenu(anchor){ const list=sel(), n=list[0]; const e=[];
   e.push('-',{label:S.multi?'Stop selecting several':'Select several',run:()=>{ BD.setMulti(!S.multi); paintCtx(); }},{label:'Select all on this page',run:()=>BD.selectAll()});
   openMenu(anchor,e); }
 BD.on('select',()=>{ paintCtx(); if(sheet&&sheet.sel){ if(!sel().length) closeSheet(); else reopenSel(); } if(sheet&&sheet.name==='layers') paintLayerList(); });
+BD.on('slot',n=>pickInto(n));
 BD.on('dbl',n=>{ if(isSlot(n)) pickInto(n); else if(isPhoto(n)) startCrop(n); else if(textsIn(n).length) openWords(); });
 BD.on('crop',()=>paintCtx());
 
