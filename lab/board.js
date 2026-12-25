@@ -45,6 +45,7 @@ const kind=n=>n&&n.getAttr('kind');
 const isFrame=n=>kind(n)==='frame';
 const isObj=n=>!!n&&n.hasName&&n.hasName('obj');
 const isLocked=n=>!!(n&&n.getAttr('locked'));
+const isVid=n=>!!(n&&n.getAttr&&n.getAttr('vid'));   // a video layer: a photo layer that also has `vid` (assets/video-layers.js)
 const frameBg=f=>f.children.find(c=>c.hasName('frame-bg'))||f.findOne('.frame-bg');
 const frames=()=>main.getChildren(isFrame);
 const items=c=>c.getChildren(n=>isObj(n)||isFrame(n));
@@ -70,7 +71,7 @@ function ensureBg(f){ let bg=frameBg(f); if(!bg){ const w=f.getAttr('fw')||f.cli
 function moveByWorld(n,dx,dy){ const p=n.absolutePosition(), k=sc(); n.absolutePosition({x:p.x+dx*k,y:p.y+dy*k}); }
 function nameOf(n){ const l=n.getAttr('label'); if(l) return l; const k=kind(n);
   if(k==='text'){ const t=(n.text()||'').replace(/\s+/g,' ').trim(); return t.slice(0,28)||'Text'; }
-  return ({frame:'Frame',rect:'Rectangle',ellipse:'Ellipse',poly:'Polygon',star:'Star',ring:'Ring',path:'Shape',icon:'Icon',line:'Line',arrow:'Arrow',pen:'Drawing',image:'Photo',asset:'Asset',sticker:'Sticker',group:'Group',bool:'Combined shape',stroke:'Line'})[k]||'Layer'; }
+  return ({frame:'Frame',rect:'Rectangle',ellipse:'Ellipse',poly:'Polygon',star:'Star',ring:'Ring',path:'Shape',icon:'Icon',line:'Line',arrow:'Arrow',pen:'Drawing',image:isVid(n)?'Video':'Photo',asset:'Asset',sticker:'Sticker',group:'Group',bool:'Combined shape',stroke:'Line'})[k]||'Layer'; }
 /* units: everything is stored in pixels; print frames know their DPI, so sizes can be shown and typed in mm, cm, inches or points */
 const UNITS={mm:25.4,cm:2.54,in:1,pt:72};
 function dpiOf(n){ const f=n&&(isFrame(n)?n:frameOf(n)); return (f&&f.getAttr('dpi'))||S.dpi||300; }
@@ -78,7 +79,7 @@ function toUnit(px,dpi,u){ u=u||S.unit; return u==='px'?px:px/(dpi||300)*UNITS[u
 function fromUnit(v,dpi,u){ u=u||S.unit; return u==='px'?v:v/UNITS[u]*(dpi||300); }
 function fmtU(px,dpi,u){ u=u||S.unit; const v=toUnit(px,dpi,u); const q=u==='px'?1:u==='mm'||u==='pt'?10:100; return String(Math.round(v*q)/q); }
 BD.units={toUnit,fromUnit,fmt:fmtU,dpiOf,list:['px','mm','cm','in','pt']};
-BD.util={ensureBg,unmaskShape,bleedOf,kind,isFrame,isObj,isLocked,frames,items,fsize,wrect,unionRect,toWorld,toScreen,frameOf,nameOf,frameBg,uid,clamp,AR,reparent,moveByWorld};
+BD.util={isVid,ensureBg,unmaskShape,bleedOf,kind,isFrame,isObj,isLocked,frames,items,fsize,wrect,unionRect,toWorld,toScreen,frameOf,nameOf,frameBg,uid,clamp,AR,reparent,moveByWorld};
 
 /* ---------- photos ---------- */
 async function imgFromBlob(blob){ const el=await L.loadFile(blob); return {el,w:el.width,h:el.height,t:Date.now()}; }
@@ -91,7 +92,7 @@ let gcT=0, gcAt=0;
 function gcImgs(){ clearTimeout(gcT); gcT=setTimeout(async()=>{ gcAt=Date.now();
     const used=()=>{ const u=new Set(); main.find(n=>{ for(const k in n.attrs){ const v=n.attrs[k]; if(typeof v==='string'&&IMGS.has(v)) u.add(v); } return false; }); return u; };
     const u=used(), old=[...IMGS].filter(([id,v])=>!u.has(id)&&!id.startsWith('brand:')&&Date.now()-(v.t||0)>BD.IMG_KEEP).map(([id])=>id);
-    for(const id of old){ if(!await L.idb.get('bimg:'+id)||used().has(id)) continue; const v=IMGS.get(id); if(!v) continue; IMGS.delete(id); if(v.lo) v.lo.el.width=v.lo.el.height=0; if(v.el.close) v.el.close(); else if(v.el.getContext) v.el.width=v.el.height=0; }
+    for(const id of old){ if(!id.startsWith('vid:')&&!await L.idb.get('bimg:'+id)||used().has(id)) continue; const v=IMGS.get(id); if(!v) continue; IMGS.delete(id); if(v.lo) v.lo.el.width=v.lo.el.height=0; if(v.el.close) v.el.close(); else if(v.el.getContext) v.el.width=v.el.height=0; }
   },Math.max(400,BD.IMG_GAP-(Date.now()-gcAt))); }
 BD.IMG_KEEP=60000; BD.IMG_GAP=15000;
 const TEAMP=new Map();   /* 'team:<id>' -> its file path in the team bucket, noted when a board or a paste is read */
@@ -99,6 +100,7 @@ async function teamCloud(){ return L.cloud?await L.cloud():window.StudioCloud; }
 async function getImg(id){
   if(IMGS.has(id)) return IMGS.get(id);
   try{
+    if(id.startsWith('vid:')){ const v=await vidTurn(async()=>IMGS.get(id)||await (await BD.videos()).picture(id.slice(4))); if(v&&!IMGS.has(id)){ v.t=Date.now(); IMGS.set(id,v); } return IMGS.get(id)||null; }   // its first picture
     if(id.startsWith('team:')){   // a team asset: loaded again from its own file
       const path=TEAMP.get(id); let v=null;
       if(path){ try{ v=await imgFromBlob(await (await teamCloud()).download(path)); }catch(_){ v=null; } }
@@ -108,6 +110,14 @@ async function getImg(id){
     const blob=await L.idb.get('bimg:'+id)||(BD.picFrom?await BD.picFrom(id):null); if(!blob) return null; const v=await imgFromBlob(blob); IMGS.set(id,v); return v;   /* bc-live: picFrom = a picture a teammate put on the shared board */
   }catch(_){ return null; }
 }
+/* video everywhere: the shared video layers (assets/video-layers.js) and the Board's side of them (board-video.js) load the first time a board has a video */
+let vidP=null; BD.videos=()=>vidP||(vidP=Promise.all([Studio.lazy('video-engine',{global:'StudioVideo'}),Studio.lazy('video-layers',{css:true,global:'StudioVideoLayers'}),new Promise((ok,no)=>{ const s=document.createElement('script'); s.src='board-video.js'; s.onload=ok; s.onerror=()=>{ s.remove(); no(new Error('board-video')); }; document.head.appendChild(s); })]).then(([,V])=>{ V.init(BD,BD.videoOpts); return V; }).catch(e=>{ vidP=null; throw e; }));
+BD.hasVid=x=>x.area?x.nodes.some(BD.hasVid):isVid(x)?x.isVisible():!!x.find&&x.find(n=>isVid(n)&&n.isVisible()).length>0;   // a frame, an area, a group or a layer
+/* two at a time: each opens a player for a moment, and a phone has few */
+let vidN=0; const vidQ=[]; async function vidTurn(f){ if(vidN>=2) await new Promise(r=>vidQ.push(r)); vidN++; try{ return await f(); } finally{ vidN--; const n=vidQ.shift(); if(n) n(); } }
+/* a video that isn't here (yet): a quiet grey box with a play mark, never an invisible layer */
+function vidGhost(ctx,n){ const c=ctx._context, w=n.width(), h=n.height(), r=Math.min(w,h)*.09; c.save(); if(window.StudioShapes) StudioShapes.clip(c,n.getAttr('mask'),n.cornerRadius(),w,h); c.fillStyle='#d8d6d1'; c.fillRect(0,0,w,h); c.fillStyle='rgba(0,0,0,.4)'; c.beginPath(); c.moveTo(w/2-r*.8,h/2-r); c.lineTo(w/2+r,h/2); c.lineTo(w/2-r*.8,h/2+r); c.fill(); c.restore(); }
+BD.vidGhost=vidGhost;
 async function addPhotoFile(file){
   const id=uid(); const v=await imgFromBlob(file); IMGS.set(id,v); S.imgs.add(id);
   await L.idb.put('bimg:'+id,file); return id;
@@ -154,6 +164,7 @@ const fxSig=n=>{ const o=toObj(n); FX_SKIP.forEach(k=>delete o.a[k]); return JSO
 function BlurFx(id){ const a=this.attrs, r=a.blurRadius; a.blurRadius=Math.max(1,r*(this._fxPr||2)/2); try{ Konva.Filters.Blur.call(this,id); } finally{ a.blurRadius=r; } }   // the same blur at any sharpness
 function applyFx(n,pr,force){
   if(!n||!n.getStage||isFrame(n)) return;
+  if(isVid(n)||(n.find&&+n.getAttr('lblur')&&n.find(isVid).length)){ if(n.isCached()) n.clearCache(); if(n.filters&&(n.filters()||[]).length) n.filters([]); return; }   // a kept picture would stand still
   const img=kind(n)==='image'||kind(n)==='asset', fxOn=img&&hasFx(n), lb=+n.getAttr('lblur')||0;
   if(!fxOn&&!lb){ if(n.isCached()) n.clearCache(); if(n.filters) n.filters([]); return; }
   const f=fxOn?n.getAttr('fx'):{}, list=[], put=(k,v)=>{ if(n.attrs[k]!==v) n[k](v); }; let blur=lb;
@@ -230,7 +241,11 @@ function picScene(ctx,shape){ const own=Konva.Image.prototype._sceneFunc, v=IMGS
   const m=ctx._context.getTransform(), k0=LO_SIDE/Math.max(v.w,v.h); if(c.width*k0<shape.width()*Math.hypot(m.a,m.b)||c.height*k0<shape.height()*Math.hypot(m.c,m.d)){ own.call(shape,ctx); return; }
   const lo=loOf(v); if(!lo){ own.call(shape,ctx); return; }
   const p=Object.create(ctx); p.drawImage=(im,x,y,w,h,a,b,d,e)=>ctx.drawImage(lo.el,x*lo.k,y*lo.k,w*lo.k,h*lo.k,a,b,d,e); own.call(shape,p); }
-function prepPic(n){ if(!n||n.getClassName()!=='Image') return; n.sceneFunc(n.getAttr('stk')||n.getAttr('stkShadow')?stkScene:picScene); n.hitFunc(Konva.Image.prototype._hitFunc); }
+/* cut to a shape (attr mask, assets/photo-shapes.js), as in Create */
+function maskScene(ctx,shape){ const c=ctx._context; c.save(); StudioShapes.clip(c,shape.getAttr('mask'),0,shape.width(),shape.height()); picScene(ctx,shape); c.restore(); }
+function prepPic(n){ if(!n||n.getClassName()!=='Image') return;
+  if(isVid(n)){ if(window.StudioVideoLayers) StudioVideoLayers.prep(n); else { n.sceneFunc(vidGhost); n.hitFunc(Konva.Image.prototype._hitFunc); } return; }
+  n.sceneFunc(n.getAttr('mask')&&window.StudioShapes?maskScene:n.getAttr('stk')||n.getAttr('stkShadow')?stkScene:picScene); n.hitFunc(Konva.Image.prototype._hitFunc); }
 BD.prepPic=prepPic;
 
 /* fills: solid, linear or radial gradient (angle in degrees) */
@@ -521,7 +536,7 @@ wrap.addEventListener('contextmenu',e=>{ e.preventDefault(); if(e.target.closest
 
 /* clicks on the canvas never steal focus (so a new text box keeps it); a field in a panel gives it back */
 wrap.addEventListener('mousedown',e=>{ if(!e.target.closest('.ed-text,input,textarea,select,button')) e.preventDefault(); });
-const OVER='.ed-text,.crop-pad,.crop-bar,.b-corner,.drop-hint,.dock,.qbar,.ruler-c';
+const OVER='.ed-text,.vl-ctl,.vs-sheet,.crop-pad,.crop-bar,.b-corner,.drop-hint,.dock,.qbar,.ruler-c';
 wrap.addEventListener('pointerdown',e=>{
   if(e.target.closest(OVER)) return;
   flushMove(); if(!drag&&!transforming) hitsOn();
@@ -832,7 +847,7 @@ const STYLE_KEYS=['fill','fillType','gradA','gradB','gradAngle','stroke','stroke
   'fontFamily','fontStyle','fontSize','textDecoration','align','lineHeight','letterSpacing','tbg','tbgR','fx'];
 let styleClip=null;
 function copyStyle(){ const n=S.sel[0]; if(!n) return; styleClip={}; STYLE_KEYS.forEach(k=>{ const v=n.getAttr(k); if(v!==undefined) styleClip[k]=JSON.parse(JSON.stringify(v)); }); toast('Style copied.'); }
-function pasteStyle(){ if(!styleClip) return; S.sel.filter(n=>!isFrame(n)).forEach(n=>{ Object.entries(styleClip).forEach(([k,v])=>{ if(k==='fontSize'&&kind(n)!=='text') return; if(k==='fx'&&kind(n)!=='image'&&kind(n)!=='asset') return; n.setAttr(k,JSON.parse(JSON.stringify(v))); });
+function pasteStyle(){ if(!styleClip) return; S.sel.filter(n=>!isFrame(n)).forEach(n=>{ Object.entries(styleClip).forEach(([k,v])=>{ if(k==='fontSize'&&kind(n)!=='text') return; if(isVid(n)&&!/^(opacity|cornerRadius|globalComp)/.test(k)) return; if(k==='fx'&&kind(n)!=='image'&&kind(n)!=='asset') return; n.setAttr(k,JSON.parse(JSON.stringify(v))); });
     if(kind(n)==='text') prepText(n); applyFill(n); applyFx(n); }); main.batchDraw(); tr.forceUpdate(); changed(); emit('select',S.sel); }
 BD.act={resizeWithContent,del,duplicate,nudge,order,group,ungroup,flip,lock,hide,align,distribute,fillFrame,spread,copyStyle,pasteStyle,selectAll};
 
@@ -864,7 +879,7 @@ function attrsOf(n){ const a={}; Object.entries(n.attrs).forEach(([k,v])=>{ if(S
 function toObj(n){ const o={c:n.getClassName(),a:attrsOf(n)}; if(n.getChildren) o.k=n.getChildren().map(toObj); return o; }
 function collectImgs(o,set){ if(o.a&&o.a.imgId){ set.add(o.a.imgId); if(o.a.path&&String(o.a.imgId).startsWith('team:')) TEAMP.set(o.a.imgId,o.a.path); } if(o.a&&o.a.fillTex) set.add(o.a.fillTex); (o.k||[]).forEach(k=>collectImgs(k,set)); return set; }
 /* the picture of a photo layer; one that isn't in memory any more is read again and shows as soon as it is there */
-function putPic(n){ const id=n.getAttr('imgId'), im=IMGS.get(id); if(im){ if(n.image()!==im.el) n.image(im.el); } else { if(n.image()) n.image(null); if(id) getImg(id).then(v=>{ if(!v||n.getAttr('imgId')!==id||n.image()) return; n.image(v.el); applyCrop(n); applyFx(n); main.batchDraw(); }); } applyCrop(n); prepPic(n); }
+function putPic(n){ const id=n.getAttr('imgId'), im=IMGS.get(id); if(im){ if(n.image()!==im.el) n.image(im.el); } else { if(n.image()) n.image(null); if(id) getImg(id).then(v=>{ if(!v||n.getAttr('imgId')!==id||n.image()) return; n.image(v.el); applyCrop(n); prepPic(n); applyFx(n); main.batchDraw(); }); } applyCrop(n); prepPic(n); }
 function rebuild(o,fresh){ const a=Object.assign({},o.a); if(fresh&&a.id) a.id=uid();
   const n=new Konva[o.c](a); (o.k||[]).forEach(k=>n.add(rebuild(k,fresh)));
   if(o.c==='Image') putPic(n);
@@ -877,8 +892,8 @@ function docJson(){ return JSON.stringify(docObj()); }
 /* bc-core: the new layers are put in one go once their photos are read (the board is never empty in between, so an autosave can't store an empty one, and two quick undos can't mix),
    and with keep (undo, redo) every layer that didn't change stays as it is instead of being made again */
 let loadN=0, loading=0;
-async function loadDoc(d,keep){ const my=++loadN, nodes=d.nodes||[], ids=new Set(); nodes.forEach(o=>collectImgs(o,ids)); loading++;
-  try{ await Promise.all([...ids].map(getImg).concat(BD.stickers?[BD.stickers.need(nodes)]:[])); } finally{ loading--; }
+async function loadDoc(d,keep){ const my=++loadN, nodes=d.nodes||[], ids=new Set(); nodes.forEach(o=>collectImgs(o,ids)); loading++; if(!keep) emit('load',true);
+  try{ await Promise.all([...ids].map(getImg).concat(BD.stickers?[BD.stickers.need(nodes)]:[])); } finally{ loading--; if(!keep) emit('load',false); }
   if(my!==loadN) return false;
   tr.nodes([]); hoverBox.visible(false); S.entered=null; const old=[...main.children], pool=new Map(); if(keep) main.find(n=>{ const id=n.id(); if(id&&!pool.has(id)) pool.set(id,n); return false; });
   const kept=[], made=nodes.map(o=>keep?reuse(o,pool,kept):rebuild(o)); old.forEach(n=>{ if(!made.includes(n)) n.destroy(); }); made.forEach(n=>main.add(n)); kept.forEach(n=>decorate(n));
@@ -893,7 +908,7 @@ function reuse(o,pool,kept){ const id=o.a&&o.a.id, n=id&&pool.get(id);
   if(!o.k||!id||!n) return rebuild(o);
   const g=new Konva[o.c](Object.assign({},o.a)); o.k.forEach(k=>g.add(reuse(k,pool,kept))); kept.push(g); return g; }
 async function fontsInDoc(){ const fams=new Set(); main.find('Text').forEach(t=>fams.add(t.fontFamily()+'|'+t.fontStyle())); await Promise.all([...fams].map(s=>{ const [f,st]=s.split('|'); return BD.ensureFont(f,st); })); main.find('Text').forEach(t=>{ if(t._setTextData) t._setTextData(); }); main.batchDraw(); }
-BD.docJson=docJson;
+BD.docJson=docJson; BD.loading=()=>loading>0;
 
 /* ---------- undo / redo ---------- */
 const H={stack:[],i:-1,t:0};
@@ -948,8 +963,8 @@ BD.boards=boards; BD.saveIndex=saveIndex; BD.saveNow=saveNow; BD.openBoard=openB
 /* phones and tablets give an empty picture above 16.7 MP (Safari's canvas limit); computers can make big print sheets */
 const MAX_PX=COARSE||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.userAgent))?16.7e6:40e6;
 /* big photos are shrunk in halves to the exact size they're drawn at, so exports stay sharp (never enlarged) */
-function sharpen(scale){ const undo=[];
-  main.find('Image').forEach(n=>{ if(!n.isVisible()||n.isCached()) return; const im=IMGS.get(n.getAttr('imgId')); if(!im) return; const c=n.crop(), ak=n.getAbsoluteScale(), k=scale;
+function sharpen(scale,top){ const undo=[];
+  (top||main).find('Image').forEach(n=>{ if(!n.isVisible()||n.isCached()||isVid(n)) return; const im=IMGS.get(n.getAttr('imgId')); if(!im) return; const c=n.crop(), ak=n.getAbsoluteScale(), k=scale;
     const tw=Math.max(1,Math.round(n.width()*Math.abs(ak.x)*k)), th=Math.max(1,Math.round(n.height()*Math.abs(ak.y)*k));
     if(!c.width||c.width<=tw*2||c.height<=th*2) return;
     /* the first halving happens while cutting the window out: a 12 MP photo never needs a second 12 MP canvas (phones run out of picture memory) */
@@ -957,6 +972,7 @@ function sharpen(scale){ const undo=[];
     const out=L.stepDown(src,tw,th); src.width=src.height=0;
     undo.push([n,n.image(),{...c},out]); n.image(out); n.crop({x:0,y:0,width:out.width,height:out.height}); });
   return ()=>undo.forEach(([n,img,c,out])=>{ n.image(img); n.crop(c); out.width=out.height=0; }); }
+BD.sharpen=(f,scale)=>sharpen(scale,f);   // a page being made into a video
 /* Konva leaves the helper canvases of toCanvas to the browser to clean up, which a phone does late or never: they are emptied here */
 function tidy(make){ const U_=Konva.Util, mk=U_.createCanvasElement, made=[]; let c; U_.createCanvasElement=function(){ const x=mk.call(U_); made.push(x); return x; };
   try{ return c=make(); } finally{ U_.createCanvasElement=mk; made.forEach(x=>{ if(x!==c&&(!c||(x.width===c.width&&x.height===c.height))) x.width=x.height=0; }); } }
@@ -983,7 +999,7 @@ function emptyCanvas(c,solid){ if(!c||!c.width||!c.height) return true;
     const g=c.getContext('2d'); g.save(); g.setTransform(1,0,0,1,0,0); g.globalAlpha=1; g.globalCompositeOperation='source-over'; g.fillStyle='#000'; g.fillRect(0,0,1,1); const live=g.getImageData(0,0,1,1).data[3]>0; g.clearRect(0,0,1,1); g.restore(); return !live; }catch(_){ return true; } }
 /* the one way the Board makes a picture: draw(k) at each size until one really worked. opt: type, quality, scale, canvas (the canvas itself), under (colour behind) */
 async function makePicture(w,h,opt,draw,solid){ const type=opt.type||'image/png', under=opt.under||(type==='image/jpeg'?'#ffffff':null);
-  for(const k of scalesFor(w,h,opt.scale||2)){ let c=null; try{ c=draw(k); if(!emptyCanvas(c,solid)){
+  for(const k of scalesFor(w,h,opt.scale||2)){ let c=null; try{ BD.rendering=!!(opt.cover||BD.covers); try{ c=draw(k); } finally{ BD.rendering=false; } if(!emptyCanvas(c,solid)){   /* rendering: covers and saved pictures show a video's cover picture, an export the moment you see */
         if(under){ const g=c.getContext('2d'); g.save(); g.setTransform(1,0,0,1,0,0); g.globalAlpha=1; g.globalCompositeOperation='destination-over'; g.fillStyle=under; g.fillRect(0,0,c.width,c.height); g.restore(); }
         if(opt.canvas) return {canvas:c,scale:k};
         const blob=await L.canvasBlob(c,type,type==='image/png'?undefined:(opt.quality||.95)); if(blob&&blob.size>60){ c.width=c.height=0; return {blob,scale:k}; } } }catch(err){ console.warn('Board picture',k,err); }
@@ -1000,19 +1016,25 @@ async function teamBlob(id){ const path=TEAMP.get(id);
   try{ const b=await L.idb.get('bimg:'+id); if(b) return b; }catch(_){}
   const v=IMGS.get(id)||await getImg(id); if(!v||!v.el) return null;
   const c=document.createElement('canvas'); c.width=v.w; c.height=v.h; c.getContext('2d').drawImage(v.el,0,0); const b=await L.canvasBlob(c,'image/png'); c.width=c.height=0; return b; }
-async function exportBoardFile(){ await saveNow(); const d=JSON.parse(docJson()); const ids=new Set(); d.nodes.forEach(o=>collectImgs(o,ids)); d.files={};
+/* videos: up to 25 MB each go in the file; a bigger one stays with the team (or this device) and only its id is in the file. blob.left says which: {name, mb, team} */
+const VID_IN=25*1048576, VID_ALL=100*1048576;
+async function exportBoardFile(){ await saveNow(); const d=JSON.parse(docJson()); const ids=new Set(); d.nodes.forEach(o=>collectImgs(o,ids)); d.files={}; const left=[]; let sum=0;
   const url=blob=>new Promise(r=>{ const fr=new FileReader(); fr.onload=()=>r(fr.result); fr.readAsDataURL(blob); });
   for(const id of ids){ if(id.startsWith('brand:')) continue;
+    if(id.startsWith('vid:')){ const vid=id.slice(4); await BD.videos(); const V=StudioVideo, m=await V.meta(vid)||{}, big=(m.bytes||0)>VID_IN||sum+(m.bytes||0)>VID_ALL; let b=null; if(!big) try{ b=await V.originalBlob(vid); }catch(_){}
+      if(b&&b.size<=VID_IN){ sum+=b.size; d.files[id]={type:b.type||m.type||'video/mp4',name:m.name||'Video',data:await url(b)}; continue; }
+      let team=false; try{ const C=await teamCloud(); team=!!(C&&C.videoGet&&await C.videoGet(vid)); }catch(_){} left.push({name:m.name||'Video',mb:Math.round((m.bytes||0)/1048576),team}); continue; }
     if(id.startsWith('team:')){ const b=await teamBlob(id); if(b) d.files[id]={type:b.type||'image/png',data:await url(b),team:1}; continue; }   /* 3.32.0: team pictures go in the file too */
     const blob=await L.idb.get('bimg:'+id); if(blob) d.files[id]={type:blob.type,data:await url(blob)}; }
-  return new Blob([JSON.stringify(d)],{type:'application/json'}); }
+  return Object.assign(new Blob([JSON.stringify(d)],{type:'application/json'}),{left}); }
 async function importBoardFile(file){ const d=JSON.parse(await file.text()); if(!d||!d.nodes) throw new Error('That is not a board file.');
   const id=uid(); const map={};
   const keepTeam=[];
   for(const [old,f] of Object.entries(d.files||{})){ const blob=await (await fetch(f.data)).blob();
+    if(old.startsWith('vid:')){ const m=await (await Studio.lazy('video-engine',{global:'StudioVideo'})).add(new File([blob],(f.name||'Video')+'.mp4',{type:f.type||'video/mp4'})); if('vid:'+m.id!==old) map[old]='vid:'+m.id; continue; }   // the same file has the same id everywhere
     if(f.team||old.startsWith('team:')){ await L.idb.put('bimg:'+old,blob); keepTeam.push(old); continue; }   /* 3.32.0: a team picture keeps its ref (the team file first, this copy when signed out) */
     const nid=uid(); await L.idb.put('bimg:'+nid,blob); map[old]=nid; }
-  const swap=o=>{ if(o.a&&o.a.imgId&&map[o.a.imgId]) o.a.imgId=map[o.a.imgId]; (o.k||[]).forEach(swap); }; d.nodes.forEach(swap); delete d.files; d.imgs=Object.values(map).concat(keepTeam);
+  const swap=o=>{ const to=o.a&&o.a.imgId&&map[o.a.imgId]; if(to){ o.a.imgId=to; if(o.a.vid) o.a.vid={...o.a.vid,id:to.slice(4)}; } (o.k||[]).forEach(swap); }; d.nodes.forEach(swap); delete d.files; d.imgs=Object.values(map).filter(x=>!x.startsWith('vid:')).concat(keepTeam);
   d.name=(d.name||'Imported board'); await L.idb.put('board:'+id,JSON.stringify(d)); const list=boards(); list.unshift({id,name:d.name,created:Date.now(),updated:Date.now()}); saveIndex(list); return id; }
 BD.exportBoardFile=exportBoardFile; BD.importBoardFile=importBoardFile;
 

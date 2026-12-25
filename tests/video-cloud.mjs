@@ -80,7 +80,7 @@ for(const scheme of ['light','dark']){ const N=scheme+': ';
   const app=async()=>{ await pg.click('[aria-label="Settings"]'); await pg.waitForSelector('dialog[open] .set-groups'); await pg.waitForTimeout(400); await pg.click('dialog[open] [data-set="g:app"]'); await pg.waitForSelector('dialog[open][data-group="app"]'); await pg.waitForTimeout(700); };
   const row=()=>pg.evaluate(()=>{ const r=document.querySelector('[data-set="teamstore"]'); return r&&{t:r.querySelector('small').textContent,h:r.getBoundingClientRect().height,w:parseInt(r.querySelector('.ts-bar i').style.width),sw:document.documentElement.scrollWidth<=innerWidth}; });
   await pg.goto(BASE+'index.html'); await pg.waitForTimeout(6500); ok(N+'plenty of room: nothing on Home',!(await pg.$('#storeNote')));
-  await app(); let r=await row(); ok(N+'Settings → App: Team storage, 128 MB of 1 GB, a bar',r&&r.t==='128 MB of 1 GB'&&r.w===12&&r.h>=48&&r.sw,r); await shot('row');
+  await app(); let r=await row(); ok(N+'Settings → App: Team storage, how full it is, a bar',r&&r.t==='12% full'&&r.w===12&&r.h>=48&&r.sw,r); await shot('row');
   await pg.click('[data-set="teamstore"]'); await pg.waitForSelector('.ts-dlg[open]'); await pg.waitForTimeout(500); r=await pg.textContent('.ts-dlg'); ok(N+'the sheet: used, videos, what is left',/128 MB of 1 GB used/.test(r)&&/Videos use/.test(r)&&/about 10 more one-minute videos/.test(r)&&/Nothing is ever deleted/.test(r),r); await shot('sheet');
   /* 78%: asked at most once a day */
   await pg.evaluate(()=>localStorage.setItem('fakecloud-storage',String(Math.round(1073741824*.785)))); await pg.goto(BASE+'index.html'); await pg.waitForTimeout(5500);
@@ -88,7 +88,7 @@ for(const scheme of ['light','dark']){ const N=scheme+': ';
   r=await pg.evaluate(()=>{ const e=document.querySelector('#storeNote'); return e&&{t:e.querySelector('.pb-txt').textContent,h:Math.round(e.getBoundingClientRect().height),taps:[...e.querySelectorAll('button')].map(x=>x.getBoundingClientRect().height),sw:document.documentElement.scrollWidth<=innerWidth}; });
   ok(N+'78%: one slim line on Home',r&&r.t==='Team storage is 78% full. See Settings.'&&r.h<=64&&r.taps.every(h=>h>=48)&&r.sw,r); await shot('home');
   await pg.click('#storeNote .pb-x'); await pg.reload(); await pg.waitForTimeout(5500); ok(N+'dismissed: stays away in the same step',!(await pg.$('#storeNote')));
-  await pg.evaluate(()=>{ localStorage.setItem('fakecloud-storage',String(Math.round(1073741824*.815))); }); await app(); r=await row(); ok(N+'the row turns to a warning',r&&/getting full/.test(r.t),r); await shot('warn');
+  await pg.evaluate(()=>{ localStorage.setItem('fakecloud-storage',String(Math.round(1073741824*.815))); }); await app(); r=await row(); ok(N+'the row turns to a warning',r&&/81% full/.test(r.t),r); await shot('warn');
   await pg.reload(); await pg.waitForTimeout(2500); r=await pg.evaluate(()=>(document.querySelector('#storeNote .pb-txt')||{}).textContent); ok(N+'the next step (80%) says it once more',r==='Team storage is 81% full. See Settings.',r);
   await ctx.close(); }
 ok('no page errors',!errs.length,errs.slice(0,3));

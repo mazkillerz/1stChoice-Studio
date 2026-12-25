@@ -148,6 +148,7 @@ function moreMenu(anchor){ const list=sel(), n=list[0]; const e=[];
   e.push('-',{label:S.multi?'Stop selecting several':'Select several',run:()=>{ BD.setMulti(!S.multi); paintCtx(); }},{label:'Select all on this page',run:()=>BD.selectAll()});
   openMenu(anchor,e); }
 BD.on('select',()=>{ paintCtx(); if(sheet&&sheet.sel){ if(!sel().length) closeSheet(); else reopenSel(); } if(sheet&&sheet.name==='layers') paintLayerList(); });
+BD.on('slot',n=>pickInto(n));
 BD.on('dbl',n=>{ if(isSlot(n)) pickInto(n); else if(isPhoto(n)) startCrop(n); else if(textsIn(n).length) openWords(); });
 BD.on('crop',()=>paintCtx());
 
@@ -513,7 +514,7 @@ function openAdd(){ reopen=null; const SS=Studio.series, kit=!!(SER&&!serAll), a
     if(d.photo){ closeSheet(); photoTapped(); return; }
     if(d.video){ closeSheet(); const n=sel()[0]; st.pickTarget=isSlot(n)?n:null; $('crPickV').click(); return; }
     if(d.team){ closeSheet();   /* r3-assets: a team asset comes in as an ordinary image layer (stored like any photo) */
-      try{ const T=await Studio.lazy('teamassets',{css:1,global:'StudioTeamAssets'}); T.open({brand:B.id,mode:'pick',onPick:async r=>{ if(r&&(r.video||r.kind==='video')){ BD.busy('Getting your video ready…'); try{ await (await BD.videos()).addId(r.video&&r.video.id||r.id); }catch(_){ toast('Could not add that video. Check your connection.'); } finally{ BD.busy(null); } return; } BD.busy('Adding the picture…'); try{ const blob=await T.blobOf(r); await BD.addPhotos([new File([blob],(r.name||'asset')+'.png',{type:'image/png'})]); }catch(_){ toast('Could not add that picture. Check your connection.'); } finally{ BD.busy(null); } }}); }catch(_){ toast('Team assets did not open.'); } return; }
+      try{ const T=await Studio.lazy('teamassets',{css:1,global:'StudioTeamAssets'}); T.open({brand:B.id,mode:'pick',video:true,onPick:async r=>{ if(r&&r.type==='video'){ BD.busy('Getting your video ready…'); try{ await (await BD.videos()).addId(r.vid.id); }catch(_){ toast('Could not add that video. Check your connection.'); } finally{ BD.busy(null); } return; } BD.busy('Adding the picture…'); try{ const blob=await T.blobOf(r); await BD.addPhotos([new File([blob],(r.name||'asset')+'.png',{type:'image/png'})]); }catch(_){ toast('Could not add that picture. Check your connection.'); } finally{ BD.busy(null); } }}); }catch(_){ toast('Team assets did not open.'); } return; }
     if(!(d.el||d.asset||d.shape||d.stroke||d.icon||d.emoji||d.sticker)) return;
     const k=['el','asset','shape','stroke','icon','sticker','emoji'].find(x=>d[x]); addRecent({k,id:d[k]});
     closeSheet(true);
@@ -934,7 +935,7 @@ function openSave(){ reopen=null; const fs=frames(); if(!fs.length){ toast('Add 
   const seen=()=>{ const el=$('crSeeSaved'); if(el) el.hidden=!st.design; planShow(); };
   /* 2.4.0: Add to calendar once something is saved (the team design is linked; its frame decides Post / Story) */
   const planShow=()=>{ const p=$('crPlan'); if(p) p.hidden=false; };
-  $('crPlan').onclick=async()=>{ const p=$('crPlan'); p.disabled=true; try{ const fmt=docFormat(JSON.parse(BD.docJson()))||'story', d=st.design, im=body.querySelector('#crRes img');
+  $('crPlan').onclick=async()=>{ const p=$('crPlan'); p.disabled=true; try{ const fmt0=docFormat(JSON.parse(BD.docJson()))||'story', v1=frames().find(f=>f.find(n=>n.getAttr('vid')).length), z=v1&&fsize(v1), fmt=z&&Studio.planFormat?Studio.planFormat({tool:TOOL,format:fmt0,video:{w:z.w,h:z.h}}):fmt0, d=st.design, im=body.querySelector('#crRes img');
       const it=await Studio.planDesign(d?{id:d.id,name:d.name,tool:TOOL,format:fmt,thumb:im&&im.src||null,caption:d.caption||'',hashtags:d.hashtags||[]}:{title:$('crTName').value||defaultName(),format:fmt});
       if(it) p.textContent='On the calendar ✓'; }finally{ p.disabled=false; } };
   $('crGo').onclick=async()=>{ const list=checked(); if(needCol()){ nudge(); return; } if(!list.length){ line('Pick at least one page.'); return; } const team=!!($('crTeamOn')&&$('crTeamOn').checked); let h=null;
@@ -944,7 +945,7 @@ function openSave(){ reopen=null; const fs=frames(); if(!fs.length){ toast('Add 
   /* 3.45.1 (double tap): a tap while a team save of this page runs (st.team) does nothing; a picture still finishing does not block it */
   $('crTeamOnly').onclick=()=>{ if(st.team) return; if(needCol()){ nudge(); return; } runTeam(opts()).then(seen); };
   $('crAsTpl').onclick=async()=>{ if(st.team||st.tplAsk) return; st.tplAsk=true; try{ if(!(await setWhere('team'))) return; if(needCol()){ nudge(); return; } } finally{ st.tplAsk=false; } await runTeam(Object.assign(opts(),{kind:'template',asNew:!(st.design&&st.design.kind==='template'),name:$('crTName').value})); seen(); };
-  fp.mount($('crPlace')); placeReset();
+  fp.mount($('crPlace')); placeReset(); if(st.vidMade) planShow();   // the sheet closes while a video is made: the calendar link is here the next time
   syncT(); rulesRun(); }
 const CLOCK='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
 /* again (3.45.1): a Try again button after the words of a save that did not work */
@@ -967,7 +968,7 @@ async function saveVideos(list,quiet){ if(st.saving) return false; st.saving=tru
     const h=J.start({name:defaultName(),run:async(prog,signal)=>{ VL().rest(true); const files=[]; let done=0;
         try{ for(const x of jobs){ if(x.file){ files.push(x.file); continue; } const r=await x.j.run({signal,onProgress:(p,w)=>prog((done+p*x.d)/total,w)}); done+=x.d; x.r=r; files.push(new File([r.blob],x.name,{type:'video/mp4'})); } } finally{ VL().rest(false); }
         return {files}; },
-      onDone:()=>{ const v=jobs.filter(x=>x.r); log('made',{size:v.map(x=>x.r.W+'×'+x.r.H+' '+Math.round(x.r.fps)+' fps').join(', '),kb:Math.round(v.reduce((a,x)=>a+x.r.blob.size,0)/1024)}); jobs.forEach(x=>x.j&&x.j.free()); if(BD.docJson()===sig){ st.imgSaved=true; } setTimeout(guardSync,0); }});
+      onDone:()=>{ const v=jobs.filter(x=>x.r); log('made',{size:v.map(x=>x.r.W+'×'+x.r.H+' '+Math.round(x.r.fps)+' fps').join(', '),kb:Math.round(v.reduce((a,x)=>a+x.r.blob.size,0)/1024)}); jobs.forEach(x=>x.j&&x.j.free()); st.vidMade=true; if(BD.docJson()===sig) st.imgSaved=true; setTimeout(guardSync,0); }});
     h.promise.catch(e=>{ if(e&&e.name==='AbortError') jobs.forEach(x=>x.j&&x.j.free()); else log('failed',{err:String(e&&e.message||e).slice(0,160)}); setTimeout(guardSync,0); }); setTimeout(guardSync,60); if(!quiet) line('');
     return true; }
   catch(err){ console.warn(err); line(err&&err.plain?err.message:'Could not get the video ready. Close other apps or tabs and try again.',false,false,()=>saveVideos(list,quiet)); return false; }

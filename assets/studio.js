@@ -155,6 +155,17 @@ themeApply(); if(document.readyState==='loading') document.addEventListener('DOM
 /* a design's shape (2.4.0): the stored format wins (Create posts are 1080×1350), else what its tool makes. 'post'|'story'|'square'|'cover' */
 const fmtFromSize=(w,h)=>!w||!h?null:w===h?'square':h/w<1.5?'post':'story';
 const shapeOf=d=>!d?null:(d.format&&/^(post|story|square|cover)$/.test(d.format))?d.format:d.tool==='highlight'?'cover':d.tool==='carousel'?'post':'story';
+/* video everywhere (hub): a design with video has d.video {path,dur,w,h} = its small finished video. One badge (.vbadge), one viewer (assets/video-play.js).
+   vidBadge(d,{sm}) → '' without one; sm = only the mark, for small pictures. playVideo(o) opens the viewer. planFormat(d) = what the calendar offers first:
+   Reel for a tall video, else the design's shape (only a suggestion: a choice always wins). */
+const PLAY_MARK='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6a1 1 0 0 0 1.5.86l11-6.8a1 1 0 0 0 0-1.72l-11-6.8A1 1 0 0 0 8 5.2z"/></svg>';
+const vidLen=s=>{ s=Math.max(1,Math.round(+s||0)); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); };
+let vidWarm=0;
+function vidBadge(d,o){ const v=d&&d.video; if(!v||!(v.path||v.id)) return ''; const sm=o&&o.sm, l=+v.dur>0?vidLen(v.dur):'';
+  if(!vidWarm) vidWarm=setTimeout(()=>lazy('video-play',{css:1}).catch(()=>{}),1500);   // ready before the first tap: a phone starts sound only close to it
+  return `<span class="vbadge${sm?' sm':''}">${PLAY_MARK}${sm||!l?'':'<bdi>'+l+'</bdi>'}<span class="sr-only">Video${sm&&l?' '+l:''}</span></span>`; }
+async function playVideo(o){ return (await lazy('video-play',{css:1})).open(o); }
+const planFormat=d=>d&&d.video&&d.video.w>0&&d.video.h/d.video.w>1.6?'reel':shapeOf(d);
 /* ---------- bsr-saved (3.50.0): fixed main folders + free tags ----------
    A design sits in exactly ONE folder (the brand kit's `folders`, fixed: no making, renaming or deleting them in Studio) and may carry
    tags (a month, a style, a partner). Storage: a folder is a collection with the folder's name, tags are designs.tags. Designs from
@@ -916,7 +927,7 @@ async function planDesign(o){ o=o||{};
     const Cal=await lazy('calendar',{css:1}), C=await cloud();
     return await Cal.quick({brand:BRAND&&BRAND.id||o.brand,cloud:C,dialog,esc,icons:ICON,haptic,toast:o.toast||planToast,
       who:()=>{ try{ return window.StudioWho?StudioWho.author():(JSON.parse(localStorage.getItem('studio:who')||'{}').name||'').trim()||null; }catch(_){ return null; } },
-      design:o.id?{id:o.id,name:o.name,tool:o.tool,thumb_path:o.thumb_path,thumb:o.thumb,caption:o.caption,hashtags:o.hashtags}:null,
+      design:o.id?{id:o.id,name:o.name,tool:o.tool,video:o.video||null,thumb_path:o.thumb_path,thumb:o.thumb,caption:o.caption,hashtags:o.hashtags}:null,
       format:o.format==='post'||o.format==='square'||o.format==='cover'?'post':o.format==='reel'?'reel':o.format?'story':null,caption:o.caption||'',title:o.title||'',day:o.day||null,series_id:o.series_id||null/* bsr-series */});
   }catch(err){ (o.toast||planToast)('Could not open the calendar: '+(err&&err.message||err)); return null; }
 }
@@ -3750,7 +3761,7 @@ async function home(){
     /* 3.24.0: or keep it for the team: the library opens straight on the add flow; the photo is used up only once something
        was added, so closing the library without adding brings back the "Your photo is in" row */
     d.querySelector('[data-share-asset]').addEventListener('click',async()=>{ picked=true; d.close(); let n=0;
-      try{ (await lazy('teamassets',{css:1,global:'StudioTeamAssets'})).open({brand:B.id,mode:'manage',files:fs,
+      try{ (await lazy('teamassets',{css:1,global:'StudioTeamAssets'})).open({brand:B.id,mode:'manage',video:true,files:fs,
         onAdded:r=>{ n+=r.length; idb.del('studio:shared'); },onClose:()=>{ if(!n) sharedWaiting(); }}); }
       catch(_){ sharedWaiting(); hubToast('Team assets did not open. Check your connection.'); } });
   }
@@ -4286,7 +4297,7 @@ async function home(){
   /* phrasebook (mega): the screen is assets/phrasebook.js (lazy, preview flag "team") */
   async function pbOpen(){ try{ (await lazy('phrasebook',{css:1})).open({brand:B,cloud:getCloud,dialog,esc,haptic,who:whoLib,onChange:rows=>{ try{ localStorage.setItem('studio:phrases:'+B.id,JSON.stringify(rows)); }catch(_){} phMerge(B,rows); }}); }catch(_){ const d=dialog('<div class="dlg-body"><h3>The phrasebook did not open</h3><p class="small">Check your connection and try again.</p><div class="dlg-actions"><button type="button" class="btn" data-x>OK</button></div></div>'); d.querySelector('[data-x]').onclick=()=>d.close(); } }
   /* r3-assets: the team's asset library from the hub (Settings and search), in manage mode */
-  async function taOpen(){ try{ (await lazy('teamassets',{css:1,global:'StudioTeamAssets'})).open({brand:B.id,mode:'manage'}); }catch(_){ hubToast('Team assets did not open. Check your connection.'); } }
+  async function taOpen(){ try{ (await lazy('teamassets',{css:1,global:'StudioTeamAssets'})).open({brand:B.id,mode:'manage',video:true}); }catch(_){ hubToast('Team assets did not open. Check your connection.'); } }
   async function bkOpen(aid){ try{ (await lazy('brandkit',{css:1})).open({asset:typeof aid==='string'?aid:null/* bsr-search */,brand:B,dialog,esc,toast:hubToast,fontsReady,normText,season:p=>packSeason(p),openPack:cat=>tplGo(tplCatWant(cat))});   /* 3.18.0: season + open a pack's chip */ }catch(_){ hubToast('The brand kit did not open. Check your connection.'); } }   /* brandpage 2.17 */
   /* bsr-settings (3.51.0): Settings is four groups, one tap deep (Brand · Team · App · About) and the account line on top. Each group
      opens its own sheet over Settings; "‹ Settings" (or the phone's Back) goes back to it. Previews shows only while FLAGS has one. */
@@ -4300,7 +4311,7 @@ async function home(){
     about:{title:'About',ic:()=>ICON.sparkle,sub:'What’s new, tour, feedback'}};
   function setGroupHtml(g){ const who=whoRead();
     if(g==='brand') return setRow('brandkit',ICON.paint,'Brand kit','Logo, colours, fonts and approved words')
-      +setRow('teamassets',ICON.photo,'Team assets','Logos and cut-outs')
+      +setRow('teamassets',ICON.photo,'Team assets','Logos, cut-outs and videos')
       +setSwitch('rules',ICON.check,'Brand check','Quiet warnings before you save',rulesOn())
       +setRow('phrases',ICON.text||ICON.sparkle,'Phrasebook','Approved lines, suggest a new one');
     if(g==='team') return (me?setRow('account',ICON.user,'Account',esc((C&&me.email===C.teamEmail?'Team login':me.email||'Signed in')+' · sign out')):setRow('account',ICON.user,'Sign in','Your team’s designs'))
@@ -4327,7 +4338,7 @@ async function home(){
   const TS_KEY='studio:teamStore:'+B.id, TS_NOTE='studio:teamStoreNote:'+B.id, TS_WARN=75, TS_MIN=80*1048576;   // a one-minute video is about 80 MB
   const TS_IC=svg('<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',20);
   const tsSize=b=>b>=1073741824?(Math.round(b/107374182.4)/10)+' GB':b>0&&b<1048576?'Under 1 MB':Math.round(b/1048576)+' MB', tsPct=u=>Math.min(100,Math.floor(u.bytes/u.limit*100));
-  const tsLine=u=>tsSize(u.bytes)+' of '+tsSize(u.limit)+(tsPct(u)>=TS_WARN?' · getting full':''), tsLast=()=>{ const u=store(TS_KEY); return u&&u.bytes!=null&&u.limit?u:null; };
+  const tsLine=u=>tsPct(u)+'% full', tsLast=()=>{ const u=store(TS_KEY); return u&&u.bytes!=null&&u.limit?u:null; };
   const tsBar=(u,h)=>{ const p=u?tsPct(u):0; return `<span class="ts-bar" aria-hidden="true" style="display:block;height:${h}px;margin-top:6px;border-radius:99px;background:var(--line);overflow:hidden"><i style="display:block;height:100%;width:${u?Math.max(2,p):0}%;border-radius:inherit;background:var(${p>=TS_WARN?'--danger':'--accent'})"></i></span>`; };
   const tsInner=u=>`<b>Team storage</b><small${u&&tsPct(u)>=TS_WARN?' style="color:var(--danger)"':''}>${u?tsLine(u):'Checking…'}</small>${tsBar(u,4)}`;
   const teamStoreRow=()=>`<button type="button" class="act-row set-row" data-set="teamstore">${TS_IC}<span class="set-txt">${tsInner(tsLast())}</span></button>`;
@@ -4460,7 +4471,7 @@ async function home(){
     /* bsr-search: matched by name, folder, tags, series, caption, hashtags and the words on the design (each shown as the reason) */
     return {kind:tpl?'template':'design',id:'design:'+d.id,title:d.name,sub:(tpl?'Team template · ':'')+toolName(d.tool)+(cn.length?' · '+cn.join(', '):'')+' · '+ago(d.updated_at),
       fields:[['folder',p.folder],['tag',p.tags],['series',sn],['caption',d.caption],['hashtags',d.hashtags],['words',d.words]],keys:toolName(d.tool)+(tpl?' team template':' saved design')+(d.author?' '+d.author:''),at:tpl?0:lastUse(d),
-      thumb:urls[d.thumb_path]||null,thumbAsync:()=>thumbFor(d.thumb_path),icon:ICON.bookmark,run:()=>designSheet(d)}; }
+      thumb:urls[d.thumb_path]||null,thumbAsync:()=>thumbFor(d.thumb_path),mark:vidBadge(d,{sm:1}),icon:ICON.bookmark,run:()=>designSheet(d)}; }
   /* 2.79.0: the empty search shows the last designs the team opened or changed; a search with no result offers what to do next */
   const searchRecent=()=>all.filter(d=>d.kind!=='template').sort((a,b)=>lastUse(b)-lastUse(a)).slice(0,4).map(d=>Object.assign(designEntry(d),{id:'design:'+d.id,sub:toolName(d.tool)+' · '+ago(lastUse(d))}));
   function searchNone(q){ const t=q.trim(), a=[];
@@ -4589,8 +4600,11 @@ async function home(){
   const monthKey=t=>{ const m=/^([A-Za-z]+)\s+(\d{4})$/.exec(t); return m?+m[2]*12+MONTHS_EN.findIndex(x=>x.toLowerCase()===m[1].toLowerCase()||x.slice(0,3).toLowerCase()===m[1].toLowerCase()):0; };
   const tplOnlyCol=id=>{ let t=0; for(const d of all){ if(!d.collections.includes(id)) continue; if(d.kind!=='template') return false; t++; } return t>0; };
   const svCard=(d,i,page)=>svCardOld(d,i,page);   /* page: the Saved page's cards also name their first collection (2.4.0) */
+  const svPlay=d=>{ const b=vidBadge(d); return b?`<button type="button" class="sv-play" data-vplay="${esc(d.id)}" aria-label="Play ${esc(d.name)}">${b}</button>`:''; };   /* video everywhere: beside the link, over the picture's free corner */
+  const playDesign=d=>playVideo({path:d.video.path,poster:urls[d.thumb_path]||'',title:d.name,actions:[{label:d.kind==='template'?'Use template':'Open',href:toolPage(d.tool)+'?design='+encodeURIComponent(d.id),main:true}]}).catch(()=>hubToast('The video did not open. Check your connection.'));
+  document.addEventListener('click',e=>{ const b=e.target.closest('[data-vplay]'), d=b&&all.find(x=>x.id===b.dataset.vplay); if(d&&d.video){ e.preventDefault(); haptic('tick'); playDesign(d); } });
   const svCardOld=(d,i,page)=>{ const tpl=d.kind==='template';
-    return `<div class="sv-card${sel&&sel.has(d.id)?' picked':''}" data-id="${esc(d.id)}" style="--i:${Math.min(i,12)}"><a class="sv-open" href="${toolPage(d.tool)}?design=${encodeURIComponent(d.id)}" draggable="false" aria-label="${esc(d.name)}, ${esc(toolName(d.tool))}${tpl?', template':''}. Press and hold for more."><span class="sv-thumb">${thumbImg(d)}${tpl?'<em class="sv-badge">Template</em>':''}${rvChip(d)}<span class="sv-check" aria-hidden="true">${ICON.check}</span></span><span class="sv-txt" dir="auto"><b class="nm2" title="${esc(d.name)}">${esc(cardName(d))}</b>${page?findSnip(d):''}<span><bdi>${esc(ago(lastUse(d)))}</bdi>${(()=>{ if(!page) return ''; const p=pl(d), c=filter==='all'?p.folder:p.tags.find(t=>!isMonthTag(t)&&(!tagF||normText(t)!==normText(tagF))); return c?`<span class="sv-colw"> · <bdi class="sv-col">${esc(c)}</bdi></span>`:''; })()}</span></span></a><button type="button" class="sv-more" data-dmore="${esc(d.id)}" aria-label="More for ${esc(d.name)}">${ICON.more}</button></div>`; };
+    return `<div class="sv-card${sel&&sel.has(d.id)?' picked':''}" data-id="${esc(d.id)}" style="--i:${Math.min(i,12)}"><a class="sv-open" href="${toolPage(d.tool)}?design=${encodeURIComponent(d.id)}" draggable="false" aria-label="${esc(d.name)}, ${esc(toolName(d.tool))}${tpl?', template':''}. Press and hold for more."><span class="sv-thumb">${thumbImg(d)}${tpl?'<em class="sv-badge">Template</em>':''}${rvChip(d)}<span class="sv-check" aria-hidden="true">${ICON.check}</span></span><span class="sv-txt" dir="auto"><b class="nm2" title="${esc(d.name)}">${esc(cardName(d))}</b>${page?findSnip(d):''}<span><bdi>${esc(ago(lastUse(d)))}</bdi>${(()=>{ if(!page) return ''; const p=pl(d), c=filter==='all'?p.folder:p.tags.find(t=>!isMonthTag(t)&&(!tagF||normText(t)!==normText(tagF))); return c?`<span class="sv-colw"> · <bdi class="sv-col">${esc(c)}</bdi></span>`:''; })()}</span></span></a>${svPlay(d)}<button type="button" class="sv-more" data-dmore="${esc(d.id)}" aria-label="More for ${esc(d.name)}">${ICON.more}</button></div>`; };
   const emptyNote=note(ICON.bookmark,'Nothing saved yet','Save in any tool and it shows here, for the whole team.','<button type="button" class="btn slim" data-new>Make a design</button>');
   function paint(){ if(window.StudioSearch) StudioSearch.refresh(); paintRow(); paintPage(); paintJump(); rvHome();   /* review (mega) hook */ if(tplApi&&curView()==='templates') tplApi.refresh(); }
   /* home: the latest designs in one row, and See all */
@@ -4643,7 +4657,7 @@ async function home(){
      picture paths, times; picture links only while fresh), so Home and Saved paint at once and then refresh quietly */
   const KEPT='studio:saved:kept:'+B.id, KEPT_FRESH=40*60e3;
   function keepSaved(){ if(!loaded||!member) return; clearTimeout(keepSaved.t); keepSaved.t=setTimeout(()=>{ try{
-    const keys=['id','name','tool','kind','format','thumb_path','updated_at','used_at','created_at','collections','tags','author','review','review_by','review_at','campaign_id','caption','hashtags'], u={}, now=Date.now();
+    const keys=['id','name','tool','kind','format','thumb_path','updated_at','used_at','created_at','collections','tags','author','review','review_by','review_at','campaign_id','caption','hashtags','video'], u={}, now=Date.now();
     all.slice(0,80).forEach(d=>{ if(d.thumb_path&&urls[d.thumb_path]&&now-(urlAt[d.thumb_path]||0)<KEPT_FRESH) u[d.thumb_path]=[urls[d.thumb_path],urlAt[d.thumb_path]]; });
     localStorage.setItem(KEPT,JSON.stringify({at:now,all:all.map(d=>{ const o={}; keys.forEach(k=>{ if(d[k]!==undefined) o[k]=d[k]; }); return o; }),cols:cols.map(c=>({id:c.id,name:c.name,count:c.count,cover_design:c.cover_design,created_at:c.created_at||null})),u})); }catch(_){} },500); }
   function keptLoad(){ try{ const r=JSON.parse(localStorage.getItem(KEPT)||'null'); if(!r||!Array.isArray(r.all)||!r.all.length) return null; const now=Date.now();
@@ -4929,9 +4943,9 @@ async function home(){
       const rare=(C.versions?row('ver',ICON.clock,'Versions'):'')+(!tpl&&C.setThumb?row('cover',ICON.rotate,'Redraw cover'):'');
       /* 2.4.0 (from the archived preview): a big picture, the name and one line, four big actions; the other rows follow */
       const d=dialog(`<div class="dlg-body design-sheet ds-sheet">
-      <button type="button" class="ds-peek ds-hero" aria-label="See it big">${url?`<img src="${url}" alt="">`:'<span class="ds-ph"></span>'}</button>
+      <button type="button" class="ds-peek ds-hero" aria-label="${dsg.video?'Play the video':'See it big'}">${dsg.video?'<span class="vb-wrap">':''}${url?`<img src="${url}" alt="">`:'<span class="ds-ph"></span>'}${dsg.video?vidBadge(dsg)+'</span>':''}</button>
       <div class="ds-txt" dir="auto"><h3>${esc(dsg.name)}</h3><p class="small"><bdi>${esc(toolName(dsg.tool))}${tpl?' · template':''}</bdi>${place0.folder&&place0.folder!==toolName(dsg.tool)?' · <bdi>'+esc(place0.folder)+'</bdi>':''}${serName(dsg.series_id)?' · <bdi>'+esc(serName(dsg.series_id))+'</bdi>':''}${place0.tags.length?' · '+esc(place0.tags.join(', ')):''} · <bdi>${esc(ago(dsg.updated_at))}</bdi></p></div>
-      <div id="dsLists"><div class="ds-bigs" role="group" aria-label="Actions"><a class="ds-big go" href="${open}" autofocus><span>${ICON.pencil}</span>${tpl?'Use':'Open'}</a>${tpl?'':`<a class="ds-big" href="${open}&go=1"><span>${ICON.download}</span>Save picture</a><button type="button" class="ds-big" data-act="plan"><span>${CAL_SVG}</span>Calendar</button>`}<button type="button" class="ds-big" data-act="move"><span>${ICON.folder}</span>Move to</button>${tpl?`<button type="button" class="ds-big" data-act="dup"><span>${ICON.copy}</span>Duplicate</button>`:''}</div>
+      <div id="dsLists"><div class="ds-bigs" role="group" aria-label="Actions"><a class="ds-big go" href="${open}" autofocus><span>${ICON.pencil}</span>${tpl?'Use':'Open'}</a>${tpl?'':`${dsg.video&&dsg.tool!=='video'?`<button type="button" class="ds-big" data-act="savevid"><span>${ICON.download}</span>Save video</button>`:`<a class="ds-big" href="${open}&go=1"><span>${ICON.download}</span>Save ${dsg.tool==='video'?'video':'picture'}</a>`}<button type="button" class="ds-big" data-act="plan"><span>${CAL_SVG}</span>Calendar</button>`}<button type="button" class="ds-big" data-act="move"><span>${ICON.folder}</span>Move to</button>${tpl?`<button type="button" class="ds-big" data-act="dup"><span>${ICON.copy}</span>Duplicate</button>`:''}</div>
       <div class="act-list" id="dsMain">${row('rename',ICON.pencil,'Rename')}${row('tags',TAG_ICON,'Tags')}${tpl?'':row('dup',ICON.copy,'Duplicate')}${onSaved()?row('sel',ICON.check,'Select more'):''}${teamRows?row('team',ICON.user,'Team'):''}${rare?row('more',ICON.more,'More'):''}${row('del',ICON.trash,'Delete','danger')}</div>
       ${rare?`<div class="act-list" id="dsMore" hidden>${row('moreback',ICON.back,'Back')}${rare}</div>`:''}
       ${teamRows?`<div class="act-list" id="dsTeam" hidden>${row('teamback',ICON.back,'Back')}${teamRows}</div>`:''}</div>
@@ -4940,7 +4954,7 @@ async function home(){
       if(!url) C.fileUrl(dsg.thumb_path).then(u=>{ if(u){ urls[dsg.thumb_path]=u; const ph=d.querySelector('.ds-ph'); if(ph) ph.outerHTML=`<img src="${u}" alt="">`; } }).catch(()=>{});
     const P=d.querySelector('#dsPanel'), st=t=>{ d.querySelector('#dsSt').textContent=t; };
     d.querySelector('#dsClose').onclick=()=>d.close();
-    d.querySelector('.ds-peek').onclick=()=>{ d.close(); peek(dsg); };
+    d.querySelector('.ds-peek').onclick=()=>{ if(dsg.video){ playDesign(dsg); return; } d.close(); peek(dsg); };
     d.querySelector('#dsLists').addEventListener('click',async ev=>{
       const b=ev.target.closest('[data-act]'); if(!b) return; const act=b.dataset.act; st('');
       if(/^(team|more)(back)?$/.test(act)){ const k=act.replace('back',''), t=k===act, sub=k==='team'?'#dsTeam':'#dsMore'; d.querySelector('#dsMain').hidden=t; d.querySelector(sub).hidden=!t; (d.querySelector(t?sub+' [data-act]':'#dsMain [data-act="'+k+'"]')||{focus(){}}).focus(); return; }
@@ -4950,10 +4964,11 @@ async function home(){
         const go=async()=>{ const v=i.value.trim(); if(!v) return; try{ await C.renameDesign(dsg.id,v); dsg.name=v; d.close(); paint(); hubToast('Renamed to “'+v+'”.'); loadSaved(true); }catch(err){ st(err.message); } };
         P.querySelector('#rnGo').onclick=go; i.addEventListener('keydown',e2=>{ if(e2.key==='Enter'){ e2.preventDefault(); go(); } }); }
       if(act==='rvsend'||act==='rvcom'){ d.close(); rvAct(act,dsg); return; }   /* review (mega) hook */
+      if(act==='savevid'){ d.close(); try{ await (await lazy('render')).saveDesigns([dsg],{toast:hubToast}); }catch(_){ hubToast('Could not start saving. Check your connection and try again.'); } return; }   /* video everywhere: made in the background, Saved stays usable */
       if(act==='sel'){ d.close(); startSelect(dsg.id); return; }
       /* saved-versions (mega): Redraw cover (the design is drawn in the hidden render frame, the cover is stored) and Versions */
       if(act==='cover'){ st('Redrawing the cover…'); b.disabled=true;
-        try{ const r=await (await lazy('render')).design({id:dsg.id,tool:dsg.tool},{now:false},1);
+        try{ const r=await (await lazy('render')).design({id:dsg.id,tool:dsg.tool,video:dsg.video},{now:false},1,null,{still:true});
           if(!r||r.error||!r.out||!r.out[0]) throw new Error(r&&r.error?'That design '+r.error+'.':'Could not draw it.');
           const bm=await createImageBitmap(r.out[0].blob), k=360/bm.width, cv=document.createElement('canvas'); cv.width=360; cv.height=Math.round(bm.height*k); const cx=cv.getContext('2d'); cx.drawImage(bm,0,0,cv.width,cv.height); if(bm.close) bm.close();
           const blob=await canvasBlob(cv,'image/jpeg',.85); cv.width=cv.height=0; await C.setThumb(dsg.id,blob);
@@ -4961,7 +4976,7 @@ async function home(){
         catch(err){ st(err.message||'Could not redraw the cover.'); b.disabled=false; } return; }
       if(act==='ver'){ d.close(); versionsSheet(dsg); return; }
       if(act==='cap'||act==='capcopy'){ capSheet(act,dsg,P,st,d); return; }   // captions (mega)
-      if(act==='plan'){ d.close(); planDesign({...dsg,format:shapeOf(dsg),thumb:urls[dsg.thumb_path]||null,toast:hubToast}); return; }   /* 2.4.0: Add to calendar */
+      if(act==='plan'){ d.close(); planDesign({...dsg,format:planFormat(dsg),thumb:urls[dsg.thumb_path]||null,toast:hubToast}); return; }   /* 2.4.0: Add to calendar */
       if(act==='dup'){ st('Copying…'); b.disabled=true; try{ await C.duplicateDesign(dsg.id); d.close(); hubToast('Copied “'+dsg.name+'”.'); loadSaved(true); }catch(err){ st(err.message); b.disabled=false; } }
       /* bc-work: Tags alone (the folder and the series are in Move to) */
       if(act==='tags'){ const fp2=folderPicker({B,only:'tags',ids:{cols:'dsCols',hint:'dsColsHint',tags:'dsTags',tagIn:'dsTagIn'},tool:dsg.tool,folder:place0.folder,tags:place0.tags,own:place0.tags});
@@ -4993,12 +5008,19 @@ async function home(){
       <div class="pk-info" dir="auto"><b class="pk-name"></b><span class="pk-sub small"></span></div>
       <div class="pk-acts"><button type="button" class="mini" data-pk="more">${ICON.more}<span>More</span></button><a class="btn" data-pk="open">Open</a></div></div>`,'peek-dlg');
     const img=d.querySelector('.pk-img');
+    /* video everywhere: a design with video plays silently over its picture; a tap plays it with sound */
+    let vid=null; const pkPlace=()=>{ if(vid) Object.assign(vid.style,{left:img.offsetLeft+'px',top:img.offsetTop+'px',width:img.offsetWidth+'px',height:img.offsetHeight+'px'}); };
+    const pkOff=()=>{ if(vid){ vid.pause(); vid.removeAttribute('src'); vid.remove(); vid=null; } };
+    const pkVid=async x=>{ pkOff(); if(!x.video||reduce()) return; const v=vid=document.createElement('video'); v.className='pk-vid'; v.muted=v.loop=v.playsInline=true; v.style.opacity=0; v.addEventListener('playing',async()=>{ await Promise.all(img.getAnimations().map(x=>x.finished)).catch(()=>{}); if(vid===v){ pkPlace(); v.style.opacity=1; } }); img.after(v);
+      try{ const src=await C.fileUrl(x.video.path); if(vid!==v||!src) return; v.src=src; await v.play(); }catch(_){ if(vid===v) pkOff(); } };
+    img.addEventListener('load',pkPlace); addEventListener('resize',pkPlace); d.addEventListener('close',()=>{ pkOff(); removeEventListener('resize',pkPlace); });
     const show=dir=>{ const x=list[i], u=urls[x.thumb_path], tpl=x.kind==='template';
       d.querySelector('.pk-name').textContent=x.name;
       d.querySelector('.pk-sub').innerHTML=`<bdi>${esc(toolName(x.tool))}${tpl?' · template':''} · ${esc(ago(x.updated_at))}</bdi>${list.length>1?` · <bdi>${i+1} of ${list.length}</bdi>`:''}`;
       const a=d.querySelector('[data-pk="open"]'); a.href=toolPage(x.tool)+'?design='+encodeURIComponent(x.id); a.textContent=tpl?'Use template':'Open';
       d.querySelector('.prev').disabled=i===0; d.querySelector('.next').disabled=i===list.length-1;
       img.classList.remove('in-l','in-r'); void img.offsetWidth; if(dir) img.classList.add(dir>0?'in-r':'in-l');
+      pkVid(x);
       if(u) img.src=u; else { img.removeAttribute('src'); if(x.thumb_path) C.fileUrl(x.thumb_path).then(v=>{ if(v){ urls[x.thumb_path]=v; if(list[i]===x) img.src=v; } }).catch(()=>{}); } };
     const go=n=>{ const j=i+n; if(j<0||j>=list.length) return; i=j; haptic('tick'); show(n); };
     d.querySelector('.pk-x').onclick=()=>d.close();
@@ -5008,9 +5030,9 @@ async function home(){
     /* swipe: left = next, right = previous (the picture follows the finger a little) */
     const st=d.querySelector('.pk-stage'); let x0=null,y0=0;
     st.addEventListener('pointerdown',e=>{ if(e.target.closest('button')) return; x0=e.clientX; y0=e.clientY; });
-    st.addEventListener('pointermove',e=>{ if(x0===null) return; const dx=e.clientX-x0; if(Math.abs(dx)>Math.abs(e.clientY-y0)) img.style.transform=`translateX(${dx*.4}px)`; });
-    const up=e=>{ if(x0===null) return; const dx=e.clientX-x0, dy=e.clientY-y0; x0=null; img.style.transform=''; if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)) go(dx<0?1:-1); };
-    st.addEventListener('pointerup',up); st.addEventListener('pointercancel',()=>{ x0=null; img.style.transform=''; });
+    st.addEventListener('pointermove',e=>{ if(x0===null) return; const dx=e.clientX-x0; if(Math.abs(dx)>Math.abs(e.clientY-y0)){ img.style.transform=`translateX(${dx*.4}px)`; if(vid) vid.style.transform=img.style.transform; } });
+    const up=e=>{ if(x0===null) return; const dx=e.clientX-x0, dy=e.clientY-y0; x0=null; img.style.transform=''; if(vid) vid.style.transform=''; if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)) go(dx<0?1:-1); else if(Math.hypot(dx,dy)<8&&list[i].video) playDesign(list[i]); };
+    st.addEventListener('pointerup',up); st.addEventListener('pointercancel',()=>{ x0=null; img.style.transform=''; if(vid) vid.style.transform=''; });
     d.tabIndex=-1; d.focus({preventScroll:true}); show(0);   // focus on the sheet, so no ring on a button it opened with
   }
 
@@ -5065,5 +5087,5 @@ async function home(){
 const lab={teamRef,saveWord,teamSend,saveText,conflictAsk,devInfo,saveLog,designLock,obxSignInWanted,outboxWaiting,outboxPut,outboxDrop,outboxList,outboxFlush,outboxAuto,newDesignId,boardSig,wipStart,goBack,leaveTo,coverFlat,healCover,sameNameCheck,ROOT,assetPrevUrl,recentColours,addRecentColour,loadFile,isPhotoFile,isHeic,dialog,store,idb,esc,canvasBlob,stepDown,MORE_FONTS,ensureFont,fontInfo,brandFonts,brandAssets,brandTextFills,listedAssets,assetUrl,SHAPES,
   cloud,ensureMember,shareFiles,draftBase,listDrafts,removeDraft,DRAFT_CAP,devWord,TOOLS,toolPage,ICON,brandPalette,haptic,celebrate,fresh,lockScroll,getPins,setPin,movePin,
   brand:()=>BRAND, logo:()=>LOGO, unlocked:()=>store('studio:lab')==='1', lock:()=>store('studio:lab',null)};
-window.Studio={folders:FOLD/* bsr-saved */,series:SERIES/* bsr-series */,sticker:{draw:stickerDraw,PAD:STK_PAD}/* 3.36.0 */,goBack,leaveTo,ideaBack,ideaPending,ideaKeep,postPending,postKeep,shapeOf,fmtFromSize,planDesign,nav:NAV,lazy,loadScript,campaignRecipe,campaignStamp,version:VERSION,phrasesApproved,tool,home,registerBrand,registerPack,packSeason,useBrand,tokens,flags,lab,normText,normMap,groundField,brandList:window.Studio&&window.Studio.brandList||[],W,H};
+window.Studio={folders:FOLD/* bsr-saved */,series:SERIES/* bsr-series */,sticker:{draw:stickerDraw,PAD:STK_PAD}/* 3.36.0 */,goBack,leaveTo,ideaBack,ideaPending,ideaKeep,postPending,postKeep,shapeOf,vidBadge,vidLen,playVideo,planFormat/* video everywhere */,fmtFromSize,planDesign,nav:NAV,lazy,loadScript,campaignRecipe,campaignStamp,version:VERSION,phrasesApproved,tool,home,registerBrand,registerPack,packSeason,useBrand,tokens,flags,lab,normText,normMap,groundField,brandList:window.Studio&&window.Studio.brandList||[],W,H};
 })();

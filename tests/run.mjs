@@ -24,6 +24,14 @@ const sh0=c=>execSync(c,{encoding:'utf8',stdio:['ignore','pipe','ignore']});
 
 /* file pattern → suites (mirrors the test map in .claude/skills/studio-improver/SKILL.md) */
 const MAP=[
+  /* video everywhere (3.72.0) */
+  [/assets\/video-(engine|jobs)\.|assets\/vendor\/video|assets\/video-ffmpeg/,['video-engine','video-quality','video-create','video-editor-engine']],
+  [/assets\/(video-(layers|controls)|photo-shapes)\.|tools\/create/,['video-create']],
+  [/tools\/video|assets\/reel-(export|project)\.js/,['video-editor-engine','reel-export']],
+  [/assets\/(cloud|config)\.js|tests\/(_supa|fakecloud)|supabase\/migrations/,['video-cloud']],
+  [/assets\/(video-(play|jobs)|render|calendar|feed|teamassets|batch)\./,['video-hub','video-e2e']],
+  [/^lab\/|assets\/(video-(layers|controls)|photo-shapes)\./,['video-board']],
+  [/packs\/gt\//,['got-talent','video-create']],
   /* UI/UX round (3.62.0–3.71.0) */
   [/assets\/(studio|ideas|calendar|templates|search)\.(js|css)|^index\.html|tests\/_ux10/,['ux10-hub','ux10-plan','ux10-find','ux10-sheets']],
   [/^(whats-new|tools\/board)\.html|assets\/(whatsnew|unfinished)\.|lab\/(board|lab)\.css/,['ux10-sheets']],

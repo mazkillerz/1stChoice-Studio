@@ -66,15 +66,15 @@
       <div class="cr-row"><button type="button" class="cr-b" data-ratio="free" aria-pressed="true">Free</button><button type="button" class="cr-b" data-ratio="1" aria-pressed="false">1:1</button><button type="button" class="cr-b" data-ratio="4:5" aria-pressed="false">4:5</button><button type="button" class="cr-b" data-ratio="9:16" aria-pressed="false">9:16</button><button type="button" class="cr-b cr-reset" id="cropReset">Reset</button></div>
       <div class="cr-row cr-main"><button type="button" class="cr-b" id="cropCancel">Cancel</button><label class="cr-size"><span>Picture size</span><input type="range" id="cropSize" min="1" max="5" step="0.01"></label><button type="button" class="bt-export" id="cropDone">Done</button></div></div>
     <div id="cropPad" class="crop-pad" hidden></div>
-    <div id="dropHint" class="drop-hint" hidden>Drop photos, SVG or PDF files</div>
+    <div id="dropHint" class="drop-hint" hidden>Drop photos, videos, SVG or PDF files</div>
   </div>
   <aside class="bp bp-right" id="right" aria-label="Design">
     <div class="bp-tabs" role="tablist"><button type="button" role="tab" data-rtab="design" aria-selected="true">Design</button><button type="button" role="tab" data-rtab="effects" aria-selected="false">Effects</button><button type="button" role="tab" data-rtab="export" aria-selected="false">Export</button></div>
     <div class="bp-body"><div id="props" class="props"></div></div>
   </aside>
 </div>
-<input type="file" id="pickImg" accept="image/*,.heic,.heif,.svg,.pdf,.ai,.board" multiple hidden>
-<input type="file" id="replaceImg" accept="image/*,.heic,.heif" hidden>
+<input type="file" id="pickImg" accept="image/*,video/*,.heic,.heif,.svg,.pdf,.ai,.board" multiple hidden>
+<input type="file" id="replaceImg" accept="image/*,video/*,.heic,.heif" hidden>
 <input type="file" id="pickBoard" accept=".board,application/json" hidden>
 <div id="bToast" class="b-toast" role="status" hidden></div>
 <div id="menu" class="b-menu" role="menu" hidden></div>
@@ -85,6 +85,7 @@
 <script src="../assets/back.js"></script>
 <script src="../assets/studio.js"></script>
 <script src="../assets/components.js"></script>
+<script src="../assets/photo-shapes.js"></script><!-- video everywhere: the shapes a photo or video can have -->
 <script src="../brands/brands.js"></script>
 <script src="board-lib.js"></script>
 <script src="board.js"></script>

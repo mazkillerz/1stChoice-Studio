@@ -34,6 +34,8 @@ const FMTS=[['post','Post'],['story','Story'],['reel','Reel']], FNAME={post:'Pos
 /* a saved design's shape: the stored format first (2.4.0: Create posts are 1080×1350), else its tool; a highlight cover counts as a post */
 /* bsr-series (3.57.0): the brand's series (the list Series keeps on this device): a chip on items, one optional row in the sheet */
 const serList=b=>{ try{ const v=JSON.parse(localStorage.getItem('studio:series:'+b)||'[]'); return Array.isArray(v)?v.filter(x=>x&&x.id&&!x.archived_at):[]; }catch(_){ return []; } };
+/* video everywhere: a design with video wears the play badge (Studio.vidBadge: '' without one); vbWrap puts a small picture and its mark in one box */
+const vb=(g,o)=>window.Studio&&Studio.vidBadge?Studio.vidBadge(g,o):'', vbWrap=(g,html,o)=>{ const b=vb(g,o); return b?`<span class="vb-wrap">${html}${b}</span>`:html; };
 const dShape=g=>{ if(!g) return null; const s=window.Studio&&Studio.shapeOf?Studio.shapeOf(g):(POST_TOOLS.includes(g.tool)?'post':'story'); return s==='story'?'story':'post'; };
 
 /* the old local log: a list of {day|date, title|name|text} under one of a few keys; read once, shown read-only */
@@ -68,7 +70,7 @@ async function pickSheet(o){
     const flush=()=>{ ft=0; const need=[...pending].filter(p=>!urls[p]); pending.clear(); if(!need.length||!C||!C.fileUrls){ fill(); return; } C.fileUrls(need).then(u=>{ Object.assign(urls,u); fill(); }).catch(()=>{}); };
     const io=typeof IntersectionObserver==='function'?new IntersectionObserver(es=>{ es.forEach(en=>{ if(!en.isIntersecting) return; const im=en.target; io.unobserve(im); const p=im.dataset.path; if(urls[p]) im.src=urls[p]; else if(p){ pending.add(p); clearTimeout(ft); ft=setTimeout(flush,40); } }); },{root:d,rootMargin:'400px 0px'}):null;
     const paint=()=>{ const nq=nrm(q), shown=list.filter(g=>(!col||fOf(g)===col)&&(!nq||hay.get(g.id).includes(nq)));
-      $('#calG').innerHTML=shown.map(g=>`<button type="button" class="cal-pcard" data-pick="${esc(g.id)}" data-shape="${dShape(g)}" aria-pressed="${sel.includes(g.id)}"><img alt="" decoding="async" data-path="${esc(g.thumb_path||'')}"${urls[g.thumb_path]?` src="${urls[g.thumb_path]}"`:''}><span dir="auto">${esc(g.name)}</span></button>`).join('');
+      $('#calG').innerHTML=shown.map(g=>`<button type="button" class="cal-pcard" data-pick="${esc(g.id)}" data-shape="${dShape(g)}" aria-pressed="${sel.includes(g.id)}">${vbWrap(g,`<img alt="" decoding="async" data-path="${esc(g.thumb_path||'')}"${urls[g.thumb_path]?` src="${urls[g.thumb_path]}"`:''}>`)}<span dir="auto">${esc(g.name)}</span></button>`).join('');
       $('#calNone').hidden=!!shown.length; $('#calNoneT').textContent=list.length?'No designs match. Clear the search or pick All.':fail?'Could not load your saved designs.':'No saved designs yet. Save one from a tool and it shows here.'; $('#calRetry').hidden=!!list.length||!fail||!o.reload;
       d.querySelectorAll('.cal-pcard img').forEach(im=>{ if(im.getAttribute('src')) return; if(io) io.observe(im); else pending.add(im.dataset.path); }); if(!io) flush(); };
     paint();
@@ -159,7 +161,7 @@ function make(o){
   /* ---------- instant plan (Session 7): the last good data lives on this device and paints at once; fresh data replaces it quietly ---------- */
   const CKEY='studio:plan:cal:'+o.brand;
   const shapeRows=list=>list.map(x=>({...x,at:hhmm(x.at)||null,hashtags:x.hashtags||[],design_ids:x.design_ids||[]}));
-  const slimD=d=>({id:d.id,name:d.name,tool:d.tool,kind:d.kind,format:d.format,thumb_path:d.thumb_path,caption:d.caption,hashtags:d.hashtags,campaign_id:d.campaign_id,updated_at:d.updated_at,collections:d.collections,tags:d.tags||[],words:d.words});
+  const slimD=d=>({id:d.id,name:d.name,tool:d.tool,kind:d.kind,format:d.format,video:d.video||undefined,thumb_path:d.thumb_path,caption:d.caption,hashtags:d.hashtags,campaign_id:d.campaign_id,updated_at:d.updated_at,collections:d.collections,tags:d.tags||[],words:d.words});
   const saveCache=(list,w)=>{ wr(CKEY,{v:1,at:Date.now(),from:w[0],to:w[1],items:list,designs:designs.map(slimD)}); };
   { const c=rd(CKEY); if(c&&c.v===1&&Array.isArray(c.items)&&c.from&&c.to){ pool=shapeRows(c.items); designs=Array.isArray(c.designs)?c.designs:[]; win=[c.from,c.to]; dataAt=+c.at||0; fetchedAt=0; items=slice(); lastSig=sigNow(); state='ok'; } }
   const ago=t=>{ const m=Math.max(0,Math.round((Date.now()-t)/60000)); return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+(m<2880?' day ago':' days ago'); };
@@ -215,9 +217,12 @@ function make(o){
   let feedP=null;
   function loadFeed(){ if(window.StudioFeed) return Promise.resolve(); if(!document.getElementById('lz-feed')){ const l=document.createElement('link'); l.id='lz-feed'; l.rel='stylesheet'; l.href=FEEDBASE+'feed.css'; document.head.appendChild(l); }
     if(feedP) return feedP; return feedP=new Promise((res,rej)=>{ const s=document.createElement('script'); s.src=FEEDBASE+'feed.js'; s.onload=()=>res(); s.onerror=()=>{ feedP=null; s.remove(); rej(Object.assign(new Error('Could not load the feed. Check the connection.'),{offline:true})); }; document.head.appendChild(s); }); }
-  const feedHtml=()=>StudioFeed.html({items,designOf,urls,esc,fmtOf,todayIso:todayIso(),plus:ic('plus'),fmtIcon:k=>ICF[k],dayLabel:k=>L(parse(k),{day:'numeric',month:'short'})});
+  const feedHtml=()=>StudioFeed.html({items,designOf,urls,esc,fmtOf,todayIso:todayIso(),plus:ic('plus'),fmtIcon:k=>ICF[k],badge:g=>vb(g),dayLabel:k=>L(parse(k),{day:'numeric',month:'short'})});
   /* /2.9.0 feed */
   function fillThumbs(){ root.querySelectorAll('img[data-path]').forEach(i=>{ const u=urls[i.dataset.path]; if(u&&i.getAttribute('src')!==u) i.src=u; }); }
+
+  /* a design with video plays from its picture; Open is one tap further, in the viewer */
+  const playD=g=>Studio.playVideo({path:g.video.path,poster:urls[g.thumb_path]||'',title:g.name,actions:g.tool?[{label:'Open the design',href:designHref(g.id,g.tool),main:true}]:[]}).catch(()=>o.toast('The video did not open. Check your connection.'));
 
   /* ---------- drawing ---------- */
   const title=()=>{ const [a,b]=range(); if(mode==='feed') return 'Profile preview'; /* 2.9.0 feed */
@@ -225,7 +230,7 @@ function make(o){
     return a.getMonth()===b.getMonth()?L(a,{day:'numeric',month:'short'})+' – '+L(b,{day:'numeric'}):L(a,{day:'numeric',month:'short'})+' – '+L(b,{day:'numeric',month:'short'}); };
   /* a linked design opens from its picture (2.1.2): anyone on the team can see the design itself */
   const designHref=(id,tool)=>'tools/'+encodeURIComponent(tool)+'.html?design='+encodeURIComponent(id);
-  const thumbs=it=>{ const ds=it.design_ids.map(designOf).filter(Boolean); return ds.length?`<span class="ci-thumbs">${ds.map(d=>`<img alt="Open the design" title="Open the design" data-design="${esc(d.id)}" data-tool="${esc(d.tool||'')}" decoding="async" data-path="${esc(d.thumb_path||'')}"${urls[d.thumb_path]?` src="${urls[d.thumb_path]}"`:''}>`).join('')}</span>`:''; };
+  const thumbs=it=>{ const ds=it.design_ids.map(designOf).filter(Boolean); return ds.length?`<span class="ci-thumbs">${ds.map(d=>vbWrap(d,`<img alt="${d.video?'Play the video':'Open the design'}" title="${d.video?'Play the video':'Open the design'}" data-design="${esc(d.id)}" data-tool="${esc(d.tool||'')}" decoding="async" data-path="${esc(d.thumb_path||'')}"${urls[d.thumb_path]?` src="${urls[d.thumb_path]}"`:''}>`,{sm:1})).join('')}</span>`:''; };
   const chip=s=>`<span class="cal-chip st-${s}">${esc(SLABEL[s]||s)}</span>`;
   const serChip=id=>{ const x=id&&serList(o.brand).find(q=>q.id===id); return x?`<span class="ser-chip" dir="auto">${esc(x.name)}</span>`:''; };   // bsr-series
   const card=it=>{ const ro=!!it.legacy, cap=capOf(it), f=fmtOf(it), t0=firstLine(cap).slice(0,60);
@@ -343,7 +348,7 @@ function make(o){
   const titleFor=(it)=>{ const g=it.design_ids.map(designOf).find(Boolean); return (g&&g.name)||firstLine(it.caption).slice(0,60)||(it.format==='story'?'Story':'Post'); };
   const tileHtml=it=>{ const ds=it.design_ids.map(designOf).filter(Boolean);
     if(it.design_ids.length&&!ds.length) return `<span class="ct-ph">${ic('photo')}</span><span class="ct-txt"><b>A design</b><small>Change</small></span>`;
-    return ds.length?`<span class="ct-thumbs">${ds.map(g=>`<img alt="" data-path="${esc(g.thumb_path||'')}"${urls[g.thumb_path]?` src="${urls[g.thumb_path]}"`:''}>`).join('')}</span><span class="ct-txt"><b dir="auto">${esc(ds.map(g=>g.name).join(', '))}</b><small>Change</small></span>`
+    return ds.length?`<span class="ct-thumbs">${ds.map(g=>vbWrap(g,`<img alt="" data-path="${esc(g.thumb_path||'')}"${urls[g.thumb_path]?` src="${urls[g.thumb_path]}"`:''}>`,{sm:1})).join('')}</span><span class="ct-txt"><b dir="auto">${esc(ds.map(g=>g.name).join(', '))}</b><small>Change</small></span>`
       :`<span class="ct-ph">${ic('photo')}</span><span class="ct-txt"><b>Pick a design</b><small>From your saved designs</small></span>`; };
   function editSheet(src,dayHint){
     const isNew=!src, it=src?{...src,design_ids:[...src.design_ids],hashtags:[...src.hashtags]}:{day:dayHint||todayIso(),at:'19:00',status:'draft',format:null,title:'',caption:'',hashtags:[],design_ids:[]};
@@ -458,54 +463,60 @@ function make(o){
      (a computer downloads them, several as one ZIP). Then Mark as posted (the only cloud write) or Not yet. Nothing about the design changes. */
   const postText=it=>{ const c=capOf(it), have=new Set(tagsOf(c)), t=(it.hashtags||[]).filter(x=>!have.has(x)); return (c+(t.length?(c?'\n\n':'')+t.join(' '):'')).trim(); };
   const fname=(s,i)=>(String(s||'').trim().normalize('NFC').replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-+|-+$/g,'').slice(0,60)||'picture')+(i?'-'+i:'');
-  const save=(blob,name)=>{ const u=URL.createObjectURL(blob), a=document.createElement('a'); a.href=u; a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{ a.remove(); URL.revokeObjectURL(u); },4000); };
+  const save=(blob,name)=>{ const u=URL.createObjectURL(blob), a=document.createElement('a'); a.href=u; a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{ a.remove(); URL.revokeObjectURL(u); },60000); };
   async function postSheet(it){
     if(!it||it.legacy||it.status==='posted') return;
     const gs=(it.design_ids||[]).map(designOf).filter(Boolean), pics=gs.filter(g=>g.tool&&g.kind!=='template'&&g.tool!=='video'), cover=gs[0];
+    /* video everywhere: the button says what comes out. Known from d.video before, from the files once they are made */
+    const nv=pics.filter(g=>g.video).length, vOnly=gs.some(g=>g.tool==='video')&&!pics.length; let thing=nv?(nv===pics.length?(nv>1?'videos':'video'):'files'):'picture', making=null;
     const text=postText(it), touch=matchMedia('(pointer:coarse)').matches, lab=window.Studio&&Studio.lab;
     const d=o.dialog(`<div class="dlg-body cal-post"><h3 id="cpH">Post now</h3>
-      ${cover?`<div class="cp-pic"><img alt="" decoding="async" data-path="${esc(cover.thumb_path||'')}"${urls[cover.thumb_path]?` src="${urls[cover.thumb_path]}"`:''}></div>`:''}
+      ${cover?`<div class="cp-pic">${(im=>cover.video?`<button type="button" class="cp-play" id="cpPlay" aria-label="Play the video">${im}${vb(cover)}</button>`:im)(`<img alt="" decoding="async" data-path="${esc(cover.thumb_path||'')}"${urls[cover.thumb_path]?` src="${urls[cover.thumb_path]}"`:''}>`)}</div>`:''}
+      ${vOnly?'<p class="small cp-note">This is a video: open it to save the MP4.</p>':''}
       ${text?`<p class="cp-cap" dir="auto">${esc(text)}</p><button type="button" class="link" id="cpCopy">Copy caption</button>`:''}
       <p class="small cp-note" id="cpNote" role="status" dir="auto" hidden></p>
-      <div class="dlg-actions col"><button type="button" class="btn" id="cpGo">${pics.length?'Share picture':'Copy caption'}</button><button type="button" class="link" id="cpX">Close</button></div></div>`,'cal-dlg');
+      <div class="dlg-actions col"><button type="button" class="btn" id="cpGo">${pics.length?'Share '+thing:'Copy caption'}</button><button type="button" class="link" id="cpX">Close</button></div></div>`,'cal-dlg');
     d.setAttribute('aria-labelledby','cpH'); fillThumbsIn(d);
     const $=s=>d.querySelector(s), go=$('#cpGo'), note=$('#cpNote'), say=t=>{ note.hidden=!t; note.textContent=t||''; };
-    let files=null, busy=false; const was=it.status;
-    $('#cpX').onclick=()=>d.close();
+    let files=null, busy=false, capOk=false; const was=it.status;
+    $('#cpX').onclick=()=>{ if(making){ making.now=true; return; } d.close(); };
+    if($('#cpPlay')) $('#cpPlay').onclick=()=>playD(cover);
     if($('#cpCopy')) $('#cpCopy').onclick=async()=>{ hap('tick'); o.toast((await copyText(text))?'Caption copied':'Could not copy the caption.'); };
-    d.addEventListener('close',()=>{ busy=false; });
+    d.addEventListener('close',()=>{ busy=false; if(making) making.now=true; });
     const posted=()=>{ busy=false; say(''); $('#cpH').textContent='Did you post it?'; go.disabled=false; go.textContent='Mark as posted'; go.onclick=mark;
       const x=$('#cpX'); x.textContent='Not yet'; };
     const mark=async()=>{ if(busy) return; busy=true; go.disabled=true; hap('tick'); it.status='posted';
       try{ await C.saveCalendarItem(keep(it)); d.close(); o.toast('Marked posted.'); if(built) await load(); if(o.onPosted) o.onPosted(it); }
       catch(err){ it.status=was; busy=false; go.disabled=false; say('Could not save: '+(err.message||err)+' Try again.'); } };
-    const copied=async()=>{ if(!text) return true; const ok=await copyText(text); o.toast(ok?'Caption copied: paste it in Instagram':'Could not copy the caption.'); return ok; };
+    const copied=async()=>{ if(!text) return true; const ok=await copyText(text); capOk=ok; if(nv&&!files) return ok; /* a video takes a while: the note says it, a toast would cover the count */ o.toast(ok?'Caption copied: paste it in Instagram':'Could not copy the caption.'); return ok; };
     const give=async()=>{ if(touch&&navigator.canShare&&navigator.canShare({files})){
         let r='x'; try{ await navigator.share({files}); r='shared'; }catch(err){ r=err&&err.name==='AbortError'?'cancelled':err&&err.name==='NotAllowedError'?'needtap':'x'; }
         if(r==='shared') return posted();
-        if(r==='cancelled'){ say('Not shared yet. Tap Share picture when you are ready.'); }
-        else if(r==='needtap'){ say('Your picture is ready. Tap Share picture to open the share sheet.'); }
-        else { say('The share sheet did not open. Tap Share picture to try again.'); }
-        go.disabled=false; go.textContent='Share picture'; busy=false; return; }
+        if(r==='cancelled'){ say('Not shared yet. Tap Share '+thing+' when you are ready.'); }
+        else if(r==='needtap'){ say('Your '+thing+(/s$/.test(thing)?' are':' is')+' ready. Tap Share '+thing+' to open the share sheet.'); }
+        else { say('The share sheet did not open. Tap Share '+thing+' to try again.'); }
+        go.disabled=false; go.textContent='Share '+thing; busy=false; return; }
       /* a computer: the pictures go to downloads (several as one ZIP) */
       if(files.length>1){ let zip=null; try{ const B=await Studio.lazy('batch'); zip=await B.zip(files,new Date()); }catch(_){ zip=null; }
-        if(zip){ const n=new Date(), z=x=>String(x).padStart(2,'0'); save(zip,o.brand+'-pictures-'+n.getFullYear()+z(n.getMonth()+1)+z(n.getDate())+'-'+z(n.getHours())+z(n.getMinutes())+'.zip'); say('Your pictures are in your downloads in one ZIP.'); return posted(); } }
+        if(zip){ const n=new Date(), z=x=>String(x).padStart(2,'0'); save(zip,o.brand+(thing==='picture'?'-pictures-':'-files-')+n.getFullYear()+z(n.getMonth()+1)+z(n.getDate())+'-'+z(n.getHours())+z(n.getMinutes())+'.zip'); say('Your '+(thing==='picture'?'pictures':thing)+' are in your downloads in one ZIP.'); return posted(); } }
       for(const f of files){ save(f,f.name); await new Promise(r=>setTimeout(r,250)); }
-      say('Your picture is in your downloads.'); posted(); };
+      say('Your '+thing+(/s$/.test(thing)?' are':' is')+' in your downloads.'); posted(); };
     go.onclick=async()=>{ if(busy) return; busy=true; go.disabled=true; hap('tick');
       await copied();
       if(!pics.length){ say(''); return posted(); }
       if(!files){
-        go.textContent='Getting your picture ready…'; say('');
+        go.textContent='Getting your '+thing+' ready…'; say(nv?(capOk?'Caption copied. ':'')+'Keep Studio open while your '+thing+(/s$/.test(thing)?' are':' is')+' made.':''); const x=$('#cpX'), stop=making={now:false}; if(nv) x.textContent='Cancel';
         try{
           if(navigator.onLine===false) throw new Error('offline');
           const R=await Studio.lazy('render'), out=[], names=new Set(); let K=0;
-          for(const g of pics){ const r=await R.design({id:g.id,tool:g.tool,name:g.name},{now:false},K);
-            if(!r||r.error||!r.out||!r.out.length) throw new Error(r&&r.error||'failed');
+          for(const g of pics){ const r=await R.design({id:g.id,tool:g.tool,name:g.name,video:g.video},stop,K,(pg,n,p,vid)=>{ if(!vid) return; const t='Making your video'+(p?' '+Math.round(p*100)+'%':'…'); if(go.textContent!==t) go.textContent=t; if(x.textContent!=='Cancel') x.textContent='Cancel'; if(note.hidden) say('Keep Studio open while your video is made.'); });
+            if(!r||r.error||!r.out||!r.out.length) { if(r&&r.video) thing='video'; throw Object.assign(new Error(r&&r.error||'failed'),{why:r&&r.why}); }
             let base=fname(g.name), n=2; while(names.has(base.toLowerCase())) base=fname(g.name)+'-'+n++; names.add(base.toLowerCase());
-            r.out.forEach((x,i)=>{ K=K?Math.min(K,x.K):x.K; out.push(new File([x.blob],(r.out.length>1?base+'-'+(i<9?'0':'')+(i+1):base)+'.png',{type:'image/png'})); }); }
-          files=out;
-        }catch(err){ say((err&&err.message==='offline'?'You are offline, so the picture could not be made. ':'The picture could not be made. ')+(text?'The caption is copied, so you can still paste it in Instagram.':'Try again in a moment.'));
+            r.out.forEach(q=>{ if(q.K) K=K?Math.min(K,q.K):q.K; }); out.push(...R.names(base,r.out)); }
+          files=out; making=null; if(nv||files.some(f=>f.type==='video/mp4')) thing=R.words(files).one; x.textContent='Close'; say('');
+          if(stop.now||!d.open) return;
+        }catch(err){ making=null; x.textContent='Close'; if(stop.now){ if(d.open){ say('Stopped. Nothing was shared.'); go.disabled=false; go.textContent='Share '+thing; busy=false; } return; }
+          say((err&&err.message==='offline'?'You are offline, so the '+thing+' could not be made. ':err&&err.why?err.why+' ':'The '+thing+' could not be made. ')+(text?'The caption is copied, so you can still paste it in Instagram.':'Try again in a moment.'));
           go.disabled=false; go.textContent='Try again'; busy=false; return; }
       }
       await give(); };
@@ -544,7 +555,7 @@ function make(o){
     b=t.closest('[data-add]'); if(b) return editSheet(null,b.dataset.add);
     b=t.closest('[data-copy]'); if(b) return copyCap(items.find(x=>x.id===b.dataset.copy));
     b=t.closest('[data-more]'); if(b) return menu(items.find(x=>x.id===b.dataset.more));
-    { const dz=t.closest('[data-design]'); if(dz&&dz.dataset.tool){ e.preventDefault(); hap('tick'); { const h=designHref(dz.dataset.design,dz.dataset.tool); if(window.Studio&&Studio.nav&&Studio.nav.go) Studio.nav.go(h,['sv-col','tpl-cat']); else location.href=h; } return;   /* r6-nav: close open sheets in step first */ } }
+    { const dz=t.closest('[data-design]'); if(dz&&dz.dataset.tool){ e.preventDefault(); hap('tick'); const vg=designOf(dz.dataset.design); if(vg&&vg.video) return playD(vg); { const h=designHref(dz.dataset.design,dz.dataset.tool); if(window.Studio&&Studio.nav&&Studio.nav.go) Studio.nav.go(h,['sv-col','tpl-cat']); else location.href=h; } return;   /* r6-nav: close open sheets in step first */ } }
     b=t.closest('[data-open]'); if(b){ const it=items.find(x=>x.id===b.dataset.open); if(it&&!it.legacy) editSheet(it); } });
   /* swipe sideways on the list: previous / next week (or month) */
   if(!sh){ root.addEventListener('touchstart',e=>{ const el=e.target.closest('.cal-body'); tx=el&&e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY,t:Date.now()}:null; },{passive:true});
