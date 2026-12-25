@@ -307,9 +307,9 @@ IO.area=function(what){ const sel=what==='selection'; let nodes=(sel?S.sel.map(n
 /* size and kind of a frame or an area, for the dialog and the file */
 IO.info=function(x){ if(x.area) return {w:x.rect.width,h:x.rect.height,print:!!x.dpi,dpi:x.dpi||96,bleed:0,name:x.name}; const s=fsize(x), print=!!x.getAttr('print'); return {w:s.w,h:s.h,print,dpi:print?BD.units.dpiOf(x):96,bleed:U.bleedOf(x),name:nameOf(x)}; };
 /* the picture of a frame or an area. opt: scale, type, quality, canvas, bleed, transparent */
-IO.picture=function(x,opt){ return x.area?BD.makePicture(x.rect.width,x.rect.height,{...opt,under:opt.transparent&&opt.type!=='image/jpeg'?null:(x.area==='board'&&S.bg)||'#ffffff'},x.draw):BD.exportFrame(x,opt); };
+IO.picture=async function(x,opt){ const un=!opt.cover&&!BD.covers&&BD.hasVid(x)&&BD.video?await BD.video.moment(x):null; try{ return await (x.area?BD.makePicture(x.rect.width,x.rect.height,{...opt,under:opt.transparent&&opt.type!=='image/jpeg'?null:(x.area==='board'&&S.bg)||'#ffffff'},x.draw):BD.exportFrame(x,opt)); } finally{ if(un) un(); } };   /* video everywhere: a video shows its frame of this moment, from the original */
 /* the picture that stands for a board: its first frame, or everything on it when there is no frame. Tries again smaller by itself; null when there is nothing */
-IO.cover=async function(size,opt){ const x=frames()[0]||IO.area('board'); if(!x) return null; const i=IO.info(x); try{ return await IO.picture(x,{type:'image/jpeg',quality:.85,...opt,scale:Math.min(2,(opt&&opt.max?size/Math.max(i.w,i.h):size/i.w))}); }catch(_){ return null; } };
+IO.cover=async function(size,opt){ const x=frames()[0]||IO.area('board'); if(!x) return null; const i=IO.info(x); try{ if(BD.video&&BD.hasVid(x)) await BD.video.ready(x); return await IO.picture(x,{type:'image/jpeg',quality:.85,cover:true,...opt,scale:Math.min(2,(opt&&opt.max?size/Math.max(i.w,i.h):size/i.w))}); }catch(_){ return null; } };
 
 /* page size in points: print frames use their DPI (exact mm); screen frames count 96 px per inch */
 IO.pdfPage=async function(f,opt){ opt=opt||{}; const s=IO.info(f), print=s.print, b=opt.bleed?s.bleed:0, fit=print?1:Math.min(1,14400/(Math.max(s.w,s.h)/96*72)), pt=v=>v/s.dpi*72*fit;   /* a PDF page can't be bigger than 14400 points */
@@ -375,7 +375,7 @@ async function nodeSvg(n,defs,fontsUsed){ if(!n.visible()) return ''; const cls=
     let url=''; try{ url=cv.toDataURL('image/png'); }catch(_){} cv.width=cv.height=0; return `<image${c} width="${num(w)}" height="${num(h)}" preserveAspectRatio="none" href="${url}"/>`; }
   if(cls==='Image'){ /* the photo as it looks (crop, corners, looks) as a lossless picture */
     const im=BD.IMGS.get(n.getAttr('imgId')), cw=n.crop().width||n.width(), pr=Math.min(Math.max(1,Math.min(4,im?cw/n.width():2)),Math.sqrt(16e6/Math.max(1,n.width()*n.height())));
-    const cl=n.clone({x:0,y:0,rotation:0,scaleX:Math.sign(n.scaleX())||1,scaleY:Math.sign(n.scaleY())||1,skewX:0,skewY:0,opacity:1,shadowEnabled:false,globalCompositeOperation:'source-over'}); BD.applyFx(cl,pr); if((cl.filters()||[]).length&&!cl.isCached()) cl.cache({pixelRatio:pr});   /* a copy that isn't on the board keeps its look only when it is cached here */
+    const cl=n.clone({x:0,y:0,rotation:0,scaleX:Math.sign(n.scaleX())||1,scaleY:Math.sign(n.scaleY())||1,skewX:0,skewY:0,opacity:1,shadowEnabled:false,globalCompositeOperation:'source-over'}); cl._vsrc=n._vsrc; BD.applyFx(cl,pr); if((cl.filters()||[]).length&&!cl.isCached()) cl.cache({pixelRatio:pr});   /* a copy that isn't on the board keeps its look only when it is cached here */
     const r=cl.getClientRect(); let url=''; try{ url=cl.toDataURL({pixelRatio:pr,x:r.x,y:r.y,width:r.width,height:r.height}); }catch(_){} cl.destroy();
     return `<image${c} x="${num(r.x)}" y="${num(r.y)}" width="${num(r.width)}" height="${num(r.height)}" preserveAspectRatio="none" href="${url}"/>`; }
   return ''; }
@@ -389,7 +389,8 @@ async function boolSvg(n,c,defs,fontsUsed){ const kids=n.getChildren(x=>x.visibl
   const cut=async list=>{ const id='m'+uid(); let m=`<rect ${BIG} fill="#ffffff"/>`; for(const x of list) m+=await ink(x,'#000000'); defs.push(`<mask id="${id}" maskUnits="userSpaceOnUse" ${BIG}>${m}</mask>`); return id; };
   if(op==='subtract'){ const id=await cut(others); return `<g${c}><g mask="url(#${id})">${await nodeSvg(base,defs,fontsUsed)}</g></g>`; }
   let o=''; for(const x of kids){ const id=await cut(kids.filter(y=>y!==x)); o+=`<g mask="url(#${id})">${await painted(x)}</g>`; } return `<g${c}>${o}</g>`; }
-IO.svg=async function(f,opt){ opt=opt||{}; const s=IO.info(f), b=opt.bleed?s.bleed:0, defs=[], fonts=new Set(), X=f.area?f.rect.x:-b, Y=f.area?f.rect.y:-b; let body='';
+IO.svg=async function(f,opt){ const un=BD.hasVid(f)&&BD.video?await BD.video.moment(f):null; try{ return await svgOf(f,opt); } finally{ if(un) un(); } };
+async function svgOf(f,opt){ opt=opt||{}; const s=IO.info(f), b=opt.bleed?s.bleed:0, defs=[], fonts=new Set(), X=f.area?f.rect.x:-b, Y=f.area?f.rect.y:-b; let body='';
   if(f.area){ if(!opt.transparent) body+=`<rect x="${X}" y="${Y}" width="${s.w}" height="${s.h}"${fillA('fill',(f.area==='board'&&S.bg)||'#ffffff')}/>`;
     const order=new Map(); BD.main.find(()=>true).forEach((n,i)=>order.set(n,i));   /* bottom to top, whatever order they were picked in */
     for(const n of [...f.nodes].sort((a,c)=>order.get(a)-order.get(c))){ const p=n.getParent(), fr=!isFrame(n)&&frameOf(n); let g=await nodeSvg(n,defs,fonts); if(p!==BD.main){ const m=p.getAbsoluteTransform(BD.stage).getMatrix(), o=p.getAbsoluteOpacity(); g=`<g transform="matrix(${m.map(num).join(' ')})"${o<1?` opacity="${num(o)}"`:''}>${g}</g>`; }

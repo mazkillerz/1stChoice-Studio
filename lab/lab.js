@@ -46,8 +46,10 @@ $('newB').onclick=()=>{ const d=L.dialog(`<div class="dlg-body"><h3>New board</h
 $('importB').onclick=()=>$('pickBoard').click();
 $('pickBoard').onchange=e=>{ const f=e.target.files[0]; e.target.value=''; if(!f) return; sessionStorage.setItem('lab:import','1'); importFile(f); };
 async function importFile(f){ try{ const d=JSON.parse(await f.text()); if(!d||!d.nodes) throw new Error('That is not a board file.'); const id=Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4), map={};
-    for(const [old,x] of Object.entries(d.files||{})){ const nid=Math.random().toString(36).slice(2,12); const blob=await (await fetch(x.data)).blob(); await L.idb.put('bimg:'+nid,blob); map[old]=nid; }
-    const swap=o=>{ if(o.a&&o.a.imgId&&map[o.a.imgId]) o.a.imgId=map[o.a.imgId]; (o.k||[]).forEach(swap); }; d.nodes.forEach(swap); delete d.files; d.imgs=Object.values(map);
+    for(const [old,x] of Object.entries(d.files||{})){ const nid=Math.random().toString(36).slice(2,12); const blob=await (await fetch(x.data)).blob();
+      if(old.startsWith('vid:')){ const m=await (await Studio.lazy('video-engine',{global:'StudioVideo'})).add(new File([blob],(x.name||'Video')+'.mp4',{type:x.type||'video/mp4'})); if('vid:'+m.id!==old) map[old]='vid:'+m.id; continue; }   // video everywhere
+      await L.idb.put('bimg:'+nid,blob); map[old]=nid; }
+    const swap=o=>{ const to=o.a&&o.a.imgId&&map[o.a.imgId]; if(to){ o.a.imgId=to; if(o.a.vid) o.a.vid={...o.a.vid,id:to.slice(4)}; } (o.k||[]).forEach(swap); }; d.nodes.forEach(swap); delete d.files; d.imgs=Object.values(map).filter(v=>!v.startsWith('vid:'));
     await L.idb.put('board:'+id,JSON.stringify(d)); const list=boards(); list.unshift({id,name:d.name||'Imported board',created:Date.now(),updated:Date.now()}); L.store('lab:boards',list); location.href=ED+'?id='+id; }
   catch(err){ const d=L.dialog(`<div class="dlg-body"><h3>Couldn't open it</h3><p class="small">${esc(err.message||'That file could not be read.')}</p><div class="dlg-actions"><button type="button" class="btn" id="ok">OK</button></div></div>`); d.querySelector('#ok').onclick=()=>d.close(); } }
 const onMore=e=>{ const m=e.target.closest('[data-more]'); if(!m) return; const b=boards().find(x=>x.id===m.dataset.more), tid=m.dataset.team||null;

@@ -251,7 +251,7 @@ async function viaFfmpeg(j){ const {o,W,H,fn,fd,frames,dur,at,get,cv,cx,sound,co
     const r=await F.call('finish',{pcm:wav&&wav.buffer,rate:SR},wav?[wav.buffer]:[]); tell(1,'done'); const blob=new Blob([r],{type:'video/mp4'}); return {blob,W,H,dur:frames*fd/fn,fps:fn/fd,frames,codec:'x264',audio:wav?'aac':null,bitrate:Math.round(blob.size*8/dur),how:'ffmpeg',ms:Math.round(performance.now()-t0)}; }
   finally{ F.end(); } }
 
-window.StudioVideo={LIMITS,support,probe,isVideo,add,meta,layer,screenUrl,poster,thumbs,player,sound,still,here:async id=>!!await hereBlob(id),originalBlob,proxyBlob,cloudBlob,makeProxy,toTeam,exportVideo,rate,on,useCloud:C=>{ cloud=C; },
+window.StudioVideo={LIMITS,support,probe,isVideo,add,meta,layer,screenUrl,poster,thumbs,player,sound,still,here:async id=>!!await hereBlob(id),near:async id=>proxies.has(id)||!!await hereBlob(id)||!!await idb().get(K.p(id)),originalBlob,proxyBlob,cloudBlob,makeProxy,toTeam,exportVideo,rate,on,useCloud:C=>{ cloud=C; },
   get jobs(){ return window.StudioVideoJobs; }};
 const StudioVideo=window.StudioVideo;
 })();
