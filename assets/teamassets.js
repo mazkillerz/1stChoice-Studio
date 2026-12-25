@@ -5,7 +5,10 @@
    A row is {id,brand,name,tags[],folder,path,prev_path,w,h,cutout,author,created_at}. Files: <brand>/assets/<id>/full.png + prev.png;
    since 3.23.0 full-<v>.png + prev-<v>.png + orig-<v>.jpg|png (the original) + edit-<v>.png (the cut-out's settings), and Edit picture
    writes a new full/prev/edit with a new <v> (the old files stay, so designs made before keep their picture).
-   The background remover is the shared sheet assets/cutout-ui.js (StudioCutoutUI) over assets/cutout-pro.js (StudioCutoutPro), mounted in the add overlay. */
+   The background remover is the shared sheet assets/cutout-ui.js (StudioCutoutUI) over assets/cutout-pro.js (StudioCutoutPro), mounted in the add overlay.
+   Video everywhere: open({video:true}) also lists the team's video clips (videos table, C.videoList(brand,{library:true})) and lets you add them; other hosts never
+   see one. A clip's row here is {id,video:<the videos row>,name,tags,path/prev_path = its poster}; picking one calls onPick({type:'video',vid}) with vid = the
+   layer's `vid` object (StudioVideo.layer). Clips go up with StudioVideo.toTeam and are put away (archived), never deleted. */
 (function(){
 'use strict';
 const L=()=>(window.Studio&&window.Studio.lab)||{};
@@ -127,11 +130,18 @@ function fpDist(a,b){ if(!a||!b) return Infinity; const [ha,ra,ca]=a.split('|'),
   return bits; }
 const plural=(n,w)=>n+' '+w+(n===1?'':'s');
 
+/* ---------- video everywhere: clips in the library ---------- */
+const isVidFile=f=>/^video\//.test(f&&f.type||'')||/\.(mp4|m4v|mov|webm|mkv)$/i.test(f&&f.name||'');
+const clipRow=v=>({id:v.id,video:v,name:v.name||'Video',tags:v.tags||[],folder:null,path:v.poster_path||'',prev_path:v.poster_path||'',w:v.w,h:v.h,author:v.author||null,created_at:v.created_at});
+const engine=async()=>window.StudioVideo||window.Studio.lazy('video-engine',{global:'StudioVideo'});
+const clock=s=>window.Studio.vidLen?window.Studio.vidLen(s):Math.round(s)+' s';
+
 /* ---------- the library ---------- */
 async function open(o){
   o=o||{}; const Lab=L(), brandObj=Lab.brand&&Lab.brand(), brand=o.brand||(brandObj&&brandObj.id)||'brand', mode=o.mode==='pick'?'pick':'manage';
   const dlg=Lab.dialog||(h=>{ const d=document.createElement('dialog'); d.className='dlg'; d.innerHTML=h; document.body.appendChild(d); d.showModal(); return d; });
   let rows=[], status='loading', q='', folder='', sort=ls('studio:ta:sort')||'new', selected=null, C=null, urls={}, busyAdd=false;
+  const vids=!!o.video; let only=false;   /* video everywhere: clips are listed; only = the Videos chip is on */
   let chosen=null;   /* 3.28.0: a Set of ids while selecting several, else null */
   let pend=o.files&&o.files.length?[...o.files]:null;   /* 3.24.0: pictures handed over (shared from another app): the add flow starts once the library is in */
   if(!SORTS.some(s=>s[0]===sort)) sort='new';
@@ -141,7 +151,7 @@ async function open(o){
       <div class="ta-filters"><div class="chips ta-chips" id="taChips" role="group" aria-label="Folder"></div><button type="button" class="link ta-sort" data-sort aria-haspopup="dialog">${ic('sort')}<span id="taSortL">Newest</span></button><button type="button" class="link ta-selbtn" data-select aria-pressed="false" hidden>Select</button></div></div>
     <div class="ta-body" id="taBody" aria-live="polite"></div>
     <div class="ta-selbar" id="taSelBar" role="toolbar" aria-label="Selected assets" hidden>${mode==='pick'&&o.onPickMany?`<button type="button" class="ta-selact ta-seladd" data-seladd disabled>${ic('plus')}<span id="taAddN">Add</span></button>`:''}<button type="button" class="ta-selact" data-selfolder disabled>${ic('folder')}<span>Folder</span></button><button type="button" class="ta-selact ta-danger" data-selrm disabled>${ic('trash')}<span>Remove</span></button></div>
-    <input type="file" id="taFile" accept="image/*" multiple hidden>
+    <input type="file" id="taFile" accept="image/*${vids?',video/*':''}" multiple hidden>
     <div class="ta-add" id="taAdd" hidden></div>
     <div class="ta-drop" aria-hidden="true"><span class="ta-drop-in">${ic('plus')}<b>Drop to add for the team</b></span></div></div>`,'ta-dlg ta-full');
   d.setAttribute('aria-labelledby','taTitle'); const $=s=>d.querySelector(s);
@@ -150,7 +160,7 @@ async function open(o){
     if(undo){ const b=document.createElement('button'); b.type='button'; b.className='toast-btn'; b.textContent='Undo'; b.onclick=()=>{ t.remove(); undo(); }; t.appendChild(b); t.classList.add('has-btn'); }
     $('.ta-wrap').appendChild(t); setTimeout(()=>t.remove(),undo?5000:3800); };
   /* puts removed rows back (same ids and files, so nothing that points at them changes) */
-  const undoRemove=list=>async()=>{ let back=0; for(const r of list){ try{ const n=await C.restoreTeamAsset(r); rows=rows.filter(x=>x.id!==r.id); rows.push(n||r); back++; }catch(_){} }
+  const undoRemove=list=>async()=>{ let back=0; for(const r of list){ try{ const n=r.video?clipRow(await C.videoRestore(r.id)):await C.restoreTeamAsset(r); rows=rows.filter(x=>x.id!==r.id); rows.push(n||r); back++; }catch(_){} }
     rows.sort((a,b)=>String(b.created_at||'').localeCompare(String(a.created_at||''))); if(rows.length&&status==='empty') status='ok'; paint();
     toast(back===list.length?(back>1?'Put '+back+' assets back.':'Put back in the library.'):'Could not put '+(list.length-back)+' back. Try again.'); };
 
@@ -164,13 +174,15 @@ async function open(o){
   const folders=()=>[...new Set(rows.map(r=>r.folder).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
   const allTags=()=>{ const n={}; rows.forEach(r=>(r.tags||[]).forEach(t=>{ n[t]=(n[t]||0)+1; })); return Object.keys(n).sort((a,b)=>n[b]-n[a]||a.localeCompare(b)); };
   const hay=r=>nrm([r.name,(r.tags||[]).join(' '),r.folder||''].join(' '));
-  function shown(){ const nq=nrm(q).trim(); let list=rows.filter(r=>(!folder||r.folder===folder)&&(!nq||hay(r).includes(nq)));
+  function shown(){ const nq=nrm(q).trim(); let list=rows.filter(r=>(!folder||r.folder===folder)&&(!only||r.video)&&(!nq||hay(r).includes(nq)));
     if(sort==='name') list=list.slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),undefined,{sensitivity:'base'}));
     else if(sort==='used'){ const u=usesOf(brand); list=list.slice().sort((a,b)=>(u[b.id]||0)-(u[a.id]||0)||String(b.created_at).localeCompare(String(a.created_at))); }
     return list; }
-  function paintChips(){ const fs=folders(); if(folder&&!fs.includes(folder)) folder='';
-    $('#taChips').innerHTML=`<button type="button" class="chip" data-folder="" aria-pressed="${!folder}">All</button>`+fs.map(f=>`<button type="button" class="chip" data-folder="${esc(f)}" aria-pressed="${folder===f}" dir="auto">${esc(f)}</button>`).join('');
-    $('#taChips').hidden=!fs.length; const sl=(SORTS.find(s=>s[0]===sort)||SORTS[0])[1].replace(' on this device',''); $('#taSortL').textContent=sl; $('[data-sort]').title='Sort: '+sl; }
+  function paintChips(){ const fs=folders(), hv=rows.some(r=>r.video); if(folder&&!fs.includes(folder)) folder=''; if(!hv) only=false;
+    $('#taChips').innerHTML=`<button type="button" class="chip" data-folder="" aria-pressed="${!folder&&!only}">All</button>`+(hv?`<button type="button" class="chip" data-vids aria-pressed="${only}">Videos</button>`:'')+fs.map(f=>`<button type="button" class="chip" data-folder="${esc(f)}" aria-pressed="${folder===f}" dir="auto">${esc(f)}</button>`).join('');
+    $('#taChips').hidden=!fs.length&&!hv; const sl=(SORTS.find(s=>s[0]===sort)||SORTS[0])[1].replace(' on this device',''); $('#taSortL').textContent=sl; $('[data-sort]').title='Sort: '+sl; }
+  const badge=r=>window.Studio.vidBadge?window.Studio.vidBadge(r):'';
+  const playClip=r=>window.Studio.playVideo({id:r.id,poster:urls[r.path]||'',title:r.name}).catch(()=>toast('The video did not open. Check your connection.'));
   function msg(icon,title,text,btns){ return `<div class="ta-note"><div class="ta-note-ic">${ic(icon)}</div><b>${esc(title)}</b><p>${esc(text)}</p>${btns||''}</div>`; }
   function paint(){
     const body=$('#taBody'); const live=status==='ok'; if(!live) dropSel();
@@ -179,10 +191,10 @@ async function open(o){
     if(status==='signedout'){ body.innerHTML=pend?msg('user','Sign in to add it for the team','Your picture waits here until you sign in.','<button type="button" class="btn slim" data-signin>Sign in</button>'):msg('user','Sign in to see the team’s assets','Everything the team adds is shared here.','<button type="button" class="btn slim" data-signin>Sign in</button>'); return; }
     if(status==='off'){ body.innerHTML=msg('lab','Team assets are switched on by the owner once','Ask them to approve it. Nothing is lost, and the brand assets keep working.'); return; }
     if(status==='offline'){ body.innerHTML=msg('clock','No connection','Team assets need the internet to load.','<button type="button" class="btn slim" data-retry>Try again</button>'); return; }
-    if(status==='empty'){ body.innerHTML=msg('photo','No team assets yet','Add a logo or a cut-out for the whole team.'+(fine()?' You can also drop or paste pictures here.':''),'<button type="button" class="btn slim" data-add>'+ic('plus')+'<span>Add</span></button>'); return; }
+    if(status==='empty'){ body.innerHTML=msg('photo','No team assets yet',(vids?'Add a logo, a cut-out or a video for the whole team.':'Add a logo or a cut-out for the whole team.')+(fine()?' You can also drop or paste pictures here.':''),'<button type="button" class="btn slim" data-add>'+ic('plus')+'<span>Add</span></button>'); return; }
     paintChips(); const list=shown(); syncSel();
     if(!list.length){ body.innerHTML=`<p class="small ta-none">No assets match. Clear the search or pick All.</p>`; return; }
-    body.innerHTML='<div class="ta-grid">'+list.map(r=>`<div class="ta-tile${selected===r.id?' sel':''}${chosen&&chosen.has(r.id)?' picked':''}" data-id="${esc(r.id)}"><button type="button" class="ta-pic" data-tile="${esc(r.id)}" aria-label="${esc(chosen?r.name:(mode==='pick'?'Use ':'Details for ')+r.name)}"${chosen?` role="checkbox" aria-checked="${chosen.has(r.id)}"`:''}><img alt="" decoding="async" data-path="${esc(r.prev_path||r.path)}"${urls[r.prev_path||r.path]?` src="${esc(urls[r.prev_path||r.path])}"`:''}><i class="ta-check" aria-hidden="true">${ic('check')}</i></button><span class="ta-cap"><span class="ta-capt"><b class="ta-nm" dir="auto">${esc(r.name)}</b><small class="ta-tg" dir="auto">${esc((r.tags||[]).join(' · '))||'&nbsp;'}</small></span><button type="button" class="ta-more" data-more="${esc(r.id)}" aria-label="Options for ${esc(r.name)}">${ic('more')}</button></span></div>`).join('')+'</div>';
+    body.innerHTML='<div class="ta-grid">'+list.map(r=>`<div class="ta-tile${r.video?' ta-clip':''}${selected===r.id?' sel':''}${chosen&&chosen.has(r.id)?' picked':''}" data-id="${esc(r.id)}"><button type="button" class="ta-pic" data-tile="${esc(r.id)}" aria-label="${esc(chosen?r.name:(mode==='pick'?'Use ':'Details for ')+r.name)}"${chosen?` role="checkbox" aria-checked="${chosen.has(r.id)}"`:''}>${r.video&&!r.path?'':`<img alt="" decoding="async" data-path="${esc(r.prev_path||r.path)}"${urls[r.prev_path||r.path]?` src="${esc(urls[r.prev_path||r.path])}"`:''}>`}<i class="ta-check" aria-hidden="true">${ic('check')}</i></button>${r.video?`<button type="button" class="sv-play ta-play" data-taplay="${esc(r.id)}" aria-label="Play ${esc(r.name)}">${badge(r)}</button>`:''}<span class="ta-cap"><span class="ta-capt"><b class="ta-nm" dir="auto">${esc(r.name)}</b><small class="ta-tg" dir="auto">${esc((r.tags||[]).join(' · '))||'&nbsp;'}</small></span><button type="button" class="ta-more" data-more="${esc(r.id)}" aria-label="Options for ${esc(r.name)}">${ic('more')}</button></span></div>`).join('')+'</div>';
     watchImgs(); if(selected){ const t=body.querySelector('.ta-tile.sel'); if(t&&t.scrollIntoView) t.scrollIntoView({block:'nearest'}); } }
   /* 3.28.0: select several, like Saved: the title counts, ✕ stops, Select all / Clear, and the bar's Folder and Remove act on all of them */
   function syncSel(){ const on=!!chosen, n=on?chosen.size:0, live=status==='ok', back=$('.ta-top .ta-bar [data-back]');
@@ -192,6 +204,7 @@ async function open(o){
     sb.textContent=on?(every?'Clear':'Select all'):'Select'; sb.setAttribute('aria-pressed',String(on)); sb.hidden=!live||(!on&&rows.length<2);
     $('[data-sort]').hidden=on; if(on) $('.ta-addbtn').hidden=true;
     $('#taSelBar').hidden=!on; $('#taSelBar').querySelectorAll('button').forEach(x=>{ x.disabled=!n; });
+    if(on&&pickedRows().some(r=>r.video)) $('[data-selfolder]').disabled=true;   /* clips have tags, not folders */
     /* 3.37.0: from a design, the selection goes in together (up to PICK_MAX side by side) */
     const an=$('#taAddN'); if(an){ an.textContent=n>PICK_MAX?'Up to '+PICK_MAX:n?'Add '+n:'Add'; if(n>PICK_MAX) $('[data-seladd]').disabled=true; } }
   function syncTiles(){ d.querySelectorAll('#taBody .ta-tile').forEach(t=>{ const p=!!chosen&&chosen.has(t.dataset.id), b=t.querySelector('.ta-pic'); t.classList.toggle('picked',p); if(chosen) b.setAttribute('aria-checked',String(p)); }); syncSel(); }
@@ -212,12 +225,14 @@ async function open(o){
         if(to) ls('studio:ta:folder',to); m.close(); endSel(); toast(to?'Moved '+plural(done,'asset')+' to “'+to+'”.':'Took '+plural(done,'asset')+' out of their folders.');
       }catch(_){ const n=list.filter(r=>(r.folder||null)===to).length; go.disabled=false; pr.textContent=(n?'Moved '+n+' of '+list.length+'. ':'')+'Check your connection and try again.'; paint(); } };
   }
-  function removeMany(){ const list=pickedRows(); if(!list.length) return; const one=list.length===1;
+  /* a clip is put away (archived), a picture leaves the library as before; both come back with Undo */
+  const takeOut=r=>r.video?C.videoArchive(r.id):C.removeTeamAsset(r.id), canUndo=l=>l.every(r=>r.video||C.restoreTeamAsset);
+  function removeMany(){ const list=pickedRows(); if(!list.length) return; const one=list.length===1; if(list.some(r=>r.video)&&one){ confirmRemove(list[0],null,()=>endSel()); return; }
     const c=dlg(`<div class="dlg-body"><h3 id="taRH" dir="auto">Remove ${one?'“'+esc(list[0].name)+'”':list.length+' assets'}?</h3><p class="small">Designs that already use ${one?'it keep it':'them keep them'}.</p><p class="small ta-prog" id="taRProg" role="status" aria-live="polite"></p><div class="dlg-actions"><button type="button" class="mini" data-no>Cancel</button><button type="button" class="btn danger" data-yes>Remove</button></div></div>`,'ta-rm-dlg');
     c.setAttribute('aria-labelledby','taRH'); c.querySelector('[data-no]').onclick=()=>c.close();
     c.querySelector('[data-yes]').onclick=async()=>{ const b=c.querySelector('[data-yes]'), pr=c.querySelector('#taRProg'); b.disabled=true; let gone=0;
-      try{ await eachAsset(list,pr,'Removing',async r=>{ await C.removeTeamAsset(r.id); rows=rows.filter(x=>x.id!==r.id); if(chosen) chosen.delete(r.id); gone++; });
-        if(!rows.length) status='empty'; c.close(); endSel(); paint(); toast(gone>1?'Removed '+gone+' assets from the library.':'Removed from the library.',C.restoreTeamAsset?undoRemove(list):null);
+      try{ await eachAsset(list,pr,'Removing',async r=>{ await takeOut(r); rows=rows.filter(x=>x.id!==r.id); if(chosen) chosen.delete(r.id); gone++; });
+        if(!rows.length) status='empty'; c.close(); endSel(); paint(); toast(gone>1?'Removed '+gone+' assets from the library.':'Removed from the library.',canUndo(list)?undoRemove(list):null);
       }catch(_){ if(!rows.length) status='empty'; b.disabled=false; pr.textContent=(gone?'Removed '+gone+' of '+list.length+'. ':'')+'Check your connection and try again.'; paint(); } };
   }
 
@@ -226,35 +241,36 @@ async function open(o){
     try{ C=await cloud(); const R=C.checkMember||C.isMember;
       if(!(await C.session())||!(await R.call(C))){ status='signedout'; paint(); return; }
       if(!(await C.teamAssetsReady())){ status='off'; paint(); return; }
-      rows=await C.teamAssets(brand); status=rows.length?'ok':'empty'; paint();
+      rows=await C.teamAssets(brand); if(vids&&C.videoList){ const l=await C.videoList(brand,{library:true}).catch(()=>[]); if(l.length) rows=rows.concat(l.map(clipRow)).sort((a,b)=>String(b.created_at||'').localeCompare(String(a.created_at||''))); }
+      status=rows.length?'ok':'empty'; paint();
       if(pend){ const f=pend; pend=null; startFiles(f); }
     }catch(e){ status=(C&&C.netErr&&C.netErr(e))||/network|fetch|abort|timeout|offline/i.test(String(e&&e.message))?'offline':'offline'; paint(); }
   }
 
   /* ---- an asset's details: rename, tags, folder, remove ---- */
   function editSheet(r){
-    const e=dlg(`<form class="dlg-body ta-edit" method="dialog"><h3 id="taEH">Edit asset</h3>
-      <div class="ta-edit-top"><span class="ta-thumb"><img alt="" src="${esc(urls[r.prev_path||r.path]||'')}"></span><div class="field"><label class="lbl" for="taEN">Name</label><input type="text" id="taEN" dir="auto" maxlength="60" value="${esc(r.name)}" required autocomplete="off"></div></div>
-      <div class="ta-pickrow ta-editrow"><button type="button" class="link ta-pick" data-editpic>${ic('photo')}<span>Edit picture</span></button></div>
+    const e=dlg(`<form class="dlg-body ta-edit" method="dialog"><h3 id="taEH">${r.video?'Edit video':'Edit asset'}</h3>
+      <div class="ta-edit-top">${r.video?`<button type="button" class="ta-thumb ta-cliph" data-eplay aria-label="Play the video">${r.path?`<img alt="" src="${esc(urls[r.path]||'')}">`:''}${badge(r)}</button>`:`<span class="ta-thumb"><img alt="" src="${esc(urls[r.prev_path||r.path]||'')}"></span>`}<div class="field"><label class="lbl" for="taEN">Name</label><input type="text" id="taEN" dir="auto" maxlength="60" value="${esc(r.name)}" required autocomplete="off"></div></div>
+${r.video?'':`      <div class="ta-pickrow ta-editrow"><button type="button" class="link ta-pick" data-editpic>${ic('photo')}<span>Edit picture</span></button></div>
       <div class="field"><span class="lbl">Folder</span><div id="taEF"></div></div>
-      <div class="field"><span class="lbl">Tags</span><div id="taET"></div></div>
+`}      <div class="field"><span class="lbl">Tags</span><div id="taET"></div></div>
       ${r.author?`<p class="small">Added by ${esc(r.author)}</p>`:''}
       <div class="dlg-actions"><button type="button" class="mini" data-cancel>Cancel</button><button type="submit" class="btn" id="taES">Save</button></div>
-      <button type="button" class="link ta-remove" data-remove>Remove from library</button></form>`,'ta-edit-dlg');
+      <button type="button" class="link ta-remove${r.video?' ta-away':''}" data-remove>${r.video?'Put away':'Remove from library'}</button></form>`,'ta-edit-dlg');
     e.setAttribute('aria-labelledby','taEH'); const E=s=>e.querySelector(s);
-    const fp=folderPicker(E('#taEF'),folders(),r.folder||''), tg=tagEditor(E('#taET'),r.tags,allTags());
+    const fp=r.video?null:folderPicker(E('#taEF'),folders(),r.folder||''), tg=tagEditor(E('#taET'),r.tags,allTags());
     E('[data-cancel]').onclick=()=>e.close();
     E('form').addEventListener('submit',async ev=>{ ev.preventDefault(); const name=E('#taEN').value.replace(/\s+/g,' ').trim(); if(!name){ E('#taEN').focus(); return; }
-      const patch={name,tags:tg.get(),folder:fp.get()||null}; E('#taES').disabled=true;
-      try{ await C.updateTeamAsset(r.id,patch); Object.assign(r,patch); e.close(); paint(); }catch(_){ E('#taES').disabled=false; toast('Could not save. Check your connection and try again.'); } });
+      const patch={name,tags:tg.get(),...(fp?{folder:fp.get()||null}:{})}; E('#taES').disabled=true;
+      try{ if(r.video) await C.videoLibrary(r.id,true,patch); else await C.updateTeamAsset(r.id,patch); Object.assign(r,patch); e.close(); paint(); }catch(_){ E('#taES').disabled=false; toast('Could not save. Check your connection and try again.'); } });
     E('[data-remove]').onclick=()=>confirmRemove(r,e);
-    E('[data-editpic]').onclick=()=>{ e.close(); editPicture(r); };
+    if(r.video) E('[data-eplay]').onclick=()=>playClip(r); else E('[data-editpic]').onclick=()=>{ e.close(); editPicture(r); };
   }
-  function confirmRemove(r,parent){
-    const c=dlg(`<div class="dlg-body"><h3 id="taRH">Remove “${esc(r.name)}”?</h3><p class="small">Designs that already use it keep it.</p><div class="dlg-actions"><button type="button" class="mini" data-no>Cancel</button><button type="button" class="btn danger" data-yes>Remove</button></div></div>`);
+  function confirmRemove(r,parent,done){ const v=!!r.video;
+    const c=dlg(`<div class="dlg-body"><h3 id="taRH">${v?`Put “${esc(r.name)}” away?`:`Remove “${esc(r.name)}”?`}</h3><p class="small">${v?'It leaves the library. Nothing is deleted, and designs':'Designs'} that already use it keep it.</p><div class="dlg-actions"><button type="button" class="mini" data-no>Cancel</button><button type="button" class="btn${v?'':' danger'}" data-yes>${v?'Put away':'Remove'}</button></div></div>`);
     c.setAttribute('aria-labelledby','taRH'); c.querySelector('[data-no]').onclick=()=>c.close();
     c.querySelector('[data-yes]').onclick=async()=>{ const b=c.querySelector('[data-yes]'); b.disabled=true;
-      try{ await C.removeTeamAsset(r.id); rows=rows.filter(x=>x.id!==r.id); if(!rows.length) status='empty'; c.close(); if(parent) parent.close(); paint(); toast('Removed from the library.',C.restoreTeamAsset?undoRemove([r]):null); }catch(_){ b.disabled=false; toast('Could not remove it. Try again.'); } };
+      try{ await takeOut(r); rows=rows.filter(x=>x.id!==r.id); if(!rows.length) status='empty'; c.close(); if(parent) parent.close(); if(done) done(); paint(); toast(v?'Put away.':'Removed from the library.',canUndo([r])?undoRemove([r]):null); }catch(_){ b.disabled=false; toast(v?'Could not put it away. Try again.':'Could not remove it. Try again.'); } };
   }
   function sortSheet(){
     const s=dlg(`<div class="dlg-body ta-sortsheet"><h3 id="taSH">Sort by</h3><div class="ta-sortlist" role="group" aria-labelledby="taSH">${SORTS.map(([k,l])=>`<button type="button" class="chip ta-sortopt" data-s="${k}" aria-pressed="${sort===k}">${esc(l)}</button>`).join('')}</div></div>`,'ta-sort-dlg');
@@ -264,14 +280,14 @@ async function open(o){
 
   /* ---- the add flow: pick pictures -> background -> details -> upload (one overlay, no page jumps) ---- */
   const A=$('#taAdd'); let queue=[], qi=0, qTotal=0, cur=null, added=[], adding=false;
-  const closeAdd=()=>{ unmount(); A.hidden=true; A.innerHTML=''; cur=null; queue=[]; adding=false; d.classList.remove('ta-adding'); };
+  const closeAdd=()=>{ if(cur&&cur.ac) cur.ac.abort(); unmount(); A.hidden=true; A.innerHTML=''; cur=null; queue=[]; adding=false; d.classList.remove('ta-adding'); };
   const UI=()=>window.StudioCutoutUI;   /* BSR Part 7: the remover screen is the shared sheet (assets/cutout-ui.js), mounted in this overlay */
   const newCur=o=>UI().state(o);
   let ui=null; const unmount=()=>{ if(ui){ ui.destroy(); ui=null; } };
   const cutFlag=c=>c.mode!=='keep'||!!(c.analysis&&c.analysis.hasAlpha)||c.strokes.some(x=>x.m==='e');
   async function startFiles(files){
-    files=[...files].filter(f=>f&&(/^image\//.test(f.type||'')||(Lab.isHeic&&Lab.isHeic(f)))); if(!files.length){ toast('Pick a picture file.'); return; }
-    const ok=[]; files.forEach(f=>{ if(f.size>MAX_BYTES) toast('“'+(f.name||'That picture')+'” is over 25 MB. Try a smaller copy.'); else ok.push(f); });
+    files=[...files].filter(f=>f&&(vids&&isVidFile(f)||/^image\//.test(f.type||'')||(Lab.isHeic&&Lab.isHeic(f)))); if(!files.length){ toast(vids?'Pick a picture or a video.':'Pick a picture file.'); return; }
+    const ok=[]; files.forEach(f=>{ if(f.size>MAX_BYTES&&!(vids&&isVidFile(f))) toast('“'+(f.name||'That picture')+'” is over 25 MB. Try a smaller copy.'); else ok.push(f); });
     if(!ok.length) return;
     if(chosen) endSel();
     if(adding){ queue.push(...ok); qTotal+=ok.length; paintAddHead(); return; }
@@ -280,6 +296,7 @@ async function open(o){
   function paintAddHead(){ const t=A.querySelector('.ta-add-count'); if(t) t.textContent=qTotal>1?(qi+1)+' of '+qTotal:''; }
   async function nextItem(){
     if(qi>=queue.length){ finishAll(); return; }
+    if(vids&&isVidFile(queue[qi])){ clipItem(queue[qi]); return; }
     if(!UI()&&!(await uiMod())){ closeAdd(); toast('The background remover could not open. Check your connection and try again.'); return; }
     const f=queue[qi]; cur=newCur({file:f,name:autoName(f.name)});
     A.innerHTML=`<div class="ta-add-in"><div class="ta-bar"><button type="button" class="ta-x" data-addback aria-label="Close">${ic('close')}</button><h3 id="taAH">Add asset</h3><span class="small ta-add-count"></span></div><div class="ta-add-body"><div class="ta-stage"><p class="small">Opening picture…</p></div></div></div>`;
@@ -291,6 +308,36 @@ async function open(o){
     }catch(_){ toast('That picture could not be opened.'); qi++; if(qi>=queue.length&&!added.length){ closeAdd(); return; } nextItem(); return; }
     bgStep();
   }
+  /* a video: read it (over a minute: offer the first 60 seconds), then the same Details step without a folder; it goes up as it is */
+  async function clipItem(f){ unmount(); const c=cur={clip:true,file:f,name:'',ac:new AbortController()};
+    A.innerHTML=`<div class="ta-add-in"><div class="ta-bar"><button type="button" class="ta-x" data-addback aria-label="Close">${ic('close')}</button><h3 id="taAH">Add video</h3><span class="small ta-add-count"></span></div><div class="ta-add-body"><div class="ta-stage"><p class="small">Opening video…</p></div></div></div>`; paintAddHead();
+    const next=t=>{ if(t) toast(t); if(cur!==c) return; qi++; if(qi>=queue.length&&!added.length){ closeAdd(); return; } nextItem(); };
+    try{ const V=c.V=await engine(); let m;
+      try{ m=await V.add(f); }catch(e){ if(!e||e.code!=='long') throw e; if(cur!==c) return; if(!(await askCut(e.dur))){ next(''); return; } if(cur!==c) return; m=await V.add(f,{cut:true}); }
+      if(cur!==c) return; c.meta=m; c.name=autoName(f.name); c.result=await V.poster(m.id,.1,480); if(cur!==c) return; clipDetails(c);
+    }catch(e){ console.warn('clip',e); next(e&&(e.plain||e.code)&&e.message?e.message:'That video could not be opened.'); } }
+  const askCut=dur=>new Promise(res=>{ let yes=false; const q=dlg(`<div class="dlg-body"><h3 id="taLH">This video is <bdi>${clock(dur)}</bdi></h3><p class="small">Videos can be up to 60 seconds. Use the first 60 seconds?</p><div class="dlg-actions"><button type="button" class="mini" data-no>Cancel</button><button type="button" class="btn" data-yes>Use the first 60</button></div></div>`,'ta-long-dlg');
+    q.setAttribute('aria-labelledby','taLH'); q.querySelector('[data-no]').onclick=()=>q.close(); q.querySelector('[data-yes]').onclick=()=>{ yes=true; q.close(); }; q.addEventListener('close',()=>res(yes)); });
+  function clipDetails(c){
+    A.querySelector('.ta-add-in').innerHTML=`<div class="ta-bar"><button type="button" class="ta-x" data-addback aria-label="Close">${ic('close')}</button><h3 id="taAH">Add video</h3><span class="small ta-add-count"></span></div>
+      <div class="ta-add-body"><div class="ta-edit-top"><span class="ta-thumb big ta-cliph"><canvas id="taThumb"></canvas>${badge({video:{id:c.meta.id,dur:c.meta.dur}})}</span><div class="field"><label class="lbl" for="taAN">Name</label><input type="text" id="taAN" dir="auto" maxlength="60" required autocomplete="off" placeholder="Give it a name" value="${esc(c.name)}"></div></div>
+      <div class="ta-dup" id="taDup" role="status" hidden></div>
+      <div class="field"><span class="lbl">Tags <span class="lbl-opt">optional</span></span><div id="taAT"></div></div>
+      <div class="progress ta-vprog" id="taVP" hidden><div class="progress-bar" role="progressbar" aria-label="Adding" aria-valuemin="0" aria-valuemax="100"><i></i></div></div><p class="small ta-prog" id="taProg" role="status" aria-live="polite"></p></div>
+      <div class="ta-add-foot"><button type="button" class="link" data-addback>Cancel</button><button type="button" class="btn slim" id="taGo">Add for the team</button></div>`;
+    paintAddHead(); const cv=A.querySelector('#taThumb'), r=c.result; cv.width=r.width; cv.height=r.height; cv.getContext('2d').drawImage(r,0,0);
+    c.tg=tagEditor(A.querySelector('#taAT'),[],allTags()); const hit=rows.find(x=>x.id===c.meta.id); if(hit) showDup(hit);
+    if(!c.name){ const n=A.querySelector('#taAN'); setTimeout(()=>{ if(n.isConnected&&!n.value) n.focus({preventScroll:true}); },80); } }
+  async function uploadClip(){ const c=cur, name=A.querySelector('#taAN').value.replace(/\s+/g,' ').trim(), go=A.querySelector('#taGo'), pr=A.querySelector('#taProg'), bar=A.querySelector('#taVP');
+    if(!name){ A.querySelector('#taAN').focus(); pr.textContent='Give it a name first.'; return; }
+    go.disabled=true; bar.hidden=false; pr.textContent='Getting it ready…'; const stay=e=>{ e.preventDefault(); e.returnValue=''; }; window.addEventListener('beforeunload',stay);
+    const tell=p=>{ if(cur!==c) return; const n=Math.round((p.step==='ready'?p.pct:p.step==='video'&&p.pct?.4+p.pct*.6:0)*100), i=bar.querySelector('i'); i.style.width=n+'%'; bar.firstElementChild.setAttribute('aria-valuenow',n); pr.textContent=p.step==='ready'||!p.pct?'Getting it ready…':'Adding… '+n+'%'; };
+    try{ const tags=c.tg.get(), author=await authorName(); await c.V.toTeam([c.meta.id],{C,brand,author,library:{name,tags,author},onProgress:tell,signal:c.ac.signal});
+      const v=await C.videoGet(c.meta.id); if(!v) throw new Error('row'); const row=clipRow(v);
+      rows=rows.filter(x=>x.id!==row.id); rows.unshift(row); added.push(row); status='ok'; if(row.path) try{ Object.assign(urls,await C.fileUrls([row.path])); }catch(_){}
+      if(cur!==c){ if(d.open) paint(); return; } selected=row.id; folder=''; q=''; $('#taQ').value=''; qi++; cur=null; paint(); if(qi<queue.length) nextItem(); else finishAll();
+    }catch(e){ if(cur!==c||c.ac.signal.aborted) return; go.disabled=false; bar.hidden=true; pr.textContent=e&&e.plain?e.message:'Could not add it. Check your connection and try again.'; }
+    finally{ window.removeEventListener('beforeunload',stay); } }
   function bgStep(){
     const c=cur; unmount();
     ui=UI().mount(A.querySelector('.ta-add-in'),c,{title:c.edit?'Edit picture':'Background',ok:c.edit?'Save':'Next',toast,keepNote:c.edit?'The picture stays exactly as it is.':'The picture is added exactly as it is.',onRender:paintAddHead,
@@ -313,7 +360,7 @@ async function open(o){
   /* 3.28.0: already in the library? Compared with the library's fingerprints (see fingerprint()); a hint, never a block */
   let fpMap=null; const fps=()=>fpMap||(fpMap=fpStore(brand));
   async function libFps(aspect,budget){ const m=fps(), near=r=>!(r.w>0&&r.h>0)||Math.abs((r.w/r.h)/aspect-1)<=FP_ASPECT;
-    const need=rows.filter(r=>near(r)&&!m[r.prev_path||r.path]).slice(0,24); let i=0, got=0;
+    const need=rows.filter(r=>!r.video&&near(r)&&!m[r.prev_path||r.path]).slice(0,24); let i=0, got=0;
     const one=async()=>{ while(i<need.length){ const r=need[i++]; try{ const bm=await createImageBitmap(await C.download(r.prev_path||r.path)); const f=fingerprint(bm); if(bm.close) bm.close(); if(f){ m[r.prev_path||r.path]=f; got++; } }catch(_){} } };
     if(need.length&&C&&C.download) await Promise.race([Promise.all([one(),one(),one()]),new Promise(r=>setTimeout(r,budget))]);
     if(got) fpSave(brand,m); return m; }
@@ -321,15 +368,16 @@ async function open(o){
     const host=A.querySelector('#taDup'); if(!host||c.edit) return; let hit=null;
     try{ c.print=fingerprint(scaled(c.result,PREV_LONG));   /* the same pixels as the preview that upload() stores (c.fp is the folder picker) */
       if(c.print&&rows.length){ const m=await libFps(c.result.width/c.result.height,8000); let best=Infinity;
-        rows.forEach(r=>{ const g=fpDist(c.print,m[r.prev_path||r.path]); if(g<best){ best=g; hit=r; } }); if(best>FP_BITS) hit=null; } }catch(_){ hit=null; }
+        rows.forEach(r=>{ if(r.video) return; const g=fpDist(c.print,m[r.prev_path||r.path]); if(g<best){ best=g; hit=r; } }); if(best>FP_BITS) hit=null; } }catch(_){ hit=null; }
     if(cur!==c||!host.isConnected) return;
-    host.dataset.dup=hit?hit.id:'none'; if(!hit){ host.hidden=true; return; }
+    host.dataset.dup=hit?hit.id:'none'; if(!hit){ host.hidden=true; return; } showDup(hit); }
+  function showDup(hit){ const host=A.querySelector('#taDup'); host.dataset.dup=hit.id;
     const pth=hit.prev_path||hit.path, lbl=qTotal>1?'Skip this one':mode==='pick'?'Use that one':'Show it';
     host.innerHTML=`<span class="ta-thumb"><img alt="" src="${esc(urls[pth]||'')}"></span><span class="ta-dup-t"><b>Already in the library?</b><span class="small" dir="auto">“${esc(hit.name)}” looks the same.</span></span><button type="button" class="link ta-dupuse" data-dupuse="${esc(hit.id)}">${lbl}</button>`;
     host.hidden=false;
     if(!urls[pth]&&C) C.fileUrls([pth]).then(u=>{ Object.assign(urls,u); const im=host.querySelector('img'); if(im&&u[pth]) im.src=u[pth]; }).catch(()=>{});
   }
-  async function upload(){
+  async function upload(){ if(cur&&cur.clip) return uploadClip();
     const c=cur, name=A.querySelector('#taAN').value.replace(/\s+/g,' ').trim(), go=A.querySelector('#taGo'), pr=A.querySelector('#taProg');
     if(!name){ A.querySelector('#taAN').focus(); pr.textContent='Give it a name first.'; return; }
     go.disabled=true; pr.textContent='Adding…'; const fol=c.fp.get()||null, tags=c.tg.get();
@@ -394,8 +442,10 @@ async function open(o){
     if(mode==='pick'&&last){ adding=true; A.querySelector('.ta-add-in').innerHTML=`<div class="ta-bar"><span style="width:44px"></span><h3 id="taAH">Added</h3><span style="width:44px"></span></div><div class="ta-add-body ta-done"><div class="ta-thumb big"><img alt="" src="${esc(urls[last.prev_path||last.path]||'')}"></div><b dir="auto">${esc(last.name)}</b><p class="small">${added.length>1?added.length+' assets are now':'It is now'} in the team library.</p></div><div class="ta-add-foot"><button type="button" class="link" data-addback>Back to library</button><button type="button" class="btn slim" data-usenow>Use it now</button></div>`; A.hidden=false; return; }
     closeAdd(); if(added.length) toast(added.length>1?added.length+' assets added for the team.':'Added for the team.');
   }
-  const finishPick=r=>{ bump(brand,r.id); d.close(); if(o.onPick) o.onPick(r); };
-  const finishMany=list=>{ list.forEach(r=>bump(brand,r.id)); d.close(); if(list.length===1&&o.onPick) o.onPick(list[0]); else o.onPickMany(list); };
+  /* what a host gets: a picture's row as ever, a clip as {type:'video',vid} (the engine makes the layer settings) */
+  const give=async list=>{ if(!list.some(r=>r.video)) return list; const V=await engine(); return list.map(r=>r.video?{type:'video',vid:V.layer(r.video)}:r); };
+  const finishPick=r=>{ if(r.video){ give([r]).then(([x])=>{ bump(brand,r.id); d.close(); if(o.onPick) o.onPick(x); },()=>toast('The video could not be used. Check your connection and try again.')); return; } bump(brand,r.id); d.close(); if(o.onPick) o.onPick(r); };
+  const finishMany=async list=>{ if(list.some(r=>r.video)) try{ const ids=list.map(r=>r.id); list=await give(list); ids.forEach(i=>bump(brand,i)); }catch(_){ toast('The video could not be used. Check your connection and try again.'); return; } else list.forEach(r=>bump(brand,r.id)); d.close(); if(list.length===1&&o.onPick) o.onPick(list[0]); else o.onPickMany(list); };
 
   /* ---- events ---- */
   d.addEventListener('click',e=>{ const t=e.target; let b;
@@ -412,7 +462,9 @@ async function open(o){
     if(t.closest('[data-signin]')){ (Lab.ensureMember?Lab.ensureMember('Sign in to see the team’s assets and add your own.'):Promise.resolve(false)).then(ok=>{ if(ok) load(); }); return; }
     if(t.closest('[data-retry]')){ load(); return; }
     if(t.closest('[data-sort]')){ sortSheet(); return; }
-    if(b=t.closest('[data-folder]')){ folder=b.dataset.folder; paint(); return; }
+    if(t.closest('[data-vids]')){ only=true; folder=''; paint(); return; }
+    if(b=t.closest('[data-taplay]')){ const r=rows.find(x=>x.id===b.dataset.taplay); if(r) playClip(r); return; }
+    if(b=t.closest('[data-folder]')){ only=false; folder=b.dataset.folder; paint(); return; }
     if(b=t.closest('[data-more]')){ if(chosen){ toggleSel(b.dataset.more); return; } const r=rows.find(x=>x.id===b.dataset.more); if(r) editSheet(r); return; }
     if(b=t.closest('[data-tile]')){ if(chosen){ toggleSel(b.dataset.tile); return; } const r=rows.find(x=>x.id===b.dataset.tile); if(!r) return; if(mode==='pick') finishPick(r); else editSheet(r); return; }
     /* add flow */
@@ -428,7 +480,7 @@ async function open(o){
   let hold=0, held=false; d.addEventListener('pointerdown',e=>{ const b=e.target.closest('[data-tile]'); if(!b||mode!=='pick'||chosen) return; held=false; hold=setTimeout(()=>{ held=true; const r=rows.find(x=>x.id===b.dataset.tile); if(r){ try{ navigator.vibrate&&navigator.vibrate(8); }catch(_){} editSheet(r); } },550); });
   ['pointerup','pointercancel','pointerleave'].forEach(n=>d.addEventListener(n,()=>clearTimeout(hold)));
   d.addEventListener('click',e=>{ if(held&&e.target.closest('[data-tile]')){ held=false; e.stopImmediatePropagation(); e.preventDefault(); } },true);
-  const onPaste=e=>{ if(!d.isConnected||adding&&A.querySelector('#taAN')||cur&&cur.edit) return; const fs=[...(e.clipboardData&&e.clipboardData.files||[])].filter(f=>/^image\//.test(f.type)); if(fs.length&&(status==='ok'||status==='empty')){ e.preventDefault(); startFiles(fs); } };
+  const onPaste=e=>{ if(!d.isConnected||adding&&A.querySelector('#taAN')||cur&&cur.edit) return; const fs=[...(e.clipboardData&&e.clipboardData.files||[])].filter(f=>/^image\//.test(f.type)||vids&&isVidFile(f)); if(fs.length&&(status==='ok'||status==='empty')){ e.preventDefault(); startFiles(fs); } };
   document.addEventListener('paste',onPaste);
   /* 3.24.0: drop pictures on the library (a computer) to add them, like paste; a dropped file never opens in the browser instead */
   const dropOK=()=>(status==='ok'||status==='empty')&&!(cur&&(cur.edit||cur.touching||cur.cropping));

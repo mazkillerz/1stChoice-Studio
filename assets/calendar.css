@@ -235,3 +235,9 @@
 /* 2.98.0 month at a glance: the longest gap chip (a date range and its length) */
 .cws-gap{display:inline-flex;align-items:center;gap:8px}
 .cws-n{color:var(--muted);font-weight:400}
+/* video everywhere: the play mark on a planned design (its picture plays), the length in the picker and in Post now */
+.ci-thumbs .vb-wrap img{cursor:pointer}
+.cal-pcard .vb-wrap{display:block}
+.cal-pcard .vbadge{display:inline-flex;font:600 11px/1 var(--sans);overflow:visible;overflow-wrap:normal}
+.cal-post .cp-play{position:relative;display:block;padding:0;border:0;background:none;cursor:pointer;border-radius:var(--r-m);max-width:100%}
+.cal-post .cp-play:focus-visible{outline:3px solid var(--focus);outline-offset:2px}

@@ -260,4 +260,5 @@ C.saveDesign=async o=>{ const id=await save(o); const base=o.brand+'/'+id+'/', h
   const d=db(), r=d.designs[id].recipe; if(v) r.video=v; else delete r.video; put(d); return id; };
 C.duplicateDesign=async(id,n)=>{ const nid=await dup(id,n), d=db(), x=d.designs[nid], v=x&&x.recipe&&x.recipe.video; if(v&&v.path){ const p=x.brand+'/'+nid+'/'+v.path.split('/').pop(), b=await file('get',v.path); x.recipe={...x.recipe}; if(b){ await file('put',b,p); x.recipe.video={...v,path:p}; } else delete x.recipe.video; put(d); } return nid; };
 C.designs=async b=>(await list(b)).map(d=>({...d,video:d.recipe&&d.recipe.video||null}));
+if(C.seriesItems){ const si=C.seriesItems; C.seriesItems=async(...a)=>{ const r=await si(...a); r.designs=(r.designs||[]).map(d=>({...d,video:d.recipe&&d.recipe.video||null})); return r; }; }
 })();

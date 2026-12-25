@@ -107,3 +107,12 @@
 .ta-chips:not([hidden]):dir(rtl){-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to left,#000 calc(100% - 28px),transparent)}
 .ta-chips:not([hidden])~.ta-sort{width:48px;min-width:48px;padding:0;justify-content:center}
 .ta-chips:not([hidden])~.ta-sort #taSortL{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* video everywhere: clips. The poster fills its tile; the badge is Studio's (.vbadge), its button plays the clip */
+.ta-clip .ta-pic,.ta-cliph{background:var(--chip)}
+.ta-clip .ta-pic img,.ta-cliph img{padding:0;object-fit:cover}
+.ta-cliph{padding:0;color:inherit}button.ta-cliph{cursor:pointer}
+.ta-thumb.ta-cliph canvas{max-width:none;max-height:none;width:100%;height:100%;object-fit:cover}
+.ta-cliph .vbadge{top:auto;bottom:4px;inset-inline-end:4px}
+.ta-play{top:0;inset-inline-end:0}.ta-selecting .ta-play{display:none}
+.ta-vprog[hidden]{display:none}
+.ta-remove.ta-away{color:var(--fg)}   /* put away, not deleted: no red */
