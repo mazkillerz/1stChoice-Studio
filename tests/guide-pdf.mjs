@@ -24,7 +24,7 @@ const pngs=(d,p)=>fs.readdirSync(d).filter(f=>f.startsWith(p)&&f.endsWith('.png'
 /* ---- 1 + 2. the shipped guide ---- */
 const main=dir+'/guide.pdf', r=await save(main);
 ok('export runs without errors',!r.errs.length&&r.type==='application/pdf',r.errs); ok('progress only goes up and ends at 1',r.up); ok('the hidden frame is gone afterwards',r.frames===0);
-ok('quick and light: '+(r.ms/1000).toFixed(1)+' s, '+r.mb.toFixed(1)+' MB, '+r.pages+' pages',r.ms<45000&&r.mb<20&&r.pages>=20&&r.pages<=32); ok('file name',/^\S.* \d{4}-\d\d-\d\d\.pdf$/.test(r.name),r.name);
+ok('quick and light: '+(r.ms/1000).toFixed(1)+' s, '+r.mb.toFixed(1)+' MB, '+r.pages+' pages',r.ms<45000&&r.mb<20&&r.pages>=20&&r.pages<=34); ok('file name',/^\S.* \d{4}-\d\d-\d\d\.pdf$/.test(r.name),r.name);
 ok('every picture made it in',!r.stats.missing.length,r.stats.missing); ok('letters sit where the browser put them (max '+r.stats.drift.toFixed(2)+' px over a line)',r.stats.drift<1.5,r.stats.driftAt);
 const info=sh('pdfinfo','-box',main); ok('A4 landscape, trimmed',/Page size:\s+841\.89 x 595\.2\d+ pts/.test(info)&&/TrimBox:\s+8\.50\s+8\.50\s+850\.3\d\s+603\.7\d/.test(info)); ok('3 mm bleed around it',/MediaBox:\s+0\.00\s+0\.00\s+858\.9\d\s+612\.2\d/.test(info)); ok('page count',+/Pages:\s+(\d+)/.exec(info)[1]===r.pages); ok('title and author',/Title:\s+\S/.test(info)&&/Author:\s+\S/.test(info));
 const fonts=sh('pdffonts',main).split('\n').slice(2).filter(Boolean); ok('all '+fonts.length+' fonts embedded as subsets, with a letter map',fonts.length>=4&&fonts.every(l=>/^[A-Z]{6}\+/.test(l)&&/\syes yes yes\s/.test(l)),fonts.map(l=>l.split(/\s+/)[0]));

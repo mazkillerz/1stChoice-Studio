@@ -18,4 +18,10 @@
 ## Known limits
 - WebKit could not be downloaded in the sandbox: the file is checked from Chromium only (phone and desktop). Try it once on an iPhone.
 - Colours are RGB. The CMYK numbers are a plain calculation and marked "starting value".
-- The hoodie cat of the label is 852 × 1496 px, so it prints at 218 dpi on its page. All other pictures are 220 dpi or more.
+- The hoodie cat of the label is 852 × 1496 px, so it prints at 218 dpi on its page.
+
+## Polish round (lead's review)
+- Posts and stories: with 3 to 6 designs, the first of an opener gets the opener to itself; the others stand on a soft band, names under them.
+- Art on white paper (kind `paper`): the empty paper round the art is left out, one height, full width.
+- Three tall photos without notes or text: side by side out to the edges. Rules that then stand alone get a two-colour page.
+- A format with no safe areas shows a dashed centre guide; the circle says what shows.
