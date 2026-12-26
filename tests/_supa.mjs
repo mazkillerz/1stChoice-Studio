@@ -156,7 +156,9 @@ export async function supa(ctx,o={}){
         if(api.mode.failRows>0){ api.mode.failRows--; return json(route,500,{code:'XX000',message:'internal error'}); } }
       if(m==='POST'&&table==='board_snapshots'&&T(table).some(r=>r.design_id===(req.postDataJSON()||{}).design_id)) return json(route,409,{code:'23505',message:'duplicate key value violates unique constraint'});
       if(m==='POST'&&table==='board_updates'){ if(api.mode.failBoard>0){ api.mode.failBoard--; return route.abort('connectionreset'); } const r={id:(api.seq=(api.seq||0)+1),created_at:stamp(),...req.postDataJSON()}; T(table).push(r); return json(route,201,single?r:[r]); }
-      if(m==='POST'){ let body=req.postDataJSON(); const list=Array.isArray(body)?body:[body]; const conflict=(url.searchParams.get('on_conflict')||'id').split(','); const out=[];
+      if(m==='POST'){ let body=req.postDataJSON(); const list=Array.isArray(body)?body:[body];
+        /* like the real database: an upsert without a required column is refused, even when the row exists */
+        const need={series:['brand','name'],calendar_items:['brand','day'],ideas:['brand'],kpi_months:['brand','month'],team_assets:['brand','name','path'],collections:['brand','name'],phrases:['brand','line']}[table]||[], miss=need.find(k=>list.some(r=>r[k]==null)); if(miss) return json(route,400,{code:'23502',message:'null value in column "'+miss+'" of relation "'+table+'" violates not-null constraint'}); const conflict=(url.searchParams.get('on_conflict')||'id').split(','); const out=[];
         for(const r0 of list){ const r={...r0}; if(!r.id) r.id=uid(); if(table==='designs'||table==='design_versions') r.updated_at=r.created_at=stamp();
           const t=T(table), i=t.findIndex(x=>conflict.every(c=>x[c]!=null&&String(x[c])===String(r[c])));
           if(i>=0){ if(!/ignore-duplicates/.test(prefer)) t[i]={...t[i],...r0,id:t[i].id,updated_at:stamp()}; out.push(t[i]); } else { t.push(r); out.push(r); } }

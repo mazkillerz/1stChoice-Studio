@@ -33,6 +33,7 @@ const MAP=[
   [/^lab\/|assets\/(video-(layers|controls)|photo-shapes)\./,['video-board']],
   [/assets\/(video-|cloud\.)|tools\/create\.js/,['video-safety']],
   [/^tools\/(photo-story|restock|collage|offer|carousel|cinematic|new-place)|assets\/(video-|studio\.js)/,['video-tools']],
+  [/assets\/(cloud|series)\.js|tests\/_supa/,['series-save']],
   [/packs\/gt\//,['got-talent','video-create']],
   /* UI/UX round (3.62.0–3.71.0) */
   [/assets\/(studio|ideas|calendar|templates|search)\.(js|css)|^index\.html|tests\/_ux10/,['ux10-hub','ux10-plan','ux10-find','ux10-sheets']],

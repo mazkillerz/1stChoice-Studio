@@ -80,6 +80,8 @@ const slowErr=e=>/abort|timed? ?out/i.test(String(e&&e.message||'')+' '+String(e
 /* errors read as plain words: "No connection…" instead of "Upload: TypeError: Failed to fetch" */
 function fail(error,what){ if(!error) return;
   if(netErr(error)) throw mkErr(slowErr(error)?'slow':'net',error);
+  /* a refusal by the database (22…, 23…: Studio sent something wrong) reads as plain words; the technical text stays in e.raw */
+  if(/^2[23]/.test(String(error.code||''))){ console.warn(what,error); throw Object.assign(new Error('Could not save this. Nothing was lost: try again, or send a screenshot.'),{cause:error,raw:rawText(error)}); }
   const e=new Error((what?what+': ':'')+(error.message||String(error))); e.cause=error; throw e; }
 /* 3.45.1 save rebuild: what a person reads when a save did not work. Never the technical text: that goes to the save log only
    (e.raw), shown in Settings → Check team saving. e.code says what happened; e.later = keep it on this device and send it later. */
@@ -751,9 +753,10 @@ async function seriesList(brand,o){ const c=await client(); let q=c.from('series
   if(!(o&&o.all)) q=q.is('archived_at',null);
   return rows(q.order('sort').order('created_at'),'Series'); }
 async function getSeries(id){ const c=await client(); const {data,error}=await c.from('series').select('*').eq('id',id).maybeSingle(); if(missing(error)) return null; fail(error,'Series'); return data||null; }
-async function saveSeries(o){ const c=await client(); const row={...o,updated_at:new Date().toISOString()}; if(!row.id) row.id=uid();
+/* 3.74.2: a part of a series that exists (its kit, its caption style) is an update: an upsert has to pass as a new row too, and one without brand and name is refused */
+async function saveSeries(o){ const c=await client(); const part=!!o.id&&!(o.brand&&o.name), row={...o,updated_at:new Date().toISOString()}; if(!row.id) row.id=uid(); if(part) delete row.id;
   ['sections','asset_refs'].forEach(k=>{ if(k in row) row[k]=[...new Set((row[k]||[]).map(String).filter(Boolean))]; });
-  const {data,error}=await c.from('series').upsert(row).select().single(); seriesOff(error); fail(error,'Save series'); return data; }
+  const {data,error}=await (part?c.from('series').update(row).eq('id',o.id):c.from('series').upsert(row)).select().single(); seriesOff(error); fail(error,'Save series'); return data; }
 async function archiveSeries(id,on){ const c=await client(); const {data,error}=await c.from('series').update({archived_at:on===false?null:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('id',id).select().single(); seriesOff(error); fail(error,'Archive'); return data; }
 /* one asset more in a series' kit (a brand asset id or 'team:<id>'); read first so two phones adding at once both keep theirs */
 async function seriesAddAsset(id,ref){ const s=await getSeries(id); if(!s) throw Object.assign(new Error(SERIES_SWITCH),{plain:true}); const l=[...new Set([...(s.asset_refs||[]),String(ref)])];
