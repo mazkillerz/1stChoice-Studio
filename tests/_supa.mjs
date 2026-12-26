@@ -9,7 +9,7 @@
    gives each file's size and time (the save checks that every file arrived before it writes the design). api.meta[path] = {size,type,at,bytes};
    api.uploads = every upload as received ({path,ct,len,size,type,status}). More knobs: mode.expired = n requests answered 401 "JWT expired"
    (uploads and design rows), mode.failRows = n design-row writes refused (500), mode.dropFiles = n uploads answered OK but not stored,
-   mode.failPath = a pattern: uploads to a path that matches are refused, mode.noVideo = the database before the videos migration, mode.usedBytes = what studio_storage_use says,
+   mode.failPath = a pattern: uploads to a path that matches are refused, mode.noVideo = the database before the videos migration, mode.usedBytes = what studio_storage_use says, mode.noGuide = the database before the brand guide migration,
    mode.cut = n uploads stored short (half the bytes), mode.refreshDown = the sign-in can't be renewed (a new sign-in with the password works), mode.jwtDead = the cloud refuses this sign-in everywhere (and its renewal) until someone signs in with the password. IOS_EMPTY_UPLOADS (an init script) copies Safari's bug in Chromium. */
 export const SUPA=/https:\/\/[a-z0-9]+\.supabase\.co\//;
 export function seedSession(){
@@ -148,6 +148,13 @@ export async function supa(ctx,o={}){
       const sel=url.searchParams.get('select')||'', old=api.mode.noBoard&&/^board_/.test(table)||api.mode.noShare&&(/^board_/.test(table)||(table==='designs'&&/shared_at|archived_at/.test(sel+JSON.stringify(q)+(req.postData()||'').slice(0,400)))); if(old) return json(route,400,/^board_/.test(table)?{code:'42P01',message:'relation does not exist'}:{code:'42703',message:'column designs.shared_at does not exist'});
       if(table==='videos'&&api.mode.noVideo) return json(route,404,{code:'PGRST205',message:"Could not find the table 'public.videos' in the schema cache"});
       if(table==='videos'&&m==='POST'){ const r0=req.postDataJSON(); if(T(table).some(r=>r.id===r0.id)) return json(route,409,{code:'23505',message:'duplicate key value violates unique constraint'}); const r={archived_at:null,...r0,created_at:stamp()}; T(table).push(r); return json(route,201,single?r:[r]); }
+      /* brand guide (4.0): unique brand + section, the trigger's history, the rights (no delete, history read only) */
+      if(/^brand_guide/.test(table)){ if(api.mode.noGuide) return json(route,404,{code:'PGRST205',message:"Could not find the table 'public."+table+"' in the schema cache"});
+        const deny=m==='DELETE'||(table!=='brand_guide'&&m!=='GET'&&m!=='HEAD'); if(deny) return json(route,403,{code:'42501',message:'permission denied for table '+table});
+        if(m==='POST'){ const b=req.postDataJSON(), r0=Array.isArray(b)?b[0]:b; if(!r0.brand||!r0.section) return json(route,400,{code:'23502',message:'null value in column "brand" violates not-null constraint'}); if(T(table).some(r=>r.brand===r0.brand&&r.section===r0.section)) return json(route,409,{code:'23505',message:'duplicate key value violates unique constraint'});
+          const at=stamp(), r={id:uid(),...r0,created_at:at,updated_at:at}; T(table).push(r); return json(route,201,single?r:[r]); }
+        if(m==='PATCH'){ const b=req.postDataJSON()||{}, hit=filt(T(table),q); hit.forEach(r=>{ if('data' in b&&JSON.stringify(b.data)===JSON.stringify(r.data)) return; T('brand_guide_versions').push({id:T('brand_guide_versions').length+1,brand:r.brand,section:r.section,data:r.data,updated_by:r.updated_by,updated_at:r.updated_at,replaced_at:stamp()}); Object.assign(r,b,{updated_at:stamp()}); }); return json(route,200,single?hit[0]:hit); }
+        let rs=filt(T(table).slice(),q); if(/\.desc/.test(url.searchParams.get('order')||'')) rs.sort((a,b)=>b.id-a.id); return single?rs.length===1?json(route,200,rs[0]):json(route,406,{code:'PGRST116',message:'JSON object requested, multiple (or no) rows returned'}):json(route,200,rs); }
       if(m==='GET'||m==='HEAD'){ let rows=filt(T(table).slice(),q).map(r=>enrich(table,r)); const by=(url.searchParams.get('order')||'').split('.'), lim=+url.searchParams.get('limit')||0; if(by[0]&&/^board_|^design/.test(table)) rows.sort((a,b)=>{ const x=a[by[0]], y=b[by[0]], c=x<y?-1:x>y?1:0; return by[1]==='desc'?-c:c; }); if(lim) rows=rows.slice(0,lim);
         if(single){ if(rows.length!==1) return json(route,406,{code:'PGRST116',message:'JSON object requested, multiple (or no) rows returned'}); return json(route,200,rows[0]); }
         return json(route,200,rows); }

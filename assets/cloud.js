@@ -910,4 +910,23 @@ async function boardRowsDone(ids){ const c=await client(); for(let i=0;i<ids.len
 async function liveChannel(topic,key){ const c=await client(), s=await session(); if(s) c.realtime.setAuth(s.access_token); const ch=c.channel(topic,{config:{private:true,broadcast:{self:false,ack:false},presence:{key}}}); return {ch,close:()=>c.removeChannel(ch)}; }
 Object.assign(window.StudioCloud,{shareReady,shareDesign,designStamp,boardRows,boardAdd,boardSnap,boardSnapPut,boardBase,boardBasePut,boardRowsDone,liveChannel,missing});
 /* /bc-live */
+/* ---------- brand guide (4.0): the team's own version of each section of the brand guidelines (tables brand_guide, brand_guide_versions).
+   Before the migration: the list is [] with .off=true (Studio shows the starting guide, read only) and a save says so in plain words.
+   The database keeps every earlier version by itself (a trigger); nothing is ever deleted. data null = back to the starting content. ---------- */
+const GUIDE_SWITCH='Editing the brand kit switches on once the owner updates the database.';
+const guideOff=e=>{ if(missing(e)) throw Object.assign(new Error(GUIDE_SWITCH),{plain:true,missing:true}); };
+async function guideSections(brand){ const c=await client(); const {data,error}=await c.from('brand_guide').select('*').eq('brand',brand);
+  if(error&&missing(error)) return Object.assign([],{off:true}); fail(error,'Brand kit'); return data||[]; }
+/* o = {brand, section, data, by, was}: was = the updated_at of the version this edit started from (null = there was none). Someone saved in
+   between → nothing is written: an error with code 'conflict' and the newer row. Save again with was = that row's updated_at to go on. */
+async function guideSave(o){ const c=await client(), one=async()=>{ const r=await c.from('brand_guide').select('*').eq('brand',o.brand).eq('section',o.section).maybeSingle(); guideOff(r.error); if(r.error) throw saveErr(r.error); return r.data||null; };
+  const clash=async()=>{ const row=await one(); throw Object.assign(new Error('Someone else changed this part after you opened it.'),{plain:true,code:'conflict',row}); };
+  const v={data:o.data||null,updated_by:o.by||null};
+  if(!o.was){ const {data,error}=await c.from('brand_guide').insert({brand:o.brand,section:o.section,...v}).select().single(); guideOff(error); if(error&&error.code==='23505') return clash(); if(error) throw saveErr(error); return data; }
+  const {data,error}=await c.from('brand_guide').update(v).eq('brand',o.brand).eq('section',o.section).eq('updated_at',o.was).select(); guideOff(error); if(error) throw saveErr(error);
+  return data&&data[0]||clash(); }
+/* earlier versions of one section, newest first: [{id,data,updated_by,updated_at,replaced_at}] */
+async function guideVersions(brand,section){ const c=await client(); return rows(c.from('brand_guide_versions').select('*').eq('brand',brand).eq('section',section).order('id',{ascending:false}).limit(60),'Brand kit'); }
+Object.assign(window.StudioCloud,{guideSections,guideSave,guideVersions});
+/* ---------- /brand guide ---------- */
 })();

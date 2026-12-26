@@ -79,8 +79,8 @@ for(const v of [{},{dark:true},{desk:true}]){ const T=v.dark?'dark: ':v.desk?'12
     ok(T+'tapping it opens the App sheet',await pg.evaluate(()=>!!document.querySelector('dialog[open][data-group="app"]')));
     await pg.evaluate(()=>document.querySelectorAll('dialog[open]').forEach(x=>x.close())); await pg.waitForTimeout(400);
     await pg.tap('#uq'); await type(pg,'classic can'); await tapRow(pg,'asset','Classic can'); await pg.waitForTimeout(1200);
-    ok(T+'tapping an asset opens the brand kit on it',await pg.evaluate(()=>{ const f=document.querySelector('dialog[open] .bk-a.bk-hit'); return !!f&&!f.closest('.bk-as').hidden; }));
-    await pg.evaluate(()=>document.querySelectorAll('dialog[open]').forEach(x=>x.close())); await pg.waitForTimeout(400);
+    ok(T+'tapping an asset opens the brand kit on it',await pg.evaluate(()=>{ const f=document.querySelector('#brandView:not([hidden]) .bk-a.bk-hit'); return !!f&&!f.closest('.bk-as').hidden; }));
+    await pg.goBack(); await pg.waitForTimeout(600);
     /* 5 Show all */
     await pg.tap('#uq'); await type(pg,'restock'); const more=await pg.$eval('#usPanel .us-sec[data-k="template"] .us-more',b=>b.textContent).catch(()=>'');
     const n=+((/Show all (\d+)/.exec(more)||[])[1]||0); ok(T+'a long group ends in "Show all N"',n>5,more);

@@ -8,6 +8,9 @@ Studio.registerGuide({
   brand:'1stchoice',
   title:'Brand guidelines',
   subtitle:'Cold brew from Oman. How we look, sound and show up.',
+  cover:{pics:[{asset:'can-classic-shadow'},{asset:'can-passion-shadow'}]},
+  picsAt:'2026-12-26T23:59:59Z',   // the shipped copies (file:'guide/…') show the designs as they were then; a design changed later shows its newer picture
+
   sections:[
 
   {id:'story',title:'Who we are',lead:'Cold brew from Oman, made to be your first choice.',blocks:[
