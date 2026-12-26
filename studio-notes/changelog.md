@@ -13,6 +13,18 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 3.75.0 · 26 Dec 2026
+Got Talent vouchers.
+
+### Got Talent: vouchers and rules
+type: feature
+Six new templates: the 1st and 2nd place vouchers, a voucher to fill in, the voucher rules, and two stories. They're on the Got Talent series page and in Templates. Change the @username and the discount, then save.
+![after](assets/whatsnew/3.75.0-vouchers-after.jpg)
+
+### New Got Talent pictures
+type: feature
+The cat with a voucher, two ticket shapes and a star rosette are in Assets, under Got Talent.
+
 ## 3.74.2 · 26 Dec 2026
 Series kits save again.
 

@@ -15,7 +15,7 @@ const BRAND=loadKit(ROOT,'1stchoice');
 const SZ={post:[1080,1350],story:[1080,1920]};
 let fails=0; const ok=(n,c,i)=>{ if(!c) fails++; console.log((c?'PASS ':'FAIL ')+n+(i!==undefined&&!c?' '+JSON.stringify(i):'')); };
 const defs=BRAND.create.templates.filter(d=>d.cat==='gottalent');
-ok('brand lists 7 Got Talent templates (2 winner videos first, 2 carousels, 3 stories) and a Got Talent chip',defs.length===7&&defs[0].id==='gt-video-post'&&defs[1].id==='gt-video-story'&&defs.filter(d=>d.pages>1).map(d=>d.pages).join()==='3,7'&&(BRAND.templateCats||[]).some(c=>c.id==='gottalent'),defs.length);
+ok('brand lists 13 Got Talent templates (2 winner videos first, 2 carousels, 3 stories, 4 voucher posts, 2 voucher stories) and a Got Talent chip',defs.length===13&&defs[0].id==='gt-video-post'&&defs[1].id==='gt-video-story'&&defs.filter(d=>d.pages>1).map(d=>d.pages).join()==='3,7'&&(BRAND.templateCats||[]).some(c=>c.id==='gottalent'),defs.length);
 ok('every template file exists and every picture it uses is in the kit',defs.every(d=>{ const doc=JSON.parse(fs.readFileSync(ROOT+'brands/1stchoice/'+d.doc,'utf8'));
   return doc.nodes.flatMap(f=>f.k).filter(k=>k.c==='Image').every(k=>BRAND.assets.some(a=>'brand:'+a.id===k.a.imgId&&fs.existsSync(ROOT+'brands/1stchoice/'+a.file))); }));
 ok('every template has a shipped thumbnail',defs.every(d=>fs.existsSync(ROOT+'assets/thumbs/1stchoice/tpl/'+d.id+'.jpg')));
@@ -41,7 +41,7 @@ for(const [tag,o] of Object.entries({phone:{viewport:{width:390,height:844},devi
   ok(tag+': Templates has a Got Talent tag (bsr-tpl: packs are tags)',(await listTags(pg,TPL)).filter(x=>x.t==='Got Talent').length===1);
   await pickTags(pg,TPL,['Got Talent']); await pg.waitForTimeout(600);
   const ids=await pg.evaluate(()=>[...document.querySelectorAll('#templatesView .tp-body a.tp-card')].map(a=>a.getAttribute('href')||''));
-  ok(tag+': the tag lists the 7 Got Talent templates',ids.length===7&&ids.every(h=>/tpl=gt-/.test(h)),ids.length);
+  ok(tag+': the tag lists the 13 Got Talent templates',ids.length===13&&ids.every(h=>/tpl=gt-/.test(h)),ids.length);
   await ctx.close(); }
 ok('no page errors',!errs.length,errs.slice(0,3));
 await b.close(); process.exit(fails?1:0);
