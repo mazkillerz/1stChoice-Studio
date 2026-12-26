@@ -30,3 +30,6 @@ Table `public.brand_guide` (brand, section, data jsonb, updated_by, updated_at; 
 - `load({fresh:true})` waits for the team's newest (8 s at most); without it the copy on the device comes at once and `onChange` follows. `guide.state`: team | cache | signedout | offline | off.
 - A team picture ref also keeps its path: `{team,path}`. A brand with no `guide` key gets a small guide made from its kit.
 - `StudioGuidePdf.export` calls `onProgress(0..1,{step,page,pages})`.
+- Everything stored (cloud rows, the device's copy, old versions) passes one gate in `assets/guide.js` (`cleanSection`): right shapes, real hex colours, weights 1–1000, plain font names, clean relative picture paths. `printable()` passes it too, so the PDF never sees anything odd. A new field must be added to its lists (TEXT, NUM, FLAG, HEX), or it is dropped. Parts of an unknown type are kept whole (`_raw`).
+- A saved section keeps `_base`, a mark of the original it started from. When Studio ships another original, `guide.news[id]` is set and editors see one line (See it → Keep ours / Use this).
+- `views:{dir,ids}` in guide.js: 800 px copies for the page only. After changing the guide's pictures run `python3 studio-notes/guide_views.py`.

@@ -1094,7 +1094,8 @@ function registerGuide(g){ if(g&&g.brand) GUIDES[g.brand]=g; }
 const GU_KEY=id=>'studio:guide:'+id;
 function guRows(id){ try{ const v=JSON.parse(localStorage.getItem(GU_KEY(id))); return v&&Array.isArray(v.rows)?v:{at:0,rows:[]}; }catch(_){ return {at:0,rows:[]}; } }
 function guMerge(B,rows){ if(!B||!B.palette||!B.palette.length) return; const own=B.palette.filter(c=>!c.team), have=new Set(own.map(c=>String(c.hex).toUpperCase())), add=[];
-  (rows||[]).forEach(r=>((r&&r.data&&r.data.blocks)||[]).forEach(b=>{ if(!b||b.type!=='colours'||b.hide) return; (b.items||[]).forEach(c=>{ const hex=normHex(c&&c.hex); if(!hex||c.hide||hex==='none'||have.has(hex)) return; have.add(hex); add.push({id:'team-'+hex.slice(1).toLowerCase(),name:String(c.name||hex),hex,team:true}); }); }));
+  const list=v=>Array.isArray(v)?v:[];   // rows come from the cloud or this device: any odd shape is skipped, it may never stop a page
+  list(rows).forEach(r=>list(r&&r.data&&r.data.blocks).forEach(b=>{ if(!b||b.type!=='colours'||b.hide) return; list(b.items).forEach(c=>{ const hex=normHex(c&&c.hex); if(!hex||c.hide||hex==='none'||have.has(hex)) return; have.add(hex); add.push({id:'team-'+hex.slice(1).toLowerCase(),name:String(c.name||hex),hex,team:true}); }); }));
   if(!add.length&&own.length===B.palette.length) return; B.palette.splice(0,B.palette.length,...own,...add); }
 /* the team's edits made on another phone: asked for at most every 6 hours (the Brand kit page itself always asks) */
 function guRefresh(B){ if(!B.guide||navigator.onLine===false||Date.now()-guRows(B.id).at<216e5) return;
@@ -1139,7 +1140,7 @@ async function useBrand(id,opt){
     fontLink(BRAND.fonts.css?BRAND.base+BRAND.fonts.css:'https://fonts.googleapis.com/css2?'+BRAND.fonts.google+'&display=swap','brandFonts','1');
   }
   await loadPacks(BRAND);   // occasion packs (w2-packs): merged before any tool reads assets or templates
-  phMerge(BRAND,phCache(id)); setTimeout(()=>{ phRefresh(BRAND); guRefresh(BRAND); },600); guMerge(BRAND,guRows(id).rows);   // phrasebook (mega): approved team lines from the cache; refreshed in the background
+  phMerge(BRAND,phCache(id)); setTimeout(()=>{ phRefresh(BRAND); guRefresh(BRAND); },600); try{ guMerge(BRAND,guRows(id).rows); }catch(e){ console.warn('guide colours',e); }   // phrasebook (mega): approved team lines from the cache; refreshed in the background
   /* brand fonts (w1-fonts, mega): the kit's own local fonts.css when it has one, Google only as the fallback for a kit without it */
   document.documentElement.style.setProperty('--display','"'+BRAND.fonts.display+'",system-ui,sans-serif');
   Object.entries(BRAND.colors||{}).forEach(([k,v])=>document.documentElement.style.setProperty('--b-'+k,v));   // brand colours for style swatches
@@ -5136,5 +5137,5 @@ async function home(){
 const lab={assetDef,teamRef,saveWord,teamSend,saveText,conflictAsk,devInfo,saveLog,designLock,obxSignInWanted,outboxWaiting,outboxPut,outboxDrop,outboxList,outboxFlush,outboxAuto,newDesignId,boardSig,wipStart,goBack,leaveTo,coverFlat,healCover,sameNameCheck,ROOT,assetPrevUrl,recentColours,addRecentColour,loadFile,isPhotoFile,isHeic,dialog,store,idb,esc,canvasBlob,stepDown,MORE_FONTS,ensureFont,fontInfo,brandFonts,brandAssets,brandTextFills,listedAssets,assetUrl,SHAPES,
   cloud,ensureMember,shareFiles,downloadFiles,downNote,draftBase,listDrafts,removeDraft,DRAFT_CAP,devWord,TOOLS,toolPage,ICON,brandPalette,haptic,celebrate,fresh,lockScroll,getPins,setPin,movePin,
   brand:()=>BRAND, logo:()=>LOGO, unlocked:()=>store('studio:lab')==='1', lock:()=>store('studio:lab',null)};
-window.Studio={folders:FOLD/* bsr-saved */,series:SERIES/* bsr-series */,sticker:{draw:stickerDraw,PAD:STK_PAD}/* 3.36.0 */,goBack,leaveTo,ideaBack,ideaPending,ideaKeep,postPending,postKeep,shapeOf,vidBadge,vidLen,playVideo,planFormat/* video everywhere */,fmtFromSize,planDesign,nav:NAV,lazy,loadScript,campaignRecipe,campaignStamp,version:VERSION,phrasesApproved,tool,home,registerBrand,registerGuide,guideBase:id=>GUIDES[id]||null,guideColours:(id,rows)=>guMerge(BRANDS[id],rows),registerPack,packSeason,useBrand,tokens,flags,lab,normText,normMap,groundField,brandList:window.Studio&&window.Studio.brandList||[],W,H};
+window.Studio={folders:FOLD/* bsr-saved */,series:SERIES/* bsr-series */,sticker:{draw:stickerDraw,PAD:STK_PAD}/* 3.36.0 */,goBack,leaveTo,ideaBack,ideaPending,ideaKeep,postPending,postKeep,shapeOf,vidBadge,vidLen,playVideo,planFormat/* video everywhere */,fmtFromSize,planDesign,nav:NAV,lazy,loadScript,campaignRecipe,campaignStamp,version:VERSION,phrasesApproved,tool,home,registerBrand,registerGuide,guideBase:id=>GUIDES[id]||null,guideColours:(id,rows)=>{ try{ guMerge(BRANDS[id],rows); }catch(_){} },registerPack,packSeason,useBrand,tokens,flags,lab,normText,normMap,groundField,brandList:window.Studio&&window.Studio.brandList||[],W,H};
 })();

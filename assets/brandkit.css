@@ -150,7 +150,7 @@ body[data-scrolled] .bk-stuck .bk-head::before{opacity:0;visibility:hidden}
 .l-row{grid-template-columns:repeat(3,1fr)}.l-row.n1{grid-template-columns:1fr}.l-row.n2,.l-row.n4{grid-template-columns:repeat(2,1fr)}
 .l-row .bk-pic{aspect-ratio:4/5}.l-row .bk-pic.cut{padding:8%;box-sizing:border-box}
 .l-pair{grid-template-columns:1fr 1fr;gap:0;background:var(--bk-tile);border-radius:var(--r-l);overflow:hidden;padding:26px 0 0;border:1px solid var(--line)}
-.l-pair .bk-shot{background:none;border:0;border-radius:0}.l-pair .bk-pic{aspect-ratio:3/4;padding:0 16%;box-sizing:border-box}.l-pair .bk-pic.full{padding:0 5%}
+.l-pair .bk-shot{background:none;border:0;border-radius:0}.l-pair .bk-pic{aspect-ratio:auto;height:210px;padding:0;box-sizing:border-box}.l-pair .bk-pic.full{padding:0 5%}
 .l-pair figcaption>*{text-align:center!important}.l-pair figcaption{align-items:center;text-align:center;padding:4px 8px 20px;margin-top:8px;color:#5b574f}.l-pair figcaption b{color:var(--bk-ink)}
 .l-posts{grid-template-columns:1fr 1fr}.l-posts .bk-pic{aspect-ratio:4/5}
 .l-stories{grid-template-columns:repeat(3,1fr)}.l-stories .bk-pic{aspect-ratio:9/16}
@@ -192,6 +192,7 @@ body[data-scrolled] .bk-stuck .bk-head::before{opacity:0;visibility:hidden}
 .bk-fd .c{position:absolute;left:8%;right:8%;top:50%;aspect-ratio:1;transform:translateY(-50%);border-radius:50%;border:2px dashed var(--fg)}
 .bk-check{list-style:none;margin:0;padding:0;display:grid;gap:0}
 .bk-check li{display:flex;align-items:center;gap:12px;min-height:52px;border-bottom:1px solid var(--line);font:500 var(--fs-m)/1.4 var(--sans);color:var(--fg)}
+.bk-news{display:none;align-items:center;gap:2px;flex-wrap:wrap;margin:10px 0 0;color:var(--muted)}.can-edit .bk-news{display:flex}
 .bk-need{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:18px;border:1.5px dashed var(--muted);border-radius:var(--r-l);font:400 var(--fs-m)/1.45 var(--sans);color:var(--fg);margin-top:10px}
 .bk-need b{font-weight:600}.bk-need .mini{margin-top:6px;display:none}.can-edit .bk-need .mini{display:inline-flex}
 /* the working parts of the kit */
@@ -323,7 +324,7 @@ body[data-scrolled] .bk-stuck .bk-head::before{opacity:0;visibility:hidden}
   .l-grid{grid-template-columns:repeat(6,1fr)}.l-grid.n1,.l-grid.n2,.l-grid.n3,.l-grid.n4{grid-template-columns:repeat(4,1fr)}
   .l-row.n4,.l-posts{grid-template-columns:repeat(4,1fr)}.l-row.n2{grid-template-columns:repeat(2,minmax(0,300px))}.l-stories{grid-template-columns:repeat(5,1fr)}
   .l-row.n3{grid-template-columns:repeat(3,1fr);max-width:760px}.l-strip{max-width:640px}
-  .l-pair .bk-pic{padding:0 26%}
+  .l-pair{max-width:760px;padding-top:30px}.l-pair .bk-pic{aspect-ratio:auto;height:300px;padding:0}.l-pair .bk-pic.full{padding:0 5%}
   .bk-say{grid-template-columns:repeat(2,1fr)}
   .bk-fmts{grid-template-columns:repeat(3,1fr)}.bk-fmt{grid-template-columns:1fr;align-items:start}.bk-fmt .bk-fd{width:120px}
   .bk-as{grid-template-columns:repeat(6,1fr)}
