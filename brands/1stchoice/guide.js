@@ -99,7 +99,7 @@ Studio.registerGuide({
 
   {id:'cans',title:'The cans',lead:'Always the real can, always the newest label.',blocks:[
     {id:'cn-1',type:'pictures',layout:'pair',items:[
-      {pic:{asset:'can-passion-2026-shadow'},label:'Passion fruit',note:'#FEA603'},{pic:{asset:'can-classic-2026-shadow'},label:'Classic',note:'#998B78'}]},
+      {pic:{asset:'can-passion-shadow'},label:'Passion fruit',note:'#FEA603'},{pic:{asset:'can-classic-shadow'},label:'Classic',note:'#998B78'}]},
     {id:'cn-2',type:'pictures',title:'In a scene',layout:'row',items:[
       {pic:{asset:'dec26-ps-morning'},label:'Morning light'},{pic:{asset:'dec26-ps-ice'},label:'On ice'},{pic:{asset:'dec26-ps-choice'},label:'Side by side'}]},
     {id:'cn-3',type:'rules',items:[

@@ -51,6 +51,7 @@ const MAP=[
   /* r6: one editor (Create panels = tool-page panels) */
   [/assets\/search\.js|assets\/templates\.js|^index\.html|tools\/create\.(js|html|css)|tools\/video\.html/,['a11y-pass']],
   [/\.css$|^(index|whats-new)\.html|lab\/board\.html/,['a11y-motion']],   // 3.16.0: reduce motion, 320 px reflow, 11 px text floor
+  [/^brands\/|assets\/rules\.js|tools\/(restock|offer)\.js/,['label-2026']],   // Dec 2026: newest cans, no "order now", old saved designs draw the same
   [/^brands\//,['pack-check','bk-packs']],[/assets\/brandkit\./,['bk-packs']],   // 3.18.0: every listed pack is ready (pack-check: no browser), Brand kit → Occasion packs
   [/tools\/collage\.js|assets\/studio\.(js|css)/,['tool-adv']],
   [/^tools\/create|assets\/studio\.(js|css)|assets\/stickers\.js/,['r6-editor','create-addfold','create-align','create-textfx','create-layers','create-sticker']],
@@ -127,7 +128,7 @@ let names=process.argv.slice(2);
 try{ if(sh0('git rev-parse --is-shallow-repository').trim()==='true') console.log('NOTE: this clone is shallow; suites that read old file versions from git (photostory-styles, draw-edges) fail without history. Run: git fetch --unshallow'); }catch(_){}
 const dry=names.includes('--dry'); names=names.filter(n=>n!=='--dry');
 const why={};
-const SKIP=['run','_quiet','_saveflow-helpers','_supa','_shotwait','kit','shot','shot-stickers','shot-create','tapscan','tplthumbs','reelthumbs','look8','seed'];
+const SKIP=['run','_quiet','_saveflow-helpers','_supa','_shotwait','kit','shot','shot-stickers','shot-create','tapscan','tplthumbs','guide-shots','reelthumbs','look8','seed'];
 const TWINS=['post-now','home7','polish71','collage-grids','full','saved-versions','video-timeline','video','backgrounds','create-resize'];   // the whole-file versions of the PART files (home7-hub/-saved/-save, polish71-saved/-search/-bar, collage-grids-compat/-grids, and the SPLIT list below): --all runs the parts instead
 /* a suite that is too slow as one file (> ~120 s) has PART files: --changed/--quick/--all pick the parts, never the whole file; naming it (node tests/run.mjs full) still runs the whole file */
 const SPLIT={full:['full-phone-a','full-phone-b','full-desktop'],'saved-versions':['saved-versions-light','saved-versions-dark','saved-versions-desktop'],'video-timeline':['video-timeline-light','video-timeline-dark','video-timeline-misc'],

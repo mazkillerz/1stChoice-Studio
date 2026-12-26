@@ -35,7 +35,7 @@ function approvedSet(design){ const R=design.rules||{}, set=new Set(), B=design.
 /* ---- the rules ---- */
 function banned(it,R,out){ if(it.kind!=='text'||!it.text) return; const mm=window.Studio&&Studio.normMap; if(!mm) return; const mp=mm(it.text), n=mp.n;
   (R.banned||[]).forEach(e=>{ (e.words||[]).slice().sort((a,b)=>N(b).length-N(a).length).forEach(w=>{ const wn=N(w); if(!wn) return;
-    const re=new RegExp('(^|[^\\p{L}\\p{N}])((?:[وفبلك]?(?:ال)?)?)('+wn.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')(?![\\p{L}\\p{N}])','gu'); let m;
+    const re=new RegExp('(^|[^\\p{L}\\p{N}])('+(e.exact?'':'(?:[وفبلك]?(?:ال)?)?')+')('+wn.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')(?![\\p{L}\\p{N}])','gu'); let m;
     while((m=re.exec(n))){ const at=m.index+m[1].length+m[2].length; let s=mp.m[at], t=mp.m[at+wn.length-1]+1; while(t<it.text.length&&MARKS.test(it.text[t])) t++;
       const found=it.text.slice(s,t);
       out.push({id:'banned:'+it.id+':'+wn,rule:'Banned word',layer:it.id,msg:iso(found)+' is not used in our wording. '+(e.why||'')+(e.use?' Use '+iso(e.use)+'.':''),

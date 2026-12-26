@@ -46,7 +46,8 @@ Studio.registerBrand({
     {id:'white',name:'White',hex:'#FFFFFF'},{id:'ink',name:'Ink',hex:'#161210'},{id:'grey',name:'Grey',hex:'#6E6E6E'},
     {id:'panel',name:'Panel',hex:'#F3F3F1'},{id:'cream',name:'Cream',hex:'#F3EADC'},{id:'brown',name:'Brown',hex:'#7A563A'},
     {id:'blob',name:'Blob',hex:'#E5D5C0'},{id:'gold',name:'Gold',hex:'#D6B078'},{id:'yellow',name:'Passion yellow',hex:'#F6C040'},
-    {id:'berry',name:'Passion berry',hex:'#BE2C5C'}
+    {id:'berry',name:'Passion berry',hex:'#BE2C5C'},
+    {id:'label-passion',name:'Passion label',hex:'#FEA603'},{id:'label-classic',name:'Classic label',hex:'#998B78'}   // the two can labels (Dec 2026)
   ],
   /* bc-work: which of the kit's own templates belong to a series (matched by the series' name): shown on its page */
   series:[{match:['Got Talent','1st Choice Got Talent'],packs:['gt']}],
@@ -73,12 +74,12 @@ Studio.registerBrand({
      (the pair cut-out keeps a gap between the cans: cans never touch) */
   products:{both:'cans-pair-shadow'},
   /* which approved line a tool starts with (tools fall back to the first line of each list) */
-  defaults:{offer:{head:'ما يتفوت',pill:'اطلب الحين'},restock:{small:'الكمية محدودة'}},
+  defaults:{offer:{head:'ما يتفوت',pill:'الخريطة في البايو'},restock:{small:'الكمية محدودة'}},
   /* Wording from the owner's Omani phrasebook. Only approved lines go here. */
   phrases:{
-    headlines:['يسرسح ثلج','جربته؟','ترا فنان','ما يتفوت','عالميييي','تعرف ويش؟','مشتهيه؟','صبر شوي...','اطلب الحين','وين تلقانا؟','رجع متوفر','وفرنا كمية جديدة','خذلك كولد برو','هذا ولا هذا؟','أنت أي واحد؟','اختيارك؟','منشن ربعك','صباح الخير','روّق','الجو حرّ اليوم؟'],
+    headlines:['يسرسح ثلج','جربته؟','ترا فنان','ما يتفوت','عالميييي','تعرف ويش؟','مشتهيه؟','صبر شوي...','وين تلقانا؟','رجع متوفر','وفرنا كمية جديدة','خذلك كولد برو','هذا ولا هذا؟','أنت أي واحد؟','اختيارك؟','منشن ربعك','صباح الخير','روّق','الجو حرّ اليوم؟'],
     small:['خذلك كولد برو','الرابط في البايو','شوف أقرب نقطة بيع لك','راسلنا خاص','كولد برو','كلاسيك / باشن فروت','يسرسح ثلج','ما مر','منعش','يصحصحك','الكمية محدودة','اختيارك الأول، دائماً'],
-    buttons:['الرابط في البايو','راسلنا خاص','اطلب الحين','شوف أقرب نقطة بيع لك'],
+    buttons:['الرابط في البايو','راسلنا خاص','شوف أقرب نقطة بيع لك'],
     /* the "map in bio" pill (with a pin icon); wording from the owner's PLAN.md template notes */
     bio:'الخريطة في البايو',
     newPlace:['نقطة بيع جديدة','وين تلقانا؟ هنا','صرنا متوفرين هنا'],
@@ -102,10 +103,14 @@ Studio.registerBrand({
       {words:['غرش'],use:'علب',why:'Cans are “علب”.'},
       {words:['وايد'],use:'واجد',why:'“Very” is “واجد”.'},
       {words:['مو بعد'],why:'Not an approved phrase.'},
-      {words:['كاسك','كاسكم','تشيرز','cheers'],why:'No cheers or toasting, and cans never touch.'}
+      {words:['كاسك','كاسكم','تشيرز','cheers'],why:'No cheers or toasting, and cans never touch.'},
+      {words:['اطلب الحين','اطلب الآن','order now'],use:'وين تلقانا؟',why:'We don’t say “order now”. Point people to the sale points.'},
+      /* Kuwaiti ج endings (we write Omani). exact: only the word on its own, because with a joined letter some are other words (فلج) */
+      {words:['لأنج'],exact:true,use:'لأنش',why:'The ج ending is Kuwaiti. In Omani it is ش.'},
+      {words:['لج','عندج','شلونج','عليج','معاج','وياج','حقج','عشانج','علبتج','قهوتج','يومج'],exact:true,why:'The ج ending is Kuwaiti, not Omani.'}
     ],
     /* the flavour whose name must never appear next to "25+" */
-    passion:{words:['باشن فروت','passion'],assets:['can-passion','can-passion-shadow','can-icon-passion','can-icon-passion-yellow'],never:['25+']},
+    passion:{words:['باشن فروت','passion'],assets:['can-passion','can-passion-shadow','can-passion-2026','can-passion-2026-shadow','can-icon-passion','can-icon-passion-yellow'],never:['25+']},
     /* the two looks, by the colour of the ground (names from colors above): never both on one design */
     looks:{white:{name:'White',ground:'paper'},cream:{name:'Cream',ground:'cream'}},
     /* smallest text for a phone, in pixels on the 1080-wide canvas, by format */
@@ -113,7 +118,8 @@ Studio.registerBrand({
     /* text against the colour under it (WCAG ratio): large text (from "largeFrom" px) needs less */
     contrast:{normal:4.5,large:3,largeFrom:60},
     /* cans: always the HD cut-outs. Any asset with "can" in its id that is not listed here as HD or allowed gets a warning */
-    cans:{hd:['can-classic','can-classic-shadow','can-passion','can-passion-shadow','cans-pair','cans-pair-shadow'],
+    cans:{hd:['can-classic','can-classic-shadow','can-passion','can-passion-shadow','cans-pair','cans-pair-shadow',
+        'can-classic-2026','can-classic-2026-shadow','can-passion-2026','can-passion-2026-shadow'],
       allow:['can-icon','can-icon-outline','can-icon-classic','can-icon-passion','can-icon-passion-yellow','can-stamp']},
     /* new Arabic lines: the approved lines are every Arabic line in phrases above (+ the team phrasebook); extra approved lines go here */
     phrases:{extra:[],
@@ -133,22 +139,24 @@ Studio.registerBrand({
     {id:'other',label:'Other',keys:['other']}
   ],
   /* Assets people can add to any story as movable layers (Add asset). Files live in this folder.
-     Cans: always the HD cut-outs (transparent PNG). A file that isn't here yet shows as "Not added yet".
+     Cans: every cut-out below shows the newest label (all replaced from the owner's 18 Dec 2026 photo, 3.48.0). The first six are the
+     HD ones (a can is 2600 px tall): tools and templates use these. The "-2026" four are the same cans at half that size; they stay
+     because saved designs use them. When the label changes again, replace the files and keep the ids and sizes. A file that isn't here yet shows as "Not added yet".
      No cat mascot stickers unless the owner asks for them.
      noFlip: the Move tab's Flip is hidden (a mirrored can would show its label backwards). */
   /* prev: a light copy (~1000px WebP) for previews and on-screen editing; saving always uses the HD file */
   assets:[
     {id:'logo',label:'Logo',file:'logo.png',group:'Logo',tint:true},
-    {id:'can-classic',label:'Classic can',file:'assets/classic_can.png',prev:'assets/prev/classic_can.webp',group:'Cans (HD cut-outs)',noFlip:true},
-    {id:'can-classic-shadow',label:'Classic + shadow',file:'assets/classic_can_shadow.png',prev:'assets/prev/classic_can_shadow.webp',group:'Cans (HD cut-outs)',noFlip:true},
-    {id:'can-passion',label:'Passion Fruit can',file:'assets/passion_can.png',prev:'assets/prev/passion_can.webp',group:'Cans (HD cut-outs)',noFlip:true},
-    {id:'can-passion-shadow',label:'Passion + shadow',file:'assets/passion_can_shadow.png',prev:'assets/prev/passion_can_shadow.webp',group:'Cans (HD cut-outs)',noFlip:true},
-    {id:'cans-pair',label:'Both cans',file:'assets/cans_pair.png',prev:'assets/prev/cans_pair.webp',group:'Cans (HD cut-outs)',noFlip:true},
-    {id:'cans-pair-shadow',label:'Both + shadow',file:'assets/cans_pair_shadow.png',prev:'assets/prev/cans_pair_shadow.webp',group:'Cans (HD cut-outs)',noFlip:true},
-    {id:'can-classic-2026',label:'Classic can · new label',file:'assets/classic_can_2026.png',prev:'assets/prev/classic_can_2026.webp',group:'Cans · new label (Dec 2026)',noFlip:true},
-    {id:'can-classic-2026-shadow',label:'Classic + shadow · new label',file:'assets/classic_can_2026_shadow.png',prev:'assets/prev/classic_can_2026_shadow.webp',group:'Cans · new label (Dec 2026)',noFlip:true},
-    {id:'can-passion-2026',label:'Passion Fruit can · new label',file:'assets/passion_can_2026.png',prev:'assets/prev/passion_can_2026.webp',group:'Cans · new label (Dec 2026)',noFlip:true},
-    {id:'can-passion-2026-shadow',label:'Passion + shadow · new label',file:'assets/passion_can_2026_shadow.png',prev:'assets/prev/passion_can_2026_shadow.webp',group:'Cans · new label (Dec 2026)',noFlip:true},
+    {id:'can-classic',label:'Classic can',file:'assets/classic_can.png',prev:'assets/prev/classic_can.webp',group:'Cans · newest label (HD)',noFlip:true},
+    {id:'can-classic-shadow',label:'Classic + shadow',file:'assets/classic_can_shadow.png',prev:'assets/prev/classic_can_shadow.webp',group:'Cans · newest label (HD)',noFlip:true},
+    {id:'can-passion',label:'Passion Fruit can',file:'assets/passion_can.png',prev:'assets/prev/passion_can.webp',group:'Cans · newest label (HD)',noFlip:true},
+    {id:'can-passion-shadow',label:'Passion + shadow',file:'assets/passion_can_shadow.png',prev:'assets/prev/passion_can_shadow.webp',group:'Cans · newest label (HD)',noFlip:true},
+    {id:'cans-pair',label:'Both cans',file:'assets/cans_pair.png',prev:'assets/prev/cans_pair.webp',group:'Cans · newest label (HD)',noFlip:true},
+    {id:'cans-pair-shadow',label:'Both + shadow',file:'assets/cans_pair_shadow.png',prev:'assets/prev/cans_pair_shadow.webp',group:'Cans · newest label (HD)',noFlip:true},
+    {id:'can-classic-2026',label:'Classic can · small copy',file:'assets/classic_can_2026.png',prev:'assets/prev/classic_can_2026.webp',group:'Cans · newest label (small copies)',noFlip:true},
+    {id:'can-classic-2026-shadow',label:'Classic + shadow · small copy',file:'assets/classic_can_2026_shadow.png',prev:'assets/prev/classic_can_2026_shadow.webp',group:'Cans · newest label (small copies)',noFlip:true},
+    {id:'can-passion-2026',label:'Passion Fruit can · small copy',file:'assets/passion_can_2026.png',prev:'assets/prev/passion_can_2026.webp',group:'Cans · newest label (small copies)',noFlip:true},
+    {id:'can-passion-2026-shadow',label:'Passion + shadow · small copy',file:'assets/passion_can_2026_shadow.png',prev:'assets/prev/passion_can_2026_shadow.webp',group:'Cans · newest label (small copies)',noFlip:true},
     /* the flat one-colour can icon (approved 6 Nov 2026, "A+B": real-can look with "1ST" on the label). SVG + 2048px PNG in assets/icon/.
        Solid and Outline take any colour (tint); the flavour ones keep their label colour (Classic taupe, Passion berry / yellow on dark). */
     {component:'icon',id:'can-icon',label:'Can icon',file:'assets/icon/can-icon-solid.png',prev:'assets/prev/can_icon_solid.webp',group:'Can icon (2D)',tint:true},
@@ -254,7 +262,7 @@ Studio.registerBrand({
       {id:'ice-cold-post',label:'Ice cold post',sub:'Post · ready in one tap',badge:'New',cat:'post',layout:'hero-panel-post',size:'post',keys:'feed instagram',words:{head:'يسرسح ثلج',small:'خذلك كولد برو',pill:'الخريطة في البايو'},assets:{product:'cans-pair-shadow'}},
       {id:'did-you-know-post',label:'Did you know post',sub:'Post · ready in one tap',badge:'New',cat:'post',layout:'did-you-know-post',size:'post',keys:'feed instagram facts',words:{head:'تعرف ويش؟',line1:'كولد برو',line2:'منعش',line3:'يصحصحك',pill:'جربته؟'},assets:{product:'can-classic-shadow'}},
       {id:'your-choice-post',label:'Your choice post',sub:'Post · ready in one tap',badge:'New',cat:'post',layout:'your-choice-post',size:'post',keys:'feed instagram flavours',words:{head:'اختيارك؟',pill:'منشن ربعك'},assets:{one:'can-classic',two:'can-passion'}},
-      {id:'chat',label:'Chat (late friend)',sub:'Post · 3 pages, a chat',layout:'chat',size:'post',pages:3,words:{name:'ربيعي',pill:'اطلب الحين'},assets:{photo:'cans-pair'}},
+      {id:'chat',label:'Chat (late friend)',sub:'Post · 3 pages, a chat',layout:'chat',size:'post',pages:3,words:{name:'ربيعي',pill:'وين تلقانا؟'},assets:{photo:'cans-pair'}},
       {id:'bingo',label:'Bingo 4×4',sub:'Post · a game',layout:'bingo',size:'post',look:'cream',words:{},assets:{product:'can-classic'}},
       {id:'spot',label:'Spot the difference',sub:'Story · a game',layout:'spot',size:'story',words:{head:'صبر شوي...'},assets:{product:'cans-pair'}},
       {id:'tictactoe',label:'Tic-tac-toe',sub:'Square · a game',layout:'tictactoe',size:'square',words:{},assets:{x:'can-classic',o:'can-passion'}},
@@ -263,13 +271,13 @@ Studio.registerBrand({
       {id:'equation',label:'Equation',sub:'Story · with your photo',layout:'equation',size:'story',words:{},assets:{product:'can-passion-shadow'}},
       {id:'lockscreen',label:'Lockscreen',sub:'Story · a phone screen',layout:'lockscreen',size:'story',words:{}},
       {id:'battery',label:'Before / after battery',sub:'Story · before and after',layout:'battery',size:'story',words:{small:'يصحصحك'},assets:{product:'can-classic-shadow'}},
-      {id:'offer',label:'Offer',sub:'Story · your offer',layout:'offer',size:'story',words:{head:'ما يتفوت',pill:'اطلب الحين'},assets:{product:'cans-pair-shadow'}},
-      {id:'order-steps',label:'How to order',sub:'Story · steps to order',layout:'order-steps',size:'story',words:{head:'اطلب الحين',step1:'راسلنا خاص'},assets:{product:'cans-pair-shadow'}},
+      {id:'offer',label:'Offer',sub:'Story · your offer',layout:'offer',size:'story',words:{head:'ما يتفوت',pill:'الخريطة في البايو'},assets:{product:'cans-pair-shadow'}},
+      {id:'order-steps',label:'How to reach us',sub:'Story · steps to get yours',layout:'order-steps',size:'story',words:{head:'وين تلقانا؟',step1:'راسلنا خاص'},assets:{product:'cans-pair-shadow'}},
       {id:'one-word',label:'Occasion: one word',sub:'Story · one big word',layout:'one-word',size:'story',look:'cream',words:{head:'روّق'}},
-      {id:'restock',label:'Restock',sub:'Story · cans, no photo',cat:'restock',layout:'restock',size:'story',words:{head:'رجع متوفر',small:'وفرنا كمية جديدة',pill:'اطلب الحين'},assets:{product:'cans-pair-shadow'}},
+      {id:'restock',label:'Restock',sub:'Story · cans, no photo',cat:'restock',layout:'restock',size:'story',words:{head:'رجع متوفر',small:'وفرنا كمية جديدة',pill:'شوف أقرب نقطة بيع لك'},assets:{product:'cans-pair-shadow'}},
       {id:'new-place',label:'New place',sub:'Story · photo and place name',layout:'new-place',size:'story',words:{head:'نقطة بيع جديدة',place:'اسم المكان',pill:'الخريطة في البايو'}},
       {id:'stock-alert',label:'Stock alert',sub:'Story · only a few left',cat:'restock',layout:'stock-alert',size:'story',words:{head:'الكمية محدودة',pill:'راسلنا خاص'},assets:{product:'can-classic-shadow'}},
-      {id:'restock-post',label:'Restock post',sub:'Post · ready in one tap',badge:'New',cat:'restock',layout:'restock-post',size:'post',words:{head:'رجع متوفر',pill:'اطلب الحين'},assets:{product:'cans-pair-shadow'}},
+      {id:'restock-post',label:'Restock post',sub:'Post · ready in one tap',badge:'New',cat:'restock',layout:'restock-post',size:'post',words:{head:'رجع متوفر',pill:'شوف أقرب نقطة بيع لك'},assets:{product:'cans-pair-shadow'}},
       {id:'both-flavours',label:'Both flavours',sub:'Story · both flavours',badge:'New',cat:'restock',layout:'both-flavours',size:'story',words:{head:'وفرنا كمية جديدة'},assets:{one:'can-classic-shadow',two:'can-passion-shadow'}},
       {id:'this-or-that',label:'This or that',sub:'Post · pick one',badge:'New',cat:'post',layout:'this-or-that',size:'post',words:{head:'هذا ولا هذا؟',pill:'منشن ربعك'},assets:{one:'can-classic-shadow',two:'can-passion-shadow'}},
       {id:'one-word-post',label:'One word post',sub:'Post · one big word',badge:'New',cat:'post',layout:'one-word-post',size:'post',look:'cream',words:{head:'روّق'}},
@@ -284,7 +292,7 @@ Studio.registerBrand({
       {id:'many-story',label:'One of many story',sub:'Story · one real can among icons',badge:'New',layout:'one-of-many',size:'story',keys:'feed instagram grid icons',words:{head:'اختيارك؟',small:'اختيارك الأول، دائماً',pill:'الخريطة في البايو'},assets:{product:'can-passion-shadow',icon:'can-icon-outline',mark:'mark-1st'}},
       {id:'podium-post',label:'Podium',sub:'Post · the can on the first step',badge:'New',cat:'post',layout:'podium',size:'post',keys:'feed instagram winner first',words:{head:'اختيارك؟',small:'اختيارك الأول، دائماً'},assets:{product:'can-classic-shadow'}},
       {id:'podium-story',label:'Podium story',sub:'Story · the can on the first step',badge:'New',layout:'podium',size:'story',keys:'feed instagram winner first',words:{head:'اختيارك؟',small:'اختيارك الأول، دائماً',pill:'الخريطة في البايو'},assets:{product:'can-passion-shadow'}},
-      {id:'type-post',label:'Coffee type',sub:'Post · big coffee-filled letters',badge:'New',cat:'post',layout:'type-photo',size:'post',keys:'feed instagram lettering',words:{head:'يسرسح ثلج...',small:'كلاسيك / باشن فروت',pill:'اطلب الحين'},assets:{type:'type-coldbrew'}},
+      {id:'type-post',label:'Coffee type',sub:'Post · big coffee-filled letters',badge:'New',cat:'post',layout:'type-photo',size:'post',keys:'feed instagram lettering',words:{head:'يسرسح ثلج...',small:'كلاسيك / باشن فروت',pill:'الخريطة في البايو'},assets:{type:'type-coldbrew'}},
       {id:'type-story',label:'Coffee type story',sub:'Story · big coffee-filled letters',badge:'New',layout:'type-photo',size:'story',keys:'feed instagram lettering',words:{head:'اختيارك؟',small:'اختيارك الأول، دائماً',pill:'الخريطة في البايو'},assets:{type:'type-1st'}},
       {id:'highlight-places',label:'Highlight: places',sub:'Cover · one icon',layout:'highlight',size:'square',icon:'pin',words:{}},
       {id:'highlight-chat',label:'Highlight: chat',sub:'Cover · one icon',layout:'highlight',size:'square',icon:'chat',words:{}},
