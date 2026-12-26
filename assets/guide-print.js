@@ -45,7 +45,7 @@ async function look(p){
     let row=0; const y0=Math.min(H0-1,Math.max(0,b-1)); let a0=-1, a1=-1; for(let xx=0;xx<W0;xx++) if(A(xx,y0)>160){ row++; if(a0<0) a0=xx; a1=xx; }
     out.cut=b>=H0-3&&row>W0*.34&&(a1-a0)>W0*.4;
     const edge=x0=>{ const l=[]; for(let yy=0;yy<H0;yy++) if(A(x0,yy)>90) l.push(yy); return l; }, inn=Math.round(W0*.05), e4=[1,inn,W0-1-inn,W0-2].map(edge);   // the same thin line at the very edge and a little further in, on both sides
-    if(e4.every(e=>e.length&&e.length<H0*.04&&Math.abs(e[0]-e4[0][0])<4)){ const yy=e4[0][0], q=(yy*W0+1)*4; out.ledge={y:yy/H0,t:e4[0].length/H0,color:'rgb('+d[q]+','+d[q+1]+','+d[q+2]+')'}; out.cut=false; }
+    if(e4.every(e=>e.length&&e.length<H0*.04&&Math.abs(e[0]-e4[0][0])<4)){ let sum=0, at=0, best=0, col=0; for(let yy=e4[0][0]-1;yy<=e4[0][0]+e4[0].length;yy++) if(yy>=0&&yy<H0) for(let xx=1;xx<=inn;xx++){ const a=A(xx,yy); sum+=a; at+=a*(yy+.5); if(a>best){ best=a; col=(yy*W0+xx)*4; } } const t=sum/255/inn; out.ledge={y:(at/sum-t/2)/H0,t:t/H0,color:'rgb('+d[col]+','+d[col+1]+','+d[col+2]+')'}; out.cut=false; }
   } else { let white=0, all=0; const see=(a,b2)=>{ const q=(b2*W0+a)*4; all++; if(Math.min(d[q],d[q+1],d[q+2])>238) white++; }; for(let xx=0;xx<W0;xx+=3){ see(xx,1); see(xx,H0-2); } for(let yy=0;yy<H0;yy+=3){ see(1,yy); see(W0-2,yy); }
     out.kind=white/all>.72?'paper':'photo'; const row=[]; for(let xx=0;xx<W0;xx++){ const q=((H0-2)*W0+xx)*4; if(Math.min(d[q],d[q+1],d[q+2])<150) row.push(xx); } out.cut=out.kind==='paper'&&row.length>3; }
   drop(c); return out;
@@ -69,7 +69,7 @@ async function pages(guide,o){
   await useFonts(doc,F);
   /* ---- the kit ---- */
   const C=brand.colors||{}, ink=hexOf(C.ink)||'#111111', paper=hexOf(C.paper)||'#FFFFFF', panel=hexOf(C.panel)||mix(paper,ink,.05), KF=brand.fonts||{};
-  const sections=(guide.sections||[]).filter(s=>s&&!s.draft).map(s=>({...s,blocks:(s.blocks||[]).filter(b=>b&&!b.draft).map(b=>b.items?{...b,items:b.items.filter(i=>i&&!i.draft)}:b)}));
+  const live=x=>x&&!x.draft&&!x.hide, sections=(guide.sections||[]).filter(live).map(s=>({...s,blocks:(s.blocks||[]).filter(live).map(b=>Array.isArray(b.items)?{...b,items:b.items.filter(live).map(i=>typeof i==='object'?{...i}:i)}:{...b})}));
   const listed=sections.flatMap(s=>s.blocks.filter(b=>b.type==='colours').flatMap(b=>(b.items||[]).map(i=>hexOf(i.hex)))).filter(Boolean);
   const strong=h=>sat(h)>.55&&lum(h)>.12&&contrast(h,paper)>1.25;
   const accent=listed.find(strong)||[hexOf(C.accent),...(brand.palette||[]).map(p=>hexOf(p.hex))].find(h=>h&&strong(h))||hexOf(C.accent)||ink;
@@ -91,7 +91,7 @@ async function pages(guide,o){
   const tickIcon=()=>svg('0 0 20 20',[['circle',{cx:10,cy:10,r:10,fill:accent}],['path',{d:'M5.6 10.4 L8.7 13.5 L14.6 6.9',fill:'none',stroke:on(accent),'stroke-width':2.2,'stroke-linecap':'round','stroke-linejoin':'round'}]]);
   const crossIcon=(c)=>svg('0 0 20 20',[['circle',{cx:10,cy:10,r:9,fill:'none',stroke:c||ink,'stroke-width':1.8}],['path',{d:'M6.8 6.8 L13.2 13.2 M13.2 6.8 L6.8 13.2',fill:'none',stroke:c||ink,'stroke-width':2.2,'stroke-linecap':'round'}]]);
   /* a picture at an exact place (mm). crop:{x,y,w,h} shows a part of it through object-fit:cover */
-  const image=(p,l,t,w,h,st)=>{ const i=doc.createElement('img'); i.alt=''; i.dataset.src=p.url; i.dataset.nw=p.w; i.dataset.nh=p.h; if(!o.lite) i.src=p.url; Object.assign(i.style,{left:l+'mm',top:t+'mm',width:w+'mm',height:h+'mm'},st||{}); return i; };
+  const image=(p,l,t,w,h,st)=>{ const i=doc.createElement('img'); i.alt=''; i.dataset.src=p.url; i.dataset.nw=p.w; i.dataset.nh=p.h; if(p.kind==='cut') i.dataset.solid=[p.box.l,p.box.t,p.box.r,p.box.b].map(v=>v.toFixed(3)).join(); if(p.kind==='paper') i.dataset.paper='1'; if(!o.lite) i.src=p.url; Object.assign(i.style,{left:l+'mm',top:t+'mm',width:w+'mm',height:h+'mm'},st||{}); return i; };
   /* the very last resort for words that are far too long for their place: the longest part is shortened with … , nothing ever runs over an edge */
   const hold=(e,hMax,wMax)=>{ if(!e) return e; let g=0; const over=()=>e.offsetHeight>px(hMax)+1||(wMax&&e.scrollWidth>px(wMax)+1); while(over()&&g++<80){ let big=null; const w=doc.createTreeWalker(e,4); for(let n=w.nextNode();n;n=w.nextNode()) if(!big||n.data.length>big.data.length) big=n; if(!big||big.data.length<4) break; big.data=big.data.slice(0,Math.floor(big.data.length*.9)).replace(/[\s….,]+$/,'')+'…'; } return e; };
   /* the largest type size that fits: a line count, a width (the element's own) and a height */
@@ -99,9 +99,10 @@ async function pages(guide,o){
     for(;;){ e.style.fontSize=s+'pt'; const h=e.offsetHeight, lh=parseFloat(win.getComputedStyle(e).lineHeight); if(s<=min) break; e.style.overflowWrap='normal'; const okW=e.scrollWidth<=e.clientWidth+1&&words()<=e.clientWidth+1; e.style.overflowWrap=''; if(okW&&h<=px(hMax)+1&&(!lines||h<=lh*lines+2)) break; s=Math.max(min,s*.955); } hold(e,hMax); return s; };
 
   /* ---- pictures ---- */
-  const seen=new Map(); const getPic=ref=>{ if(!ref) return Promise.resolve(null); const k=JSON.stringify(ref); if(!seen.has(k)) seen.set(k,(async()=>{ halt(); try{ const p=await pic(ref,{px:2600}); return p&&p.url?await look(p):null; }catch(e){ if(e&&e.name==='AbortError') throw e; return null; } })()); return seen.get(k); };
-  { const refs=[]; sections.forEach(s=>s.blocks.forEach(b=>{ if(b.pic) refs.push(b); (b.items||[]).forEach(i=>{ if(i&&i.pic) refs.push(i); if(i&&i.pics) i.pics.forEach((r,k)=>refs.push({pic:r,set:p=>{ (i._pics=i._pics||[])[k]=p; }})); }); }));
-    let n=0; for(const r of refs){ const p=await getPic(r.pic); if(r.set) r.set(p); else r._p=p; if(o.onProgress) o.onProgress(++n/refs.length*.8); } halt(); }
+  const seen=new Map(); const getPic=(ref,want)=>{ if(!ref) return Promise.resolve(null); const k=JSON.stringify(ref); if(!seen.has(k)) seen.set(k,(async()=>{ halt(); try{ const p=await pic(ref,{px:want||2600}); return p&&p.url?await look(p):null; }catch(e){ if(e&&e.name==='AbortError') throw e; return null; } })()); return seen.get(k); };
+  { const refs=[]; sections.forEach(s=>s.blocks.forEach(b=>{ if(b.pic) refs.push(b); (b.items||[]).forEach(i=>{ if(i&&i.pic) { i._px=b.layout==='posts'||b.layout==='stories'?1200:2600; refs.push(i); } if(i&&i.pics) i.pics.forEach((r,k)=>refs.push({pic:r,px:1500,set:p=>{ (i._pics=i._pics||[])[k]=p; }})); }); }));
+    const cover=((guide.cover&&guide.cover.pics)||[]).slice(0,3).map(pic=>({pic})); refs.push(...cover); sections._cover=cover;
+    let n=0; for(const r of refs){ const p=await getPic(r.pic,r.px||r._px); if(r.set) r.set(p); else r._p=p; if(o.onProgress) o.onProgress(++n/refs.length*.8); } halt(); }
   sections.forEach(s=>s.blocks.forEach(b=>(b.items||[]).forEach(i=>{ if(i&&i.pics) i._pics=(i._pics||[]).filter(Boolean); })));
   const first=(t,f)=>{ for(const s of sections) for(const b of s.blocks) if(b.type===t){ const r=f(b); if(r) return r; } return null; };
   const LOGO=first('logos',b=>{ const i=(b.items||[]).find(i=>i._p&&!i.tint); return i&&i._p; })||(brand.logo?await (async()=>{ try{ return await look({url:new URL(brand.logo,baseOf(brand)).href}); }catch(_){ return null; } })():null);
@@ -118,6 +119,7 @@ async function pages(guide,o){
     p.appendChild(el('div','gp-run',T('bdi','',HANDLE||NAME),{left:L,bottom:8,color:c('bl')})); p.appendChild(el('div','gp-run gp-no',String(list.length),{right:M,bottom:8,color:c('br')})); };
   const opener=()=>{ const p=newPage('gp-open',sec.title); p.dataset.sec=secNo; const pn=el('div','gp-panel'); p.appendChild(pn); p.appendChild(T('div','gp-num gp-h',String(secNo).padStart(2,'0'),{color:on(accent)}));
     const t=el('div','gp-ptext',[T('h1','gp-h',sec.title),T('p','',sec.lead)],{color:on(accent)}); p.appendChild(t); const h1=t.querySelector('h1'), lead=t.querySelector('p');
+    { const nm=p.querySelector('.gp-num'), x=doc.createElement('canvas').getContext('2d'); x.font='200px '+HEAD; const m=x.measureText(nm.textContent); if(isFinite(m.actualBoundingBoxLeft)) nm.style.left=(M+mm(m.actualBoundingBoxLeft*150*PT/200)+.6)+'mm'; }   // the ink of the number lines up with the margin, whatever the font
     if(h1) fit(h1,44,18,lead?60:100); if(lead) fit(lead,13,9.5,120-mm(h1?h1.offsetHeight:0)); return p; };
   const follow=mark=>{ const p=newPage('gp-next',mark||'','2'); p.dataset.sec=secNo; return p; };
   const bodyOf=p=>{ let b=p.querySelector('.gp-body'); if(!b){ b=el('div','gp-body'); p.appendChild(b); } return b; };
@@ -141,15 +143,15 @@ async function pages(guide,o){
     for(let per=n;per>=1;per--){ const rows=Math.ceil(n/per); if(per>(opt.maxPer||9)) continue; const cw=(BW-gap*(per-1))/per; if(cw<18&&per>1) continue;
       const caps=items.map(i=>{ const e=CAP(i); if(!e) return 0; e.style.width=cw+'mm'; c.appendChild(e); hold(e,30); const h=mm(e.offsetHeight); e.remove(); return h; }), capRow=[...Array(rows)].map((_,r)=>Math.max(0,...caps.slice(r*per,r*per+per))+(stand?3.5:2.5)+(items.slice(r*per,r*per+per).some(i=>i._p.ledge)&&stand?cw*.09:0));
       const free=BH-capRow.reduce((a,b)=>a+b,0)-(rows-1)*7, h=Math.min(free/rows,Math.max(...items.map(i=>cw/(opt.crop||i._p.w/i._p.h)))); if(h<14) continue;
-      const size=items.map(i=>{ const a=opt.crop||i._p.w/i._p.h, w=Math.min(cw,h*a); return [w,w/a]; }), area=size.reduce((s,z)=>s+z[0]*z[1],0)*(n%per&&rows>1?.8:1)*(.6+.4*Math.min(1,(h*rows+capRow.reduce((a,b)=>a+b,0))/BH));   // large pictures, and a page that is filled
+      const size=items.map(i=>{ const a=opt.crop||i._p.w/i._p.h, w=Math.min(stand&&i._p.ledge&&n>1?cw*.64:cw,h*a); return [w,w/a]; }), area=size.reduce((s,z)=>s+z[0]*z[1],0)*(n%per&&rows>1?.8:1)*(.6+.4*Math.min(1,(h*rows+capRow.reduce((a,b)=>a+b,0))/BH));   // large pictures, and a page that is filled
       if(!best||area>best.area*1.04) best={per,rows,cw,capRow,h,size,area};
       if(opt.cards&&rows>1&&per>1&&cw>62){ const bw=cw-25, bh=(BH-(rows-1)*7)/rows, z=items.map(i=>{ const a=i._p.w/i._p.h, w=Math.min(bw,bh*a); return [w,w/a]; }), ar=z.reduce((s,q)=>s+q[0]*q[1],0); if(ar>best.area*1.04) best={per,rows,cw,capRow:capRow.map(()=>0),h:bh,size:z,area:ar,beside:true}; } }
     if(!best) return 0; const {per,rows,cw,capRow,size,beside}=best; let y=0; const rowH=[...Array(rows)].map((_,r)=>Math.max(...size.slice(r*per,r*per+per).map(s=>s[1])));
     let spare=BH-rowH.reduce((a,b)=>a+b,0)-capRow.reduce((a,b)=>a+b,0)-(rows-1)*7; if(opt.low) y=Math.max(0,spare); c._band=opt.cards&&!inOpen()&&spare>16; if(c._band) y=spare/2;   // a short row of designs stands in the middle of a soft band
-    const maxW=Math.max(...size.map(s=>s[0])), tight=!stand&&!beside&&maxW<cw-1, step=tight?Math.min(cw+gap,maxW+Math.max(gap,14)):cw+gap;   // narrow pictures stay close together
-    for(let r=0;r<rows;r++){ const its=items.slice(r*per,r*per+per); its.forEach((it,k)=>{ const s=size[r*per+k], p=it._p, x=k*step, xx=stand?x+(cw-s[0])/2:x; let yy=y+rowH[r]-s[1]; if(p.ledge) yy=y+rowH[r]-s[1]*p.ledge.y; else if(p.kind==='cut'&&!p.cut) yy=y+rowH[r]-s[1]*Math.min(1,p.box.b);
+    const thick=Math.max(.5,...items.map((i,k)=>stand&&i._p.ledge?Math.min(.8,size[k][1]*i._p.ledge.t):0)), maxW=Math.max(...size.map(s=>s[0])), tight=!stand&&!beside&&maxW<cw-1, step=tight?Math.min(cw+gap,maxW+Math.max(gap,14)):cw+gap;   // narrow pictures stay close together
+    for(let r=0;r<rows;r++){ const its=items.slice(r*per,r*per+per); its.forEach((it,k)=>{ const s=size[r*per+k], p=it._p, x=k*step, xx=stand?x+(cw-s[0])/2:x; let yy=y+rowH[r]-s[1]; if(p.ledge) yy=y+rowH[r]-s[1]*(p.ledge.y+p.ledge.t/2); else if(p.kind==='cut'&&!p.cut) yy=y+rowH[r]-s[1]*Math.min(1,p.box.b);
         c.appendChild(image(p,xx,yy,s[0],s[1],opt.crop?{objectFit:'cover'}:null)); if(opt.cards&&p.kind==='paper') c.appendChild(box(xx,yy,s[0],s[1],{border:'.25mm solid '+mix(ink,paper,.8)})); const cap=CAP(it); if(cap){ Object.assign(cap.style,{left:x+'mm',top:(y+rowH[r]+(stand?3.5:2.5)+(stand&&its.some(i=>i._p.ledge)?cw*.09:0))+'mm',width:(tight?Math.max(maxW,step-6):cw)+'mm'}); if(beside) Object.assign(cap.style,{left:(xx+s[0]+3)+'mm',width:(cw-s[0]-3)+'mm',top:'auto',bottom:(BH-y-rowH[r])+'mm'}); if(stand) [...cap.children].forEach(e=>e.style.textAlign='center'); c.appendChild(cap); hold(cap,30); } });
-      if(stand) c.appendChild(el('div','gp-line',null,{left:0,top:y+rowH[r]-.25,width:BW,height:.5}));
+      if(stand) c.appendChild(el('div','gp-line',null,{left:0,top:y+rowH[r]-thick/2,width:BW,height:thick}));
       y+=rowH[r]+capRow[r]+7; }
     return Math.min(...size.map(s=>Math.sqrt(s[0]*s[1]))); }
 
@@ -348,7 +350,7 @@ async function pages(guide,o){
   const jobs=[];
   /* cover */
   { const p=newPage('gp-cover',TITLE), g=accent, c=on(g); p.style.background=g; const lg=LOGO?(c===ink||!LOGO.dark?LOGO:await tinted(LOGO,c)):null;
-    const prod=first('pictures',b=>b.layout==='pair'&&b.items.filter(i=>i._p&&i._p.kind==='cut').slice(0,2)), pics=prod&&prod.length?prod.map(i=>i._p):(first('pictures',b=>b.layout==='hero'&&b.items.filter(i=>i._p&&i._p.kind==='cut').slice(0,1))||[]).map(i=>i._p);
+    const prod=first('pictures',b=>b.layout==='pair'&&b.items.filter(i=>i._p&&i._p.kind==='cut').slice(0,2)), chosen=sections._cover.map(c=>c._p).filter(Boolean), pics=chosen.length?chosen:prod&&prod.length?prod.map(i=>i._p):(first('pictures',b=>b.layout==='hero'&&b.items.filter(i=>i._p&&i._p.kind==='cut').slice(0,1))||[]).map(i=>i._p);
     let y=M; if(lg){ const w=Math.min(W-2*M,62*lg.w/lg.h), h=w*lg.h/lg.w; p.appendChild(image(lg,M,y,w,h)); y+=h; } else { const e=T('div','gp-h',NAME,{position:'absolute',left:M,top:y,width:W-2*M,color:c}); p.appendChild(e); fit(e,120,30,60,1); y+=mm(e.offsetHeight); }
     let left=W-2*M; if(pics.length){ const foot=H-13, hh=Math.min(foot-y-9,132), ws=pics.map(q=>hh/((q.box.b-q.box.t)*q.h)), body2=pics.map((q,i)=>(q.box.r-q.box.l)*q.w*ws[i]), gap=11; let k=Math.min(1,(W*.62)/(body2.reduce((a,b)=>a+b,0)+gap*(pics.length-1))), x=W-M-body2.reduce((a,b)=>a+b*k,0)-gap*(pics.length-1); left=x-M-12; pics.forEach((q,i)=>{ const s=ws[i]*k; p.appendChild(image(q,x-q.box.l*q.w*s,foot-q.box.b*q.h*s,q.w*s,q.h*s)); x+=body2[i]*k+gap; }); }
     const t=box(M,0,left,0,{height:'auto',top:'auto',bottom:'13mm',color:c},'',[T('h1','gp-h',TITLE,{lineHeight:'1.02'}),T('p','',guide.subtitle,{fontSize:'14pt',lineHeight:'1.5',fontWeight:'600',marginTop:'5mm'}),el('p','',[HANDLE?HANDLE+'\u2003':'',DATE],{fontSize:'10.5pt',marginTop:'9mm'})]); p.appendChild(t); fit(t.querySelector('h1'),54,20,70); const s=t.querySelector('p'); fit(s,14,9.5,H-y-100); }

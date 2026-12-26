@@ -143,6 +143,7 @@ async function embedPicture(W,job){
   let holes=false, flat=true, r0=-1, g0=0, b0=0;
   for(let i=0;i<p.length;i+=4){ const a=p[i+3]; if(a<252) holes=true; if(a>200){ if(r0<0){ r0=p[i]; g0=p[i+1]; b0=p[i+2]; } else if(flat&&(Math.abs(p[i]-r0)>10||Math.abs(p[i+1]-g0)>10||Math.abs(p[i+2]-b0)>10)) flat=false; } if(holes&&!flat) break; }
   const id=W.id(), dict='/Type/XObject/Subtype/Image/ColorSpace/DeviceRGB/BitsPerComponent 8';
+  if(!holes&&job.paper){ for(let i=0;i<p.length;i+=4){ const m=Math.min(p[i],p[i+1],p[i+2]); if(m>238){ const t=Math.min(1,(m-238)/12); for(let k=0;k<3;k++) p[i+k]+=(255-p[i+k])*t; } } x.putImageData(d,0,0); }   // art on almost-white paper: its paper becomes the page's white, so no faint box shows
   if(!holes){ const b=await toBlob(c,'image/jpeg',JPEG_Q); W.raw(id,dict+'/Filter/DCTDecode/Width '+w+'/Height '+h,b); drop(c); return {id,w,h}; }
   if(r0<0) flat=false;
   const sm=W.id();
@@ -154,9 +155,10 @@ async function embedPicture(W,job){
   await W.flate(sm,'/Type/XObject/Subtype/Image/ColorSpace/DeviceGray/BitsPerComponent 8/Width '+w+'/Height '+h,A);
   if(flat){ const F=new Uint8Array(w*h*3); for(let i=0;i<F.length;i+=3){ F[i]=r0; F[i+1]=g0; F[i+2]=b0; } await W.flate(id,dict+'/SMask '+sm+' 0 R/Width '+w+'/Height '+h,F); drop(c); return {id,w,h}; }
   /* a cut-out: the colours run on under the see-through part, so no light or dark edge shows around it */
-  const s1=newCanvas(w/12,h/12), y1=s1.getContext('2d'); y1.imageSmoothingQuality='high'; y1.drawImage(c,0,0,s1.width,s1.height); const s2=newCanvas(w/60,h/60); s2.getContext('2d').drawImage(s1,0,0,s2.width,s2.height);
-  const u=newCanvas(w,h), y=u.getContext('2d',{willReadFrequently:true}); y.fillStyle='#fff'; y.fillRect(0,0,w,h); y.drawImage(s2,0,0,w,h); for(let i=0;i<4;i++) y.drawImage(s1,0,0,w,h);
-  const under=y.getImageData(0,0,w,h), q=under.data; for(let i=0;i<p.length;i+=4) if(p[i+3]>12){ q[i]=p[i]; q[i+1]=p[i+1]; q[i+2]=p[i+2]; } y.putImageData(under,0,0);
+  const solid=c=>{ const x=c.getContext('2d',{willReadFrequently:true}), d=x.getImageData(0,0,c.width,c.height); for(let i=3;i<d.data.length;i+=4) if(d.data[i]) d.data[i]=255; x.putImageData(d,0,0); return c; };
+  const small=(src,k)=>{ const s=newCanvas(w/k,h/k), x=s.getContext('2d',{willReadFrequently:true}); x.imageSmoothingQuality='high'; x.drawImage(src,0,0,s.width,s.height); return solid(s); }, s1=small(c,8), s2=small(s1,40);
+  const u=newCanvas(w,h), y=u.getContext('2d',{willReadFrequently:true}); y.drawImage(s2,0,0,w,h); y.drawImage(s1,0,0,w,h);
+  const under=y.getImageData(0,0,w,h), q=under.data; for(let i=0;i<p.length;i+=4){ if(p[i+3]){ q[i]=p[i]; q[i+1]=p[i+1]; q[i+2]=p[i+2]; } q[i+3]=255; } y.putImageData(under,0,0);
   const b=await toBlob(u,'image/jpeg',.92); W.raw(id,dict+'/SMask '+sm+' 0 R/Filter/DCTDecode/Width '+w+'/Height '+h,b); drop(c); drop(u); drop(s1); drop(s2);
   return {id,w,h};
 }
@@ -187,7 +189,7 @@ async function build({pages,fonts,meta,onProgress,signal,doc}){
   const jobs=new Map();
   for(const pg of pages){ for(const img of pg.querySelectorAll('img')){ const cs=win.getComputedStyle(img), r=img.getBoundingClientRect(); if(cs.display==='none'||cs.visibility==='hidden'||!r.width) continue;
       const src=img.dataset.src||img.src, P=src&&placed(img,cs,{x:r.left,y:r.top,w:r.width,h:r.height}); if(!P) continue;
-      const k=picKey(src,P.crop), wpx=P.b.w/96*PHOTO_DPI, j=jobs.get(k); if(!j) jobs.set(k,{src,crop:P.crop,ratio:P.ratio,wpx,wflat:P.b.w/96*FLAT_DPI}); else { j.wpx=Math.max(j.wpx,wpx); j.wflat=Math.max(j.wflat,P.b.w/96*FLAT_DPI); } } }
+      const k=picKey(src,P.crop), wpx=P.b.w/96*PHOTO_DPI, j=jobs.get(k); if(!j) jobs.set(k,{src,paper:!!img.dataset.paper,crop:P.crop,ratio:P.ratio,wpx,wflat:P.b.w/96*FLAT_DPI}); else { j.wpx=Math.max(j.wpx,wpx); j.wflat=Math.max(j.wflat,P.b.w/96*FLAT_DPI); } } }
   { let i=0; const t=jobs.size; for(const j of jobs.values()){ stop(signal); say(.15+.6*i/Math.max(1,t),'pictures',0); try{ j.pdf=await embedPicture(W,j); }catch(e){ stats.missing.push(j.src); } i++; await tick(); } }
 
   /* text helpers */
@@ -336,7 +338,7 @@ async function exportPdf(o){
   const {brand,cloud,signal}=o; stop(signal); let far=0; const onProgress=o.onProgress?(f,i)=>{ far=Math.max(far,f); o.onProgress(far,i); }:null, say=(f,step)=>{ if(onProgress) try{ onProgress(f,{step,page:0,pages:0}); }catch(_){ } }; say(.02,'start');
   await Promise.all([lib('guide-print.js',()=>!!window.StudioGuidePrint),o.pic&&o.guide?0:lib('guide.js',()=>!!window.StudioGuide)]);
   const SG=window.StudioGuide, pic=o.pic||((ref,q)=>SG.pic(ref,{brand,cloud,want:'print',...q}));
-  let guide=o.guide||await SG.load({brand,cloud}); if(SG&&SG.printable) guide=SG.printable(guide); stop(signal); say(.05,'layout');
+  let guide=o.guide||await SG.load({brand,cloud,fresh:true}); if(SG&&SG.printable) guide=SG.printable(guide); stop(signal); say(.05,'layout');
   const f=await frame(), doc=f.contentDocument; let P=null;
   try{
     P=await window.StudioGuidePrint.pages(guide,{brand,pic,doc,lite:true,signal,onProgress:x=>say(.05+.1*x,'layout')}); stop(signal);
