@@ -2,7 +2,7 @@
    1. Settings → Brand kit has an "Occasion packs" section (and a Packs jump chip) with every listed pack by name.
    2. Season lines (clock 8 Dec 2026): a pack in season says "In season now"; yearly dates say "Every year, 1 Nov – 30 Nov";
       a pack with no dates says "Always on". Each row says what it holds (templates · pictures).
-   3. "Templates" (>= 44px) on a pack with templates closes the sheet and opens Templates on that pack's chip.
+   3. "Templates" (>= 44px) on a pack with templates leaves the page and opens Templates on that pack's chip.
    4. Light + dark, 390; no page errors.
    Run: node tests/bk-packs.mjs (server on :8080, or BASE=...). */
 import { chromium } from 'playwright';
@@ -20,7 +20,7 @@ for(const scheme of ['light','dark']){ const T=scheme+': ';
   await ctx.addInitScript(()=>{ try{ localStorage.setItem('studio:welcome','1'); }catch(e){} });
   const pg=await ctx.newPage(); pg.on('pageerror',e=>errs.push(T+e.message));
   await pg.goto(BASE+'index.html'); await pg.waitForSelector('#setBtn'); await pg.waitForTimeout(500);
-  await pg.tap('#setBtn'); await pg.waitForSelector('dialog.set-dlg[open]'); await pg.tap('[data-set="g:brand"]'); await pg.waitForSelector('dialog[open][data-group="brand"]'); await pg.waitForTimeout(450); await pg.tap('[data-set=brandkit]'); await pg.waitForSelector('dialog.bk-dlg[open] .bk-sec',{timeout:8000}); await pg.waitForTimeout(400);
+  await pg.tap('#setBtn'); await pg.waitForSelector('dialog.set-dlg[open]'); await pg.tap('[data-set="g:brand"]'); await pg.waitForSelector('dialog[open][data-group="brand"]'); await pg.waitForTimeout(450); await pg.tap('[data-set=brandkit]'); await pg.waitForSelector('#brandView:not([hidden]) .bk-sec',{timeout:8000}); await pg.waitForTimeout(400);
   const r=await pg.evaluate(()=>{ const s=document.getElementById('bk-packs'); if(!s) return null;
     return {jump:!!document.querySelector('.bk-jump [data-j="packs"]'),rows:[...s.querySelectorAll('.bk-pack')].map(x=>({name:x.querySelector('b').textContent,when:x.querySelector('.bk-pw').textContent,what:(x.querySelector('.bk-pn')||{}).textContent||'',btn:x.querySelector('[data-pack]')?{cat:x.querySelector('[data-pack]').dataset.pack,h:x.querySelector('[data-pack]').getBoundingClientRect().height}:null}))}; });
   ok(T+'the Brand kit has an Occasion packs section and a Packs chip',!!r&&r.jump&&r.rows.length>=4,r);
@@ -32,8 +32,8 @@ for(const scheme of ['light','dark']){ const T=scheme+': ';
   ok(T+'a pack with templates has a Templates button >= 44px',nd&&nd.btn&&nd.btn.h>=44&&nd.btn.cat==='nationalday',nd);
   await pg.evaluate(()=>document.querySelector('#bk-packs [data-pack="nationalday"]').scrollIntoView({block:'center'})); await pg.waitForTimeout(200);
   await pg.tap('#bk-packs [data-pack="nationalday"]');
-  const went=await pg.waitForFunction(()=>{ const v=document.getElementById('templatesView'); const c=document.querySelector('.tp .tf-what'); return v&&!v.hidden&&c&&c.textContent.trim()==='National Day'&&!document.querySelector('dialog.bk-dlg[open]'); },null,{timeout:8000}).then(()=>true,()=>false);
-  ok(T+'Templates opens the Templates page on that pack\'s chip',went,await pg.evaluate(()=>({tv:!document.getElementById('templatesView')?.hidden,tag:document.querySelector('.tp .tf-what')?.textContent,dlg:!!document.querySelector('dialog.bk-dlg[open]')})));
+  const went=await pg.waitForFunction(()=>{ const v=document.getElementById('templatesView'); const c=document.querySelector('.tp .tf-what'); return v&&!v.hidden&&c&&c.textContent.trim()==='National Day'&&document.getElementById('brandView').hidden; },null,{timeout:8000}).then(()=>true,()=>false);
+  ok(T+'Templates opens the Templates page on that pack\'s chip',went,await pg.evaluate(()=>({tv:!document.getElementById('templatesView')?.hidden,tag:document.querySelector('.tp .tf-what')?.textContent,brand:!document.getElementById('brandView').hidden})));
   await ctx.close(); }
 ok('no page errors',!errs.length,errs.slice(0,3));
 await b.close();

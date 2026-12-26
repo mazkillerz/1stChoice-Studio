@@ -80,7 +80,7 @@ function open(o){
       <div class="bke-mv" hidden><button type="button" class="mini" data-mv="${bi}.-1"${bi?'':' disabled'}>${IC.up}Up</button><button type="button" class="mini" data-mv="${bi}.1"${bi<doc.blocks.length-1?'':' disabled'}>${IC.down}Down</button></div>${openB===bi?`<div class="bke-bb">${blockBody(b,bi)}</div>`:''}</li>`;
   function paint(focus){ n=0; const y=body.scrollTop, a=focus||(document.activeElement&&d.contains(document.activeElement)&&document.activeElement.dataset&&document.activeElement.dataset.p?`[data-p="${document.activeElement.dataset.p}"]`:null);
     body.innerHTML=`<div class="bke-in0">${cover?field(['title','Title','text'],[])+field(['subtitle','Line under it','area'],[])+field(['pics','Pictures (up to three)','pics'],[])
-      :field(['title','Section name','text'],[])+field(['lead','Line under it','area'],[])+`<h4 class="bke-g">Parts</h4><ol class="bke-blocks" data-list="">${doc.blocks.map(blockCard).join('')}</ol><button type="button" class="mini bke-add" data-new>${IC.plus}Add a part</button>`}
+      :field(['title','Section name','text'],[])+field(['lead','Line under it','area'],[])+`<h4 class="bke-g">Parts</h4><ol class="bke-blocks" data-list="">${doc.blocks.map(blockCard).join('')}</ol><button type="button" class="mini bke-add" data-newpart>${IC.plus}Add a part</button>`}
       <div class="bke-more"><button type="button" class="act-row" data-vers>${IC.clock}<span>Earlier versions</span></button></div></div>`;
     body.scrollTop=y; thumbs(); body.querySelectorAll('textarea').forEach(grow); if(a){ const el=body.querySelector(a); if(el) el.focus({preventScroll:true}); } }
   const grow=t=>{ t.style.height='auto'; t.style.height=Math.min(320,t.scrollHeight+2)+'px'; };
@@ -109,7 +109,7 @@ function open(o){
     if(b=c('[data-picdel]')){ const p=P(b.dataset.picdel), i=p.pop(), l=get(doc,p), x=l.splice(i,1)[0]; hap(); paint(); undoLine('Removed.',()=>{ l.splice(i,0,x); paint(); }); return; }
     if(b=c('[data-pic]')){ const p=P(b.dataset.pic), r=await pickPicture(get(doc,p)); if(r){ set(doc,p,r.ref); const it=get(doc,p.slice(0,-1)); if(it&&!Array.isArray(it)&&'label' in it&&!it.label&&r.label) it.label=r.label; paint(`[data-pic="${b.dataset.pic}"]`); } return; }
     if(b=c('[data-picadd]')){ const p=P(b.dataset.picadd), r=await pickPicture(null); if(r){ if(!Array.isArray(get(doc,p))) set(doc,p,[]); const l=get(doc,p); l.push(r.ref); paint(`[data-picadd="${b.dataset.picadd}"]`); } return; }
-    if(c('[data-new]')) return addPart(); if(c('[data-vers]')) return versions(); });
+    if(c('[data-newpart]')) return addPart(); if(c('[data-vers]')) return versions(); });
   const reveal=(b,on)=>{ const m=b.closest('li').querySelector('.bke-mv'), s=on||m.hidden; m.hidden=!s; b.setAttribute('aria-expanded',String(s)); };
   function undoLine(t,fn){ ctx.toast(t,fn); }
   function addPart(){ const p=ctx.dialog(`<div class="dlg-body"><h3 id="bkeN">Add a part</h3><div class="act-list">${NEW.map(k=>`<button type="button" class="act-row" data-k="${k}"><span>${TYPES[k].name}</span></button>`).join('')}</div><button type="button" class="link" data-x>Cancel</button></div>`,'bke-pick'); p.setAttribute('aria-labelledby','bkeN');
@@ -122,7 +122,7 @@ function open(o){
     const place=()=>{ const dy=g.cy-g.y+(body.scrollTop-g.s0); if(!g.on){ if(Math.abs(dy)<6) return; g.on=true; g.h._drag=true; g.li.classList.add('dragging'); g.ol.classList.add('sorting'); hap(); requestAnimationFrame(edge); }
       const b=g.box, mid=b[g.from].t+dy+b[g.from].h/2; let to=g.from; for(let i=0;i<b.length;i++){ if(i<g.from&&mid<b[i].t+b[i].h/2+4){ to=i; break; } if(i>g.from&&mid>b[i].t+b[i].h/2-4) to=i; }
       g.li.style.transform=`translateY(${dy}px)`; if(to!==g.to){ g.to=to; hap(); } const sh=b[g.from].h+g.gap; g.rows.forEach((r,i)=>{ if(r===g.li) return; const m=g.from<to&&i>g.from&&i<=to?-sh:g.from>to&&i<g.from&&i>=to?sh:0; r.style.transition=still?'none':'transform .16s'; r.style.transform=m?`translateY(${m}px)`:''; }); };
-    const edge=()=>{ if(!g||!g.on) return; const r=body.getBoundingClientRect(), E=60, v=g.cy<r.top+E?-Math.ceil((r.top+E-g.cy)/5):g.cy>r.bottom-E?Math.ceil((g.cy-(r.bottom-E))/5):0; if(v){ const w=body.scrollTop; body.scrollTop+=Math.max(-16,Math.min(16,v)); if(body.scrollTop!==w) place(); } requestAnimationFrame(edge); };
+    const edge=()=>{ if(!g||!g.on) return; const r=body.getBoundingClientRect(), E=60, v=g.cy<r.top+E&&g.cy<g.y?-Math.ceil((r.top+E-g.cy)/5):g.cy>r.bottom-E&&g.cy>g.y?Math.ceil((g.cy-(r.bottom-E))/5):0; if(v){ const w=body.scrollTop; body.scrollTop+=Math.max(-16,Math.min(16,v)); if(body.scrollTop!==w) place(); } requestAnimationFrame(edge); };
     body.addEventListener('pointermove',e=>{ if(!g||e.pointerId!==g.pid) return; g.cy=e.clientY; place(); });
     const drop=e=>{ if(!g||e.pointerId!==g.pid) return; const x=g; g=null; x.rows.forEach(r=>{ r.style.transform=''; r.style.transition=''; }); x.li.classList.remove('dragging'); x.ol.classList.remove('sorting'); if(x.on){ setTimeout(()=>{ x.h._drag=false; },0); if(x.to!==x.from&&e.type!=='pointercancel') move(x.ol.dataset.list,x.from,x.to); } };
     ['pointerup','pointercancel'].forEach(t=>body.addEventListener(t,drop));

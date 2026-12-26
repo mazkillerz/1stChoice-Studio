@@ -99,7 +99,7 @@ if(PART==='ui'){
 if(PART!=='ui'){
  const P={home:['index.html','#toolGrid .tool-item','nav.top'],templates:['index.html#templates','.tp-sec .tp-card','.tp-head,.tp-bar'],saved:['index.html#saved','#savedGrid .sv-card','.sp-head,.sp-bar,.sp-tools'],series:['index.html#series','#seriesView .ser-card','.sp-head'],
   'one series':['index.html#series/s1','#serSecs','.sp-head'],unfinished:['index.html#unfinished','.uf-head','.sp-head'],calendar:['index.html#calendar','.plan-shell','.plan-shell header,.pv-tabs,.plan-tabs,.plan-head'],ideas:['index.html#ideas','.plan-shell','.plan-shell header,.pv-tabs,.plan-tabs,.plan-head'],
-  goals:['index.html#goals','.plan-shell','.plan-shell header,.pv-tabs,.plan-tabs,.plan-head'],"What's New":['whats-new.html','.wn-fscroll .wn-f','.wn-filters'],settings:['index.html','#setBtn','dialog[open] .dlg-body'],'brand kit':['index.html','#setBtn','dialog.bk-dlg[open]'],
+  goals:['index.html#goals','.plan-shell','.plan-shell header,.pv-tabs,.plan-tabs,.plan-head'],"What's New":['whats-new.html','.wn-fscroll .wn-f','.wn-filters'],settings:['index.html','#setBtn','dialog[open] .dlg-body'],'brand kit':['index.html#brand','.bk-guide .bk-sec','.bk-head'],
   restock:['tools/restock.html','#bar','header,.top,nav.top'],create:['tools/create.html?tpl=ice-cold','#crBar','header,.top,.cr-top'],video:['tools/video.html','#vdSave','header,.top,.vd-top'],board:['lab/board.html?preset=story','canvas,svg','header,.top,.bd-top']};
  /* a control in the top 220px (or in the page's own header rows) must be on top at its middle and at both ends of the part you can see, and not cut by a box that does not scroll sideways */
  const covered=()=>{ const out=[], vis=e=>{ const r=e.getBoundingClientRect(), c=getComputedStyle(e); return r.width>1&&r.height>1&&c.visibility!=='hidden'&&+c.opacity>.05; }, top=document.querySelector('dialog[open]')||document;
@@ -116,13 +116,12 @@ if(PART!=='ui'){
  /* the biggest jump in colour between two rows of pixels down the empty page edge, from the top to well under the header: a hard edge shows as one jump, a glow or a fade does not (sum of the 3 colours: the old headers gave 10 to 57, a soft veil at most 5) */
  const seam=(buf,x,h)=>tools.evaluate(async([d,x,h])=>{ const i=new Image(); i.src='data:image/png;base64,'+d; await i.decode(); const c=document.createElement('canvas'); c.width=i.width; c.height=i.height; const g=c.getContext('2d'); g.drawImage(i,0,0); const row=y=>{ const p=g.getImageData(x,y,3,1).data; return [0,1,2].map(k=>(p[k]+p[k+4]+p[k+8])/3); };
   let m=0,at=0,prev=row(0); for(let y=1;y<h;y++){ const r=row(y), j=Math.abs(r[0]-prev[0])+Math.abs(r[1]-prev[1])+Math.abs(r[2]-prev[2]); if(j>m){ m=j; at=y; } prev=r; } return {m:+m.toFixed(1),at}; },[buf.toString('base64'),x,h]);
- const SEAM=new Set(['home','templates','saved','series','one series','unfinished',"What's New"]);
+ const SEAM=new Set(['home','templates','saved','series','one series','unfinished',"What's New",'brand kit']);
  const SETS={'390':[[390,false,true],[390,true,false]],'360':[[360,false,false],[360,true,true]],'1280':[[1280,false,false],[1280,true,false]]}, W=PART.replace(/^heads-?/,'');
  for(const [w,dark,safe] of W?SETS[W]:Object.values(SETS).flat()){ const N=w+(dark?' dark':' light')+(safe?' notch':'')+': ', pg=await mk(w,dark,safe);
   for(const k in P){ await blk(N+k,async()=>{ const [u,sel]=P[k];
     await pg.goto('about:blank'); await pg.goto(BASE+u); await pg.waitForSelector(sel,{state:'attached',timeout:30000});
-    if(k==='settings'||k==='brand kit'){ await press(pg,'#setBtn'); await pg.waitForSelector('dialog[open] .set-list'); }
-    if(k==='brand kit'){ await press(pg,'[data-set="g:brand"]'); await pg.waitForSelector('dialog[open][data-group="brand"]'); await calm(pg); await press(pg,'[data-set="brandkit"]'); await pg.waitForSelector('dialog.bk-dlg[open] .bk-sec'); }
+    if(k==='settings'){ await press(pg,'#setBtn'); await pg.waitForSelector('dialog[open] .set-list'); }
     if(k==='create') await pg.waitForFunction(()=>window.CRUI&&BD.util.frames().length>0,null,{timeout:30000});
     await calm(pg); if(SEAM.has(k)) ok(N+k+': opens at its very top',await pg.evaluate(()=>scrollY===0),await pg.evaluate(()=>scrollY));
     await pg.evaluate(()=>scrollTo({top:0,behavior:'instant'})); await until(pg,()=>scrollY===0&&!document.body.hasAttribute('data-scrolled')); await calm(pg);

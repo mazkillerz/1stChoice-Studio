@@ -106,12 +106,12 @@ function init(ctx){
     return `<div class="bk-cv${pics.length?'':' solo'}"><div class="bk-cvt">${B.logo?`<img class="bk-cvl" src="${esc((B.base||'')+B.logo)}" alt="${esc(B.name||'Logo')}">`:''}<h1 dir="auto" tabindex="-1">${esc(guide.title)}</h1>${guide.subtitle?`<p dir="auto">${esc(guide.subtitle)}</p>`:''}${upd?`<small dir="auto">${esc(upd)}</small>`:''}</div>${pics.length?`<div class="bk-cvp">${pics.map(p=>picBox(p,{px:900,cls:'p-cv'})).join('')}</div>`:''}</div>${editBtn(G.COVER,'the cover')}`; }
   const NOTE={signedout:'Sign in to edit this page.',offline:'No connection. This is the copy on this device.',off:'Editing switches on once the owner updates the database.'};
   const canEdit=()=>guide&&guide.state==='team';
-  function paintState(){ root.classList.toggle('can-edit',canEdit()); const n=root.querySelector('.bk-state'); if(!n) return; const t=NOTE[guide.state]||''; n.hidden=!t; n.innerHTML=t?`<span>${t}</span>${guide.state==='signedout'?'<button type="button" class="link" data-signin>Sign in</button>':''}`:''; }
+  function paintState(){ root.classList.toggle('can-edit',canEdit()); const n=root.querySelector('.bk-state'); if(!n) return; const t=NOTE[guide.state]||''; n.hidden=!t; n.innerHTML=t?`<span>${t}</span>${guide.state==='signedout'?'<button type="button" class="link" data-bk-signin>Sign in</button>':''}`:''; }
   function paint(force){
     const secs=guide.sections.filter(s=>!s.hide), sig=x=>JSON.stringify(x);
     if(!built||force){ built=true; shown={};
       root.innerHTML=`<div class="sp-head bk-head"><button type="button" class="sp-back" data-back aria-label="Back">${ctx.icons&&ctx.icons.back||'‹'}</button><div class="sp-title"><b class="bk-name">Brand kit</b></div><button type="button" class="mini solid bk-pdf" data-pdf>${IC.pdf}<span>Export PDF</span></button></div>
-        <header class="bk-cover"></header><p class="bk-state small" role="status" hidden></p><nav class="bk-jump" aria-label="Sections"></nav><div class="bk-guide"></div><div class="bk-tools">${wordsHtml()}${assetsHtml()}${packsHtml()}</div>`; }
+        <header class="bk-cover"></header><p class="bk-state small" role="status" hidden></p><div class="bk-jw"><nav class="bk-jump" aria-label="Sections"></nav></div><div class="bk-guide"></div><div class="bk-tools">${wordsHtml()}${assetsHtml()}${packsHtml()}</div>`; }
     const cv=sig([guide.title,guide.subtitle,guide.cover,guide.updatedAt]); if(shown._cv!==cv){ shown._cv=cv; const h=root.querySelector('.bk-cover'); h.innerHTML=coverHtml(); watch(h); }
     /* only the sections that changed are drawn again, so the page never jumps when the team's version arrives */
     const box=root.querySelector('.bk-guide'), mix=sig([addsTo('fonts'),addsTo('colours'),(B.palette||[]).length]); [...box.children].forEach(el=>{ if(!secs.some(s=>'bk-'+s.id===el.id)) el.remove(); });
@@ -129,11 +129,13 @@ function init(ctx){
   function topGap(){ const h=root.querySelector('.bk-head'), j=root.querySelector('.bk-jump'); return (h?h.offsetHeight:0)+(j?j.offsetHeight:0); }
   function spyOn(){ if(spy) return; let q=0; spy=()=>{ if(!q) q=requestAnimationFrame(()=>{ q=0; if(root.hidden) return; const y=topGap()+24; let id=null; root.querySelectorAll('.bk-sec').forEach(s=>{ if(s.getBoundingClientRect().top<=y) id=s.id.slice(3); });
       if(innerHeight+scrollY>=document.documentElement.scrollHeight-4){ const l=root.querySelectorAll('.bk-sec'); if(l.length&&scrollY>0) id=l[l.length-1].id.slice(3); }
-      const nav=root.querySelector('.bk-jump'), hd=root.querySelector('.bk-head'); if(nav&&hd) nav.classList.toggle('stuck',nav.getBoundingClientRect().top<=hd.offsetHeight+1); if(!nav||nav.dataset.at===(id||'')) return; nav.dataset.at=id||''; nav.querySelectorAll('[data-j]').forEach(b=>{ const on=b.dataset.j===id; if(on) b.setAttribute('aria-current','true'); else b.removeAttribute('aria-current'); if(on) nav.scrollTo({left:b.offsetLeft-(nav.clientWidth-b.offsetWidth)/2,behavior:'smooth'}); }); }); };
+      const nav=root.querySelector('.bk-jump'), hd=root.querySelector('.bk-head'); if(nav&&hd) root.classList.toggle('bk-stuck',nav.getBoundingClientRect().top<=hd.offsetHeight+1); if(!nav||nav.dataset.at===(id||'')) return; nav.dataset.at=id||''; nav.querySelectorAll('[data-j]').forEach(b=>{ const on=b.dataset.j===id; if(on) b.setAttribute('aria-current','true'); else b.removeAttribute('aria-current'); if(on) nav.scrollTo({left:b.offsetLeft-(nav.clientWidth-b.offsetWidth)/2,behavior:'smooth'}); }); }); };
     addEventListener('scroll',spy,{passive:true}); spy(); }
   const still=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
   /* pictures above can still be loading (their boxes keep their shape, so the place is right the first time); looked at once more after the move */
-  function goTo(id,smooth){ const t=[...root.querySelectorAll('.bk-sec')].find(x=>x.id==='bk-'+id); if(!t) return; const y=()=>t.getBoundingClientRect().top+scrollY-topGap()-8; window.scrollTo({top:y(),behavior:smooth&&!still()?'smooth':'instant'}); if(!smooth) setTimeout(()=>{ if(Math.abs(y()-scrollY)>4) window.scrollTo({top:y(),behavior:'instant'}); },300); }
+function goTo(id,smooth){ const t=[...root.querySelectorAll('.bk-sec')].find(x=>x.id==='bk-'+id); if(!t) return; const y=()=>Math.max(0,Math.min(t.getBoundingClientRect().top+scrollY-topGap()-8,document.documentElement.scrollHeight-innerHeight)), glide=smooth&&!still(), far=y()-scrollY;
+    if(glide&&Math.abs(far)>innerHeight*1.5) window.scrollTo({top:y()-Math.sign(far)*innerHeight*.6,behavior:'instant'});   // the page is long: glide only the last bit
+    window.scrollTo({top:y(),behavior:glide?'smooth':'instant'}); let was=-1, mine=true; const fix=()=>{ if(!mine) return; if(scrollY!==was){ was=scrollY; setTimeout(fix,120); return; } if(Math.abs(y()-was)>4&&Math.abs(y()-was)<innerHeight) window.scrollTo({top:y(),behavior:'instant'}); }; const stop=()=>{ mine=false; }; addEventListener('touchstart',stop,{once:true,passive:true}); addEventListener('wheel',stop,{once:true,passive:true}); setTimeout(fix,300); }
 
   async function copyText(t){ let done=false; try{ await navigator.clipboard.writeText(t); done=true; }catch(_){}
     if(!done){ try{ const ta=document.createElement('textarea'); ta.value=t; ta.style.cssText='position:fixed;opacity:0'; document.body.appendChild(ta); ta.select(); done=document.execCommand('copy'); ta.remove(); }catch(_){} }
@@ -177,7 +179,7 @@ function init(ctx){
       saved:()=>{ if(id!==G.COVER) setTimeout(()=>{ const t=[...root.querySelectorAll('.bk-sec')].find(x=>x.id==='bk-'+id), r=t&&t.getBoundingClientRect(); if(r&&(r.bottom<topGap()||r.top>innerHeight)) goTo(id); },50); }}); }
 
   root.addEventListener('click',e=>{ const c=s=>e.target.closest(s); let b;
-    if(c('[data-back]')){ ctx.back(); return; } if(c('[data-pdf]')){ exportPdf(); return; } if(c('[data-signin]')){ Promise.resolve(ctx.signIn()).then(ok=>{ if(ok) G.load({brand:B,cloud:ctx.cloud}); }); return; }
+    if(c('[data-back]')){ ctx.back(); return; } if(c('[data-pdf]')){ exportPdf(); return; } if(c('[data-bk-signin]')){ Promise.resolve(ctx.signIn()).then(ok=>{ if(ok) G.load({brand:B,cloud:ctx.cloud}); }); return; }
     if(b=c('[data-edit]')){ edit(b.dataset.edit); return; }
     if(b=c('[data-edit-at]')){ const sec=b.closest('.bk-sec').id.slice(3), bl=b.closest('[data-block]'); edit(sec,{block:bl?+bl.dataset.block:0,item:/^item:/.test(b.dataset.editAt)?+b.dataset.editAt.slice(5):null}); return; }
     if(b=c('[data-j]')){ hap(); goTo(b.dataset.j,true); return; } if(c('[data-phrasebook]')){ hap(); ctx.phrasebook(); return; } if(c('[data-team-assets]')){ hap(); ctx.teamAssets(); return; }

@@ -4339,7 +4339,9 @@ async function home(){
   /* r3-assets: the team's asset library from the hub (Settings and search), in manage mode */
   async function taOpen(){ try{ (await lazy('teamassets',{css:1,global:'StudioTeamAssets'})).open({brand:B.id,mode:'manage',video:true}); }catch(_){ hubToast('Team assets did not open. Check your connection.'); } }
 /* 4.0: the Brand kit is a page of the hub (#brand). bkOpen(id) opens it on one asset (hub search), bkOpen({sec}) on one section */
-  function bkOpen(w){ bkWant=typeof w==='string'?{asset:w}:w&&w.sec?{sec:w.sec}:null; if(curView()==='brand'){ showBrand(); return; } NAV.idle(()=>openView('brand')); }
+  function bkOpen(w){ bkWant=typeof w==='string'?{asset:w}:w&&w.sec?{sec:w.sec}:null; if(curView()==='brand'){ showBrand(); return; }
+    /* the sheet or search it was opened from gives its Back step back first (its close event comes a moment later), or that step would leave the page again */
+    let n=0; const go=()=>NAV.top()&&!HUBKEEP.includes(NAV.top())&&n++<40?setTimeout(go,15):NAV.idle(()=>openView('brand')); go(); }
   function showBrand(){ const root=$('brandView'); if(!root) return;
     lazy('brandkit',{css:1}).then(K=>{ if(curView()!=='brand') return; const want=bkWant; bkWant=null;
       if(!bkApi) bkApi=K.init({root,brand:B,cloud:getCloud,esc,haptic,icons:ICON,dialog,toast:hubToast,nav:NAV,fontsReady,normText,season:p=>packSeason(p),openPack:cat=>tplGo(tplCatWant(cat)),back:()=>goHome(),
