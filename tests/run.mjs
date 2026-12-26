@@ -99,7 +99,7 @@ const MAP=[
   [/assets\/studio\.(js|css)|index\.html/,['hub-offline','r6-saved','hub-fixes','home7-hub','home7-saved','pins','pinorder','fresh','peek','select','extra','cardnames','alltools-cam','simplify','quickpages','simplify15','brandkit','reels-hub','saved-find','saved-sections','saved-meta','saved-find2','simplify30','continue-clear','create-render','select-swipe','collections-save']],
   [/assets\/search\./,['search','polish71-search','create-search','tplteam','select-swipe','search-recent','bsr-search']],[/assets\/brandkit\.|tests\/bsr-search/,['bsr-search','brandkit']],[/tools\/video-tl\.|tools\/video\.css/,['video-tip']],
   [/^tests\/goldens\//,['goldens']],[/tools\/create|^templates\//,['goldens','nd-templates','text-fill','create','create-search','tplfav','create-stickers','tplteam','create-render','create-fit','create-fixes']],
-  [/changelog\.md|whatsnew/,['whatsnew','r6-whatsnew']],
+  [/changelog\.md|studio-notes\/(releases\.md|release\.py|check_releases\.py)|whatsnew|whats-new\.html|tests\/_releases/,['whatsnew','r6-whatsnew','releases']],
   [/sw\.js|manifest/,['share','share-assets','offline-tools']],
   [/assets\/studio\.css/,['contrast','polish71-saved','polish71-bar','waiting-tag','simplify45','toolfix43']],[/\.css$/,['simplify45']],
   [/^lab\//,['lab','lab-pro','board-penpot','board-flex','board-stickers','board-touch','board-assets','board-flexwrap','board-laysearch','bsr-board','bc-core','bc-crop','bc-live']],
@@ -167,7 +167,7 @@ if(names[0]==='--changed'||names[0]==='--quick'){
     if(f==='assets/studio.js'){ const parts=studioParts(base);
       if(parts.includes('tool')||parts.includes('other')) add(set,TOOL_SUITES,'studio.js: tool pages');
       if(parts.includes('home')||parts.includes('other')) add(set,HUB_SUITES,'studio.js: hub');
-      if(parts.includes('version')) add(set,['whatsnew'],'studio.js: VERSION'); }
+      if(parts.includes('version')) add(set,['whatsnew','releases'],'studio.js: VERSION'); }
     for(const [re,s2] of MAP) if(re.test(f)&&!(f==='assets/studio.js'&&re.source.includes('studio'))) add(set,s2,f); }
   names=[...set].filter(n=>fs.existsSync(new URL(n+'.mjs',import.meta.url))||(console.log('  (skipped '+n+': no tests/'+n+'.mjs in this tree)'),false));   // a suite from a branch not merged yet
   console.log('Compared with '+base+': '+files.length+' file(s) changed');
