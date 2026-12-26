@@ -24,7 +24,14 @@ async function cloudOf(c){ try{ if(typeof c==='function') return await c(); if(c
 const by=()=>{ try{ return (window.StudioWho&&StudioWho.author&&StudioWho.author())||(JSON.parse(localStorage.getItem('studio:who')||'{}').name||'').trim()||null; }catch(_){ return null; } };
 
 /* ---------- the guide ---------- */
-async function base(B){ const g=slot(B.id); if(g.base) return g.base; if(!B.guide) return g.base={sections:[]};
+/* a brand kit with no guide yet: a small one made from the kit itself (logo, colours, fonts); it can be edited like any other */
+function fromKit(B){ const C=B.colors||{}, F=B.fonts||{}, hex=v=>/^#[0-9a-f]{6}$/i.test(v||''), out=[], P=B.phrases||{}, line=[].concat(P.headlines||[],...Object.values(P)).find(x=>typeof x==='string'&&x.trim())||B.name||'';
+  const logo=(B.assets||[]).find(a=>a.file===B.logo), lp=logo?{asset:logo.id}:B.logo?{file:B.logo}:null, night=hex(C.ink)?C.ink:'#111111';
+  if(lp) out.push({id:'logo',title:'Logo',lead:'',blocks:[{id:'lo-1',type:'logos',items:[{pic:lp,label:'On light',ground:hex(C.paper)?C.paper:'#FFFFFF'},{pic:lp,label:'On dark',ground:night,tint:'#FFFFFF'}]}]});
+  const pal=(B.palette&&B.palette.length?B.palette.filter(c=>!c.team):Object.entries(C).map(([k,v])=>({name:k.charAt(0).toUpperCase()+k.slice(1),hex:v}))).filter(c=>hex(c.hex)); if(pal.length) out.push({id:'colours',title:'Colours',lead:'',blocks:[{id:'co-1',type:'colours',items:pal.map(c=>({name:c.name,hex:c.hex}))}]});
+  const seen={}, fonts=[]; const add=(f,l,w)=>{ if(f&&!seen[f]){ seen[f]=1; fonts.push({family:f,role:l||'',sample:line,wt:w||''}); } }; (F.choices||[]).forEach(c=>add(c.family,c.label===c.family?'':c.label,c.wt)); add(F.display,'Headlines'); add(F.body,'Text'); add(F.latin); if(fonts.length) out.push({id:'type',title:'Fonts',lead:'',blocks:[{id:'ty-1',type:'fonts',items:fonts}]});
+  return {v:1,brand:B.id,title:'Brand guidelines',subtitle:B.name||'',sections:out}; }
+async function base(B){ const g=slot(B.id); if(g.base) return g.base; if(!B.guide) return g.base=fromKit(B);
   if(!S().guideBase||!S().guideBase(B.id)) await S().loadScript((B.base||'')+B.guide);
   const x=S().guideBase&&S().guideBase(B.id); return x?(g.base=x):{sections:[]}; }
 function compose(g){ const b=g.base||{sections:[]}, row={}; g.rows.forEach(r=>{ row[r.section]=r; });

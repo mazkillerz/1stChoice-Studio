@@ -1251,7 +1251,7 @@ body{line-height:1.5;font-feature-settings:"kern" 1}
 .set-foot{margin:0;text-align:center}
 .set-gl{margin:var(--sp-2) 0 calc(-1*var(--sp-1));padding-inline:18px;font:500 var(--fs-s) var(--sans);color:var(--muted)}   /* 2.15.0: Settings in four short groups */
 /* Templates, Series and Unfinished have their own header (Back + title), like Saved */
-body:is(.on-templates,.on-series,.on-unfinished) nav.top{display:none}
+body:is(.on-templates,.on-series,.on-unfinished,.on-brand) nav.top{display:none}
 body.hub.on-templates{background:var(--bg)}
 .tpl-view{max-width:1080px;margin:0 auto;padding-bottom:calc(var(--bar-h) + 40px + var(--safe-b))}
 /* Photo sheet (2+ photos): Swap two / Shuffle */
