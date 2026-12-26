@@ -1086,6 +1086,20 @@ async function loadPacks(B){
     Object.assign(B.aliases,p.aliases||{});
   }
 }
+/* brand guide (4.0): brands/<id>/guide.js calls Studio.registerGuide({...}) (loaded only when the Brand kit page opens; assets/guide.js reads it).
+   Colours the team adds in the guide join every colour picker, after the kit's own, from the copy on this device (studio:guide:<brand>, like the
+   phrasebook). Only ever added: the kit's colours stay as they are, and designs keep their own hex. */
+const GUIDES={};
+function registerGuide(g){ if(g&&g.brand) GUIDES[g.brand]=g; }
+const GU_KEY=id=>'studio:guide:'+id;
+function guRows(id){ try{ const v=JSON.parse(localStorage.getItem(GU_KEY(id))); return v&&Array.isArray(v.rows)?v:{at:0,rows:[]}; }catch(_){ return {at:0,rows:[]}; } }
+function guMerge(B,rows){ if(!B||!B.palette||!B.palette.length) return; const own=B.palette.filter(c=>!c.team), have=new Set(own.map(c=>String(c.hex).toUpperCase())), add=[];
+  (rows||[]).forEach(r=>((r&&r.data&&r.data.blocks)||[]).forEach(b=>{ if(!b||b.type!=='colours'||b.hide) return; (b.items||[]).forEach(c=>{ const hex=normHex(c&&c.hex); if(!hex||c.hide||hex==='none'||have.has(hex)) return; have.add(hex); add.push({id:'team-'+hex.slice(1).toLowerCase(),name:String(c.name||hex),hex,team:true}); }); }));
+  if(!add.length&&own.length===B.palette.length) return; B.palette.splice(0,B.palette.length,...own,...add); }
+/* the team's edits made on another phone: asked for at most every 6 hours (the Brand kit page itself always asks) */
+function guRefresh(B){ if(!B.guide||navigator.onLine===false||Date.now()-guRows(B.id).at<216e5) return;
+  (async()=>{ try{ const C=await cloud(); if(!C||!C.guideSections||!(C.signedInHere?C.signedInHere():true)||!(await C.session())) return; const l=await C.guideSections(B.id), rows=l.map(r=>({section:r.section,data:r.data||null,updated_by:r.updated_by||null,updated_at:r.updated_at}));
+    try{ localStorage.setItem(GU_KEY(B.id),JSON.stringify({at:Date.now(),rows})); }catch(_){} guMerge(B,rows); }catch(_){} })(); }
 function brandId(){ const list=Studio.brandList||[]; const saved=store('studio:brand'); return list.includes(saved)?saved:(list[0]||null); }
 /* phrasebook (mega): approved team lines join the brand's built-in phrases at brand load, from a cache (localStorage 'studio:phrases:<brand>'),
    so every picker reads them with no wait and offline. The brand kit's phraseCats maps each category to the phrase keys it joins.
@@ -1125,7 +1139,7 @@ async function useBrand(id,opt){
     fontLink(BRAND.fonts.css?BRAND.base+BRAND.fonts.css:'https://fonts.googleapis.com/css2?'+BRAND.fonts.google+'&display=swap','brandFonts','1');
   }
   await loadPacks(BRAND);   // occasion packs (w2-packs): merged before any tool reads assets or templates
-  phMerge(BRAND,phCache(id)); setTimeout(()=>phRefresh(BRAND),600);   // phrasebook (mega): approved team lines from the cache; refreshed in the background
+  phMerge(BRAND,phCache(id)); setTimeout(()=>{ phRefresh(BRAND); guRefresh(BRAND); },600); guMerge(BRAND,guRows(id).rows);   // phrasebook (mega): approved team lines from the cache; refreshed in the background
   /* brand fonts (w1-fonts, mega): the kit's own local fonts.css when it has one, Google only as the fallback for a kit without it */
   document.documentElement.style.setProperty('--display','"'+BRAND.fonts.display+'",system-ui,sans-serif');
   Object.entries(BRAND.colors||{}).forEach(([k,v])=>document.documentElement.style.setProperty('--b-'+k,v));   // brand colours for style swatches
@@ -3837,6 +3851,9 @@ async function home(){
   /* bc-work: #unfinished, every unfinished piece of work (assets/unfinished.js, lazy) */
   let ufApi=null, ufReady=false;
   if(!$('unfinishedView')){ const s=document.createElement('section'); s.id='unfinishedView'; s.setAttribute('role','main'); s.setAttribute('aria-label','Unfinished work'); s.hidden=true; $('templatesView').after(s); VIEWS.unfinished='unfinishedView'; }
+  /* 4.0 brand kit: #brand, the brand guidelines + the working parts of the kit (assets/brandkit.js, lazy), a page like Series */
+  let bkApi=null, bkWant=null;
+  if(!$('brandView')){ const s=document.createElement('section'); s.id='brandView'; s.setAttribute('role','main'); s.setAttribute('aria-label','Brand kit'); s.hidden=true; $('templatesView').after(s); VIEWS.brand='brandView'; }
   /* 2.4.0 Plan (preview flag "plan"): Ideas (#ideas) and Goals (#goals) sit next to the calendar, one tab strip on top of the three */
   const PLAN_ON=true;   /* 2.4.1: Ideas and Goals are permanent (owner); was the preview flag "plan" */
   try{ localStorage.removeItem('studio:flag:plan'); }catch(_){}
@@ -3851,10 +3868,10 @@ async function home(){
     $('templatesView').after(sh); return sh; })();
   const planTabsUi=swipeTabs({bar:planView.querySelector('.pv-tabs'),track:planView.querySelector('.pv-track'),onChange:(i,how)=>{ if(how!=='swipe') return; const v=PLAN_ORDER[i]; haptic('tick'); planShown(v); }});
   planView.querySelector('.pv-back').onclick=()=>goHome();
-  const curView=()=>!$('saved').hidden?'saved':$('templatesView')&&!$('templatesView').hidden?'templates':!$('seriesView').hidden?'series':!$('unfinishedView').hidden?'unfinished':!planView.hidden?PLAN_ORDER[planTabsUi.index()]:'home';
+  const curView=()=>!$('saved').hidden?'saved':$('templatesView')&&!$('templatesView').hidden?'templates':!$('seriesView').hidden?'series':!$('unfinishedView').hidden?'unfinished':!$('brandView').hidden?'brand':!planView.hidden?PLAN_ORDER[planTabsUi.index()]:'home';
   const onSaved=()=>curView()==='saved';
-  const hashView=()=>location.hash==='#saved'?'saved':/^#series(\/|$)/.test(location.hash)?'series':location.hash==='#unfinished'?'unfinished':location.hash==='#templates'&&$('templatesView')?'templates':location.hash==='#calendar'&&$('calendarView')?'calendar':location.hash==='#ideas'&&$('ideasView')?'ideas':location.hash==='#goals'&&$('goalsView')?'goals':'home';
-  function setTab(v){ if(PLAN_VIEWS.includes(v)||v==='unfinished') v='home';   // the Plan pages (calendar, ideas, goals) sit under Home
+  const hashView=()=>location.hash==='#saved'?'saved':/^#series(\/|$)/.test(location.hash)?'series':location.hash==='#unfinished'?'unfinished':/^#brand(\/|$)/.test(location.hash)?'brand':location.hash==='#templates'&&$('templatesView')?'templates':location.hash==='#calendar'&&$('calendarView')?'calendar':location.hash==='#ideas'&&$('ideasView')?'ideas':location.hash==='#goals'&&$('goalsView')?'goals':'home';
+  function setTab(v){ if(PLAN_VIEWS.includes(v)||v==='unfinished'||v==='brand') v='home';   // the Plan pages (calendar, ideas, goals) sit under Home
     tabs.forEach(a=>a.setAttribute('aria-current',String(a.dataset.tab===v)));
     const on=tabs.find(a=>a.dataset.tab===v); if(on&&pill&&on.offsetWidth) placePill(on); }
   /* 2.5.2 (owner: the highlight "goes outside of the box and back"): no springy overshoot any more. The highlight stretches toward the
@@ -3918,11 +3935,12 @@ async function home(){
     if(was==='unfinished'&&ufApi) ufApi.leave();
     Object.entries(VIEWS).forEach(([k,id])=>{ if(PLAN_VIEWS.includes(k)) return; const el=$(id); if(el) el.hidden=k!==v; });
     const plan=PLAN_VIEWS.includes(v); planView.hidden=!plan; if(plan) planTabsUi.go(PLAN_ORDER.indexOf(v),PLAN_VIEWS.includes(was)&&!reduce());
-    document.body.classList.toggle('on-saved',v==='saved'); document.body.classList.toggle('on-templates',v==='templates'); document.body.classList.toggle('on-series',v==='series'); document.body.classList.toggle('on-unfinished',v==='unfinished'); document.body.classList.toggle('on-calendar',v==='calendar'); document.body.classList.toggle('on-plan',PLAN_VIEWS.includes(v));
+    document.body.classList.toggle('on-saved',v==='saved'); document.body.classList.toggle('on-templates',v==='templates'); document.body.classList.toggle('on-series',v==='series'); document.body.classList.toggle('on-unfinished',v==='unfinished'); document.body.classList.toggle('on-brand',v==='brand'); document.body.classList.toggle('on-calendar',v==='calendar'); document.body.classList.toggle('on-plan',PLAN_VIEWS.includes(v));
     window.scrollTo({top:v==='home'?homeY:0,behavior:'instant'});
     if(v==='saved'){ paintPage(); const h=$('savedH'); h.setAttribute('tabindex','-1'); h.focus({preventScroll:true}); }
     if(v==='templates') showTemplates();
     if(v==='series') showSeries();   /* bsr-series */
+    if(v==='brand') showBrand();   /* 4.0 */
     if(v==='unfinished'&&ufReady) showUnfinished();   /* bc-work */
     snapSoon();
     veil(); if(plan){ planWarm(v); return planShow(v); } }
@@ -4320,7 +4338,14 @@ async function home(){
   async function pbOpen(){ try{ (await lazy('phrasebook',{css:1})).open({brand:B,cloud:getCloud,dialog,esc,haptic,who:whoLib,onChange:rows=>{ try{ localStorage.setItem('studio:phrases:'+B.id,JSON.stringify(rows)); }catch(_){} phMerge(B,rows); }}); }catch(_){ const d=dialog('<div class="dlg-body"><h3>The phrasebook did not open</h3><p class="small">Check your connection and try again.</p><div class="dlg-actions"><button type="button" class="btn" data-x>OK</button></div></div>'); d.querySelector('[data-x]').onclick=()=>d.close(); } }
   /* r3-assets: the team's asset library from the hub (Settings and search), in manage mode */
   async function taOpen(){ try{ (await lazy('teamassets',{css:1,global:'StudioTeamAssets'})).open({brand:B.id,mode:'manage',video:true}); }catch(_){ hubToast('Team assets did not open. Check your connection.'); } }
-  async function bkOpen(aid){ try{ (await lazy('brandkit',{css:1})).open({asset:typeof aid==='string'?aid:null/* bsr-search */,brand:B,dialog,esc,toast:hubToast,fontsReady,normText,season:p=>packSeason(p),openPack:cat=>tplGo(tplCatWant(cat))});   /* 3.18.0: season + open a pack's chip */ }catch(_){ hubToast('The brand kit did not open. Check your connection.'); } }   /* brandpage 2.17 */
+/* 4.0: the Brand kit is a page of the hub (#brand). bkOpen(id) opens it on one asset (hub search), bkOpen({sec}) on one section */
+  function bkOpen(w){ bkWant=typeof w==='string'?{asset:w}:w&&w.sec?{sec:w.sec}:null; if(curView()==='brand'){ showBrand(); return; } NAV.idle(()=>openView('brand')); }
+  function showBrand(){ const root=$('brandView'); if(!root) return;
+    lazy('brandkit',{css:1}).then(K=>{ if(curView()!=='brand') return; const want=bkWant; bkWant=null;
+      if(!bkApi) bkApi=K.init({root,brand:B,cloud:getCloud,esc,haptic,icons:ICON,dialog,toast:hubToast,nav:NAV,fontsReady,normText,season:p=>packSeason(p),openPack:cat=>tplGo(tplCatWant(cat)),back:()=>goHome(),
+        member:async()=>{ if(!loaded||!member){ try{ await loadSaved(); }catch(_){} } return member; }, signIn:async()=>{ const ok=await ensureMember('The brand kit is edited with your team.'); if(ok) loadSaved(true); return ok; },
+        who:whoLib, phrasebook:pbOpen, teamAssets:taOpen, pickDesign:async o2=>{ const Cal=await lazy('calendar',{css:1}), c=await getCloud(); if(!loaded) await loadSaved(); return Cal.pick({brand:B.id,cloud:c,dialog,esc,icons:ICON,designs:all.filter(d=>d.kind!=='template'),urls,...(o2||{})}); }});
+      bkApi.show(want||{}); },()=>planFail(root,showBrand,'The brand kit')); }
   /* bsr-settings (3.51.0): Settings is four groups, one tap deep (Brand · Team · App · About) and the account line on top. Each group
      opens its own sheet over Settings; "‹ Settings" (or the phone's Back) goes back to it. Previews shows only while FLAGS has one. */
   const setRow=(act,ic,title,sub,end)=>`<button type="button" class="act-row set-row" data-set="${act}">${ic}<span class="set-txt"><b>${title}</b>${sub?`<small>${sub}</small>`:''}</span>${end?`<span class="set-end">${end}</span>`:''}</button>`;
@@ -4332,7 +4357,7 @@ async function home(){
     app:{title:'App',ic:()=>ICON.device,sub:'Look, reminders, storage'},
     about:{title:'About',ic:()=>ICON.sparkle,sub:'What’s new, tour, feedback'}};
   function setGroupHtml(g){ const who=whoRead();
-    if(g==='brand') return setRow('brandkit',ICON.paint,'Brand kit','Logo, colours, fonts and approved words')
+    if(g==='brand') return setRow('brandkit',ICON.paint,'Brand kit','Guidelines, logo, colours, words, PDF')
       +setRow('teamassets',ICON.photo,'Team assets','Logos, cut-outs and videos')
       +setSwitch('rules',ICON.check,'Brand check','Quiet warnings before you save',rulesOn())
       +setRow('phrases',ICON.text||ICON.sparkle,'Phrasebook','Approved lines, suggest a new one');
@@ -4508,7 +4533,7 @@ async function home(){
     if(member) a.push({kind:'setting',id:'act:teamstore',title:'Team storage',sub:'How much room is left for videos',keys:'storage space room full videos used limit gb mb',icon:TS_IC,run:()=>openTeamStore()});   /* ve-cloud */
     a.push({kind:'setting',id:'act:savecheck',title:'Check team saving',sub:'Test the sign-in and a tiny upload; copy a report',keys:'check test team saving save upload cloud not saving stuck loading problem report debug iphone save log no content provided',icon:ICON.cloudok,run:()=>openSaveCheck()});   /* 2.67.0 */
     a.push({kind:'action',id:'act:all-tools',title:'All tools',sub:'Pin or unpin tools on your home screen',keys:'pin unpin star favourite favorite library tools home',icon:ICON.grid,run:openLibrary});
-    a.push({kind:'setting',id:'act:brand-kit',title:'Brand kit',sub:'Logo, colours, fonts and approved words',keys:'brand kit colours colors hex fonts logo words phrases approved assets looks palette',icon:ICON.paint,run:bkOpen});   /* brandpage */
+    a.push({kind:'setting',id:'act:brand-kit',title:'Brand kit',sub:'Guidelines, logo, colours, words, PDF',keys:'brand kit guide guidelines guideline brand book pdf export colours colors hex fonts typography logo cat art style cans tone voice series examples words phrases approved assets looks palette',icon:ICON.paint,run:()=>bkOpen()});   /* brandpage */
     a.push({kind:'setting',id:'act:team-assets',title:'Team assets',sub:'Logos and cut-outs shared with the team',keys:'team assets logo asset library cut out cutout remove background partner shared add picture',icon:ICON.photo,run:taOpen});   /* r3-assets */
     a.push({kind:'action',id:'act:saved',title:'Saved designs',sub:member?'Your team’s saved designs':'Sign in to see your team’s designs',keys:'saved team designs library',icon:ICON.bookmark,run:goSaved});
     a.push(me?{kind:'setting',id:'act:account',title:'Account',sub:(C&&me.email===C.teamEmail?'Team login':me.email||'Signed in')+' · sign out',keys:'account sign out log out logout team members',icon:ICON.user,run:()=>$('acct').click()}
@@ -5109,5 +5134,5 @@ async function home(){
 const lab={teamRef,saveWord,teamSend,saveText,conflictAsk,devInfo,saveLog,designLock,obxSignInWanted,outboxWaiting,outboxPut,outboxDrop,outboxList,outboxFlush,outboxAuto,newDesignId,boardSig,wipStart,goBack,leaveTo,coverFlat,healCover,sameNameCheck,ROOT,assetPrevUrl,recentColours,addRecentColour,loadFile,isPhotoFile,isHeic,dialog,store,idb,esc,canvasBlob,stepDown,MORE_FONTS,ensureFont,fontInfo,brandFonts,brandAssets,brandTextFills,listedAssets,assetUrl,SHAPES,
   cloud,ensureMember,shareFiles,downloadFiles,downNote,draftBase,listDrafts,removeDraft,DRAFT_CAP,devWord,TOOLS,toolPage,ICON,brandPalette,haptic,celebrate,fresh,lockScroll,getPins,setPin,movePin,
   brand:()=>BRAND, logo:()=>LOGO, unlocked:()=>store('studio:lab')==='1', lock:()=>store('studio:lab',null)};
-window.Studio={folders:FOLD/* bsr-saved */,series:SERIES/* bsr-series */,sticker:{draw:stickerDraw,PAD:STK_PAD}/* 3.36.0 */,goBack,leaveTo,ideaBack,ideaPending,ideaKeep,postPending,postKeep,shapeOf,vidBadge,vidLen,playVideo,planFormat/* video everywhere */,fmtFromSize,planDesign,nav:NAV,lazy,loadScript,campaignRecipe,campaignStamp,version:VERSION,phrasesApproved,tool,home,registerBrand,registerPack,packSeason,useBrand,tokens,flags,lab,normText,normMap,groundField,brandList:window.Studio&&window.Studio.brandList||[],W,H};
+window.Studio={folders:FOLD/* bsr-saved */,series:SERIES/* bsr-series */,sticker:{draw:stickerDraw,PAD:STK_PAD}/* 3.36.0 */,goBack,leaveTo,ideaBack,ideaPending,ideaKeep,postPending,postKeep,shapeOf,vidBadge,vidLen,playVideo,planFormat/* video everywhere */,fmtFromSize,planDesign,nav:NAV,lazy,loadScript,campaignRecipe,campaignStamp,version:VERSION,phrasesApproved,tool,home,registerBrand,registerGuide,guideBase:id=>GUIDES[id]||null,guideColours:(id,rows)=>guMerge(BRANDS[id],rows),registerPack,packSeason,useBrand,tokens,flags,lab,normText,normMap,groundField,brandList:window.Studio&&window.Studio.brandList||[],W,H};
 })();

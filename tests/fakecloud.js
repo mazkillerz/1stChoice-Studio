@@ -262,3 +262,17 @@ C.duplicateDesign=async(id,n)=>{ const nid=await dup(id,n), d=db(), x=d.designs[
 C.designs=async b=>(await list(b)).map(d=>({...d,video:d.recipe&&d.recipe.video||null}));
 if(C.seriesItems){ const si=C.seriesItems; C.seriesItems=async(...a)=>{ const r=await si(...a); r.designs=(r.designs||[]).map(d=>({...d,video:d.recipe&&d.recipe.video||null})); return r; }; }
 })();
+/* brand guide (4.0): localStorage fakecloud-noguide=1: the migration is not applied. fakecloud-guidefail=1: a save fails at the network. Seed db.brand_guide [{brand,section,data,updated_by,updated_at}]. */
+(function(){
+const C=window.StudioCloud, K='fakecloud', db=()=>JSON.parse(localStorage.getItem(K)||'{"designs":{},"files":{},"cols":{}}'), put=d=>localStorage.setItem(K,JSON.stringify(d)), t=(d,n)=>(d[n]=d[n]||[]);
+const off=()=>localStorage.getItem('fakecloud-noguide')==='1', net=()=>{ if(navigator.onLine===false||localStorage.getItem('fakecloud-guidefail')==='1') throw Object.assign(new Error('No connection. Check your internet and try again.'),{plain:true,code:'net',offline:true}); };
+let last=0; const stamp=()=>{ last=Math.max(Date.now(),last+1); return new Date(last).toISOString(); };
+C.guideSections=async brand=>{ net(); return off()?Object.assign([],{off:true}):t(db(),'brand_guide').filter(r=>r.brand===brand); };
+C.guideSave=async o=>{ net(); if(off()) throw Object.assign(new Error('Editing the brand kit switches on once the owner updates the database.'),{plain:true,missing:true});
+  const d=db(), L=t(d,'brand_guide'), r=L.find(x=>x.brand===o.brand&&x.section===o.section), v={data:o.data||null,updated_by:o.by||null};
+  if((r&&r.updated_at||null)!==(o.was||null)) throw Object.assign(new Error('Someone else changed this part after you opened it.'),{plain:true,code:'conflict',row:r||null});
+  if(!r){ const n={id:'g'+Math.random().toString(36).slice(2),brand:o.brand,section:o.section,...v,created_at:stamp()}; n.updated_at=n.created_at; L.push(n); put(d); return {...n}; }
+  if(JSON.stringify(r.data)===JSON.stringify(v.data)) return {...r};
+  const V=t(d,'brand_guide_versions'); V.push({id:V.length+1,brand:r.brand,section:r.section,data:r.data,updated_by:r.updated_by,updated_at:r.updated_at,replaced_at:stamp()}); Object.assign(r,v,{updated_at:stamp()}); put(d); return {...r}; };
+C.guideVersions=async(brand,section)=>{ net(); return off()?[]:t(db(),'brand_guide_versions').filter(r=>r.brand===brand&&r.section===section).reverse(); };
+})();
