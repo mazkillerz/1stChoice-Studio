@@ -69,7 +69,7 @@ async function pages(guide,o){
   await useFonts(doc,F);
   /* ---- the kit ---- */
   const C=brand.colors||{}, ink=hexOf(C.ink)||'#111111', paper=hexOf(C.paper)||'#FFFFFF', panel=hexOf(C.panel)||mix(paper,ink,.05), KF=brand.fonts||{};
-  const live=x=>x&&!x.draft&&!x.hide, sections=(guide.sections||[]).filter(live).map(s=>({...s,blocks:(s.blocks||[]).filter(live).map(b=>Array.isArray(b.items)?{...b,items:b.items.filter(live).map(i=>typeof i==='object'?{...i}:i)}:{...b})}));
+  const live=x=>x&&!x.draft&&!x.hide, sections=(guide.sections||[]).filter(live).map((s,k)=>({...s,title:String(s.title||'').trim()||'Section '+(k+1),blocks:(s.blocks||[]).filter(live).map(b=>Array.isArray(b.items)?{...b,items:b.items.filter(live).map(i=>typeof i==='object'?{...i}:i)}:{...b,items:[]})}));
   const listed=sections.flatMap(s=>s.blocks.filter(b=>b.type==='colours').flatMap(b=>(b.items||[]).map(i=>hexOf(i.hex)))).filter(Boolean);
   const strong=h=>sat(h)>.55&&lum(h)>.12&&contrast(h,paper)>1.25;
   const accent=listed.find(strong)||[hexOf(C.accent),...(brand.palette||[]).map(p=>hexOf(p.hex))].find(h=>h&&strong(h))||hexOf(C.accent)||ink;
@@ -95,7 +95,7 @@ async function pages(guide,o){
   /* the very last resort for words that are far too long for their place: the longest part is shortened with … , nothing ever runs over an edge */
   const hold=(e,hMax,wMax)=>{ if(!e) return e; let g=0; const over=()=>e.offsetHeight>px(hMax)+1||(wMax&&e.scrollWidth>px(wMax)+1); while(over()&&g++<80){ let big=null; const w=doc.createTreeWalker(e,4); for(let n=w.nextNode();n;n=w.nextNode()) if(!big||n.data.length>big.data.length) big=n; if(!big||big.data.length<4) break; big.data=big.data.slice(0,Math.floor(big.data.length*.9)).replace(/[\s….,]+$/,'')+'…'; } return e; };
   /* the largest type size that fits: a line count, a width (the element's own) and a height */
-  const fit=(e,max,min,hMax,lines)=>{ let s=max; const words=()=>{ const r=doc.createRange(); let w=0; r.selectNodeContents(e); for(const q of r.getClientRects()) w=Math.max(w,q.width); return w; };
+  const fit=(e,max,min,hMax,lines)=>{ if(!e) return max; let s=max; const words=()=>{ const r=doc.createRange(); let w=0; r.selectNodeContents(e); for(const q of r.getClientRects()) w=Math.max(w,q.width); return w; };
     for(;;){ e.style.fontSize=s+'pt'; const h=e.offsetHeight, lh=parseFloat(win.getComputedStyle(e).lineHeight); if(s<=min) break; e.style.overflowWrap='normal'; const okW=e.scrollWidth<=e.clientWidth+1&&words()<=e.clientWidth+1; e.style.overflowWrap=''; if(okW&&h<=px(hMax)+1&&(!lines||h<=lh*lines+2)) break; s=Math.max(min,s*.955); } hold(e,hMax); return s; };
 
   /* ---- pictures ---- */
@@ -175,7 +175,7 @@ async function pages(guide,o){
   /* ================= putting blocks on pages ================= */
   let page=null, body=null, opened=false;
   const inOpen=()=>page&&page.classList.contains('gp-open');
-  const finish=()=>{ if(page&&!page._run){ page._run=true; const bd=page.querySelector('[data-arrange]'); if(bd&&bd._band&&page.querySelectorAll('[data-arrange]').length===1&&bd===bd.parentElement.lastElementChild&&bd.parentElement===body.lastElementChild){ page.insertBefore(box(-3,25+mm(bd.getBoundingClientRect().top-body.getBoundingClientRect().top)-2,W+6,H,{background:panel}),body); page._g={...page._g,bl:panel,br:panel}; } if(page._last) page._last(); running(page,page._g); } page=null; body=null; };
+  const finish=()=>{ if(page&&!page._run){ page._run=true; const bd=page.querySelector('[data-arrange]'); if(bd&&bd._band&&page.querySelectorAll('[data-arrange]').length===1&&bd===bd.parentElement.lastElementChild&&bd.parentElement===body.lastElementChild){ page.insertBefore(box(-3,25+mm(bd.getBoundingClientRect().top-body.getBoundingClientRect().top)-2,W+6,H,{background:panel}),body); page._g={...page._g,bl:panel,br:panel}; } running(page,page._g); } page=null; body=null; };
   const next=mark=>{ finish(); if(!opened){ opened=true; page=opener(); } else page=follow(mark); body=null; return page; };
   const ensure=mark=>{ if(!page||page._full) next(mark); body=bodyOf(page); return body; };
   const width=()=>inOpen()?W-RX-M:W-2*M;
@@ -188,7 +188,7 @@ async function pages(guide,o){
       if(n&&n<rest.length&&rest.length<=8&&body.children.length>1){ body.lastChild.remove(); next(b.title); continue; }
       if(n&&n<rest.length&&(!opt.max||n<opt.max||rest.length%n)){ const pagesLeft=Math.ceil(rest.length/n), even=Math.ceil(rest.length/pagesLeft); if(even<n&&!body._mixed){ body.lastChild.remove(); if(tryAdd(()=>make(rest.slice(0,even),part))) n=even; else tryAdd(()=>make(rest.slice(0,n),part)); } }
       if(!n){ if(body.children.length){ next(b.title); continue; }                       // the page already had something: a new page
-        if(inOpen()&&!fresh){ fresh=1; page._last=page._last||null; next(b.title); continue; }
+        if(inOpen()&&!fresh){ fresh=1; next(b.title); continue; }
         squeeze(()=>make(rest.slice(0,1),part)); n=1; }
       rest=rest.slice(n); part++; if(rest.length) next(b.title); } body&&(body._mixed=true); }
   /* the last resort for one item that is longer than a page: smaller type, then a cut with … (never over the edge) */
