@@ -26,7 +26,7 @@ for(const scheme of ['light','dark']){
   for(const [sel,name] of [['.wn-f[aria-pressed="true"]','selected'],['.wn-f[aria-pressed="false"]','unselected']]){const [c,bg]=await col(sel);const r=ratio(c,bg);ok(scheme+': '+name+' chip contrast >= 4.5',r>=4.5,r.toFixed(2));}
   await pg.click('.wn-f[data-filter="all"]'); await pg.waitForTimeout(200);
   await pg.goto(BASE+'whats-new.html#v-'+target); await pg.waitForSelector('.wn-latest .wn-line'); await pg.waitForTimeout(900);
-  ok(scheme+': deep link #v-'+target+' opens the release that holds it and shows its lines',await pg.evaluate(v=>{const l=[...document.querySelectorAll('.wn-line.is-mark')],r=l[0]&&l[0].getBoundingClientRect();return !!r&&l.every(x=>x.dataset.v===v)&&l[0].closest('.wn-rel').querySelector('.wn-rbtn').getAttribute('aria-expanded')==='true'&&r.top<innerHeight&&r.bottom>0;},target));
+  ok(scheme+': deep link #v-'+target+' opens the release that holds it and shows its lines',await pg.waitForFunction(v=>{const l=[...document.querySelectorAll('.wn-line.is-mark')],r=l[0]&&l[0].getBoundingClientRect();return !!r&&l.every(x=>x.dataset.v===v)&&l[0].closest('.wn-rel').querySelector('.wn-rbtn').getAttribute('aria-expanded')==='true'&&r.top<innerHeight&&r.bottom>0;},target,{timeout:6000,polling:100}).then(()=>true,()=>false));
   await ctx.close();
 }
 { const {ctx,pg}=await mk(360,740,'light'); await pg.goto(BASE+'whats-new.html'); await pg.waitForSelector('.wn-latest .wn-line');

@@ -32,5 +32,5 @@ Start: Studio **3.76.0** (4e7e69b). Lead branch `claude/zen-goldberg-b436g0` (po
 - 26 Dec: A merged: 272 versions, 518 cards → 34 releases; the changelog text is unchanged (checked line by line). 
 - 26 Dec: cloud backup taken (`private.backup_*_20261226`: designs, versions, collections, links, calendar, ideas, series, team assets), then migration `brand_guide` (two new tables, nothing existing touched).
 - 26 Dec: B and C merged, PDF judged page by page (31 pages), release 3.77.0–3.79.0 written with its team message. Next: review fixes, tests, main.
-- 26 Dec: 206 suites on the merged code: 195 green at once; the rest rerun alone. `calendar`, `bsr-series`, `calpick`, `lab` fail the same on 3.76.0 (old). Review: 12 findings, all fixed with checks (`brand-guide` part 10, `guide-pdf`).
+- 26 Dec: 206 suites on the merged code: 195 green at once; the rest rerun alone. `calendar`, `bsr-series`, `calpick` fail the same on 3.76.0 (old). Review: 12 findings, all fixed with checks (`brand-guide` part 10, `guide-pdf`).
 - **Left for the owner:** `studio-notes/owner-checklist.md` (real iPhone export, «بين الرفوف», wording).
