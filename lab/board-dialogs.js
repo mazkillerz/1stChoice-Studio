@@ -13,8 +13,7 @@ const slug=s=>String(s||'').replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-|-$/g,'')
 function stamp(){ const d=new Date(), z=x=>String(x).padStart(2,'0'); return d.getFullYear()+z(d.getMonth()+1)+z(d.getDate())+'-'+z(d.getHours())+z(d.getMinutes()); }
 function saveBlob(blob,name){ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },4000); }
 const phoneShare=()=>matchMedia('(pointer:coarse)').matches&&navigator.canShare;
-async function deliver(files){ if(phoneShare()&&navigator.canShare({files})){ try{ await navigator.share({files}); return true; }catch(err){ if(err&&err.name==='AbortError') return false; } }
-  for(const f of files){ saveBlob(f,f.name); await new Promise(r=>setTimeout(r,350)); } return true; }
+async function deliver(files){ if(phoneShare()){ const r=await L.shareFiles(files); if(r==='shared') return true; if(r==='cancelled') return false; } await L.downloadFiles(files); return true; }
 UI.saveBlob=saveBlob; UI.fileBase=fileBase;
 
 /* what an export or a print is about: the selection, else the frames, else the whole board (no frame needed) */

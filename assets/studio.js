@@ -13,7 +13,7 @@ const PHOTO_MAX_PX=12e6; // a photo is kept at full quality up to 12 megapixels 
 const LS_OK=(()=>{ try{ return 'letterSpacing' in document.createElement('canvas').getContext('2d'); }catch(_){ return false; } })();
 const PIN=new Path2D("M128 16a88.1 88.1 0 0 0-88 88c0 75.3 80 132.17 83.41 134.55a8 8 0 0 0 9.18 0C136 236.17 216 179.3 216 104a88.1 88.1 0 0 0-88-88Zm0 56a32 32 0 1 1-32 32a32 32 0 0 1 32-32Z");
 /* Studio's version: semantic (fix = 0.1.1, feature = 0.2.0). The What's New page (whats-new.html) shows the notes from studio-notes/changelog.md. */
-const VERSION='3.74.0';
+const VERSION='3.74.1';
 const ROOT=(document.currentScript&&document.currentScript.src)?document.currentScript.src.replace(/assets\/studio\.js.*$/,''):'../';
 const BRANDS={};
 /* installable app: the service worker caches the app shell (never Supabase calls) */
@@ -651,10 +651,17 @@ function removeDraft(key){ const d=store(key); if(d){ const pfx=d.pfx||key; (d.k
     if(d.board){ idb.del('board:'+d.board); idb.del('bthumb:'+d.board); (d.imgs||[]).forEach(i=>idb.del('bimg:'+i)); } }   // a Create draft: its canvas and photos
   idb.del(key+':thumb'); store(key,null); }
 /* share files with the phone's share sheet: 'shared' | 'cancelled' | 'needtap' (needs a fresh tap) | false (not possible) */
+/* 3.74.1: Chrome (Android too) refuses to share more than 10 files or 50 MB at once, with the same error as "that needs a tap": asking for another tap
+   went round in circles. Those go to the downloads (false), and so do files refused a second time, after the tap that was asked for. iPhone has no such limit. */
+const chromium=()=>!!navigator.userAgentData||/Chrome\//.test(navigator.userAgent), shareFits=files=>!chromium()||(files.length<=10&&files.reduce((n,f)=>n+f.size,0)<50*1048576);
+/* files to the downloads, one by one; the addresses stay good for a while: Chrome may first ask "download several files?" */
+async function downloadFiles(files){ for(const [i,f] of files.entries()){ if(i) await new Promise(r=>setTimeout(r,matchMedia('(pointer:coarse)').matches?600:250)); const u=URL.createObjectURL(f), a=document.createElement('a'); a.href=u; a.download=f.name; document.body.appendChild(a); a.click(); setTimeout(()=>{ a.remove(); URL.revokeObjectURL(u); },300000); } }
+const downNote=n=>'In your '+devWord()+'’s downloads.'+(n>1&&matchMedia('(pointer:coarse)').matches?' If it asks to download several files, tap Allow.':'');
+const refused=new WeakSet();
 async function shareFiles(files){
-  if(!(navigator.canShare&&navigator.canShare({files}))) return false;
+  if(!(navigator.canShare&&navigator.canShare({files}))||!shareFits(files)) return false;
   try{ await navigator.share({files}); return 'shared'; }
-  catch(err){ if(err&&err.name==='AbortError') return 'cancelled'; if(err&&err.name==='NotAllowedError') return 'needtap'; return false; }
+  catch(err){ if(err&&err.name==='AbortError') return 'cancelled'; if(err&&err.name==='NotAllowedError'&&!refused.has(files[0])){ refused.add(files[0]); return 'needtap'; } return false; }
 }
 /* bc-work: an unfinished BOARD = a board on this device with something on it that is not in Saved, or was changed since it was saved there.
    The Board keeps the list (localStorage 'lab:boards'), the document (idb 'board:<id>') and its saved design (idb 'blink:<id>', whose `body` is
@@ -3200,9 +3207,9 @@ async function tool(cfg){
       if(!inClaude&&!touch&&!isPhone()&&files.length>1){ let zip=null; try{ progress(1,'Packing '+files.length+' '+PN.many+' into one ZIP…'); zip=await (await lazy('batch')).zip(files,stamp); }catch(_){ zip=null; }
         if(zip){ const name=base+'.zip', url=URL.createObjectURL(zip), a=document.createElement('a'); a.href=url; a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{ a.remove(); URL.revokeObjectURL(url); },4000);
           showResult(files,false); finish('Saved!','Your '+files.length+' '+PN.many+' are in your downloads in one ZIP ('+name+'), numbered in order.'+small); return; } }
-      if(!inClaude){ for(const f of files){ const url=URL.createObjectURL(f); const a=document.createElement('a'); a.href=url; a.download=f.name; document.body.appendChild(a); a.click(); setTimeout(()=>a.remove(),1500); await new Promise(r=>setTimeout(r,250)); } }
+      if(!inClaude) await downloadFiles(files);
       showResult(files,false);
-      finish(inClaude?'Ready!':'Saved!',(inClaude?'Your image is ready below.':(pages>1?'Your '+PN.many+' are in your downloads, numbered in order.':'Your story is in your downloads.'))+small);
+      finish(inClaude?'Ready!':'Saved!',(inClaude?'Your image is ready below.':(pages>1?'Your '+PN.many+' are in your downloads, numbered in order.'+(touch?' If it asks to download several files, tap Allow.':''):'Your story is in your downloads.'))+small);
     } finally { saving=false; cancelSave=false; $('saveCancel').hidden=true; $('save').disabled=false; $('barSave').disabled=false; S.sel=sel&&reg.some(r=>r.id===sel)?sel:null; render(); }
   }
   function finish(title,txt,keepBar){ keepLast(); $('lastBar').hidden=true; if(!keepBar){ savedNow=true; setTimeout(()=>progress(null),400); celebrate(); if(qTotal){ qSaved=true; keepQueue(); if(!queue.length) txt='That was the last of your '+qTotal+' photos. '+(txt||''); } } done(title,txt); imgDone=true; guardSync(); }
@@ -3210,7 +3217,7 @@ async function tool(cfg){
     const url=URL.createObjectURL(files[0]); $('resultImg').src=url; $('result').hidden=false;
     $('shareAgain').hidden=!offerShare; $('resultNote').hidden=offerShare;
   }
-  $('shareAgain').addEventListener('click',async()=>{ if(!lastFiles) return; const r=await shareFiles(lastFiles); if(r==='shared'){ done('Saved!','Your '+(lastFiles.length>1?PN.many+' are':'story is')+' ready to post.'); $('shareAgain').hidden=true; celebrate(); if(qTotal){ qSaved=true; syncQueue(); } } });
+  $('shareAgain').addEventListener('click',async()=>{ if(!lastFiles) return; const r=await shareFiles(lastFiles); if(r===false){ await downloadFiles(lastFiles); done('Saved!',downNote(lastFiles.length)); $('shareAgain').hidden=true; if(qTotal){ qSaved=true; syncQueue(); } return; } if(r==='shared'){ done('Saved!','Your '+(lastFiles.length>1?PN.many+' are':'story is')+' ready to post.'); $('shareAgain').hidden=true; celebrate(); if(qTotal){ qSaved=true; syncQueue(); } } });
   /* the photos still waiting are kept on this phone (IndexedDB), so leaving the tool, or the phone reloading the page after the
      share sheet, never drops them (1.8.0). The photos are written once ({files,total}); the place in the row is a small record
      beside them ({pos,saved,draft,design}) that changes as you go. Both go once the last photo is in, or with Clear. */
@@ -5100,7 +5107,7 @@ async function home(){
 
 /* helpers shared with the experimental area (lab/) so it reuses the same photo loading, fonts and dialogs */
 const lab={teamRef,saveWord,teamSend,saveText,conflictAsk,devInfo,saveLog,designLock,obxSignInWanted,outboxWaiting,outboxPut,outboxDrop,outboxList,outboxFlush,outboxAuto,newDesignId,boardSig,wipStart,goBack,leaveTo,coverFlat,healCover,sameNameCheck,ROOT,assetPrevUrl,recentColours,addRecentColour,loadFile,isPhotoFile,isHeic,dialog,store,idb,esc,canvasBlob,stepDown,MORE_FONTS,ensureFont,fontInfo,brandFonts,brandAssets,brandTextFills,listedAssets,assetUrl,SHAPES,
-  cloud,ensureMember,shareFiles,draftBase,listDrafts,removeDraft,DRAFT_CAP,devWord,TOOLS,toolPage,ICON,brandPalette,haptic,celebrate,fresh,lockScroll,getPins,setPin,movePin,
+  cloud,ensureMember,shareFiles,downloadFiles,downNote,draftBase,listDrafts,removeDraft,DRAFT_CAP,devWord,TOOLS,toolPage,ICON,brandPalette,haptic,celebrate,fresh,lockScroll,getPins,setPin,movePin,
   brand:()=>BRAND, logo:()=>LOGO, unlocked:()=>store('studio:lab')==='1', lock:()=>store('studio:lab',null)};
 window.Studio={folders:FOLD/* bsr-saved */,series:SERIES/* bsr-series */,sticker:{draw:stickerDraw,PAD:STK_PAD}/* 3.36.0 */,goBack,leaveTo,ideaBack,ideaPending,ideaKeep,postPending,postKeep,shapeOf,vidBadge,vidLen,playVideo,planFormat/* video everywhere */,fmtFromSize,planDesign,nav:NAV,lazy,loadScript,campaignRecipe,campaignStamp,version:VERSION,phrasesApproved,tool,home,registerBrand,registerPack,packSeason,useBrand,tokens,flags,lab,normText,normMap,groundField,brandList:window.Studio&&window.Studio.brandList||[],W,H};
 })();

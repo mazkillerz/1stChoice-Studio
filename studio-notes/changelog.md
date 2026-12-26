@@ -13,6 +13,13 @@ The What's New page in Studio (`whats-new.html`) reads this file. Keep the forma
 
 How the page shows it, with no extra work: the newest version is the hero card at the top (version, date, its lead line as the summary, its changes grouped New / Improved / Fixed with an icon heading; if there is no lead line, the card titles are joined instead). So give every version a short plain lead line right under its `##` heading. Older versions are one row each (version, date, one-line summary, chips such as "3 new · 2 fixed"); one tap opens it and shows every change with its note and screenshots at once (no nested sections). One filter row (All, New, Improved, Fixed) filters every version. `whats-new.html#v-2.3.0` opens that version.
 
+## 3.74.1 · 26 Dec 2026
+Saving many pages at once works again.
+
+### Save all: big sets go to your downloads
+type: fix
+On Android, saving more than 10 pages at once, or a video over 50 MB, kept asking you to tap Save again. Now one tap puts everything in your downloads, at full quality. If Chrome asks to download several files, tap Allow.
+
 ## 3.74.0 · 25 Dec 2026
 Videos on the Board.
 

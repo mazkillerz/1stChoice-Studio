@@ -129,6 +129,7 @@
     /* a phone: one share sheet with every picture; it needs a fresh tap if the drawing took too long, so ask for one then */
     if(touch&&navigator.canShare&&navigator.canShare({files})){
       const share=async()=>{ const r=await shareFiles(files);
+        if(r===false){ await L().downloadFiles(files); finish('Saved!',L().downNote(n)); return true; }   // more than the share sheet takes
         if(r==='shared'){ finish('Saved!',W2.v?'Choose Save if you haven’t yet. Everything is full quality.':'Choose “'+(n===1?'Save Image':'Save '+n+' Images')+'” if you haven’t yet. Every picture is full quality.'); return true; }
         $('bsProg').hidden=true; $('bsH').textContent='Ready!'; $('bsNote').hidden=false;
         $('bsNote').textContent=(r==='cancelled'?'Not saved yet. ':'')+'Tap Save to Photos to put your '+pics+' in your photos.'+small;

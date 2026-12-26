@@ -490,11 +490,11 @@ function make(o){
       catch(err){ it.status=was; busy=false; go.disabled=false; say('Could not save: '+(err.message||err)+' Try again.'); } };
     const copied=async()=>{ if(!text) return true; const ok=await copyText(text); capOk=ok; if(nv&&!files) return ok; /* a video takes a while: the note says it, a toast would cover the count */ o.toast(ok?'Caption copied: paste it in Instagram':'Could not copy the caption.'); return ok; };
     const give=async()=>{ if(touch&&navigator.canShare&&navigator.canShare({files})){
-        let r='x'; try{ await navigator.share({files}); r='shared'; }catch(err){ r=err&&err.name==='AbortError'?'cancelled':err&&err.name==='NotAllowedError'?'needtap':'x'; }
+        const r=await Studio.lab.shareFiles(files);
+        if(r===false){ await Studio.lab.downloadFiles(files); posted(); say(Studio.lab.downNote(files.length)+' Post it from there.'); return; }
         if(r==='shared') return posted();
         if(r==='cancelled'){ say('Not shared yet. Tap Share '+thing+' when you are ready.'); }
         else if(r==='needtap'){ say('Your '+thing+(/s$/.test(thing)?' are':' is')+' ready. Tap Share '+thing+' to open the share sheet.'); }
-        else { say('The share sheet did not open. Tap Share '+thing+' to try again.'); }
         go.disabled=false; go.textContent='Share '+thing; busy=false; return; }
       /* a computer: the pictures go to downloads (several as one ZIP) */
       if(files.length>1){ let zip=null; try{ const B=await Studio.lazy('batch'); zip=await B.zip(files,new Date()); }catch(_){ zip=null; }

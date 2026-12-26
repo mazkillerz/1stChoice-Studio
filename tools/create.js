@@ -996,12 +996,12 @@ async function saveImages(list,opt){ if(st.saving) return; st.saving=true; const
       if(r==='shared'){ line('Saved! Choose “Save Image” if you haven’t yet.'+small,true); showResult(files); L.celebrate&&L.celebrate(); return; }
       if(r==='cancelled'){ st.imgSaved=false; line('Not saved. Tap Save again when you are ready.'); showResult(files); return; }
       if(r==='needtap'){ line('Ready! Tap a picture below to save it.'+small,true); showResult(files,true); return; } }
-    for(const f of files){ const url=URL.createObjectURL(f), a=document.createElement('a'); a.href=url; a.download=f.name; document.body.appendChild(a); a.click(); setTimeout(()=>{ a.remove(); URL.revokeObjectURL(url); },4000); await tick(250); }
-    line(what+' saved to your downloads'+(files.length>1?', numbered in order.':'.')+small,true); showResult(files); L.celebrate&&L.celebrate(); }
+    await L.downloadFiles(files);
+    line(what+' saved to your downloads'+(files.length>1?', numbered in order.'+(matchMedia('(pointer:coarse)').matches?' If it asks to download several files, tap Allow.':''):'.')+small,true); showResult(files); L.celebrate&&L.celebrate(); }
   catch(err){ line(err.message||'Could not make the image. Close other apps or tabs and try again.'); }
   finally{ st.saving=false; if(btn) btn.disabled=false; BD.select(keep.filter(n=>n.getStage()),{quiet:true}); paintCtx(); } }
 function showResult(files,tapToShare){ const el=$('crRes'); if(!el) return; el.hidden=false; el.innerHTML=files.map((f,i)=>`<img alt="Page ${i+1}" data-i="${i}" src="${URL.createObjectURL(f)}">`).join('');
-  if(tapToShare) el.onclick=async e=>{ const im=e.target.closest('img'); if(im) await L.shareFiles([files[+im.dataset.i]]); }; }
+  if(tapToShare) el.onclick=async e=>{ const im=e.target.closest('img'); if(im&&await L.shareFiles([files[+im.dataset.i]])===false) await L.downloadFiles([files[+im.dataset.i]]); }; }
 
 /* ---------- design menu ---------- */
 $('crMenu').onclick=e=>openMenu(e.currentTarget,[

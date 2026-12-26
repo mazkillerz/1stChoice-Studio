@@ -32,4 +32,5 @@ Start state: Studio **3.71.0** (0f44a88). Lead branch `claude/zealous-lovelace-n
 - 25 Dec: audit done, plan written.
 - 25 Dec: engine, cloud (migration applied), Create, Video editor, hub, Board, story tools merged. Reviewer found 15 points: all fixed except an old cached copy of Studio (everyone reopens it once).
 - 25 Dec: 246 suites: 235 passed first. After the fixes only `calendar`, `bsr-series`, `calpick`, `simplify245`, `highlight` fail, the same on the version before (3.71.0); `bc-live` flakes on both. 3.72.0–3.74.0 on main.
+- 26 Dec: 3.74.1: the owner's Android could not save 11 files (Chrome shares at most 10 files / 50 MB): those go to the downloads now.
 - **Left:** the phone list in `studio-notes/owner-checklist.md` (real iPhone + Android, a first real upload to the team); those five old suites; photos and sounds of a Video editor project still stay on their phone; storage plan.
