@@ -21,7 +21,7 @@ Start: Studio **3.76.0** (4e7e69b). Lead branch `claude/zen-goldberg-b436g0` (po
 | 0 | Audit, guide content, contract | lead · 8080 | high | done |
 | A | What's New: releases, months, migration, Copy for team | wb-news · 8081 | high | **merged** |
 | B | Brand kit page + editor + cloud table | wb-kit · 8082 | high | started |
-| C | PDF: print pages + PDF engine | wb-pdf · 8083 | high | started |
+| C | PDF: print pages + PDF engine | wb-pdf · 8083 | high | **merged**, polish round running |
 | D | Kit defaults: new cans, label colours, no "order now", rules | wb-defaults · 8084 | medium | **merged** |
 | R | Reviews (PDF design, code) | read-only | high | |
 | L | Release, skill, main | lead | high | |
