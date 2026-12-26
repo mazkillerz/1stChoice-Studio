@@ -5,7 +5,7 @@
 - `assets/guide-pdf.js`: `StudioGuidePdf.export({brand,cloud,guide?,onProgress(0..1,{step,page,pages}),signal})` → `{blob,name,pages,stats}`. Lays out in a hidden frame, then writes the PDF itself. `stats` (words, drift, raster, missing pictures) is for tests.
 - `assets/vendor/harfbuzz/harfbuzz.wasm` (MIT, npm harfbuzzjs 1.6.4) shapes the letters. `assets/vendor/bidi/bidi.min.js` (MIT, npm bidi-js) finds the reading direction. No PDF library: the writer is about 60 lines and puts pictures straight into Blob parts (a phone never holds the file twice).
 - `assets/fonts/pdf/`: IBM Plex Sans Arabic 400/600, used when a brand has no print fonts or a letter is missing.
-- `brands/<id>/fonts/pdf/fonts.json` + `.ttf`: the brand's print fonts, one file per weight. Found by itself next to the kit's `fonts.css`; `fonts.pdf` in the kit can name another place. No line in brand.js is needed.
+- `brands/<id>/fonts/pdf/fonts.json` + `.ttf`: the brand's print fonts, one file per weight. Named by the kit key `fonts.pdf` (added to brand.js after the review); a kit without the key prints its text in the spare font on purpose.
 
 ## Rules when you change the pages
 - The PDF writer reads: solid backgrounds, borders, border-radius, opacity, overflow:hidden, `<img>`, simple `<svg>`, text. NOT ::before/::after, gradients, shadows, transforms, z-index. Positioned elements are painted after the others.
@@ -25,3 +25,8 @@
 - Art on white paper (kind `paper`): the empty paper round the art is left out, one height, full width.
 - Three tall photos without notes or text: side by side out to the edges. Rules that then stand alone get a two-colour page.
 - A format with no safe areas shows a dashed centre guide; the circle says what shows.
+
+## Dropped signal (independent review)
+- A part that does not load (fonts list, font file, half a font, HarfBuzz, bidi, page styles, a picture that was there a moment ago) stops the export with a plain error (`plain:true`). Nothing that failed is kept, so Try again starts clean and gives the same file as a first clean export.
+- Guard at the end: words drawn as pictures because a kit font is missing = no PDF. Emoji, letters no font has and samples of fonts outside the kit may still be drawn.
+- `stats.missing`: pictures the guide asked for that could not be shown (the layout closes up). Every font in the kit's Font menu now has a print file (Anton added).

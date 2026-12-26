@@ -18,26 +18,34 @@ const sat=h=>{ const c=rgb(h), a=Math.max(...c), b=Math.min(...c); return a?(a-b
 const cmyk=h=>{ const [r,g,b]=rgb(h).map(v=>v/255), k=1-Math.max(r,g,b); return k>=1?[0,0,0,100]:[(1-r-k)/(1-k),(1-g-k)/(1-k),(1-b-k)/(1-k),k].map(v=>Math.round(v*100)); };
 const rtl=s=>{ const m=/[\p{L}]/u.exec(String(s||'')); return !!m&&/[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]/.test(m[0]); };
 
-/* ---------- fonts: static files made for print, listed in fonts.json next to the kit's fonts (fonts/pdf/fonts.json, or fonts.pdf in the kit) ---------- */
+/* ---------- fonts: static files made for print, listed in the json the kit names in fonts.pdf ----------
+   Falls back on purpose, and only here: a kit without fonts.pdf (its text uses the print font in assets/fonts/pdf), a font sample the kit has no print file for,
+   and letters no print font has, like emoji (guide-pdf.js draws those two as sharp pictures). A file that does not LOAD is never a fallback: it stops the export. */
+const lost=()=>Object.assign(new Error('Part of the PDF did not load. Check your internet and try again.'),{plain:true,code:'net'});
+const get=async(u,how)=>{ let r; try{ r=await fetch(u); if(r.ok) return await r[how](); }catch(_){} throw lost(); };
 const FONTS={};
-const J=async u=>{ try{ const r=await fetch(u); return r.ok?await r.json():null; }catch(_){ return null; } };
 function baseOf(brand){ return new URL(brand.base||('../brands/'+brand.id+'/'),brand.base?document.baseURI:HERE).href; }
+/* a whole TrueType file: the right start, and every table inside it (half a download is refused too) */
+const wholeFont=b=>{ if(b.byteLength<100) return false; const d=new DataView(b), n=d.getUint16(4); if(d.getUint32(0)!==0x10000||12+n*16>b.byteLength) return false; for(let i=0;i<n;i++) if(d.getUint32(20+i*16)+d.getUint32(24+i*16)>b.byteLength) return false; return true; };
+/* kept once complete; anything that fails is forgotten, so the next try starts clean */
 function fonts(brand){ return FONTS[brand.id]=FONTS[brand.id]||(async()=>{
-    const F=brand.fonts||{}, own=F.pdf||(F.css?F.css.replace(/[^\/]*$/,'')+'pdf/fonts.json':''), faces={}, urls=[];
-    const add=async(url)=>{ const j=url?await J(url):null; if(!j||!j.families) return []; for(const [fam,ws] of Object.entries(j.families)) for(const [w,file] of Object.entries(ws)) urls.push({fam:'Print '+fam,w,u:new URL(file,url).href}); return Object.keys(j.families); };
-    const mine=await add(own&&new URL(own,baseOf(brand)).href), back=await add(new URL('fonts/pdf/fonts.json',HERE).href);
-    await Promise.all(urls.map(async f=>{ const r=await fetch(f.u); if(!r.ok) return; (faces[f.fam]=faces[f.fam]||{})[f.w]=await r.arrayBuffer(); }));
-    return {faces,mine,fallback:'Print '+back[0]};
+    const F=brand.fonts||{}, faces={}, urls=[];
+    const add=async url=>{ const j=await get(url,'json'); if(!j||!j.families||!Object.keys(j.families).length) throw lost(); for(const [fam,ws] of Object.entries(j.families)) for(const [w,file] of Object.entries(ws)) urls.push({fam:'Print '+fam,w,u:new URL(file,url).href}); return Object.keys(j.families); };
+    const [mine,back]=await Promise.all([F.pdf?add(new URL(F.pdf,baseOf(brand)).href):[],add(new URL('fonts/pdf/fonts.json',HERE).href)]);
+    await Promise.all(urls.map(async f=>{ const b=await get(f.u,'arrayBuffer'); if(!wholeFont(b)) throw lost(); (faces[f.fam]=faces[f.fam]||{})[f.w]=b; }));
+    return {faces,mine,fallback:'Print '+back[0],kit:F.pdf?[F.display,F.body,F.latin,...(F.choices||[]).map(c=>c.family)].filter(Boolean):[]};
   })().catch(e=>{ delete FONTS[brand.id]; throw e; }); }
-async function useFonts(doc,F){ const w=doc.defaultView; if(doc._gpFonts) return; doc._gpFonts=true; await Promise.all(Object.entries(F.faces).flatMap(([fam,ws])=>Object.entries(ws).map(async([wt,buf])=>{ const f=new w.FontFace(fam,buf.slice(0),{weight:wt}); await f.load(); doc.fonts.add(f); }))); }
+async function useFonts(doc,F){ const w=doc.defaultView; if(doc._gpFonts) return; await Promise.all(Object.entries(F.faces).flatMap(([fam,ws])=>Object.entries(ws).map(async([wt,buf])=>{ const f=new w.FontFace(fam,buf.slice(0),{weight:wt}); try{ await f.load(); }catch(_){ throw lost(); } doc.fonts.add(f); }))); doc._gpFonts=true; }
 
 /* ---------- pictures: what is in them decides how they sit on the page ---------- */
 const loadImg=src=>new Promise((res,rej)=>{ const i=new Image(); if(/^https?:/.test(src)&&new URL(src).origin!==location.origin) i.crossOrigin='anonymous'; i.onload=()=>res(i); i.onerror=()=>rej(new Error('picture')); i.src=src; });
 const canvas=(w,h)=>{ const c=document.createElement('canvas'); c.width=Math.max(1,Math.round(w)); c.height=Math.max(1,Math.round(h)); return c; };
 const drop=c=>{ c.width=0; c.height=0; };
 /* → {url,w,h, kind:'cut'|'paper'|'photo', cut:bottom edge is cut off, ledge:{y,t,color} a line that runs out on both sides, box:{l,t,r,b} the solid part, dark:average is dark} */
+/* only a real picture address goes on a page, and always in its escaped form (guide.js decides which files may be shown at all) */
+const safeUrl=u=>{ try{ const x=new URL(String(u),document.baseURI); return /^(https?|blob):$/.test(x.protocol)||/^data:image\/(png|jpeg|webp)[;,]/.test(x.href)?x.href:''; }catch(_){ return ''; } };
 async function look(p){
-  const i=await loadImg(p.url), w=i.naturalWidth, h=i.naturalHeight, k=Math.min(1,480/Math.max(w,h)), c=canvas(w*k,h*k), x=c.getContext('2d',{willReadFrequently:true}); x.imageSmoothingQuality='high'; x.drawImage(i,0,0,c.width,c.height);
+  const url=safeUrl(p.url); if(!url) throw new Error('picture'); p={...p,url}; const i=await loadImg(url), w=i.naturalWidth, h=i.naturalHeight, k=Math.min(1,480/Math.max(w,h)), c=canvas(w*k,h*k), x=c.getContext('2d',{willReadFrequently:true}); x.imageSmoothingQuality='high'; x.drawImage(i,0,0,c.width,c.height);
   const W0=c.width, H0=c.height, d=x.getImageData(0,0,W0,H0).data, A=(a,b)=>d[(b*W0+a)*4+3], out={url:p.url,w,h};
   let holes=0, l=W0, t=H0, r=0, b=0, sum=0, cnt=0; for(let yy=0;yy<H0;yy++) for(let xx=0;xx<W0;xx++){ const a=A(xx,yy); if(a<128) holes++; if(a>200){ if(xx<l) l=xx; if(xx>r) r=xx; if(yy<t) t=yy; if(yy>b) b=yy; const q=(yy*W0+xx)*4; sum+=(d[q]+d[q+1]+d[q+2])/3; cnt++; } }
   out.dark=cnt?sum/cnt<110:false; out.box=cnt?{l:l/W0,t:t/H0,r:(r+1)/W0,b:(b+1)/H0}:{l:0,t:0,r:1,b:1};
@@ -66,7 +74,7 @@ async function logoFx(p,kind,o,made){
 /* ================================================================ */
 async function pages(guide,o){
   const {brand,pic,signal}=o, doc=o.doc||document, win=doc.defaultView, made=[], F=await fonts(brand); const halt=()=>{ if(signal&&signal.aborted) throw new DOMException('Stopped','AbortError'); };
-  if(!doc.querySelector('link[data-gp]')) await new Promise((res,rej)=>{ const l=doc.createElement('link'); l.rel='stylesheet'; l.dataset.gp='1'; l.href=new URL('guide-print.css',HERE).href; l.onload=res; l.onerror=()=>rej(new Error('Could not load the page styles')); doc.head.appendChild(l); });
+  if(!doc.querySelector('link[data-gp]')) await new Promise((res,rej)=>{ const l=doc.createElement('link'); l.rel='stylesheet'; l.dataset.gp='1'; l.href=new URL('guide-print.css',HERE).href; const no=()=>{ l.remove(); rej(lost()); }; l.onload=()=>{ let n=0; try{ n=l.sheet.cssRules.length; }catch(_){} n>20?res():no(); }; l.onerror=no; doc.head.appendChild(l); });
   await useFonts(doc,F);
   /* ---- the kit ---- */
   const C=brand.colors||{}, ink=hexOf(C.ink)||'#111111', paper=hexOf(C.paper)||'#FFFFFF', panel=hexOf(C.panel)||mix(paper,ink,.05), KF=brand.fonts||{};
@@ -82,7 +90,7 @@ async function pages(guide,o){
   const host=doc.createElement('div'); host.className='gp'; host.style.cssText='width:297mm'; host.lang=guide.lang||'en';
   Object.entries({ink,paper,panel,accent,'on-accent':on(accent),rule:mix(ink,paper,.72),body:BODY,head:HEAD,show:SHOW}).forEach(([k,v])=>host.style.setProperty('--'+k,v));
   (o.host||doc.body).appendChild(host);
-  const list=[]; list.dispose=()=>{ made.forEach(u=>URL.revokeObjectURL(u)); host.remove(); };
+  const list=[]; list.missing=[]; list.dispose=()=>{ made.forEach(u=>URL.revokeObjectURL(u)); host.remove(); };
 
   /* ---- small DOM helpers ---- */
   const el=(tag,cls,kids,st)=>{ const e=doc.createElement(tag); if(cls) e.className=cls; if(st) Object.entries(st).forEach(([k,v])=>k.startsWith('--')?e.style.setProperty(k,v):e.style[k]=typeof v==='number'?v+'mm':v); [].concat(kids===undefined||kids===null?[]:kids).forEach(k=>{ if(k===null||k===undefined||k==='') return; e.appendChild(typeof k==='object'?k:doc.createTextNode(String(k))); }); return e; };
@@ -100,7 +108,7 @@ async function pages(guide,o){
     for(;;){ e.style.fontSize=s+'pt'; const h=e.offsetHeight, lh=parseFloat(win.getComputedStyle(e).lineHeight); if(s<=min) break; e.style.overflowWrap='normal'; const okW=e.scrollWidth<=e.clientWidth+1&&words()<=e.clientWidth+1; e.style.overflowWrap=''; if(okW&&h<=px(hMax)+1&&(!lines||h<=lh*lines+2)) break; s=Math.max(min,s*.955); } hold(e,hMax); return s; };
 
   /* ---- pictures ---- */
-  const seen=new Map(); const getPic=(ref,want)=>{ if(!ref) return Promise.resolve(null); const k=JSON.stringify(ref); if(!seen.has(k)) seen.set(k,(async()=>{ halt(); try{ const p=await pic(ref,{px:want||2600}); return p&&p.url?await look(p):null; }catch(e){ if(e&&e.name==='AbortError') throw e; return null; } })()); return seen.get(k); };
+  const seen=new Map(); const getPic=(ref,want)=>{ if(!ref) return Promise.resolve(null); const k=JSON.stringify(ref); if(!seen.has(k)) seen.set(k,(async()=>{ halt(); for(let go=0;go<2;go++){ try{ const p=await pic(ref,{px:want||2600}); if(p&&p.url) return await look(p); }catch(e){ if(e&&e.name==='AbortError') throw e; } if(!go) await new Promise(r=>setTimeout(r,250)); } list.missing.push(k); return null; })()); return seen.get(k); };
   { const refs=[]; sections.forEach(s=>s.blocks.forEach(b=>{ if(b.pic) refs.push(b); (b.items||[]).forEach(i=>{ if(i&&i.pic) { i._px=b.layout==='posts'||b.layout==='stories'?1200:2600; refs.push(i); } if(i&&i.pics) i.pics.forEach((r,k)=>refs.push({pic:r,px:1500,set:p=>{ (i._pics=i._pics||[])[k]=p; }})); }); }));
     const cover=((guide.cover&&guide.cover.pics)||[]).slice(0,3).map(pic=>({pic})); refs.push(...cover); sections._cover=cover;
     let n=0; for(const r of refs){ const p=await getPic(r.pic,r.px||r._px); if(r.set) r.set(p); else r._p=p; if(o.onProgress) o.onProgress(++n/refs.length*.8); } halt(); }

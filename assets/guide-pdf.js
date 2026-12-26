@@ -13,8 +13,10 @@ const PHOTO_DPI=300, FLAT_DPI=600, JPEG_Q=.9;
 const tick=()=>new Promise(r=>setTimeout(r,0));
 const stop=s=>{ if(s&&s.aborted) throw new DOMException('Stopped','AbortError'); };
 const n=v=>{ const r=Math.round(v*1000)/1000; return Object.is(r,-0)?'0':String(r); };
-const loadScript=src=>new Promise((res,rej)=>{ const s=document.createElement('script'); s.src=src; s.onload=()=>res(); s.onerror=()=>rej(new Error('Could not load '+src)); document.head.appendChild(s); });
-const once={}; const lib=(name,test)=>test()?Promise.resolve():(once[name]=once[name]||loadScript(at(name)).catch(e=>{ delete once[name]; throw e; }));
+/* a part that does not load stops the export with words a person can use; nothing half-loaded is ever kept, so Try again starts clean */
+const lost=()=>Object.assign(new Error('Part of the PDF did not load. Check your internet and try again.'),{plain:true,code:'net'});
+const loadScript=src=>new Promise((res,rej)=>{ const s=document.createElement('script'); s.src=src; s.onload=()=>res(); s.onerror=()=>{ s.remove(); rej(lost()); }; document.head.appendChild(s); });
+const once={}; const lib=(name,test)=>test()?Promise.resolve():(once[name]=once[name]||loadScript(at(name)).then(()=>{ if(!test()) throw lost(); }).catch(e=>{ delete once[name]; throw e; }));
 
 /* ---------- PDF file writer: objects go straight into Blob parts, so a phone never holds the whole file twice ---------- */
 const latin=s=>{ const a=new Uint8Array(s.length); for(let i=0;i<s.length;i++) a[i]=s.charCodeAt(i)&255; return a; };
@@ -46,9 +48,9 @@ function writer(){
 let HB=null;
 async function harfbuzz(){
   if(HB) return HB;
-  const buf=await (await fetch(at('vendor/harfbuzz/harfbuzz.wasm'))).arrayBuffer(); let X=null;
-  const {instance}=await WebAssembly.instantiate(buf,{env:{_abort_js(){ throw new Error('shaping stopped'); },_emscripten_runtime_keepalive_clear(){},_setitimer_js(){ return 0; },
-    emscripten_resize_heap(want){ try{ X.memory.grow(Math.ceil((want-X.memory.buffer.byteLength)/65536)); return 1; }catch(_){ return 0; } }},wasi_snapshot_preview1:{proc_exit(){}}});
+  let buf=null, X=null, made=null; try{ const r=await fetch(at('vendor/harfbuzz/harfbuzz.wasm')); if(r.ok) buf=await r.arrayBuffer(); }catch(_){} if(!buf) throw lost();
+  try{ made=await WebAssembly.instantiate(buf,{env:{_abort_js(){ throw new Error('shaping stopped'); },_emscripten_runtime_keepalive_clear(){},_setitimer_js(){ return 0; },
+    emscripten_resize_heap(want){ try{ X.memory.grow(Math.ceil((want-X.memory.buffer.byteLength)/65536)); return 1; }catch(_){ return 0; } }},wasi_snapshot_preview1:{proc_exit(){}}}); }catch(_){ throw lost(); } const instance=made.instance;
   X=instance.exports; if(X._initialize) X._initialize();
   const u8=()=>new Uint8Array(X.memory.buffer), u32=()=>new Uint32Array(X.memory.buffer), i32=()=>new Int32Array(X.memory.buffer);
   const tmp=X.malloc(64), B=X.hb_buffer_create();
@@ -176,7 +178,7 @@ const picKey=(src,c)=>src+'|'+[c.x,c.y,c.w,c.h].map(v=>v.toFixed(4)).join();
 /* ---------- the walker ---------- */
 async function build({pages,fonts,meta,onProgress,signal,doc}){
   await Promise.all([lib('vendor/bidi/bidi.min.js',()=>!!window.bidi_js),harfbuzz()]);
-  const bidi=window.bidi_js(), win=doc.defaultView, W=writer(), stats={words:0,drift:0,raster:0,missing:[]};
+  const bidi=window.bidi_js(), win=doc.defaultView, W=writer(), stats={words:0,drift:0,raster:0,missing:pages.missing||[],lost:[]};
   const PW=297*MM, PH=210*MM, MW=(297+BLEED*2)*MM*PT, MH=(210+BLEED*2)*MM*PT;
   /* fonts of the kit, by the name guide-print.js gives them */
   const FACES={}; for(const [fam,ws] of Object.entries(fonts.faces)) FACES[fam]=Object.entries(ws).map(([w,b])=>({w:+w,b})).sort((a,b)=>a.w-b.w);
@@ -185,12 +187,12 @@ async function build({pages,fonts,meta,onProgress,signal,doc}){
     const k=fam+best.w; if(!made.has(k)){ const f=pdfFont(fam,best.w,new Uint8Array(best.b)); f.key='F'+(made.size+1); f.id=W.id(); made.set(k,f); } return made.get(k); };
   const total=pages.length, say=(f,step,page)=>{ if(onProgress) try{ onProgress(f,{step,page,pages:total}); }catch(_){ } };
 
-  /* 1. every picture once, at the largest size it is printed */
+  /* 1. every picture once, at the largest size it is printed. It loaded for the layout a moment ago, so a hole in the page is never the answer: twice, then stop */
   const jobs=new Map();
   for(const pg of pages){ for(const img of pg.querySelectorAll('img')){ const cs=win.getComputedStyle(img), r=img.getBoundingClientRect(); if(cs.display==='none'||cs.visibility==='hidden'||!r.width) continue;
       const src=img.dataset.src||img.src, P=src&&placed(img,cs,{x:r.left,y:r.top,w:r.width,h:r.height}); if(!P) continue;
       const k=picKey(src,P.crop), wpx=P.b.w/96*PHOTO_DPI, j=jobs.get(k); if(!j) jobs.set(k,{src,paper:!!img.dataset.paper,crop:P.crop,ratio:P.ratio,wpx,wflat:P.b.w/96*FLAT_DPI}); else { j.wpx=Math.max(j.wpx,wpx); j.wflat=Math.max(j.wflat,P.b.w/96*FLAT_DPI); } } }
-  { let i=0; const t=jobs.size; for(const j of jobs.values()){ stop(signal); say(.15+.6*i/Math.max(1,t),'pictures',0); try{ j.pdf=await embedPicture(W,j); }catch(e){ stats.missing.push(j.src); } i++; await tick(); } }
+  { let i=0; const t=jobs.size; for(const j of jobs.values()){ stop(signal); say(.15+.6*i/Math.max(1,t),'pictures',0); for(let go=0;!j.pdf;go++) try{ j.pdf=await embedPicture(W,j); }catch(e){ if(go) throw lost(); await new Promise(r=>setTimeout(r,300)); } i++; await tick(); } }
 
   /* text helpers */
   const base=new Map(), probe=doc.createElement('div'); probe.style.cssText='position:absolute;left:0;top:0;white-space:nowrap;line-height:1;visibility:hidden'; doc.body.appendChild(probe);
@@ -249,7 +251,7 @@ async function build({pages,fonts,meta,onProgress,signal,doc}){
   /* letters no embedded font has (emoji, or the sample of a font without a PDF copy): drawn sharp as a picture, with hidden text so search still finds them */
   async function letters(t,cs,rtl,x,y,width,size,S){
     const k=FLAT_DPI/96, pad=size*.6, w=Math.min(4000,(width+pad*2)*k), z=w/(width+pad*2), c=newCanvas(w,size*2.4*z), g=c.getContext('2d'); g.scale(z,z); g.font=cs.fontWeight+' '+cs.fontSize+' '+cs.fontFamily; g.fillStyle=cs.color; g.direction=rtl?'rtl':'ltr'; g.textAlign='left'; try{ g.textRendering='geometricPrecision'; }catch(_){ } { const m=g.measureText(t).width; g.translate(pad,size*1.6); if(m>0) g.scale(width/m,1); g.fillText(t,0,0); }
-    stats.raster++; const url=c.toDataURL('image/png'), cw=c.width, chh=c.height; drop(c); const key='T'+(++extraNo); let pdf; try{ pdf=await embedPicture(W,{src:url,crop:{x:0,y:0,w:1,h:1},ratio:1,wpx:cw,wflat:cw}); }catch(_){ return; }
+    stats.raster++; { const f=cs.fontFamily.split(',')[0].trim().replace(/^["']|["']$/g,''); if(/[\p{L}\p{N}]/u.test(t)&&!FACES[f]&&(/^Print /.test(f)||(fonts.kit||[]).includes(f))) stats.lost.push(f); } const url=c.toDataURL('image/png'), cw=c.width, chh=c.height; drop(c); const key='T'+(++extraNo); let pdf; try{ pdf=await embedPicture(W,{src:url,crop:{x:0,y:0,w:1,h:1},ratio:1,wpx:cw,wflat:cw}); }catch(_){ return; }
     extra.push({key,id:pdf.id}); S.pics.set(key,pdf.id); S.out.push('q '+n(cw/z)+' 0 0 '+n(-chh/z)+' '+n(x-pad)+' '+n(y-size*1.6+chh/z)+' cm /'+key+' Do Q');
     const fb=face(fonts.fallback,400); if(fb&&[...t].every(ch=>fb.has(ch.codePointAt(0)))) glyphs(fb,t,rtl,x,y,width,size,0,null,S,false,true);
   }
@@ -314,7 +316,8 @@ async function build({pages,fonts,meta,onProgress,signal,doc}){
     const an=S.links.filter(l=>l.url||ids[l.to]).map(l=>{ const q=[off+l.x*PT,MH-off-(l.y+l.h)*PT,off+(l.x+l.w)*PT,MH-off-l.y*PT].map(n).join(' '), a=W.id(); W.obj(a,'<</Type/Annot/Subtype/Link/Border[0 0 0]/Rect['+q+']'+(l.url?'/A<</S/URI/URI('+l.url.replace(/[()\\]/g,'\\$&').replace(/[^\x20-\x7e]/g,encodeURIComponent)+')>>':'/Dest['+ids[l.to]+' 0 R/Fit]')+'>>'); return a+' 0 R'; });
     W.obj(ids[i],'<</Type/Page/Parent '+tree+' 0 R/MediaBox[0 0 '+n(MW)+' '+n(MH)+']/BleedBox[0 0 '+n(MW)+' '+n(MH)+']/TrimBox['+box+']/CropBox['+box+']/Contents '+cid+' 0 R'+(an.length?'/Annots['+an.join(' ')+']':'')+'/Group<</S/Transparency/CS/DeviceRGB>>/Resources<</ProcSet[/PDF/Text/ImageC]/Font<<'+[...S.fonts].map(f=>'/'+f.key+' '+f.id+' 0 R').join('')+'>>/XObject<<'+[...S.pics].map(([k,v])=>'/'+k+' '+v+' 0 R').join('')+'>>/ExtGState<<'+[...S.gs].map(([k,a])=>'/'+k+'<</ca '+n(a)+'/CA '+n(a)+'>>').join('')+'>>>>>>');
     await tick(); }
-  probe.remove(); stop(signal); say(.97,'finish',total);
+  probe.remove(); stop(signal); if(stats.lost.length) throw Object.assign(new Error('The brand font '+stats.lost[0].replace(/^Print /,'')+' did not load, so the PDF was not made. Try again.'),{plain:true,code:'font'});   // words drawn as pictures because a kit font is missing: never hand that out
+  say(.97,'finish',total);
   for(const f of made.values()) if(f.used) await f.write(W,f.id);
   W.obj(tree,'<</Type/Pages/Count '+total+'/Kids['+ids.map(i=>i+' 0 R').join(' ')+']>>');
   /* bookmarks: sections, with their pages under them */

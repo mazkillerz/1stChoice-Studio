@@ -14,6 +14,7 @@ Studio.registerBrand({
     display:'Lalezar',         // big headlines
     body:'Cairo',              // small lines, buttons, place names
     latin:'Modak',             // the brand's Latin display face (numbers, kicker, handle)
+    pdf:'fonts/pdf/fonts.json', // the same fonts as files for the brand guide PDF
     css:'fonts/fonts.css',     // self-hosted copies (woff2 + OFL licences in fonts/), loaded first
     google:'family=Cairo:wght@600;800&family=Lalezar&family=Modak&family=Anton&family=Baloo+Bhaijaan+2:wght@400..800',   // fallback only
     /* fonts offered first in the Font menu; new text always starts in display/body above */
