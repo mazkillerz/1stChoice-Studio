@@ -1,0 +1,69 @@
+/* Brand guide PDF (assets/guide-print.js + assets/guide-pdf.js): the whole export in a real browser, then the file itself is checked with poppler
+   (pdfinfo, pdffonts, pdftotext, pdftoppm).   1. the shipped guide: size, boxes, fonts, words, bookmarks, links   2. every PDF page against a picture of its page
+   3. the same file from a phone and from a computer   4. nothing over an edge, cut or overlapping, also with edited content (very long, very many, very few, no pictures)
+   5. another brand: its own colours, its name, no brand words   6. stop button   7. no 1st-brand word in the modules is covered by brandkit.mjs.
+   BASE=http://127.0.0.1:8080/ node tests/guide-pdf.mjs   (KEEP=<folder> keeps the PDF and the page pictures) */
+import { launch, open, shots, ROOT } from './_guidepdf.mjs';
+import fs from 'fs'; import os from 'os'; import path from 'path'; import { execFileSync as run, spawnSync } from 'child_process';
+const res=[], ok=(n,c,i)=>{ res.push(!!c); console.log((c?'PASS ':'FAIL ')+n+(i!==undefined&&i!==''?' ('+(typeof i==='string'?i:JSON.stringify(i))+')':'')); };
+if(spawnSync('pdfinfo',['-v']).error){ console.log('SKIP poppler (pdfinfo, pdftoppm) is not installed'); process.exit(0); }
+const T0=Date.now(), dir=process.env.KEEP||fs.mkdtempSync(path.join(os.tmpdir(),'gpdf-')); fs.mkdirSync(dir,{recursive:true}); const b=await launch();
+const sh=(c,...a)=>run(c,a,{maxBuffer:1<<28}).toString();
+
+async function save(file,{brand,phone,edit,arg}={}){ const {ctx,pg,errs}=await open(b,{brand,phone}); if(edit) await pg.evaluate(edit,arg); const t=Date.now();
+  const r=await pg.evaluate(async()=>{ const P=[]; const r=await StudioGuidePdf.export({brand:BRAND,cloud:null,onProgress:f=>P.push(f)}); const u=new FileReader(), s=await new Promise(k=>{ u.onload=()=>k(u.result); u.readAsDataURL(r.blob); }); return {name:r.name,pages:r.pages,stats:r.stats,s,up:P.every((x,i)=>!i||x>=P[i-1])&&P[P.length-1]===1,frames:document.querySelectorAll('iframe').length,type:r.blob.type}; });
+  fs.writeFileSync(file,Buffer.from(r.s.split(',')[1],'base64')); delete r.s; r.ms=Date.now()-t; r.errs=errs; r.mb=fs.statSync(file).size/1048576; await ctx.close(); return r; }
+
+/* compares two sets of page pictures in the browser: slightly blurred, so only a real shift or a missing part counts */
+async function compare(A,B){ const {ctx,pg}=await open(b,{}); const out=[]; const u=f=>'data:image/png;base64,'+fs.readFileSync(f).toString('base64');
+  for(let i=0;i<A.length;i++) out.push(await pg.evaluate(async([a,z])=>{ const im=s=>new Promise(r=>{ const i=new Image(); i.onload=()=>r(i); i.src=s; }), W=842, H=595, px=async s=>{ const i=await im(s), c=document.createElement('canvas'); c.width=W; c.height=H; const x=c.getContext('2d'); x.imageSmoothingQuality='high'; x.filter='blur(1.2px)'; x.drawImage(i,0,0,W,H); return x.getImageData(0,0,W,H).data; };
+    const p=await px(a), q=await px(z); let bad=0, sum=0; for(let y=3;y<H-3;y++) for(let x=3;x<W-3;x++){ const k=(y*W+x)*4, d=Math.max(Math.abs(p[k]-q[k]),Math.abs(p[k+1]-q[k+1]),Math.abs(p[k+2]-q[k+2])); sum+=d; if(d>56) bad++; } return {bad:bad/(W*H)*100,mean:sum/(W*H)}; },[u(A[i]),u(B[i])]));
+  await ctx.close(); return out; }
+const pngs=(d,p)=>fs.readdirSync(d).filter(f=>f.startsWith(p)&&f.endsWith('.png')).sort().map(f=>path.join(d,f));
+
+/* ---- 1 + 2. the shipped guide ---- */
+const main=dir+'/guide.pdf', r=await save(main);
+ok('export runs without errors',!r.errs.length&&r.type==='application/pdf',r.errs); ok('progress only goes up and ends at 1',r.up); ok('the hidden frame is gone afterwards',r.frames===0);
+ok('quick and light: '+(r.ms/1000).toFixed(1)+' s, '+r.mb.toFixed(1)+' MB, '+r.pages+' pages',r.ms<45000&&r.mb<20&&r.pages>=20&&r.pages<=32); ok('file name',/^\S.* \d{4}-\d\d-\d\d\.pdf$/.test(r.name),r.name);
+ok('every picture made it in',!r.stats.missing.length,r.stats.missing); ok('letters sit where the browser put them (max '+r.stats.drift.toFixed(2)+' px over a line)',r.stats.drift<1.5,r.stats.driftAt);
+const info=sh('pdfinfo','-box',main); ok('A4 landscape, trimmed',/Page size:\s+841\.89 x 595\.2\d+ pts/.test(info)&&/TrimBox:\s+8\.50\s+8\.50\s+850\.3\d\s+603\.7\d/.test(info)); ok('3 mm bleed around it',/MediaBox:\s+0\.00\s+0\.00\s+858\.9\d\s+612\.2\d/.test(info)); ok('page count',+/Pages:\s+(\d+)/.exec(info)[1]===r.pages); ok('title and author',/Title:\s+\S/.test(info)&&/Author:\s+\S/.test(info));
+const fonts=sh('pdffonts',main).split('\n').slice(2).filter(Boolean); ok('all '+fonts.length+' fonts embedded as subsets, with a letter map',fonts.length>=4&&fonts.every(l=>/^[A-Z]{6}\+/.test(l)&&/\syes yes yes\s/.test(l)),fonts.map(l=>l.split(/\s+/)[0]));
+const chk=spawnSync('pdftoppm',['-r','20',main,dir+'/tiny']); ok('poppler reads it without a word',!chk.stderr.toString().trim(),chk.stderr.toString().slice(0,200)); fs.readdirSync(dir).filter(f=>f.startsWith('tiny')).forEach(f=>fs.unlinkSync(path.join(dir,f)));
+const clean=s=>s.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'').replace(/\s+/g,' '), text=clean(sh('pdftotext',main,'-'));
+const guide=(()=>{ let g; new Function('Studio',fs.readFileSync(ROOT+'brands/1stchoice/guide.js','utf8'))({registerGuide:x=>g=x}); return g; })(), all=guide.sections.flatMap(s=>s.blocks), of=t=>all.filter(x=>x.type===t&&!x.draft);
+const en=[...guide.sections.map(s=>s.title),...of('points').flatMap(x=>x.items.map(i=>i.d)),...of('rules').flatMap(x=>x.items.map(i=>i.t))].filter(t=>/^[\x20-\x7e’“”]+$/.test(t)&&t.length<44); ok('English is searchable ('+en.length+' lines)',en.every(t=>text.includes(t)),en.filter(t=>!text.includes(t)));
+const words=[...of('words').flatMap(x=>x.items),...of('swaps').flatMap(x=>x.items.flatMap(i=>[i.say,i.not]))].flatMap(t=>t.replace(/[.؟]/g,' ').trim().split(/\s+/)); ok('Arabic is searchable, letters in the right order ('+words.length+' words)',words.every(w=>text.includes(w)),words.filter(w=>!text.includes(w)));
+const drafts=JSON.stringify(guide).match(/"name":"([^"]+)"[^}]*"draft":true/); if(drafts) ok('drafts are not printed',!text.includes(drafts[1]));
+const raw=fs.readFileSync(main,'latin1'); ok('contents page and bookmarks can be tapped',(raw.match(/\/Subtype\/Link/g)||[]).length>=guide.sections.length-1&&(raw.match(/\/Title <FEFF/g)||[]).length>guide.sections.length);
+const d1=dir+'/pages', s1=await shots(b,d1,{scale:1.5}); ok('pages: nothing over an edge, cut, too small or on top of something',!s1.issues.length&&!s1.errs.length,[...s1.issues,...s1.errs].slice(0,8));
+run('pdftoppm',['-cropbox','-r','144','-png',main,d1+'/pdf']); const cmp=await compare(pngs(d1,'dom-'),pngs(d1,'pdf-')); { const w=cmp.map((c,i)=>[i+1,+c.bad.toFixed(2)]).sort((x,y)=>y[1]-x[1]); ok('each PDF page looks like its page (worst: page '+w[0][0]+', '+w[0][1]+'% of points differ)',cmp.length===r.pages&&w[0][1]<1.2,w.slice(0,4)); }
+
+/* ---- 3. from a phone, dark mode, 390 wide ---- */
+{ const f=dir+'/phone.pdf', p=await save(f,{phone:true}); ok('phone: same page count and size of file',p.pages===r.pages&&Math.abs(p.mb-r.mb)<.4&&!p.errs.length,{pages:p.pages,mb:+p.mb.toFixed(2),errs:p.errs}); ok('phone: same words',clean(sh('pdftotext',f,'-'))===text);
+  fs.mkdirSync(dir+'/ph',{recursive:true}); run('pdftoppm',['-cropbox','-r','72','-png',f,dir+'/ph/p']); run('pdftoppm',['-cropbox','-r','72','-png',main,dir+'/ph/d']); const c=await compare(pngs(dir+'/ph','p-'),pngs(dir+'/ph','d-')); ok('phone: same pages to the eye',c.every(x=>x.bad<.05),Math.max(...c.map(x=>x.bad)).toFixed(3)+'%'); }
+
+/* ---- 4. edited content ---- */
+const LONG='This sentence is much longer than anyone should write on one line, because the team can type whatever they like here and the page still has to cope with it. ';
+const EDITS={
+  long:(L)=>{ const ar='صباح الخير يا ربيعي '.repeat(9); GUIDE.title='Brand guidelines for everybody who makes something with our name on it'; GUIDE.sections.forEach((s,i)=>{ s.title=i%2?s.title+' and everything that belongs to it':s.title; s.lead=L+L; s.blocks.forEach(b=>{ if(b.title) b.title+=', with a much longer title than before'; if(b.text) b.text=b.type==='quote'?ar:L.repeat(b.type==='text'?30:3); (b.items||[]).forEach((x,k)=>{ if(typeof x!=='object') return; if(x.note&&!/^#/.test(x.note)) x.note=L; if(x.d) x.d=L+L; if(x.t) x.t=k%2?ar:L; if(x.use) x.use=L; if(x.why) x.why=L; if(x.look) x.look=L+L; if(x.line) x.line=L; if(x.label&&k%2) x.label+=' with a longer name'; if(x.say&&k===1) x.say=ar; }); }); }); },
+  many:()=>{ const x=(a,n)=>Array.from({length:n},(_,i)=>JSON.parse(JSON.stringify(a[i%a.length]))); GUIDE.sections.forEach(s=>s.blocks.forEach(b=>{ if(b.type==='colours') b.items=x(b.items,12); else if(b.type==='pictures') b.items=x(b.items,b.layout==='hero'?2:b.layout==='pair'?5:14); else if(b.type==='logos') b.items=x(b.items,8); else if(b.type==='misuse') b.items=x(b.items,11); else if(b.type==='words') b.items=x(b.items,21); else if(b.type==='swaps') b.items=x(b.items,17); else if(b.type==='rules') b.items=x(b.items,19); else if(b.items) b.items=x(b.items,10); })); GUIDE.sections=x(GUIDE.sections,17); },
+  few:()=>{ GUIDE.sections.forEach(s=>s.blocks.forEach(b=>{ if(b.items) b.items=b.items.slice(0,1); if(b.items&&b.items[0]&&b.items[0].pics) b.items[0].pics=b.items[0].pics.slice(0,1); })); GUIDE.sections[2].lead=''; GUIDE.sections[3].blocks[1].items=[]; },
+  nopics:()=>{ window.NOPICS=true; BRAND.logo='nothing.png'; },
+  mixed:()=>{ GUIDE.sections=[{id:'a',title:'الألوان والخطوط',lead:'كل شي عن ألواننا وخطوطنا في مكان واحد.',blocks:[{id:'1',type:'rules',items:[{ok:true,t:'خلي حول الشعار مساحة'},{ok:false,t:'لا تغير لون القط'}]},{id:'2',type:'text',title:'Hello 🥳',text:'Emoji ☕ and symbols → ✓ in a line, and a very_long_word_without_any_space_'+'x'.repeat(160)+' here.\nA second paragraph.'},{id:'3',type:'checklist',items:['واحد','Two',{t:'three'}]},{id:'4',type:'something-new',title:'?'}]},{id:'b',title:'Empty',lead:'Only a lead.',blocks:[]},{id:'c',title:'Hidden',draft:true,blocks:[{id:'9',type:'text',text:'SECRETDRAFT'}]},{id:'d',title:'Text first',lead:'',blocks:[{id:'5',type:'quote',text:'One line in English that says who we are.'},{id:'6',type:'series',items:[{name:'No pictures yet',line:'Coming',look:'Not decided'}]},{id:'7',type:'minsize',title:'Alone',pic:{asset:'logo'},print:18,text:'x'},{id:'8',type:'clearspace',title:'Alone too',pic:{asset:'logo'},ratio:1,text:'y'}]}]; }
+};
+const only=process.env.ONLY; for(const [k,edit] of Object.entries(EDITS)){ if(only&&k!==only) continue; const o={edit,arg:LONG}, d=dir+'/'+k, s=await shots(b,d,{...o,scale:1}); ok(k+': '+s.n+' pages, nothing over an edge, cut or overlapping',!s.issues.length&&!s.errs.length&&s.n<140,[...s.issues,...s.errs].slice(0,12));
+  const f=dir+'/'+k+'.pdf', p=await save(f,o), t=clean(sh('pdftotext',f,'-')); ok(k+': exports, '+p.mb.toFixed(1)+' MB',p.pages===s.n&&!p.errs.length&&/yes yes yes/.test(sh('pdffonts',f)),p.errs);
+  if(k==='mixed'){ ok('mixed: emoji and missing letters are drawn, words still found',p.stats.raster>=2&&t.includes('A second paragraph.')&&t.includes('مساحة')&&!t.includes('SECRETDRAFT'),p.stats.raster+' drawn'); run('pdftoppm',['-cropbox','-r','96','-png',f,d+'/pdf']); const c=await compare(pngs(d,'dom-'),pngs(d,'pdf-')); ok('mixed: looks like its pages',c.every(x=>x.bad<1.4),c.map(x=>+x.bad.toFixed(2))); } }
+
+/* ---- 5. another brand ---- */
+if(!only){ const edit=()=>{ const P=f=>({file:f}), A=a=>({asset:a}); window.GUIDE={title:'House style',subtitle:'Another brand altogether.',sections:[{id:'l',title:'Our mark',lead:'One mark.',blocks:[{id:'1',type:'logos',items:[{pic:A('logo'),label:'Main'},{pic:A('logo'),label:'On dark',ground:BRAND.colors.ink,tint:'#FFFFFF'}]},{id:'2',type:'misuse',title:'Never',pic:A('logo'),items:[{kind:'stretch',label:'Stretch'},{kind:'busy',label:'Busy'},{kind:'outline',label:'Outline'}]}]},
+      {id:'c',title:'Colours',lead:'',blocks:[{id:'3',type:'colours',title:'All',items:BRAND.palette.map(p=>({name:p.name,hex:p.hex,use:'Use it'}))}]},{id:'t',title:'Type',lead:'Two faces.',blocks:[{id:'4',type:'fonts',items:[{family:'Georgia',role:'Headlines',use:'Big',sample:'Fresh today',wt:700},{family:'Verdana',role:'Text',use:'Small',sample:'Limited stock',wt:400}]}]},
+      {id:'p',title:'Products',lead:'Alpha and Beta.',blocks:[{id:'5',type:'pictures',layout:'pair',items:[{pic:A('can-a'),label:'Alpha'},{pic:A('can-b'),label:'Beta'}]},{id:'6',type:'pictures',title:'Photos',layout:'row',items:['a','b','c','d'].map(x=>({pic:P('samples/'+x+'.jpg'),label:x}))}]}]}; };
+  const s=await shots(b,dir+'/other',{brand:'testbrand',edit,scale:1}); ok('another brand: '+s.n+' pages, all in order',!s.issues.length&&!s.errs.length,[...s.issues,...s.errs].slice(0,8)); const f=dir+'/other.pdf', p=await save(f,{brand:'testbrand',edit}), t=clean(sh('pdftotext',f,'-'));
+  ok('another brand: its own name and words, none of ours',/Test Brand/.test(p.name)&&t.includes('House style')&&!/1st ?choice|cold brew/i.test(t)); ok('another brand: a font without a PDF copy is drawn and still found',p.stats.raster>=6&&t.includes('Fresh today')&&!p.errs.length,p.stats.raster+' drawn'); run('pdftoppm',['-cropbox','-r','96','-png',f,dir+'/other/pdf']); }
+
+/* ---- 6. stop ---- */
+if(!only){ const {ctx,pg}=await open(b,{}); const x=await pg.evaluate(async()=>{ const c=new AbortController(); let n=0; try{ await StudioGuidePdf.export({brand:BRAND,signal:c.signal,onProgress:f=>{ if(f>.2) c.abort(); n=f; }}); return 'finished'; }catch(e){ return e.name+' '+(n<.5)+' '+document.querySelectorAll('iframe').length; } }); ok('Stop really stops, and cleans up',x==='AbortError true 0',x); await ctx.close(); }
+
+await b.close(); if(!process.env.KEEP) fs.rmSync(dir,{recursive:true,force:true});
+const bad=res.filter(x=>!x).length; console.log('\n'+(res.length-bad)+' PASS, '+bad+' FAIL, '+Math.round((Date.now()-T0)/1000)+' s'); process.exit(bad?1:0);

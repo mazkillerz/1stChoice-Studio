@@ -1,0 +1,20 @@
+{
+ "note": "Static fonts for the brand guide PDF only (one file per weight, Latin and Arabic together). Made from the official OFL sources; loaded only at export.",
+ "families": {
+  "Modak": {
+   "400": "modak-400.ttf"
+  },
+  "Lalezar": {
+   "400": "lalezar-400.ttf"
+  },
+  "Cairo": {
+   "400": "cairo-400.ttf",
+   "600": "cairo-600.ttf",
+   "800": "cairo-800.ttf"
+  },
+  "Baloo Bhaijaan 2": {
+   "400": "baloo-bhaijaan-2-400.ttf",
+   "700": "baloo-bhaijaan-2-700.ttf"
+  }
+ }
+}
