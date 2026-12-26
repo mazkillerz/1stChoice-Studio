@@ -6,6 +6,7 @@ Studio.registerBrand({
   name:'1st Choice',
   logo:'logo.png',             // dark logo on a transparent background; a light copy is made automatically
   icon:'icon.png',
+  guide:'guide.js',            // the brand guide (Brand kit page + PDF): starting content, edited by the team inside Studio
   lang:'ar', dir:'rtl',
   locale:'ar-OM',              // dates in Arabic (Oman)
   digits:'arabic',             // numbers are written ٠١٢٣٤٥٦٧٨٩ and ٪ (Lalezar has no Latin digits)
