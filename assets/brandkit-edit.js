@@ -34,14 +34,17 @@ const TYPES={
   formats:{name:'Sizes',f:[['title','Title','text']],one:'size',i:[['name','Name','text'],['w','Width','num'],['h','Height','num'],['top','Keep free at the top','num'],['bottom','Keep free at the bottom','num'],['note','Text','area']],add:()=>({name:'',w:1080,h:1350,note:''})},
   checklist:{name:'Checklist',f:[['title','Title','text']],one:'line',i:[['','Line','text']],add:()=>''},
 };
+/* what an item cannot do without, and how to ask for it */
+const NEED={points:['t','Write the word.'],logos:['pic','Pick the picture.'],misuse:['label','Write what is wrong here.'],colours:['name','Give this colour a name.'],rules:['t','Write the rule.'],scale:['sample','Write sample words.'],pictures:['pic','Pick the picture.'],swaps:['say','Write the word to say.'],series:['name','Give the series a name.'],formats:['name','Give this size a name.']};
 const NEW=['text','rules','pictures','colours','words','points','checklist'];
 const get=(o,p)=>p.reduce((x,k)=>x==null?x:x[k],o), P=p=>String(p).split('.').filter(k=>k!=='').map(k=>/^\d+$/.test(k)?+k:k);
 const set=(o,p,v)=>{ const l=p[p.length-1], t=get(o,p.slice(0,-1)); if(t) t[l]=v; };
 
 function open(o){
   const {ctx,G,guide,id}=o, esc=ctx.esc, B=ctx.brand, cover=id===G.COVER, fonts=o.kitFonts||[], hap=k=>{ try{ ctx.haptic&&ctx.haptic(k||'tick'); }catch(_){} };
-  const start=cover?{id,title:guide.title||'',subtitle:guide.subtitle||'',pics:JSON.parse(JSON.stringify(guide.cover&&guide.cover.pics||[]))}:JSON.parse(JSON.stringify(guide.sections.find(s=>s.id===id)||{id,title:'',blocks:[]}));
-  let doc=JSON.parse(JSON.stringify(start)), was=guide.stamps[id]||null, openB=o.at&&o.at.block!=null?o.at.block:-1, saving=false, finished=false;
+  const start=o.resume?o.resume.start:cover?{id,title:guide.title||'',subtitle:guide.subtitle||'',pics:JSON.parse(JSON.stringify(guide.cover&&guide.cover.pics||[]))}:JSON.parse(JSON.stringify(guide.sections.find(s=>s.id===id)||{id,title:'',blocks:[]}));
+  const back=o.resume;   // the form as it was, when the phone closed the sheet by itself
+  let doc=back?back.doc:JSON.parse(JSON.stringify(start)), was=back?back.was:guide.stamps[id]||null, openB=back?back.openB:o.at&&o.at.block!=null?o.at.block:-1, saving=false, finished=false;
   doc.blocks=doc.blocks||(cover?undefined:[]);
   const dirty=()=>!G.same(tidy(doc),tidy(start));
   /* what is stored: empty rows go, and a draft that has its words now is ready */
@@ -89,7 +92,7 @@ function open(o){
   /* ---------- changes ---------- */
   body.addEventListener('input',e=>{ const t=e.target; say('');
     if(t.dataset.cp){ const v=t.value.toUpperCase(); set(doc,P(t.dataset.cp),v); const c=t.closest('.bke-col'); c.querySelector('[data-hex]').value=v; const sw=c.querySelector('.bke-sw'); sw.style.background=v; sw.classList.remove('none'); c.querySelector('[data-hex]').removeAttribute('aria-invalid'); c.querySelectorAll('[data-set]').forEach(b=>b.setAttribute('aria-pressed','false')); return; }
-    if(!t.dataset.p) return; const p=P(t.dataset.p); if(t.tagName==='TEXTAREA') grow(t);
+    if(!t.dataset.p) return; const p=P(t.dataset.p); if(!('hex' in t.dataset)&&!('num' in t.dataset)) t.removeAttribute('aria-invalid'); if(t.tagName==='TEXTAREA') grow(t);
     if('hex' in t.dataset){ const h=hexOf(t.value), sw=t.closest('.bke-col').querySelector('.bke-sw'); if(h){ set(doc,p,h); sw.style.background=h; sw.classList.remove('none'); sw.querySelector('input').value=h.toLowerCase(); t.removeAttribute('aria-invalid'); } else if(!t.value.trim()&&p[p.length-1]==='tint'){ set(doc,p,null); sw.style.background=''; sw.classList.add('none'); t.removeAttribute('aria-invalid'); } else { set(doc,p,t.value); t.setAttribute('aria-invalid','true'); } return; }
     if('num' in t.dataset){ const v=t.value.replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(',','.').trim(); set(doc,p,v===''?null:isFinite(+v)?+v:v); t.toggleAttribute('aria-invalid',v!==''&&!isFinite(+v)); if(t.hasAttribute('aria-invalid')) t.setAttribute('aria-invalid','true'); return; }
     set(doc,p,t.value); });
@@ -159,21 +162,33 @@ function open(o){
   function confirm(title,text,yes,no,extra){ return new Promise(res=>{ let v=false; const p=ctx.dialog(`<div class="dlg-body"><h3 id="bkeC" dir="auto">${esc(title)}</h3><p dir="auto">${esc(text)}</p><div class="dlg-actions${extra?' col':''}"><button type="button" class="${extra?'btn':'mini'}" data-y>${esc(yes)}</button>${extra?`<button type="button" class="mini" data-e>${esc(extra)}</button>`:''}<button type="button" class="${extra?'link':'btn'}" data-n>${esc(no)}</button></div></div>`,'bke-ask'); p.setAttribute('aria-labelledby','bkeC');
     p.querySelector('[data-y]').onclick=()=>{ v=true; p.close(); }; p.querySelector('[data-n]').onclick=()=>p.close(); if(extra) p.querySelector('[data-e]').onclick=()=>{ v='extra'; p.close(); }; p.addEventListener('close',()=>res(v)); }); }
   function after(x,msg){ if(o.saved) o.saved(); ctx.toast(msg,async()=>{ try{ await x.undo(); ctx.toast('Put back as it was.'); }catch(e){ ctx.toast(e&&e.code==='conflict'?'Someone changed it since. Use Earlier versions instead.':e&&e.message||'Could not undo. Try again.'); } }); }
-  function check(){ const bad=body.querySelector('[aria-invalid="true"]'); if(bad){ say('hex' in bad.dataset?'Use a colour code like #1A2B3C.':'Use a number here.'); bad.scrollIntoView({block:'center'}); bad.focus({preventScroll:true}); return false; }
+  function check(){ const bad=body.querySelector('[data-hex][aria-invalid="true"],[data-num][aria-invalid="true"]'); if(bad){ say('hex' in bad.dataset?'Use a colour code like #1A2B3C.':'Use a number here.'); if('hex' in bad.dataset||'num' in bad.dataset){ bad.scrollIntoView({block:'center'}); bad.focus({preventScroll:true}); return false; } say(''); }
     let k=-1, what=''; (doc.blocks||[]).forEach((b,i)=>{ if(k<0&&b.type==='colours'&&(b.items||[]).some(c=>c&&!isHex(c.hex))){ k=i; what='Use a colour code like #1A2B3C.'; } }); if(k>=0){ openB=k; paint(); say(what); return false; }
+    /* half-filled items: ask for what is missing, never drop them quietly (an item nobody touched just goes) */
+    const J=x=>JSON.stringify(x,(q,v)=>v===''||v==null||Array.isArray(v)&&!v.length?undefined:v), T0=v=>typeof v==='string'&&v.trim(); for(let i=0;i<(doc.blocks||[]).length;i++){ const b=doc.blocks[i], t=TYPES[b.type], q=t&&NEED[b.type]; if(!q||!Array.isArray(b.items)) continue;
+      const at=b.items.findIndex(x=>x&&!x.draft&&!(q[0]==='pic'?G.refOk(x.pic):T0(x[q[0]]))&&J(x)!==J(t.add({fonts}))); if(at<0) continue;
+      openB=i; paint(); say(q[1]+' Or remove it.'); const el=body.querySelector(`[data-b="${i}"] [data-i="${at}"]`), f=el.querySelector(q[0]==='pic'?'.bke-pic':`[data-p="blocks.${i}.items.${at}.${q[0]}"]`); el.scrollIntoView({block:'center'}); if(f){ if(q[0]!=='pic') f.setAttribute('aria-invalid','true'); f.focus({preventScroll:true}); } return false; }
     if(!String(doc.title||'').trim()){ say(cover?'Give it a title.':'Give the section a name.'); body.scrollTop=0; const t=body.querySelector('[data-p="title"]'); t.focus(); return false; } return true; }
-  async function save(force){ if(saving||!check()) return; if(!dirty()){ finished=true; d.close(); return; } saving=true; saveB.disabled=true; saveB.textContent='Saving…'; say('');
+  async function save(force){ if(saving||!check()) return; if(!dirty()){ finished=true; d.close(); return; } saving=true; saveB.disabled=true; saveB.textContent='Saving…'; say(''); body.inert=true;   // what is typed now would not be in this save
     try{ const x=await G.saveSection({...tidy(doc),id},{was:force||was}); finished=true; hap('success'); d.addEventListener('close',()=>after(x,'Saved for the team'),{once:true}); d.close(); return; }
-    catch(e){ saving=false; saveB.disabled=false; saveB.textContent='Save';
+    catch(e){ saving=false; body.inert=false; saveB.disabled=false; saveB.textContent='Save';
       if(e&&e.code==='conflict'&&e.row){ const r=e.row, who=r.updated_by||'Someone on the team', a=await confirm(who+' changed this too','Saved '+when(r.updated_at)+', after you opened it. Which one should stay? The other one is kept in Earlier versions.','Keep mine','Go back','Use '+(r.updated_by?r.updated_by+'’s':'theirs')); if(a===true) return save(r.updated_at); if(a==='extra'){ finished=true; d.close(); ctx.toast('Showing the version from '+who+'.'); } return; }
       say(e&&(e.plain||e.message)?e.message:'Could not save. Try again.'); } }
   saveB.onclick=()=>save(); d.querySelector('[data-cancel]').onclick=()=>leave();
   let asking=false;
   async function leave(){ if(saving||asking) return; if(!dirty()){ finished=true; d.close(); return; } asking=true; const y=await confirm('Leave without saving?','Your changes to this section will be lost.','Leave','Keep editing'); asking=false; if(y){ finished=true; d.close(); } }
   d.addEventListener('cancel',e=>{ if(e.target!==d||finished) return; if(saving||dirty()){ e.preventDefault(); leave(); } });   // Back, Esc, a tap outside
+  d.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!e.defaultPrevented){ e.preventDefault(); leave(); } });   // a browser lets the second Escape in a row through without asking
+  d.addEventListener('close',()=>{ if(!finished&&dirty()) setTimeout(()=>{ const n=open({...o,at:null,resume:{doc,was,openB,start}}); n._leave(); },80); });   // closed by the phone all the same: nothing is lost, it comes back and asks
+  d._leave=leave;
   const ask=e=>{ if(!finished&&dirty()){ e.preventDefault(); e.returnValue=''; } }; addEventListener('beforeunload',ask); d.addEventListener('close',()=>removeEventListener('beforeunload',ask));
   paint(); d.focus();
   if(o.at&&openB>=0){ const bl=body.querySelector(`[data-b="${openB}"]`), it=o.at.item!=null&&bl&&bl.querySelector(`[data-i="${o.at.item}"]`), el=it||bl; if(el) setTimeout(()=>{ el.scrollIntoView({block:'start'}); const f=[...el.querySelectorAll('.bke-if input[type=text],.bke-if textarea')].find(x=>!x.value); if(f&&matchMedia('(pointer:fine)').matches) f.focus({preventScroll:true}); },60); }
   return d; }
-window.StudioBrandkitEdit={open,TYPES};
+/* Studio has a newer original for a section the team changed: look at it, then keep ours or take it (the team's version stays in Earlier versions) */
+function news(o){ const {ctx,G,id}=o, esc=ctx.esc, d=ctx.dialog(`<div class="bke-h"><button type="button" class="mini" data-keep>Keep ours</button><h3 id="bkeW">Newer original</h3><button type="button" class="mini solid" data-use>Use this</button></div><p class="bke-err" role="alert" hidden></p><div class="bke-b"><div class="bke-in0" data-pv></div></div>`,'bke-dlg');
+  d.setAttribute('aria-labelledby','bkeW'); d.querySelector('[data-pv]').appendChild(o.preview(G.starting(id))); d.querySelector('[data-keep]').onclick=()=>{ G.keepOurs(id); d.close(); };
+  d.querySelector('[data-use]').onclick=async()=>{ const b=d.querySelector('[data-use]'); b.disabled=true; try{ const x=await G.resetSection(id,{was:o.guide.stamps[id]||null}); d.addEventListener('close',()=>ctx.toast('The newer original is in use.',async()=>{ try{ await x.undo(); ctx.toast('Put back as it was.'); }catch(e){ ctx.toast(e&&e.message||'Could not undo. Use Earlier versions.'); } }),{once:true}); d.close(); }
+    catch(e){ b.disabled=false; const m=d.querySelector('.bke-err'); m.hidden=false; m.textContent=e&&e.code==='conflict'?'Someone saved this part a moment ago. Close this and look again.':e&&e.message||'That did not work. Try again.'; } }; return d; }
+window.StudioBrandkitEdit={open,news,TYPES};
 })();

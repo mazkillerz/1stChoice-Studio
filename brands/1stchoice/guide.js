@@ -11,6 +11,7 @@ Studio.registerGuide({
   cover:{pics:[{asset:'can-classic-shadow'},{asset:'can-passion-shadow'}]},
   picsAt:'2026-12-26T23:59:59Z',   // the shipped copies (file:'guide/…') show the designs as they were then; a design changed later shows its newer picture
 
+  views:{dir:'guide/view/',ids:['nd26-cat-upper','nd26-cat-upper-wink','gt-cat10','dec26-d6-majlis','dec26-d9-corniche','dec26-d9-shop','dec26-d6-kitchen','dec26-mla-goat','dec26-mla-mocha-port','dec26-mla-fruit-cherry','can-passion-shadow','can-classic-shadow','dec26-ps-morning','dec26-ps-ice','dec26-ps-choice']},   // light copies for the page, made by studio-notes/guide_views.py
   sections:[
 
   {id:'story',title:'Who we are',lead:'Cold brew from Oman, made to be your first choice.',blocks:[

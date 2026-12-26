@@ -28,13 +28,15 @@ function init(ctx){
   /* ---------- pictures: a calm box of the right shape, filled when it comes near the screen ---------- */
   const picBox=(ref,o)=>{ o=o||{}; return `<span class="bk-pic ${o.cls||''}" data-px="${o.px||640}" data-ref="${esc(JSON.stringify(ref||null))}"${o.tint?` data-tint="${esc(o.tint)}"`:''} data-alt="${esc(o.alt||'')}"${o.style?` style="${o.style}"`:''}></span>`; };
   let io=null;
+  /* a one-colour picture: its shape as a mask over the colour (made with the DOM, so an address can never become markup) */
+  function tinted(r,colour,alt){ const i=document.createElement('i'), m='url("'+String(r.url).replace(/["\\\n]/g,c=>encodeURIComponent(c))+'") center/contain no-repeat'; i.setAttribute('role','img'); i.setAttribute('aria-label',alt||''); i.style.aspectRatio=r.w+'/'+r.h; i.style.background=isHex(colour)?colour:INK; i.style.setProperty('-webkit-mask',m); i.style.setProperty('mask',m); return i; }
   async function fill(el){ if(el.dataset.on) return; el.dataset.on='1'; let ref=null; try{ ref=JSON.parse(el.dataset.ref); }catch(_){}
     const dpr=Math.min(3,window.devicePixelRatio||1), px=Math.round(Math.max(+el.dataset.px||640,Math.max(el.clientWidth,el.clientHeight)*dpr*.9));
     const r=ref&&G?await G.pic(ref,{brand:B,cloud:ctx.cloud,want:'screen',px:Math.min(px,1000)}).catch(()=>null):null;
     if(!el.isConnected) return;
     if(!r){ el.classList.add('none'); el.innerHTML=`<span class="bk-nopic">${IC.pic}<small>Picture coming</small></span>`; return; }
     el.style.setProperty('--ar',(r.w/r.h).toFixed(4)); el.classList.add('on',r.alpha?'cut':'full');
-    if(el.dataset.tint&&r.alpha) el.innerHTML=`<i role="img" aria-label="${esc(el.dataset.alt)}" style="aspect-ratio:${r.w}/${r.h};background:${esc(el.dataset.tint)};-webkit-mask:url('${r.url}') center/contain no-repeat;mask:url('${r.url}') center/contain no-repeat"></i>`;
+    if(el.dataset.tint&&r.alpha) el.replaceChildren(tinted(r,el.dataset.tint,el.dataset.alt));
     else el.innerHTML=`<img alt="${esc(el.dataset.alt)}" decoding="async" src="${esc(r.url)}" width="${r.w}" height="${r.h}">`; }
   function watch(box){ const l=box.querySelectorAll('.bk-pic:not([data-on])'); if(typeof IntersectionObserver!=='function'){ l.forEach(fill); return; }
     if(!io) io=new IntersectionObserver(es=>es.forEach(e=>{ if(e.isIntersecting){ io.unobserve(e.target); fill(e.target); } }),{rootMargin:'600px 0px'}); l.forEach(x=>io.observe(x)); }
@@ -71,7 +73,7 @@ function init(ctx){
     return inner||t?`<div class="bk-block b-${esc(b.type||'')}" data-block="${k}">${t}${inner}</div>`:''; };
   const editBtn=(id,label)=>`<button type="button" class="mini bk-edit" data-edit="${esc(id)}" aria-label="Edit ${esc(label)}">${IC.edit}<span>Edit</span></button>`;
   function section(s,n,o){ o=o||{}; const kids=(s.blocks||[]).map(block).join('');
-    return `<div class="bk-sh"><span class="bk-no" aria-hidden="true">${String(n).padStart(2,'0')}</span><h2 id="bk-${esc(s.id)}-h" dir="auto">${esc(s.title||'')}</h2>${o.still?'':editBtn(s.id,s.title||'this part')}</div>${s.lead?`<p class="bk-lead" dir="auto">${esc(s.lead)}</p>`:''}${s.draft?need('',''):kids}${o.still?'':extras(s)}`; }
+    return `<div class="bk-sh"><span class="bk-no" aria-hidden="true">${String(n).padStart(2,'0')}</span><h2 id="bk-${esc(s.id)}-h" dir="auto">${esc(s.title||'')}</h2>${o.still?'':editBtn(s.id,s.title||'this part')}</div>${s.lead?`<p class="bk-lead" dir="auto">${esc(s.lead)}</p>`:''}${!o.still&&guide.news[s.id]?`<p class="bk-news small"><span>Studio has a newer original for this part.</span><button type="button" class="link" data-news="${esc(s.id)}">See it</button></p>`:''}${s.draft?need('',''):kids}${o.still?'':extras(s)}`; }
   /* what Studio adds to a section by itself: try your words, the fonts and colours that are in the pickers but not in the guide */
   const addsTo=type=>((guide.sections.find(s=>(s.blocks||[]).some(b=>b&&b.type===type&&!b.hide))||{}).id);
   function kitFonts(){ const out=[], seen={}; const add=(f,l,w)=>{ if(f&&!seen[f]){ seen[f]=1; out.push({family:f,label:l||f,wt:w||''}); } }; (F.choices||[]).forEach(c=>add(c.family,c.label,c.wt)); add(F.display); add(F.body); add(F.latin); return out; }
@@ -115,7 +117,7 @@ function init(ctx){
     const cv=sig([guide.title,guide.subtitle,guide.cover,guide.updatedAt]); if(shown._cv!==cv){ shown._cv=cv; const h=root.querySelector('.bk-cover'); h.innerHTML=coverHtml(); watch(h); }
     /* only the sections that changed are drawn again, so the page never jumps when the team's version arrives */
     const box=root.querySelector('.bk-guide'), mix=sig([addsTo('fonts'),addsTo('colours'),(B.palette||[]).length]); [...box.children].forEach(el=>{ if(!secs.some(s=>'bk-'+s.id===el.id)) el.remove(); });
-    secs.forEach((s,i)=>{ const k=sig([s,i,mix]); let el=[...box.children].find(x=>x.id==='bk-'+s.id); if(!el){ el=document.createElement('section'); el.className='bk-sec'; el.id='bk-'+s.id; el.setAttribute('aria-labelledby','bk-'+s.id+'-h'); }
+    secs.forEach((s,i)=>{ const k=sig([s,i,mix,!!guide.news[s.id]]); let el=[...box.children].find(x=>x.id==='bk-'+s.id); if(!el){ el=document.createElement('section'); el.className='bk-sec'; el.id='bk-'+s.id; el.setAttribute('aria-labelledby','bk-'+s.id+'-h'); }
       if(box.children[i]!==el) box.insertBefore(el,box.children[i]||null); if(shown[s.id]===k) return; shown[s.id]=k; el.innerHTML=section(s,i+1); measure(el); watch(el); });
     const jumps=secs.map(s=>[s.id,s.title]).concat([['words','Approved words'],['assets','Assets'],['packs','Packs']].filter(([id])=>root.querySelector('.bk-tools #bk-'+id))), nav=root.querySelector('.bk-jump'), js=sig(jumps);
     if(shown._j!==js){ shown._j=js; nav.innerHTML=jumps.map(([id,l])=>`<button type="button" class="chip" data-j="${esc(id)}" dir="auto">${esc(l)}</button>`).join(''); }
@@ -145,7 +147,7 @@ function goTo(id,smooth){ const t=[...root.querySelectorAll('.bk-sec')].find(x=>
   function view(b){ let ref=null; try{ ref=JSON.parse(b.dataset.view); }catch(_){} if(!ref) return; hap(); const label=b.dataset.label||'', note=b.dataset.note||'', ground=b.dataset.ground||PAPER, tint=b.dataset.tint||'';
     const d=ctx.dialog(`<div class="dlg-body bk-v"><div class="lib-head"><h3 id="bkVH" dir="auto">${esc(label||'Picture')}</h3><button type="button" class="mini" data-x>Done</button></div><div class="bk-vp" style="background:${esc(ground)}"><span class="bk-vl small" role="status">Loading…</span></div>${note&&!isHex(note)?`<p dir="auto">${esc(note)}</p>`:''}<button type="button" class="btn" data-save disabled>Getting the full size…</button></div>`,'bk-vdlg');
     d.setAttribute('aria-labelledby','bkVH'); d.querySelector('[data-x]').onclick=()=>d.close(); const box=d.querySelector('.bk-vp'), save=d.querySelector('[data-save]');
-    const put=r=>{ if(!d.isConnected||!r) return; box.innerHTML=tint&&r.alpha?`<i style="aspect-ratio:${r.w}/${r.h};background:${esc(tint)};-webkit-mask:url('${r.url}') center/contain no-repeat;mask:url('${r.url}') center/contain no-repeat"></i>`:`<img alt="${esc(label)}" src="${esc(r.url)}">`; box.classList.toggle('full',!r.alpha); };
+    const put=r=>{ if(!d.isConnected||!r) return; if(tint&&r.alpha) box.replaceChildren(tinted(r,tint,label)); else box.innerHTML=`<img alt="${esc(label)}" src="${esc(r.url)}">`; box.classList.toggle('full',!r.alpha); };
     (async()=>{ const small=G.pic(ref,{brand:B,cloud:ctx.cloud,want:'screen',px:900}).then(r=>{ put(r); return r; }), big=await G.pic(ref,{brand:B,cloud:ctx.cloud,want:'print',px:2400})||await small; if(!d.isConnected) return;
       if(!big){ box.innerHTML='<span class="bk-vl small">This picture could not be loaded. Check your connection.</span>'; save.hidden=true; return; } put(big); save.disabled=false; save.textContent='Save picture';
       save.onclick=async()=>{ save.disabled=true; try{ let bl=await (await fetch(big.url)).blob();
@@ -164,7 +166,7 @@ function goTo(id,smooth){ const t=[...root.querySelectorAll('.bk-sec')].find(x=>
     const fin=(title,text)=>{ done=true; free(); q('[data-prog]').hidden=true; H.textContent=title; note.textContent=text; no.textContent='Close'; };
     try{ const P=await S().lazy('guide-pdf'); const fresh=await G.load({brand:B,cloud:ctx.cloud,fresh:true}); if(ac.signal.aborted) return;
       const r=await P.export({brand:B,cloud:ctx.cloud,guide:G.printable(fresh),onProgress:prog,signal:ac.signal}); if(ac.signal.aborted||!d.isConnected) return; if(!r||!r.blob) throw new Error('empty');
-      const f=new File([r.blob],r.name||(B.id||'brand')+'-brand-guidelines.pdf',{type:'application/pdf'}), size=f.size>1048576?(f.size/1048576).toFixed(1)+' MB':Math.max(1,Math.round(f.size/1024))+' KB', about=(r.pages?r.pages+' pages, ':'')+size+'.';
+      const f=new File([r.blob],r.name||(B.id||'brand')+'-brand-guidelines.pdf',{type:'application/pdf'}), size=f.size>1048576?(f.size/1048576).toFixed(1)+' MB':Math.max(1,Math.round(f.size/1024))+' KB', about=(r.pages?r.pages+' pages, ':'')+size+'.'+(fresh.state==='team'?'':' Made from the copy on this device.');
       const touch=matchMedia('(pointer:coarse)').matches, down=async()=>{ await L().downloadFiles([f]); fin('Saved!',about+' '+L().downNote(1)); go.hidden=false; go.textContent='Save again'; };
       /* iPhone: a share sheet needs a fresh tap after a long job, so the finished PDF waits for one */
       const save=async()=>{ go.disabled=true; const s=touch?await L().shareFiles([f]):false; go.disabled=false; if(s===false) return down(); if(s==='shared'){ fin('Saved!',about); go.textContent='Save again'; if(L().celebrate) L().celebrate(); } else fin('Your PDF is ready',about+(s==='cancelled'?' Not saved yet.':'')+' Tap Save PDF.'); go.hidden=false; };
@@ -173,13 +175,16 @@ function goTo(id,smooth){ const t=[...root.querySelectorAll('.bk-sec')].find(x=>
     }catch(e){ if(ac.signal.aborted||(e&&e.name==='AbortError')||!d.isConnected) return; console.warn('pdf',e); fin('The PDF was not made',e&&e.plain?e.message:navigator.onLine===false?'No connection. Check your internet and try again.':'Close other apps or tabs and try again.'); go.hidden=false; go.textContent='Try again'; go.onclick=()=>{ d.addEventListener('close',()=>setTimeout(exportPdf,60),{once:true}); d.close(); }; } }
 
   /* ---------- editing ---------- */
-  async function edit(id,at){ hap(); if(!canEdit()){ if(guide.state==='signedout'){ if(await ctx.signIn()) await G.load({brand:B,cloud:ctx.cloud,fresh:true}); } if(!canEdit()){ ctx.toast(NOTE[guide.state]||'One moment, checking with the team…'); return; } }
+  let opening=false;   // a second tap while the editor loads would open two
+  async function edit(id,at,news){ if(opening||document.querySelector('.bke-dlg[open]')) return; opening=true; try{ await edit2(id,at,news); } finally{ opening=false; } }
+  async function edit2(id,at,news){ hap(); if(!canEdit()){ if(guide.state==='signedout'){ if(await ctx.signIn()) await G.load({brand:B,cloud:ctx.cloud,fresh:true}); } if(!canEdit()){ ctx.toast(NOTE[guide.state]||'One moment, checking with the team…'); return; } }
     let E; try{ E=await S().lazy('brandkit-edit'); }catch(_){ ctx.toast('The editor did not open. Check your connection.'); return; }
-    E.open({ctx,G,guide,id,at,kitFonts:kitFonts(),preview:s=>{ const w=document.createElement('div'); w.className='bk bk-prev'; w.setAttribute('style',root.getAttribute('style')||''); w.innerHTML=section(s,Math.max(1,guide.sections.findIndex(x=>x.id===s.id)+1),{still:true}); measure(w); w.querySelectorAll('.bk-pic').forEach(x=>{ setTimeout(()=>fill(x),0); }); return w; },
+    E[news?'news':'open']({ctx,G,guide,id,at,kitFonts:kitFonts(),preview:s=>{ const w=document.createElement('div'); w.className='bk bk-prev'; w.setAttribute('style',root.getAttribute('style')||''); w.innerHTML=section(s,Math.max(1,guide.sections.findIndex(x=>x.id===s.id)+1),{still:true}); measure(w); w.querySelectorAll('.bk-pic').forEach(x=>{ setTimeout(()=>fill(x),0); }); return w; },
       saved:()=>{ if(id!==G.COVER) setTimeout(()=>{ const t=[...root.querySelectorAll('.bk-sec')].find(x=>x.id==='bk-'+id), r=t&&t.getBoundingClientRect(); if(r&&(r.bottom<topGap()||r.top>innerHeight)) goTo(id); },50); }}); }
 
   root.addEventListener('click',e=>{ const c=s=>e.target.closest(s); let b;
     if(c('[data-back]')){ ctx.back(); return; } if(c('[data-pdf]')){ exportPdf(); return; } if(c('[data-bk-signin]')){ Promise.resolve(ctx.signIn()).then(ok=>{ if(ok) G.load({brand:B,cloud:ctx.cloud}); }); return; }
+    if(b=c('[data-news]')){ edit(b.dataset.news,null,true); return; }
     if(b=c('[data-edit]')){ edit(b.dataset.edit); return; }
     if(b=c('[data-edit-at]')){ const sec=b.closest('.bk-sec').id.slice(3), bl=b.closest('[data-block]'); edit(sec,{block:bl?+bl.dataset.block:0,item:/^item:/.test(b.dataset.editAt)?+b.dataset.editAt.slice(5):null}); return; }
     if(b=c('[data-j]')){ hap(); goTo(b.dataset.j,true); return; } if(c('[data-phrasebook]')){ hap(); ctx.phrasebook(); return; } if(c('[data-team-assets]')){ hap(); ctx.teamAssets(); return; }
