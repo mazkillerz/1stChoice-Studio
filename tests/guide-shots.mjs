@@ -57,7 +57,7 @@ const SHOTS=[
   {id:'mla-word',run:cover,o:{art:'dec26-mla-b2',low:165,a:'كلمة Coffee',b:'أصلها عربي!'}},
   {id:'gt-launch',tpl:'gt-launch-carousel'},{id:'gt-winner',tpl:'gt-story-winner',run:ownPhoto},{id:'gt-voucher',tpl:'gt-voucher-1'},
   {id:'game-intro',run:gameIntro},{id:'game-1',run:game1},{id:'game-poll',run:gamePoll},
-  {id:'new-label',run:newLabel},{id:'coffee-journey',run:journey},{id:'passion-post',run:passion},
+  {id:'new-label',run:newLabel},{id:'coffee-journey',run:journey},{id:'restock-post',tpl:'restock-post'},{id:'passion-post',run:passion},
   {id:'story-morning',tpl:'dec26-photo-morning'},{id:'story-pick',tpl:'dec26-photo-choice'},{id:'story-where',run:where},{id:'story-ice',tpl:'dec26-photo-ice'},{id:'nd-greeting',tpl:'nd-greeting'}
 ];
 const named=[...new Set([...fs.readFileSync(path.join(ROOT,'brands',BRAND_ID,'guide.js'),'utf8').matchAll(/guide\/([\w-]+)\.jpg/g)].map(m=>m[1]))];

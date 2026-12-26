@@ -52,6 +52,7 @@ const MAP=[
   [/assets\/search\.js|assets\/templates\.js|^index\.html|tools\/create\.(js|html|css)|tools\/video\.html/,['a11y-pass']],
   [/\.css$|^(index|whats-new)\.html|lab\/board\.html/,['a11y-motion']],   // 3.16.0: reduce motion, 320 px reflow, 11 px text floor
   [/^brands\/|assets\/rules\.js|tools\/(restock|offer)\.js/,['label-2026']],   // Dec 2026: newest cans, no "order now", old saved designs draw the same
+  [/^brands\/|tools\/create-core|lab\/board\.js/,['asset-alias']],   // renamed kit pictures still load
   [/^brands\//,['pack-check','bk-packs']],[/assets\/brandkit\./,['bk-packs']],   // 3.18.0: every listed pack is ready (pack-check: no browser), Brand kit → Occasion packs
   [/tools\/collage\.js|assets\/studio\.(js|css)/,['tool-adv']],
   [/^tools\/create|assets\/studio\.(js|css)|assets\/stickers\.js/,['r6-editor','create-addfold','create-align','create-textfx','create-layers','create-sticker']],

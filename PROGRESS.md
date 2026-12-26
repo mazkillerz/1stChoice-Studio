@@ -22,8 +22,10 @@ Start: Studio **3.76.0** (4e7e69b). Lead branch `claude/zen-goldberg-b436g0` (po
 | A | What's New: releases, months, migration, Copy for team | wb-news · 8081 | high | started |
 | B | Brand kit page + editor + cloud table | wb-kit · 8082 | high | started |
 | C | PDF: print pages + PDF engine | wb-pdf · 8083 | high | started |
-| D | Kit defaults: new cans, label colours, no "order now", rules | wb-defaults · 8084 | medium | started |
+| D | Kit defaults: new cans, label colours, no "order now", rules | wb-defaults · 8084 | medium | **merged** |
 | R | Reviews (PDF design, code) | read-only | high | |
 | L | Release, skill, main | lead | high | |
 
 ## Log
+- 26 Dec: D merged. The default cans were already the newest label (3.48.0), so no swap; only previews were old. «اطلب الحين» out of tools, templates and pickers.
+- 26 Dec: guide pictures are drawn from the real saved designs (recipes read from the cloud, read-only). Found and fixed: the saved story "Morning cold brew" had lost its window scene (kit picture renamed; Create and the Board now follow `aliases`), suite `asset-alias`.
