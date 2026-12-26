@@ -1,0 +1,9 @@
+{
+ "note": "The print fallback: used when a brand has no PDF fonts, or a letter is missing from them.",
+ "families": {
+  "IBM Plex Sans Arabic": {
+   "400": "ibm-plex-sans-arabic-400.ttf",
+   "600": "ibm-plex-sans-arabic-600.ttf"
+  }
+ }
+}

@@ -32,10 +32,11 @@ await blk('kit',async()=>{
   ok('text fills identical',JSON.stringify(old.textFills)===JSON.stringify(now.textFills)&&now.textFills.length===2);
   const oldT=old.create.templates.filter(d=>d.layout==='doc'), newT=now.create.templates.filter(d=>d.layout==='doc'&&d.cat!=='gottalent'&&d.cat!=='gta6'&&d.cat!=='scenes');
   ok('29 National Day / label-reveal templates identical',oldT.length===29&&JSON.stringify(oldT)===JSON.stringify(newT));
-  ok('all other templates unchanged',JSON.stringify(old.create.templates.filter(d=>d.layout!=='doc'))===JSON.stringify(now.create.templates.filter(d=>d.layout!=='doc')));
+  const shape=l=>JSON.stringify(l.filter(d=>d.layout!=='doc').map(({words,label,sub,...d})=>({...d,words:Object.keys(words||{})})));   // Dec 2026: «order now» was taken out of the templates, so the words may differ; everything else may not
+  ok('all other templates unchanged (the words may differ)',shape(old.create.templates)===shape(now.create.templates));
   ok('template count the same',old.create.templates.length===now.create.templates.filter(d=>d.cat!=='gottalent'&&d.cat!=='gta6'&&d.cat!=='scenes').length);
   ok('National Day chip identical (bsr-tpl: + its folder)',JSON.stringify(old.templateCats)===JSON.stringify(now.templateCats.filter(c=>c.id!=='gottalent'&&c.id!=='gta6'&&c.id!=='scenes').map(({folder,...c})=>c)));
-  ok('palette unchanged',JSON.stringify(old.palette)===JSON.stringify(now.palette));
+  ok('palette: every old colour, same order (new ones only after them)',JSON.stringify(old.palette)===JSON.stringify(now.palette.slice(0,old.palette.length)));
   const src=fs.readFileSync(ROOT+'brands/1stchoice/brand.js','utf8');
   ok('brand.js lists the pack and carries no nd26 block',/packs:\['nd26'(,'gt')?(,'nov26')?(,'gta6')?(,'dec26')?\]/.test(src)&&!/nd26|nationalday|National Day/.test(src.replace(/packs:\['nd26'(,'gt')?(,'nov26')?(,'gta6')?(,'dec26')?\][^\n]*/,'')));
   ok('the old block is kept in _archive',fs.existsSync(ROOT+'_archive/brand-nd26-block (8 Nov 2026)/brand-nd26-block.txt'));

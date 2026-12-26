@@ -64,9 +64,9 @@ for(const scheme of ['light','dark']){
 /* What's New: chips fit at 360 and the section heading starts at the card edge */
 for(const w of [390,360]){
   const pg=await mk(w); await pg.goto(BASE+'whats-new.html'); await pg.waitForTimeout(1500);
-  const wn=await pg.evaluate(()=>{ const s=document.getElementById('wnChips'), h=document.querySelector('.wn-sech'), c=document.querySelector('.wn-latest, .wn-ver'); return {sw:s.scrollWidth,cw:s.clientWidth,h:h&&Math.round(h.getBoundingClientRect().left),c:c&&Math.round(c.getBoundingClientRect().left),fs:getComputedStyle(document.querySelector('.wn-f')).fontSize}; });
+  const wn=await pg.evaluate(()=>{ const s=document.getElementById('wnChips'), h=document.querySelector('.wn-mh'), c=document.querySelector('.wn-latest, .wn-rows'); return {sw:s.scrollWidth,cw:s.clientWidth,h:h&&Math.round(h.getBoundingClientRect().left),c:c&&Math.round(c.getBoundingClientRect().left),fs:getComputedStyle(document.querySelector('.wn-f')).fontSize}; });
   ok('whatsnew '+w+': the filter chips fit without sideways scroll',wn.sw<=wn.cw+1,wn);
-  ok('whatsnew '+w+': "Earlier versions" starts at the card edge',wn.h===null||wn.h===wn.c,wn);
+  ok('whatsnew '+w+': the month headings start at the card edge',wn.h!==null&&wn.h===wn.c,wn);
   ok('whatsnew '+w+': filter chips use the 13px step',wn.fs==='13px',wn.fs);
   await pg.context().close();
 }

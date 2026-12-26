@@ -19,11 +19,15 @@ Start: Studio **3.76.0** (4e7e69b). Lead branch `claude/zen-goldberg-b436g0` (po
 | # | Work | Branch · port | Effort | Status |
 |---|---|---|---|---|
 | 0 | Audit, guide content, contract | lead · 8080 | high | done |
-| A | What's New: releases, months, migration, Copy for team | wb-news · 8081 | high | started |
+| A | What's New: releases, months, migration, Copy for team | wb-news · 8081 | high | **merged** |
 | B | Brand kit page + editor + cloud table | wb-kit · 8082 | high | started |
-| C | PDF: print pages + PDF engine | wb-pdf · 8083 | high | started |
-| D | Kit defaults: new cans, label colours, no "order now", rules | wb-defaults · 8084 | medium | started |
+| C | PDF: print pages + PDF engine | wb-pdf · 8083 | high | **merged**, polish round running |
+| D | Kit defaults: new cans, label colours, no "order now", rules | wb-defaults · 8084 | medium | **merged** |
 | R | Reviews (PDF design, code) | read-only | high | |
 | L | Release, skill, main | lead | high | |
 
 ## Log
+- 26 Dec: D merged. The default cans were already the newest label (3.48.0), so no swap; only previews were old. «اطلب الحين» out of tools, templates and pickers.
+- 26 Dec: guide pictures are drawn from the real saved designs (recipes read from the cloud, read-only). Found and fixed: the saved story "Morning cold brew" had lost its window scene (kit picture renamed; Create and the Board now follow `aliases`), suite `asset-alias`.
+- 26 Dec: A merged: 272 versions, 518 cards → 34 releases; the changelog text is unchanged (checked line by line). 
+- 26 Dec: cloud backup taken (`private.backup_*_20261226`: designs, versions, collections, links, calendar, ideas, series, team assets), then migration `brand_guide` (two new tables, nothing existing touched).

@@ -31,7 +31,7 @@ Studio.registerGuide({
     {id:'lo-2',type:'logos',title:'National Day version',items:[
       {pic:{asset:'nd26-logo'},label:'National Day logo',note:'The 1ST in the flag colours. Only around National Day.',ground:'#FFFFFF'},
       {pic:{asset:'nd26-logo-white'},label:'National Day, on dark',note:'The same logo for dark grounds.',ground:'#161210'}]},
-    {id:'lo-3',type:'clearspace',title:'Clear space',pic:{asset:'logo'},ratio:.5,text:'Keep an empty space around the logo, at least half the height of the big 1. No words, lines or edges inside it.'},
+    {id:'lo-3',type:'clearspace',title:'Clear space',pic:{asset:'logo'},ratio:.5,text:'Keep an empty space around the logo, at least half of its height. No words, lines or edges inside it.'},
     {id:'lo-4',type:'minsize',title:'Smallest size',pic:{asset:'logo'},print:25,screen:120,text:'Smaller than this, the ST closes up. Use the short mark instead.'},
     {id:'lo-5',type:'misuse',title:'Never do this to the logo',pic:{asset:'logo'},items:[
       {kind:'stretch',label:'Stretch or squeeze it'},{kind:'recolour',label:'Give it another colour'},{kind:'rotate',label:'Tilt it'},
@@ -79,7 +79,7 @@ Studio.registerGuide({
 
   {id:'cat',title:'The cat',lead:'The hoodie cat from our label. He always looks the same.',blocks:[
     {id:'ca-1',type:'pictures',layout:'hero',items:[
-      {pic:{asset:'dec26-pose-label-new'},label:'The cat on the new label',note:'Black cat, white hoodie, black shoes, can in hand.'}]},
+      {pic:{file:'guide/label-cat.webp'},label:'The cat on the new label',note:'Black cat, white hoodie, black shoes, can in hand.'}]},
     {id:'ca-2',type:'pictures',title:'Poses to use',layout:'grid',items:[
       {pic:{asset:'dec26-cat-wave'},label:'Hello'},{pic:{asset:'dec26-cat-thumb'},label:'Good'},{pic:{asset:'dec26-cat-peace'},label:'Peace'},
       {pic:{asset:'dec26-pose-thinking'},label:'Thinking'},{pic:{asset:'dec26-cat-jump'},label:'Happy'},{pic:{asset:'dec26-pose-big-peek'},label:'Peeking'}]},
@@ -87,13 +87,13 @@ Studio.registerGuide({
       {pic:{asset:'nd26-cat-upper'},label:'National Day'},{pic:{asset:'nd26-cat-upper-wink'},label:'The wink'},{pic:{asset:'gt-cat10'},label:'Got Talent'}]},
     {id:'ca-4',type:'rules',items:[
       {ok:true,t:'Use the ready cat pictures in Studio’s Assets.'},{ok:true,t:'Omani cat for occasions, hoodie cat for every day.'},
-      {ok:false,t:'Change his face, his colours or the white hoodie.'},{ok:false,t:'Flip, stretch or redraw him with AI and use it as it is.'}]}
+      {ok:false,t:'Change his face, his colours or the white hoodie.'},{ok:false,t:'Flip or stretch him, or let AI redraw him.'}]}
   ]},
 
   {id:'art',title:'Art styles',lead:'Two drawing styles. Each one has its job.',blocks:[
     {id:'ar-1',type:'pictures',title:'Crayon',layout:'row',text:'Hand-drawn, with a black outline, soft crayon colour and a paper feel. For everyday posts, scenes and coffee facts.',items:[
       {pic:{asset:'dec26-d6-majlis'},label:'Majlis'},{pic:{asset:'dec26-d9-corniche'},label:'Corniche'},{pic:{asset:'dec26-d9-shop'},label:'Shop'},{pic:{asset:'dec26-d6-kitchen'},label:'Kitchen'}]},
-    {id:'ar-2',type:'pictures',title:'Soft watercolour',layout:'row',text:'Light washes on white with fine lines and small gold sparkles. Only for «من الآخر؟».',items:[
+    {id:'ar-2',type:'pictures',title:'Soft watercolour',layout:'row',text:'Light washes on white with fine lines and small gold sparkles. Made for «من الآخر؟» and its stories.',items:[
       {pic:{asset:'dec26-mla-goat'},label:'The goat'},{pic:{asset:'dec26-mla-mocha-port'},label:'Mocha port'},{pic:{asset:'dec26-mla-fruit-cherry'},label:'Coffee fruit'}]},
     {id:'ar-3',type:'rules',items:[
       {ok:true,t:'One style per post. Leave white space around the art.'},{ok:true,t:'Put the real can on top of a drawn scene.'},
@@ -102,7 +102,7 @@ Studio.registerGuide({
 
   {id:'cans',title:'The cans',lead:'Always the real can, always the newest label.',blocks:[
     {id:'cn-1',type:'pictures',layout:'pair',items:[
-      {pic:{asset:'can-passion-2026-shadow'},label:'Passion fruit',note:'#FEA603'},{pic:{asset:'can-classic-2026-shadow'},label:'Classic',note:'#998B78'}]},
+      {pic:{asset:'can-passion-shadow'},label:'Passion fruit',note:'#FEA603'},{pic:{asset:'can-classic-shadow'},label:'Classic',note:'#998B78'}]},
     {id:'cn-2',type:'pictures',title:'In a scene',layout:'row',items:[
       {pic:{asset:'dec26-ps-morning'},label:'Morning light'},{pic:{asset:'dec26-ps-ice'},label:'On ice'},{pic:{asset:'dec26-ps-choice'},label:'Side by side'}]},
     {id:'cn-3',type:'rules',items:[
@@ -134,7 +134,7 @@ Studio.registerGuide({
   {id:'examples',title:'Examples',lead:'Real posts and stories from Saved.',blocks:[
     {id:'ex-1',type:'pictures',title:'Posts',layout:'posts',items:[
       {pic:{design:'0da8765a',file:'guide/new-label.jpg'},label:'New label'},{pic:{design:'6052731d',file:'guide/mla-word.jpg'},label:'من الآخر؟'},
-      {pic:{design:'bc4a57e5',file:'guide/coffee-journey.jpg'},label:'Coffee carousel'},{pic:{design:'d9cf51ec',file:'guide/passion-post.jpg'},label:'Passion fruit'}]},
+      {pic:{design:'bc4a57e5',file:'guide/coffee-journey.jpg'},label:'Coffee carousel'},{pic:{file:'guide/restock-post.jpg'},label:'Restock'}]},
     {id:'ex-2',type:'pictures',title:'Stories',layout:'stories',items:[
       {pic:{design:'3e51df0e',file:'guide/story-morning.jpg'},label:'Good morning'},{pic:{design:'d2cf9ab2',file:'guide/story-pick.jpg'},label:'Pick one'},
       {pic:{design:'dc877005',file:'guide/story-where.jpg'},label:'Where to find us'},{pic:{file:'guide/story-ice.jpg'},label:'Ice cold'},{pic:{file:'guide/nd-greeting.jpg'},label:'National Day'}]}
