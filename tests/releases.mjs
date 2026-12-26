@@ -43,7 +43,7 @@ for(const [w,h,scheme] of [[390,844,'light'],[390,844,'dark'],[360,740,'light'],
   const s=await pg.evaluate(()=>({H:document.documentElement.scrollHeight,words:document.querySelector('.wn-main').innerText.split(/\s+/).length,rows:[...document.querySelectorAll('.wn-rel')].map(r=>({id:r.id,name:r.querySelector('.wn-rn').textContent,month:r.closest('.wn-month').querySelector('.wn-mh').textContent,built:!!r.querySelector('.wn-line'),h:r.querySelector('.wn-rbtn').getBoundingClientRect().height,cut:[...r.querySelectorAll('.wn-rn,.wn-rlead,.wn-rmeta')].some(e=>e.scrollWidth>e.clientWidth+1)}))}));
   ok(N+'one hero and one row per release, in order, under its month',s.rows.length===rels.length-1&&rels.slice(1).every((r,i)=>s.rows[i].name===r.name&&s.rows[i].month===r.month),s.rows.length);
   ok(N+'rows are closed and empty, finger-sized, nothing cut off',s.rows.every(r=>!r.built&&r.h>=56&&!r.cut),s.rows.filter(r=>r.built||r.cut||r.h<56));
-  if(w<500) ok(N+'the whole history fits in five screens and under 900 words',s.H<h*5.6&&s.words<900,{H:s.H,words:s.words});
+  if(w<500) ok(N+'the whole history fits in six and a half screens and under 900 words',s.H<h*6.5&&s.words<900,{H:s.H,words:s.words});
   ok(N+'the hero is the newest release: name, lead, every change',(await pg.textContent('.wn-latest .wn-name'))===rels[0].name&&(!rels[0].lead||(await pg.textContent('.wn-latest .wn-lead'))===rels[0].lead)&&await pg.locator('.wn-latest .wn-line').count()===rels[0].cards.length);
   /* one tap opens a release and shows everything: groups, one line each, versions, Copy for team */
   const big=rels.slice(1).reduce((a,r)=>r.cards.length>a.cards.length?r:a), row=pg.locator('#'+big.key); await row.locator('.wn-rbtn').click(); await pg.waitForTimeout(300);

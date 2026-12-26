@@ -58,7 +58,7 @@ One card for each round, and a message ready for WhatsApp.
 
 ### What's New shows rounds, not versions
 type: improve
-short: What's New is short: one card for each round
+short: What's New is now one short card for each round
 Every big round is one card with New, Improved and Fixed, one line per change. Older rounds are a simple list by month. Tap a line for the full note and pictures. Nothing was removed, and old links still work.
 ![before](assets/whatsnew/3.77.0-releases-before.jpg)
 ![after](assets/whatsnew/3.77.0-releases-after.jpg)
