@@ -106,7 +106,7 @@ async function getImg(id){
       if(path){ try{ v=await imgFromBlob(await (await teamCloud()).download(path)); }catch(_){ v=null; } }
       if(!v||!v.w){ const blob=await L.idb.get('bimg:'+id); v=blob?await imgFromBlob(blob):null; }   /* 3.32.0: a board file carries a copy, so it shows when signed out or offline too */
       if(!v) return null; IMGS.set(id,v); return v; }
-    if(id.startsWith('brand:')){ const a=L.brandAssets().find(x=>x.id===id.slice(6)); if(!a) return null; const im=await new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=rej; i.src=L.assetUrl(a); }); const v={el:im,w:im.width,h:im.height,t:Date.now()}; IMGS.set(id,v); return v; }
+    if(id.startsWith('brand:')){ const a=L.brandAssets().find(x=>x.id===id.slice(6))||L.assetDef(id.slice(6)); if(!a) return null; const im=await new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=rej; i.src=L.assetUrl(a); }); const v={el:im,w:im.width,h:im.height,t:Date.now()}; IMGS.set(id,v); return v; }
     const blob=await L.idb.get('bimg:'+id)||(BD.picFrom?await BD.picFrom(id):null); if(!blob) return null; const v=await imgFromBlob(blob); IMGS.set(id,v); return v;   /* bc-live: picFrom = a picture a teammate put on the shared board */
   }catch(_){ return null; }
 }

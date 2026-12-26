@@ -235,5 +235,5 @@ Studio.registerPack({
     {"id": "dec26-photo-cat", "label": "Story · Is it hot today?", "sub": "Photo scene · Story", "layout": "doc", "doc": "packs/dec26/templates/ps-cat.json", "size": "story", "cat": "scenes", "keys": "الجو حر اليوم cat ice hot"}
   ],
   reels:[],
-  aliases:{}
+  aliases:{'dec26-st-morning':'dec26-story-morning'}   // the saved story "Morning cold brew" uses the first name
 });

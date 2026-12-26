@@ -51,6 +51,8 @@ const MAP=[
   /* r6: one editor (Create panels = tool-page panels) */
   [/assets\/search\.js|assets\/templates\.js|^index\.html|tools\/create\.(js|html|css)|tools\/video\.html/,['a11y-pass']],
   [/\.css$|^(index|whats-new)\.html|lab\/board\.html/,['a11y-motion']],   // 3.16.0: reduce motion, 320 px reflow, 11 px text floor
+  [/^brands\/|assets\/rules\.js|tools\/(restock|offer)\.js/,['label-2026']],   // Dec 2026: newest cans, no "order now", old saved designs draw the same
+  [/^brands\/|tools\/create-core|lab\/board\.js/,['asset-alias']],   // renamed kit pictures still load
   [/^brands\//,['pack-check','bk-packs']],[/assets\/brandkit\./,['bk-packs']],   // 3.18.0: every listed pack is ready (pack-check: no browser), Brand kit → Occasion packs
   [/tools\/collage\.js|assets\/studio\.(js|css)/,['tool-adv']],
   [/^tools\/create|assets\/studio\.(js|css)|assets\/stickers\.js/,['r6-editor','create-addfold','create-align','create-textfx','create-layers','create-sticker']],
@@ -97,7 +99,7 @@ const MAP=[
   [/assets\/studio\.(js|css)|index\.html/,['hub-offline','r6-saved','hub-fixes','home7-hub','home7-saved','pins','pinorder','fresh','peek','select','extra','cardnames','alltools-cam','simplify','quickpages','simplify15','brandkit','reels-hub','saved-find','saved-sections','saved-meta','saved-find2','simplify30','continue-clear','create-render','select-swipe','collections-save']],
   [/assets\/search\./,['search','polish71-search','create-search','tplteam','select-swipe','search-recent','bsr-search']],[/assets\/brandkit\.|tests\/bsr-search/,['bsr-search','brandkit']],[/tools\/video-tl\.|tools\/video\.css/,['video-tip']],
   [/^tests\/goldens\//,['goldens']],[/tools\/create|^templates\//,['goldens','nd-templates','text-fill','create','create-search','tplfav','create-stickers','tplteam','create-render','create-fit','create-fixes']],
-  [/changelog\.md|whatsnew/,['whatsnew','r6-whatsnew']],
+  [/changelog\.md|studio-notes\/(releases\.md|release\.py|check_releases\.py)|whatsnew|whats-new\.html|tests\/_releases/,['whatsnew','r6-whatsnew','releases']],
   [/sw\.js|manifest/,['share','share-assets','offline-tools']],
   [/assets\/studio\.css/,['contrast','polish71-saved','polish71-bar','waiting-tag','simplify45','toolfix43']],[/\.css$/,['simplify45']],
   [/^lab\//,['lab','lab-pro','board-penpot','board-flex','board-stickers','board-touch','board-assets','board-flexwrap','board-laysearch','bsr-board','bc-core','bc-crop','bc-live']],
@@ -127,7 +129,7 @@ let names=process.argv.slice(2);
 try{ if(sh0('git rev-parse --is-shallow-repository').trim()==='true') console.log('NOTE: this clone is shallow; suites that read old file versions from git (photostory-styles, draw-edges) fail without history. Run: git fetch --unshallow'); }catch(_){}
 const dry=names.includes('--dry'); names=names.filter(n=>n!=='--dry');
 const why={};
-const SKIP=['run','_quiet','_saveflow-helpers','_supa','_shotwait','kit','shot','shot-stickers','shot-create','tapscan','tplthumbs','reelthumbs','look8','seed'];
+const SKIP=['run','_quiet','_saveflow-helpers','_supa','_shotwait','kit','shot','shot-stickers','shot-create','tapscan','tplthumbs','guide-shots','reelthumbs','look8','seed'];
 const TWINS=['post-now','home7','polish71','collage-grids','full','saved-versions','video-timeline','video','backgrounds','create-resize'];   // the whole-file versions of the PART files (home7-hub/-saved/-save, polish71-saved/-search/-bar, collage-grids-compat/-grids, and the SPLIT list below): --all runs the parts instead
 /* a suite that is too slow as one file (> ~120 s) has PART files: --changed/--quick/--all pick the parts, never the whole file; naming it (node tests/run.mjs full) still runs the whole file */
 const SPLIT={full:['full-phone-a','full-phone-b','full-desktop'],'saved-versions':['saved-versions-light','saved-versions-dark','saved-versions-desktop'],'video-timeline':['video-timeline-light','video-timeline-dark','video-timeline-misc'],
@@ -165,7 +167,7 @@ if(names[0]==='--changed'||names[0]==='--quick'){
     if(f==='assets/studio.js'){ const parts=studioParts(base);
       if(parts.includes('tool')||parts.includes('other')) add(set,TOOL_SUITES,'studio.js: tool pages');
       if(parts.includes('home')||parts.includes('other')) add(set,HUB_SUITES,'studio.js: hub');
-      if(parts.includes('version')) add(set,['whatsnew'],'studio.js: VERSION'); }
+      if(parts.includes('version')) add(set,['whatsnew','releases'],'studio.js: VERSION'); }
     for(const [re,s2] of MAP) if(re.test(f)&&!(f==='assets/studio.js'&&re.source.includes('studio'))) add(set,s2,f); }
   names=[...set].filter(n=>fs.existsSync(new URL(n+'.mjs',import.meta.url))||(console.log('  (skipped '+n+': no tests/'+n+'.mjs in this tree)'),false));   // a suite from a branch not merged yet
   console.log('Compared with '+base+': '+files.length+' file(s) changed');

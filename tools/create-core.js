@@ -63,7 +63,7 @@ function loadHD(id,a,v){ if(HD.has(id)) return HD.get(id);
   HD.set(id,p); return p; }
 async function getImg(id,opt){ opt=Object.assign({preview:!!BD.previewOnly},typeof opt==='object'?opt:{}); if(IMGS.has(id)){ const v=IMGS.get(id); if(!opt.preview&&!v.hd&&v.asset) loadHD(id,v.asset,v); return v; }
   try{ if(String(id).startsWith('vid:')){ const v=await (await BD.videos()).picture(id.slice(4)); if(v) IMGS.set(id,v); return v; }
-    if(String(id).startsWith('brand:')){ const a=L.brandAssets().find(x=>x.id===id.slice(6)); if(!a) return null;
+    if(String(id).startsWith('brand:')){ const a=L.brandAssets().find(x=>x.id===id.slice(6))||L.assetDef(id.slice(6)); if(!a) return null;
       let el=null; if(a.prev){ try{ el=await loadEl(L.assetPrevUrl(a)); }catch(_){} }
       if(!el){ el=await loadEl(L.assetUrl(a)); const v={el,w:el.width,h:el.height,hd:true}; IMGS.set(id,v); return v; }
       /* sizes from the HD file's shape: the light copy has the same proportions */

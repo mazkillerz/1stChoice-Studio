@@ -12,6 +12,8 @@ Copy these from `01 Brand/Cans/Cut-outs HD/` on the PC (transparent PNGs, same n
 | `cans_pair.png` | Both cans side by side (Passion left, Classic right, clear gap) |
 | `cans_pair_shadow.png` | Both cans with shadow |
 
+All of these show the **newest label** (replaced in place from the owner's 18 Dec 2026 photo; the pixels are checked by `tests/label-2026.mjs`). The `*_can_2026*.png` files are the same cans at half the size, kept because saved designs use them: use the HD ones above for new work. When the label changes again, replace the files with the same size and margins, keep the ids, then run `tests/tplthumbs.mjs`, `tests/goldens.mjs` (UPDATE=1) and `tests/guide-shots.mjs`.
+
 Until a file is here, Studio shows it as "Not added yet". To add a new asset, put the PNG here and add a line to `assets:` in `brand.js`.
 No cat mascot stickers unless the owner asks for them.
 
