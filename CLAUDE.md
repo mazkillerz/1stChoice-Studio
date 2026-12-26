@@ -32,12 +32,16 @@ Studio is a phone-first story maker (static GitHub Pages site, no build step) fo
 - Flavours: **Classic** (كلاسيك) and **Passion fruit** (باشن فروت). Never "25+" for Passion. Never name the types of sale points.
 - **No cheers / toasting / clinking; cans never touch.** No cat mascot unless asked. Always the HD can cut-outs.
 - Main look is **White**; Cream is the second look. Never mix them on one design.
+- Label colours: Passion **#FEA603**, Classic **#998B78**. No "order now" («اطلب الحين»): point to the sale points. No Kuwaiti ج endings.
+- The everyday cat is the hoodie cat from the label and never changes (face, colours, white hoodie); the Omani cat is for occasions.
+- The full guideline is `brands/1stchoice/guide.js` (Brand kit in Studio, Export PDF); the team's edits in the cloud win over it.
 
 ## Workflow
 1. Work on a branch `claude/<topic>`; small commits that each work.
 2. Run the tests before pushing: `npx http-server -p 8080 -c-1 .`, then `node tests/run.mjs --quick` while working and `node tests/run.mjs --changed` once before merging (smoke + taste + the suites for what changed since origin/main, 4 at a time; `--dry` shows the list); by hand: `node tests/smoke.mjs` (core flows, light + dark) and the suites for what changed (the studio-improver skill's **Testing** section maps areas to suites, e.g. `full.mjs` for tool pages, `lab.mjs` for Board; every suite only in Simplify sessions). Google Fonts failing inside a sandbox is a known false failure.
 3. **Merge to `main` at the end of every session** once all tests pass (owner's standing instruction, 24 Oct 2026). Pages publishes `main` immediately, so never merge with a failing test. Big redesigns/experiments still ship behind a toggle (off by default) until the owner approves them.
-4. End with a short list: what changed, what the owner must do, any wording that needs approval.
+4. Every finished round gets ONE release in `studio-notes/releases.md` with a ready team message (the skill's Release rule).
+5. End with a short list: what changed, what the owner must do, any wording that needs approval.
 
 ## Saving usage: split work across models
 The owner wants the work divided by difficulty. Use subagents (Agent tool, `model` set) for the routine parts and keep the main model for decisions:

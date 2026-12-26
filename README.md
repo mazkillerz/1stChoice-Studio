@@ -75,7 +75,7 @@ Every tool has a **White** look (the main look, now first) and a **Cream** look.
 
 **Saved search by words** (2.16.0): Saved's search and the hub search also match the words written on a design (stored as a short `words` text in the recipe on every team save; designs saved earlier match after their next save).
 
-**Brand kit page** (2.17.0): Settings → Brand and team → **Brand kit** (or search): logo, colours (tap to copy the hex), fonts, approved words (search, tap to copy), brand pictures and looks. Read-only. **Occasion packs** (3.18.0) at the end: each pack's season and contents, **Templates** opens its chip. Before shipping a new pack: `node tests/pack-check.mjs <pack-id>`.
+**Brand kit** (3.78.0; Settings → Brand → **Brand kit**, or search): the full brand guideline on one page: logo with clear space, smallest size and don'ts, colours (tap to copy), fonts, the cat, art styles, cans, how we talk, content series, examples from Saved, sizes. **Edit** on any section changes it for the whole team (text, colours, pictures, order); every earlier version is kept and can be brought back. **Export PDF** (3.79.0) makes a print-ready A4 guideline from what the page shows at that moment. Approved words, brand pictures and packs follow below. **Occasion packs** (3.18.0) at the end: each pack's season and contents, **Templates** opens its chip. Before shipping a new pack: `node tests/pack-check.mjs <pack-id>`.
 
 **Pick the background** (2.12.0): in Team assets' remover (Logo), tap **Pick the background**, then tap the background on the picture (up to 3 colours, tap inside a letter to clear it, Reset for automatic).
 
@@ -223,7 +223,9 @@ Since 1.0.0 a tool can have styles that need no photo: `photosFor(o)` returns ho
 index.html                 home page: search, Continue editing, Your tools (pinned, camera buttons) + All tools, Saved designs row, the Saved page (#saved), + button
 assets/render.js           draws the pictures of saved designs and unfinished stories in a hidden frame (Save pictures in Saved and in Continue editing)
 assets/search.js/.css      the hub's universal search (brand-agnostic; the hub passes in the entries; on a computer the empty field shows the / key, 1.39.0)
-whats-new.html             What's New (assets/whatsnew.js/.css) built from studio-notes/changelog.md; screenshots in assets/whatsnew/
+whats-new.html             What's New (assets/whatsnew.js/.css) built from studio-notes/changelog.md (the record) and releases.md (the releases + team messages);
+                           check with studio-notes/check_releases.py; screenshots in assets/whatsnew/
+assets/guide.js            the brand guide: starting content (brands/<brand>/guide.js) + the team's edits; guide-print.js/.css (A4 pages) and guide-pdf.js (writes the PDF)
 studio-notes/              backlog.md, lessons.md, changelog.md (the studio-improver skill's memory, .claude/skills/studio-improver)
 assets/studio.js           the engine: steps, live preview, layers, photo handling, saving (no brand inside)
 assets/studio.css          the look of the site

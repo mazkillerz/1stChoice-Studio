@@ -132,3 +132,8 @@ Counts = separate versions or briefs where the issue was raised. "Exists" = alre
 - Voice notes must sound clear (high quality speech), not heavily compressed.
 - Home: rejected the big tools grid ("really bad: huge cards, only two visible, camera button covering the artwork, bad crops") and the "+ Idea" pill. Wants a hierarchy: slim header, search, Today (tabs with today's posts), compact tools list; all at once with placeholders. Check: `home2`.
 - What's New: max one level of opening ("4–5 taps" to reach an older version was rejected); a jump bar to any version. Check: `whatsnew`.
+
+## What's New + brand kit round (26 Dec 2026) [S]
+- What's New: "too many version entries, too much text, hard to read". Wants one card per big round with a clear name, three short groups, about 10 words a line, small changes together per month, one filter row, and a WhatsApp message to copy for the partners. This replaces the 2.5.0 and round 5 notes about rows per version. Check: `releases`.
+- Brand kit: must show the brand as it is now, be editable by the team, and export as an agency-level PDF. Check: `brand-guide`, `guide-pdf`.
+- Brand words: no "order now", no Kuwaiti ج endings, "..." at the end of a line. Check: `rules`, `label-2026`.
