@@ -1,3 +1,12 @@
+# Owner checklist: Brand kit and PDF (Studio 3.77.0–3.79.0, 26 Dec 2026)
+
+1. **iPhone:** Settings → Brand → Brand kit → **Export PDF** → Save PDF. Open it: Arabic joined, pictures sharp, 31 pages.
+2. **Two phones:** change one line, open the Brand kit on the other phone, then bring the old line back with Earlier versions.
+3. **Fill in «بين الرفوف»** (Content series → Write it): what it is, its look, two or three pictures. It joins the PDF by itself.
+4. Say yes or no to the wording list in the session's summary.
+
+---
+
 # Owner checklist: videos (Studio 3.72.0–3.74.0, 25 Dec 2026)
 
 Everyone closes and opens Studio once first (an old open copy can't show videos and could save a design without them).
