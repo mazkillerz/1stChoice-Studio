@@ -13,6 +13,66 @@ The full record of Studio: every version and every change, newest first. The Wha
 
 `whats-new.html#v-2.3.0` opens the release that holds that version and marks its lines. A version no release claims shows under its month's **Small updates** by itself.
 
+## 3.79.0 · 26 Dec 2026
+A brand guideline you can send or print.
+
+### Export PDF
+type: feature
+short: Export PDF: a print-ready brand guideline from the Brand kit
+Tap Export PDF in the Brand kit. You get an A4 book with a cover, contents and a part for each topic, always made from the newest Brand kit. It works on phones and computers.
+![after](assets/whatsnew/3.79.0-pdf-after.jpg)
+
+## 3.78.0 · 26 Dec 2026
+The whole brand on one page, and we can all edit it.
+
+### The new Brand kit
+type: feature
+short: Brand kit: logo, colours, fonts, cat, cans, voice and series
+Open Settings → Brand → Brand kit. Each topic has its rules, do's and don'ts, and real examples from Saved. Tap a colour or a line to copy it.
+![before](assets/whatsnew/3.78.0-kit-before.jpg)
+![after](assets/whatsnew/3.78.0-kit-after.jpg)
+
+### Edit the Brand kit yourselves
+type: feature
+short: Edit any part of the Brand kit, for the whole team
+Tap Edit on a section to change words, colours, pictures or their order. Every earlier version is kept, and one tap brings it back.
+![after](assets/whatsnew/3.78.0-edit-after.jpg)
+
+### Label colours in every colour picker
+type: feature
+short: Passion and Classic label colours in every colour picker
+Passion #FEA603 and Classic #998B78. Colours you add in the Brand kit join the pickers too.
+
+### No more "order now"
+type: improve
+short: Tools and templates point to sale points, not "order now"
+New designs start with the map or the nearest sale point. Designs you saved before stay as they are.
+
+### Template pictures show the newest label
+type: improve
+short: Template previews show the newest can label
+The cans in the designs were already right; now the small previews match them.
+
+## 3.77.0 · 26 Dec 2026
+One card for each round, and a message ready for WhatsApp.
+
+### What's New shows rounds, not versions
+type: improve
+short: What's New is short: one card for each round
+Every big round is one card with New, Improved and Fixed, one line per change. Older rounds are a simple list by month. Tap a line for the full note and pictures. Nothing was removed, and old links still work.
+![before](assets/whatsnew/3.77.0-releases-before.jpg)
+![after](assets/whatsnew/3.77.0-releases-after.jpg)
+
+### Copy for team
+type: feature
+short: Copy for team: a ready WhatsApp message on every card
+Tap Copy for team and paste it in WhatsApp: the highlights, and two or three things to try.
+
+### Pictures that went missing in a saved design
+type: fix
+short: A saved story got its missing window picture back
+The story "Morning cold brew" had lost its window scene, because the picture was renamed in Assets. Designs now find renamed pictures, in Create and on the Board.
+
 ## 3.76.0 · 26 Dec 2026
 Five new photo stories with your cans.
 

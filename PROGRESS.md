@@ -20,10 +20,10 @@ Start: Studio **3.76.0** (4e7e69b). Lead branch `claude/zen-goldberg-b436g0` (po
 |---|---|---|---|---|
 | 0 | Audit, guide content, contract | lead · 8080 | high | done |
 | A | What's New: releases, months, migration, Copy for team | wb-news · 8081 | high | **merged** |
-| B | Brand kit page + editor + cloud table | wb-kit · 8082 | high | started |
-| C | PDF: print pages + PDF engine | wb-pdf · 8083 | high | **merged**, polish round running |
+| B | Brand kit page + editor + cloud table | wb-kit · 8082 | high | **merged** |
+| C | PDF: print pages + PDF engine | wb-pdf · 8083 | high | **merged** |
 | D | Kit defaults: new cans, label colours, no "order now", rules | wb-defaults · 8084 | medium | **merged** |
-| R | Reviews (PDF design, code) | read-only | high | |
+| R | Reviews (PDF design, code) | read-only | high | code review running |
 | L | Release, skill, main | lead | high | |
 
 ## Log
@@ -31,3 +31,4 @@ Start: Studio **3.76.0** (4e7e69b). Lead branch `claude/zen-goldberg-b436g0` (po
 - 26 Dec: guide pictures are drawn from the real saved designs (recipes read from the cloud, read-only). Found and fixed: the saved story "Morning cold brew" had lost its window scene (kit picture renamed; Create and the Board now follow `aliases`), suite `asset-alias`.
 - 26 Dec: A merged: 272 versions, 518 cards → 34 releases; the changelog text is unchanged (checked line by line). 
 - 26 Dec: cloud backup taken (`private.backup_*_20261226`: designs, versions, collections, links, calendar, ideas, series, team assets), then migration `brand_guide` (two new tables, nothing existing touched).
+- 26 Dec: B and C merged, PDF judged page by page (31 pages), release 3.77.0–3.79.0 written with its team message. Next: review fixes, tests, main.

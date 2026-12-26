@@ -5,9 +5,9 @@
    - Supabase (sign-in, saved designs, team photos) is NEVER cached: those requests go straight to the network.
    - Share target (Android, installed app): photos shared from the gallery arrive as a POST to ./share-target; they wait in
      IndexedDB ('studio' › 'files' › 'studio:shared', the same store studio.js uses) and the hub opens a "pick a tool" sheet. */
-const VERSION='studio-v3-76-0';   // Studio 3.76.0
+const VERSION='studio-v3-79-0';   // Studio 3.79.0
 const SHELL=[
-  './','index.html','manifest.webmanifest','whats-new.html','assets/whatsnew.css','assets/whatsnew.js','studio-notes/changelog.md',
+  './','index.html','manifest.webmanifest','whats-new.html','assets/whatsnew.css','assets/whatsnew.js','studio-notes/changelog.md','studio-notes/releases.md',
   'assets/studio.css','assets/studio.js','assets/search.css','assets/search.js','assets/back.js','assets/templates.css','assets/templates.js','assets/batch.js','assets/stickers.js','assets/welcome.css','assets/welcome.js','assets/savecheck.js','assets/savecheck.css','assets/cloud.js','assets/config.js','assets/vendor/supabase.js',
   'assets/icon.png','assets/icon-192.png','assets/icon-512.png','assets/icon-512-maskable.png','assets/studio-dragon-3x.png',
   'brands/brands.js','assets/render.js','tools/highlight-emoji.js','tools/create-stickers.js',
@@ -20,7 +20,7 @@ const SHELL=[
   'lab/index.html','lab/lab.css','lab/lab.js','lab/board.html','lab/board.css','lab/board-lib.js','lab/board.js','lab/board-tools.js','lab/board-comp.js','lab/board-io.js','lab/board-ui.js','lab/board-panel.js','lab/board-dialogs.js','lab/board-flex.js','lab/board-stickers.js','lab/board-studio.js','lab/board-crop.js','lab/board-safe.js','lab/board-share.js','lab/board-live.js','assets/vendor/yjs/yjs.js','assets/image-layers.js','assets/image-layers.css','assets/image-layers-worker.js','tools/board.html','assets/thumbs/1stchoice/board.jpg','assets/thumbs/1stchoice/board-sm.jpg','assets/vendor/konva.min.js','assets/vendor/qrcode.js',
   'assets/fonts/ibm-plex-sans-arabic-400-arabic.woff2','assets/fonts/ibm-plex-sans-arabic-400-latin-ext.woff2','assets/fonts/ibm-plex-sans-arabic-400-latin.woff2','assets/fonts/ibm-plex-sans-arabic-500-arabic.woff2','assets/fonts/ibm-plex-sans-arabic-500-latin-ext.woff2','assets/fonts/ibm-plex-sans-arabic-500-latin.woff2','assets/fonts/ibm-plex-sans-arabic-600-arabic.woff2','assets/fonts/ibm-plex-sans-arabic-600-latin-ext.woff2','assets/fonts/ibm-plex-sans-arabic-600-latin.woff2','assets/fonts/fonts.css','brands/1stchoice/fonts/cairo-arabic.woff2','brands/1stchoice/fonts/cairo-latin-ext.woff2','brands/1stchoice/fonts/cairo-latin.woff2','brands/1stchoice/fonts/lalezar-400-arabic.woff2','brands/1stchoice/fonts/lalezar-400-latin-ext.woff2','brands/1stchoice/fonts/lalezar-400-latin.woff2','brands/1stchoice/fonts/modak-400-latin-ext.woff2','brands/1stchoice/fonts/modak-400-latin.woff2','brands/1stchoice/fonts/fonts.css','assets/who.js',
   'assets/teamassets.js','assets/teamassets.css','assets/cutout-pro.js','assets/cutout-pro-worker.js','assets/cutout-touch.js','assets/cutout-touch.css','assets/cutout-crop.js','assets/cutout-crop.css','assets/ideas.js','assets/ideas.css','assets/kpis.js','assets/kpis.css','assets/instagram.js','assets/series.js','assets/moveto.js','assets/tagfilter.js','assets/unfinished.js','assets/unfinished.css','assets/wip.js','assets/series.css','assets/cutout-ui.js','assets/cutout-ui.css',
-  'assets/components.js','assets/rules.js','assets/rules.css','assets/calendar.js','assets/calendar.css','assets/feed.js','assets/feed.css','assets/remind.js','assets/brandkit.js','assets/brandkit.css','assets/captions.js','assets/captions.css','assets/phrasebook.js','assets/phrasebook.css','assets/review.js','assets/review.css','brands/1stchoice/packs/nd26/pack.js','tools/create-resize.js'
+  'assets/components.js','assets/rules.js','assets/rules.css','assets/calendar.js','assets/calendar.css','assets/feed.js','assets/feed.css','assets/remind.js','assets/brandkit.js','assets/brandkit.css','assets/brandkit-edit.js','assets/guide.js','assets/guide-print.js','assets/guide-print.css','assets/guide-pdf.js','assets/vendor/bidi/bidi.min.js','brands/1stchoice/guide.js','assets/captions.js','assets/captions.css','assets/phrasebook.js','assets/phrasebook.css','assets/review.js','assets/review.css','brands/1stchoice/packs/nd26/pack.js','tools/create-resize.js'
 ];
 self.addEventListener('install',e=>{
   e.waitUntil(caches.open(VERSION).then(c=>Promise.all(SHELL.map(u=>c.add(new Request(u,{cache:'reload'})).catch(()=>{})))).then(()=>self.skipWaiting()));
@@ -43,6 +43,7 @@ self.addEventListener('fetch',e=>{
   if(req.mode==='navigate'||/\.(html|js|css|json|webmanifest|md)$/.test(url.pathname)||url.pathname.endsWith('/')){ e.respondWith(networkFirst(req)); return; }
   if(/\.(png|jpe?g|webp|gif|svg|woff2?)$/.test(url.pathname)){ e.respondWith(cacheFirst(req,true)); return; }
   if(url.pathname.includes('/assets/vendor/cutout/')){ e.respondWith(cacheFirst(req)); return; }   // background-removal model + runtime (~15 MB): kept once fetched, never in the install shell
+  if(/\.ttf$/.test(url.pathname)||url.pathname.includes('/assets/vendor/harfbuzz/')){ e.respondWith(cacheFirst(req)); return; }   // print fonts + text shaping for the brand guide's PDF: kept after the first export
   if(/\.(flac|mp3|wav|m4a)$/.test(url.pathname)){ e.respondWith(cacheFirst(req)); return; }   // reel sounds (Video editor): kept once fetched
 });
 async function networkFirst(req){

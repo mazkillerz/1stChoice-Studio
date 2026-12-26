@@ -17,6 +17,22 @@ The line people see for a change is the card's `short:` line in the changelog (a
 
 Check the file with `python3 studio-notes/check_releases.py`. New releases go in with `studio-notes/release.py` (it runs the same check).
 
+## Brand kit and PDF guideline
+id: brand-kit-pdf
+versions: 3.77.0–3.79.0
+lead: Our whole brand in one place.
+team:
+*Studio: our new Brand kit is here*
+🎨 Logo, colours, cat, cans and how we talk, on one page
+✏️ Tap Edit to change any part, for all of us
+📄 Export PDF: a guideline to print or send
+📰 What's New is short now
+
+Please test:
+- Open Settings → Brand → Brand kit
+- Export the PDF on your iPhone
+- Change one line in the Brand kit, then bring it back
+
 ## Photo stories and Got Talent vouchers
 id: got-talent-vouchers
 versions: 3.75.0–3.76.0
