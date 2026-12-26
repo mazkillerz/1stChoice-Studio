@@ -293,7 +293,7 @@ Boards are for the whole team now.
 
 ### Share with team
 type: feature
-short: Share a board with the team with one switch
+short: One switch shares a board with the team
 One switch at the top of every board. On, it's in the team's boards and in Saved, and it saves by itself. Off, your copy stays and the team's copy is put away, never deleted.
 
 ### Two people, one board

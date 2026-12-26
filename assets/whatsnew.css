@@ -28,7 +28,7 @@ body.wn .top{max-width:720px}
 .wn-rows{border-radius:var(--r-xl);border:1px solid var(--line);background:var(--surface);box-shadow:var(--shadow-1);overflow:hidden}
 .wn-rel{min-width:0}
 .wn-rel:not([hidden])~.wn-rel{border-top:1px solid var(--line)}
-.wn-latest,.wn-rel{scroll-margin-top:calc(var(--wnf,64px) + 8px)}
+
 .wn-rh{margin:0;font:inherit}
 .wn-rbtn{display:flex;align-items:center;gap:var(--sp-3);width:100%;min-height:64px;margin:0;padding:14px var(--sp-3) 14px var(--sp-4);border:0;border-radius:var(--r-l);background:none;color:var(--fg);font:inherit;text-align:start;cursor:pointer}
 .wn-rbtn:focus-visible{outline-offset:-4px}
@@ -73,7 +73,7 @@ button.wn-lb{cursor:pointer}
 
 /* ---------- the pop-up: one change in full (a bottom sheet on a phone, a card on a computer) ---------- */
 .wn-dlg[open]{display:flex;flex-direction:column;max-height:88dvh;overflow:hidden}
-@media (max-width:560px){.wn-dlg{width:100vw}}
+@media (max-width:560px){.dlg.wn-dlg{width:100vw}}
 .wn-dh{flex:none;display:flex;align-items:flex-start;gap:var(--sp-3);padding:20px 12px 12px 20px}
 .wn-dh>div{flex:1;min-width:0;padding-top:2px}
 .wn-dm{color:var(--muted);font-size:var(--fs-s)}
